@@ -5,11 +5,21 @@ final class SharingPresenceSchedule {
 	private static final long RETRY_MS = 1_000;
 	static final int MAX_ATTEMPTS = 5;
 	private SharingWorldContext requested, exhausted;
-	private long retryAt, generation;
+	private long retryAt, generation, lastBeganAt;
 	private int failures;
 	private boolean pending;
 
-	long begin(SharingWorldContext context, long now) {
+	long begin(SharingWorldContext context, long now) { return begin(context, now, 0); }
+
+	/**
+	 * Starts a publication if the context needs one.
+	 *
+	 * {@code visibleOnlySpacingMs} spaces out changes that move only the tab list.
+	 * They are the common case on a busy server and the least valuable one, since
+	 * where the player is has not changed, so the backend sets how far apart they
+	 * may be. A change of location is never held back by it.
+	 */
+	long begin(SharingWorldContext context, long now, long visibleOnlySpacingMs) {
 		if (pending || now < retryAt) return 0;
 		if (exhausted != null) {
 			if (exhausted.equals(context)) return 0;
@@ -17,8 +27,11 @@ final class SharingPresenceSchedule {
 			failures = 0;
 		}
 		if (context.equals(requested) && failures == 0) return 0;
+		if (failures == 0 && requested != null && context.sameLocation(requested)
+			&& now < lastBeganAt + Math.max(0, visibleOnlySpacingMs)) return 0;
 		if (!context.equals(requested)) failures = 0;
 		requested = context;
+		lastBeganAt = now;
 		pending = true;
 		return ++generation;
 	}
@@ -41,6 +54,7 @@ final class SharingPresenceSchedule {
 		generation++;
 		requested = exhausted = null;
 		retryAt = 0;
+		lastBeganAt = 0;
 		failures = 0;
 		pending = false;
 	}

@@ -119,6 +119,9 @@ public final class WaypointSharingService {
 	}
 
 	public void tick(Minecraft client) {
+		// Nothing below talks to the backend until the launch check has said this
+		// release is served, and a deprecated one never does.
+		if (!SharingLaunchGate.SHARED.open()) return;
 		ClientActivityReporter.get().tick(client, auth);
 		if (client == null || client.player == null || client.level == null) return;
 		SharingWorldContext context = context(client);
@@ -142,7 +145,8 @@ public final class WaypointSharingService {
 		state.selectAccount(account.minecraftUsername());
 		long now = System.currentTimeMillis();
 		if (api.retryAfterMillis(token) > 0) { preserveThrottledFolderEdits(); return; }
-		long presenceRequest = presenceSchedule.begin(context, now);
+		SharingStreamPace pace = stream.pace();
+		long presenceRequest = presenceSchedule.begin(context, now, pace.presenceMillis());
 		if (presenceRequest != 0) {
 			ensurePresence(token, context).whenComplete((online, error) -> client.execute(() -> presenceSchedule.completed(
 				presenceRequest, error == null && Boolean.TRUE.equals(online), System.currentTimeMillis(), SharingRetryBackoff.retryAfterMillis(error))));
@@ -151,7 +155,7 @@ public final class WaypointSharingService {
 		PartySyncService.get().tick(client, context, token);
 		PartyWarpService.get().tick(client, context, token);
 		if (!syncPending && !resourceRefresh.requested() && uploads.ready(now)) uploadLocalFolders(token, context);
-		PushRefreshSchedule.Ticket read = syncPending ? null : resourceRefresh.begin(now);
+		PushRefreshSchedule.Ticket read = syncPending ? null : resourceRefresh.begin(now, pace.readMillis());
 		if (read != null) {
 			syncPending = true;
 			sync(token, context, client, read);
@@ -160,6 +164,7 @@ public final class WaypointSharingService {
 
 	/** Keep the account socket alive in menus; see SharingAccountStream. */
 	void tickMenuStream(Minecraft client) {
+		if (!SharingLaunchGate.SHARED.open()) return;
 		if (client != null && client.level == null && !auth.sessionToken().isBlank()) auth.ensureValidated(null);
 		acceptStreamRefresh(stream.tickMenu(client));
 	}

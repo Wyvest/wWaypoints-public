@@ -26,6 +26,9 @@ final class SharingAccountStream {
 
 	boolean connected() { return live.connected(); }
 
+	/** What the backend last asked of this client; the defaults until it has said. */
+	SharingStreamPace pace() { return live.pace(); }
+
 	void reset() { live.reset(); }
 
 	/**

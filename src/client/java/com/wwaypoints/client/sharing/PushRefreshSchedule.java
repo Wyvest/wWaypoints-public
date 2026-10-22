@@ -17,12 +17,15 @@ final class PushRefreshSchedule {
 		generation++;
 	}
 
-	Ticket begin(long now) {
+	Ticket begin(long now) { return begin(now, 0); }
+
+	/** As {@link #begin(long)}, spacing reads at least {@code spacingMillis} apart when that is longer. */
+	Ticket begin(long now, long spacingMillis) {
 		if (requested == 0 || now < retryAt || now < nextReadAt) return null;
 		Ticket ticket = new Ticket(generation, requested);
 		requested = 0;
 		attempts++;
-		nextReadAt = now + minimumIntervalMillis;
+		nextReadAt = now + Math.max(minimumIntervalMillis, Math.max(0, spacingMillis));
 		return ticket;
 	}
 

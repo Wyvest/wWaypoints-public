@@ -46,44 +46,48 @@ class SharingConnectionNoticeTest {
 		// Nine failures must produce nothing: a notice on every attempt would put
 		// the same message on screen nine times over several minutes.
 		for (int i = 0; i < SharingLiveConnection.MAX_CONNECT_ATTEMPTS - 1; i++) {
-			h.now.addAndGet(120_000L);
+			h.now.addAndGet(301_000L);
 			h.connection.tick("account-a");
 			h.failLatest();
 		}
 		assertEquals(List.of(), notices, "a failed attempt must not announce itself on its own");
 
-		h.now.addAndGet(120_000L);
+		h.now.addAndGet(301_000L);
 		h.connection.tick("account-a");
 		h.failLatest();
 		assertEquals(List.of("exhausted"), notices);
 	}
 
-	@Test void givingUpStopsFurtherAttempts() {
+	@Test void afterTheBudgetTheClientKeepsTryingButOnlyAtTheSlowInterval() {
 		Harness h = new Harness(recorder());
 		for (int i = 0; i < SharingLiveConnection.MAX_CONNECT_ATTEMPTS; i++) {
-			h.now.addAndGet(120_000L);
+			h.now.addAndGet(301_000L);
 			h.connection.tick("account-a");
 			h.failLatest();
 		}
 		int spent = h.attempts.size();
 		assertEquals(SharingLiveConnection.MAX_CONNECT_ATTEMPTS, spent);
-		// The message says to relaunch, so the client must actually have stopped.
-		for (int i = 0; i < 5; i++) {
-			h.now.addAndGet(600_000L);
-			h.connection.tick("account-a");
-		}
-		assertEquals(spent, h.attempts.size(), "the client kept dialling after telling the player to relaunch");
+		assertEquals(List.of("exhausted"), notices);
+		// The notice says it is still trying, so it must be, but slowly.
+		h.now.addAndGet(100_000L);
+		h.connection.tick("account-a");
+		assertEquals(spent, h.attempts.size(), "retried before the slow interval");
+		h.now.addAndGet(201_000L);
+		h.connection.tick("account-a");
+		assertEquals(spent + 1, h.attempts.size());
+		h.failLatest();
+		assertEquals(List.of("exhausted"), notices, "the same loss must not be announced again");
 	}
 
 	@Test void changingAccountRecoversWithoutARelaunch() {
 		Harness h = new Harness(recorder());
 		for (int i = 0; i < SharingLiveConnection.MAX_CONNECT_ATTEMPTS; i++) {
-			h.now.addAndGet(120_000L);
+			h.now.addAndGet(301_000L);
 			h.connection.tick("account-a");
 			h.failLatest();
 		}
 		int spent = h.attempts.size();
-		h.now.addAndGet(120_000L);
+		h.now.addAndGet(301_000L);
 		h.connection.tick("account-b");
 		assertTrue(h.attempts.size() > spent, "a new account must be allowed to connect");
 	}
@@ -102,11 +106,11 @@ class SharingConnectionNoticeTest {
 	@Test void recoveringAfterFailuresSaysSoAndClearsTheBudget() {
 		Harness h = new Harness(recorder());
 		for (int i = 0; i < 3; i++) {
-			h.now.addAndGet(120_000L);
+			h.now.addAndGet(301_000L);
 			h.connection.tick("account-a");
 			h.failLatest();
 		}
-		h.now.addAndGet(120_000L);
+		h.now.addAndGet(301_000L);
 		h.connection.tick("account-a");
 		h.open(h.attempts.size() - 1).text("{\"type\":\"ready\"}", true);
 		assertEquals(List.of("reconnected"), notices);
@@ -114,7 +118,7 @@ class SharingConnectionNoticeTest {
 		// The budget reset, so a later run of failures gets its own ten attempts.
 		notices.clear();
 		for (int i = 0; i < SharingLiveConnection.MAX_CONNECT_ATTEMPTS - 1; i++) {
-			h.now.addAndGet(120_000L);
+			h.now.addAndGet(301_000L);
 			h.connection.tick("account-a");
 			h.failLatest();
 		}

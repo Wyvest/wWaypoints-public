@@ -71,4 +71,24 @@ class PushRefreshScheduleTest {
 		assertNull(schedule.begin(10_199));
 		assertNotNull(schedule.begin(10_200));
 	}
+
+	@Test void theBackendsPaceSpacesConsecutiveReadsWithoutDelayingTheFirst() {
+		var schedule = new PushRefreshSchedule();
+		schedule.request(1);
+		var first = schedule.begin(0, 8_000);
+		assertNotNull(first, "the first read after idle must not wait");
+		schedule.complete(first, false, 10, 0);
+		schedule.request(1);
+		assertNull(schedule.begin(7_999, 8_000));
+		assertNotNull(schedule.begin(8_000, 8_000));
+	}
+
+	@Test void aFixedMinimumStillAppliesWhenThePaceIsShorter() {
+		var schedule = new PushRefreshSchedule(3_000);
+		schedule.request(1);
+		assertNotNull(schedule.begin(0, 1_000));
+		schedule.request(1);
+		assertNull(schedule.begin(2_999, 1_000));
+		assertNotNull(schedule.begin(3_000, 1_000));
+	}
 }

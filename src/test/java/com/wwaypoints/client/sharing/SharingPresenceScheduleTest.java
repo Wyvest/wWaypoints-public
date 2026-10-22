@@ -244,4 +244,31 @@ class SharingPresenceScheduleTest {
 	private static SharingWorldContext world(String... players) {
 		return new SharingWorldContext("server", "world", "dimension", "instance", List.of(players));
 	}
+
+	/**
+	 * A busy server changes the tab list constantly, and each change used to be a
+	 * request. The backend now says how far apart those may be.
+	 */
+	@Test void tabListChurnIsSpacedByTheBackendsPaceButMovingIsNever() {
+		var schedule = new SharingPresenceSchedule();
+		long initial = schedule.begin(ALONE, 0, 15_000);
+		assertNotEquals(0, initial);
+		schedule.completed(initial, true, 100);
+		assertEquals(0, schedule.begin(TOGETHER, 5_000, 15_000), "a tab-list-only change inside the spacing was published");
+		assertEquals(0, schedule.begin(TOGETHER, 14_999, 15_000));
+		long joined = schedule.begin(TOGETHER, 15_000, 15_000);
+		assertNotEquals(0, joined, "the held-back change was lost");
+		schedule.completed(joined, true, 15_100);
+
+		// Changing world or dimension is the change other players actually need.
+		var elsewhere = new SharingWorldContext("server", "other-world", "dimension", "instance", List.of("Host"));
+		assertNotEquals(0, schedule.begin(elsewhere, 15_200, 15_000), "a move was held back by the tab-list spacing");
+	}
+
+	@Test void aFailedPublicationRetriesWithoutWaitingOutTheSpacing() {
+		var schedule = new SharingPresenceSchedule();
+		long initial = schedule.begin(ALONE, 0, 45_000);
+		schedule.completed(initial, false, 10);
+		assertNotEquals(0, schedule.begin(ALONE, 1_100, 45_000), "a failure must be retried on the failure schedule");
+	}
 }

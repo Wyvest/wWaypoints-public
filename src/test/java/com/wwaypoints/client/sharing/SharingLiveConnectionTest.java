@@ -166,14 +166,19 @@ class SharingLiveConnectionTest {
 		assertEquals(0, h.connection.takeRefresh());
 		h.connection.tick("account-a");
 		assertEquals(1, h.attempts.size());
-		h.now.set(1_000L);
+		// The first retry waits the backend's default reconnect pace, and each
+		// failure doubles the wait rather than hammering a struggling backend.
+		h.now.set(4_999L);
+		h.connection.tick("account-a");
+		assertEquals(1, h.attempts.size());
+		h.now.set(5_000L);
 		h.connection.tick("account-a");
 		assertEquals(2, h.attempts.size());
 		h.attempts.get(1).future.completeExceptionally(new IllegalStateException("offline"));
-		h.now.set(2_999L);
+		h.now.set(14_999L);
 		h.connection.tick("account-a");
 		assertEquals(2, h.attempts.size());
-		h.now.set(3_000L);
+		h.now.set(15_000L);
 		h.connection.tick("account-a");
 		assertEquals(3, h.attempts.size());
 	}
@@ -262,28 +267,91 @@ class SharingLiveConnectionTest {
 		h.connection.takeRefresh();
 		first.listener.onClose(first, 1000, "");
 		assertEquals(0, h.connection.takeRefresh());
-		h.now.set(1_000L);
+		h.now.set(6_000L);
 		h.connection.tick("account-a");
 		FakeSocket second = h.open(1);
 		second.text("{\"type\":\"ready\",\"rev\":4,\"party\":4,\"folders\":4,\"client\":4,\"presence\":11}", true);
 		assertEquals(SharingLiveConnection.OPENED | SharingLiveConnection.PRESENCE, h.connection.takeRefresh());
 	}
 
-	@Test void unavailableBackendExhaustsConnectionAttemptsWithoutEnablingDataPolling() {
+	@Test void unavailableBackendIsRetriedSlowlyAfterTheBudgetWithoutEnablingDataPolling() {
 		Harness h = new Harness();
 		for (int attempt = 0; attempt < SharingLiveConnection.MAX_CONNECT_ATTEMPTS; attempt++) {
 			h.connection.tick("account-a");
 			assertEquals(attempt + 1, h.attempts.size());
 			h.attempts.get(attempt).future.completeExceptionally(new IllegalStateException("offline"));
 			assertEquals(0, h.connection.takeRefresh());
-			h.now.addAndGet(120_000L);
+			h.now.addAndGet(301_000L);
 		}
-		for (int tick = 0; tick < 1_000; tick++) {
-			h.now.addAndGet(120_000L);
+		// Past the budget the client keeps trying, at most once per slow interval,
+		// so a backend that recovers is found without a relaunch and one that does
+		// not is barely touched.
+		int spent = h.attempts.size();
+		for (int tick = 0; tick < 50; tick++) {
 			h.connection.tick("account-a");
+			h.connection.tick("account-a");
+			assertEquals(spent + tick + 1, h.attempts.size());
+			h.attempts.get(h.attempts.size() - 1).future.completeExceptionally(new IllegalStateException("offline"));
 			assertEquals(0, h.connection.takeRefresh());
+			h.now.addAndGet(100_000L);
+			h.connection.tick("account-a");
+			assertEquals(spent + tick + 1, h.attempts.size(), "retried before the slow interval");
+			h.now.addAndGet(201_000L);
 		}
-		assertEquals(SharingLiveConnection.MAX_CONNECT_ATTEMPTS, h.attempts.size());
+	}
+
+	@Test void aRefusalIsRetriedNoSoonerThanItsRetryAfter() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		h.attempts.get(0).future.completeExceptionally(new java.util.concurrent.CompletionException(
+			new java.net.http.WebSocketHandshakeException(new RefusedResponse(429, "40"))));
+		h.now.set(39_999L);
+		h.connection.tick("account-a");
+		assertEquals(1, h.attempts.size(), "reconnected inside the Retry-After");
+		h.now.set(40_000L);
+		h.connection.tick("account-a");
+		assertEquals(2, h.attempts.size());
+	}
+
+	@Test void paceFramesSetHowSoonTheClientReconnectsAndPublishes() {
+		Harness h = new Harness();
+		assertEquals(SharingStreamPace.DEFAULT, h.connection.pace());
+		h.connection.tick("account-a");
+		FakeSocket socket = h.open(0);
+		socket.text("{\"type\":\"ready\",\"v\":3,\"pace\":{\"level\":1,\"presence_ms\":15000,\"read_ms\":8000,\"reconnect_ms\":20000}}", true);
+		assertEquals(new SharingStreamPace(15_000L, 8_000L, 20_000L), h.connection.pace());
+		socket.text("{\"type\":\"pace\",\"pace\":{\"level\":2,\"presence_ms\":45000,\"read_ms\":20000,\"reconnect_ms\":60000}}", true);
+		assertEquals(new SharingStreamPace(45_000L, 20_000L, 60_000L), h.connection.pace());
+		assertTrue(h.connection.connected(), "a pace frame is not an unexpected event");
+		// A drop now waits at least the asked-for reconnect pace.
+		socket.listener.onError(socket, new IllegalStateException("gone"));
+		h.now.set(59_999L);
+		h.connection.tick("account-a");
+		assertEquals(1, h.attempts.size());
+		h.now.set(60_000L);
+		h.connection.tick("account-a");
+		assertEquals(2, h.attempts.size());
+		// A new account does not inherit the previous account's pace.
+		h.connection.reset();
+		assertEquals(SharingStreamPace.DEFAULT, h.connection.pace());
+	}
+
+	@Test void nothingIsOpenedWhileTheLaunchCheckIsClosed() {
+		AtomicLong now = new AtomicLong();
+		List<Object> attempts = new ArrayList<>();
+		boolean[] open = {false};
+		SharingLiveConnection connection = new SharingLiveConnection((token, listener) -> {
+			attempts.add(listener);
+			return new CompletableFuture<>();
+		}, now::get, () -> 0L, () -> open[0]);
+		for (int i = 0; i < 20; i++) {
+			now.addAndGet(60_000L);
+			connection.tick("account-a");
+		}
+		assertTrue(attempts.isEmpty(), "connected before the release was cleared");
+		open[0] = true;
+		connection.tick("account-a");
+		assertEquals(1, attempts.size());
 	}
 
 	@Test void scopedWorldEventsAndReconnectDoNotRequestPartyRosterRefresh() {
@@ -295,7 +363,7 @@ class SharingLiveConnectionTest {
 		first.text("{\"type\":\"changed\",\"kind\":\"presence\",\"rev\":11,\"presence_network\":20,\"presence_world\":31}", true);
 		assertEquals(SharingLiveConnection.WORLD_PRESENCE, h.connection.takeRefresh());
 		first.listener.onClose(first, 1000, "");
-		h.now.set(1_000L);
+		h.now.set(6_000L);
 		h.connection.tick("account-a");
 		FakeSocket second = h.open(1);
 		second.text("{\"type\":\"ready\",\"presence\":12,\"presence_network\":20,\"presence_world\":32}", true);
@@ -308,6 +376,18 @@ class SharingLiveConnectionTest {
 
 	private static int initialRefresh() {
 		return SharingLiveConnection.ALL | SharingLiveConnection.CLIENT | SharingLiveConnection.PRESENCE | SharingLiveConnection.OPENED;
+	}
+
+	private record RefusedResponse(int statusCode, String retryAfter) implements java.net.http.HttpResponse<Void> {
+		@Override public java.net.http.HttpRequest request() { return null; }
+		@Override public java.util.Optional<java.net.http.HttpResponse<Void>> previousResponse() { return java.util.Optional.empty(); }
+		@Override public java.net.http.HttpHeaders headers() {
+			return java.net.http.HttpHeaders.of(java.util.Map.of("Retry-After", List.of(retryAfter)), (a, b) -> true);
+		}
+		@Override public Void body() { return null; }
+		@Override public java.util.Optional<javax.net.ssl.SSLSession> sslSession() { return java.util.Optional.empty(); }
+		@Override public java.net.URI uri() { return java.net.URI.create("wss://backend.example/api/v3/stream"); }
+		@Override public java.net.http.HttpClient.Version version() { return java.net.http.HttpClient.Version.HTTP_1_1; }
 	}
 
 	private static final class Harness {

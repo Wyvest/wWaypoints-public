@@ -14,7 +14,13 @@ import java.util.function.LongSupplier;
 /**
  * Optional refresh hints. Authenticated REST remains authoritative for all shared data.
  *
- * This speaks the v2 stream, which differs from v1 in carrying the revision each
+ * This speaks the v3 stream, which carries the v2 signals unchanged and adds the
+ * backend's pacing: how soon to publish presence, how soon to read again and how
+ * long to wait before reconnecting. A refused connection is retried no sooner
+ * than the Retry-After it was refused with, and a client that exhausts its attempt
+ * budget keeps trying, slowly, rather than waiting for a relaunch.
+ *
+ * The v2 stream differs from v1 in carrying the revision each
  * signal refers to. A signal whose revision the client already holds produces no
  * refresh at all, which removes the read rather than making it cheaper: on v1 a
  * reconnect always re-read everything, and 43% of production traffic arrived as
@@ -37,6 +43,8 @@ final class SharingLiveConnection {
 	/** A successful socket establishment, not a data invalidation. */
 	static final int OPENED = 32;
 	private static final long STALE_MS = 130_000L;
+	/** Longest wait between attempts, and the cadence once the attempt budget is spent. */
+	private static final long SLOW_RETRY_MS = 300_000L;
 	/**
 	 * Largest frame accepted before the connection is treated as hostile.
 	 *
@@ -61,10 +69,13 @@ final class SharingLiveConnection {
 	private final Connector connector;
 	private final LongSupplier clock;
 	private final LongSupplier jitter;
+	/** Closed until the launch check has said this release is served. */
+	private final java.util.function.BooleanSupplier gate;
+	private volatile SharingStreamPace pace = SharingStreamPace.DEFAULT;
 	private String token = "";
 	private long generation;
 	private long retryAt;
-	private long retryDelay = 1_000L;
+	private long retryDelay = SharingStreamPace.DEFAULT.reconnectMillis();
 	private long lastMessageAt;
 	private boolean connecting;
 	private boolean ready;
@@ -75,7 +86,7 @@ final class SharingLiveConnection {
 	 * changes, so signing out and back in recovers without restarting the game.
 	 */
 	private int failures;
-	/** Set once the attempt budget is spent; stops further attempts. */
+	/** Set once the attempt budget is spent; attempts continue at the slow cadence. */
 	private boolean exhausted;
 	private int refresh;
 	private WebSocket socket;
@@ -86,14 +97,24 @@ final class SharingLiveConnection {
 	private final SharingPresenceHints presenceHints = new SharingPresenceHints();
 
 	SharingLiveConnection() {
-		this(defaultConnector(), System::currentTimeMillis, () -> ThreadLocalRandom.current().nextLong(500L));
+		this(defaultConnector(), System::currentTimeMillis, () -> ThreadLocalRandom.current().nextLong(1_000L),
+			SharingLaunchGate.SHARED::open);
 	}
 
 	SharingLiveConnection(Connector connector, LongSupplier clock, LongSupplier jitter) {
+		this(connector, clock, jitter, () -> true);
+	}
+
+	/** {@code jitter} yields 0-999; a retry is lengthened by up to half that many thousandths of itself. */
+	SharingLiveConnection(Connector connector, LongSupplier clock, LongSupplier jitter, java.util.function.BooleanSupplier gate) {
 		this.connector = connector;
 		this.clock = clock;
 		this.jitter = jitter;
+		this.gate = gate;
 	}
+
+	/** What the backend last asked of this client. */
+	SharingStreamPace pace() { return pace; }
 
 	private static Connector defaultConnector() {
 		HttpClient http = SharingHttpTransport.httpClient();
@@ -107,7 +128,7 @@ final class SharingLiveConnection {
 			// running 0.8.1 looks like an unknown version and silently receives
 			// nothing that was aimed at a specific release.
 			.header("X-WWaypoints-Version", ClientReleaseVersion.current())
-			.buildAsync(SharingApiClient.EVENTS_V2, listener);
+			.buildAsync(SharingApiClient.STREAM, listener);
 	}
 
 	synchronized void tick(String nextToken) {
@@ -116,9 +137,12 @@ final class SharingLiveConnection {
 			token = nextToken;
 		}
 		if (token.isBlank()) return;
+		// Nothing is opened, retried or counted until the launch check has cleared
+		// this release; a deprecated one never connects at all.
+		if (!gate.getAsBoolean()) return;
 		long now = clock.getAsLong();
 		if (socket != null && now - lastMessageAt >= STALE_MS) fail(generation);
-		if (socket != null || connecting || exhausted || now < retryAt) return;
+		if (socket != null || connecting || now < retryAt) return;
 		connecting = true;
 		long attempt = ++generation;
 		try {
@@ -128,9 +152,18 @@ final class SharingLiveConnection {
 						if (opened != null) opened.abort();
 					} else if (error != null) {
 						Throwable cause = error instanceof java.util.concurrent.CompletionException ? error.getCause() : error;
-						if (cause instanceof java.net.http.WebSocketHandshakeException rejected
-							&& (rejected.getResponse().statusCode() == 401 || rejected.getResponse().statusCode() == 403)) refresh |= CLIENT;
-						fail(attempt);
+						long served = 0L;
+						if (cause instanceof java.net.http.WebSocketHandshakeException rejected) {
+							int status = rejected.getResponse().statusCode();
+							if (status == 401 || status == 403) refresh |= CLIENT;
+							// A refusal says how long to stay away. 0.8.1 ignored this and
+							// retried within seconds, which is what turned an overloaded
+							// backend into a connection storm.
+							served = SharingRetryBackoff.parseRetryAfter(
+								rejected.getResponse().headers().firstValue("Retry-After").orElse(""), System.currentTimeMillis());
+							if (status == SharingRetryBackoff.DEPRECATED) SharingLaunchGate.SHARED.markDeprecated();
+						}
+						fail(attempt, served);
 					}
 				}
 			});
@@ -160,7 +193,8 @@ final class SharingLiveConnection {
 		refresh = 0;
 		token = "";
 		retryAt = 0L;
-		retryDelay = 1_000L;
+		retryDelay = SharingStreamPace.DEFAULT.reconnectMillis();
+		pace = SharingStreamPace.DEFAULT;
 		failures = 0;
 		exhausted = false;
 		// Revisions belong to an account. Dropping them with the token stops a
@@ -171,7 +205,9 @@ final class SharingLiveConnection {
 		if (previous != null) previous.abort();
 	}
 
-	private void fail(long attempt) {
+	private void fail(long attempt) { fail(attempt, 0L); }
+
+	private void fail(long attempt, long servedDelayMs) {
 		if (attempt != generation) return;
 		generation++;
 		WebSocket previous = socket;
@@ -182,17 +218,22 @@ final class SharingLiveConnection {
 		// repairs missed events without switching to an HTTP polling fallback.
 		ready = false;
 		failures++;
-		if (failures >= MAX_CONNECT_ATTEMPTS) {
+		if (failures == MAX_CONNECT_ATTEMPTS) {
 			exhausted = true;
 			announceExhausted();
-		} else if (wasReady) {
+		} else if (failures < MAX_CONNECT_ATTEMPTS && wasReady) {
 			// Only worth mentioning when a working connection dropped. Failing to
 			// establish one is announced once the budget runs out, not on each try,
 			// which would put a notice on screen ten times over several minutes.
 			announceDropped();
 		}
-		retryAt = clock.getAsLong() + retryDelay + jitter.getAsLong();
-		retryDelay = Math.min(60_000L, retryDelay * 2L);
+		// After the budget the cadence stays at the slow ceiling: a disconnected
+		// client has no liveness to offer, so it tries again, but rarely.
+		long wait = failures >= MAX_CONNECT_ATTEMPTS ? SLOW_RETRY_MS : Math.max(retryDelay, pace.reconnectMillis());
+		wait = Math.max(wait, servedDelayMs);
+		wait += wait * Math.max(0L, Math.min(999L, jitter.getAsLong())) / 2_000L;
+		retryAt = clock.getAsLong() + wait;
+		retryDelay = Math.min(SLOW_RETRY_MS, Math.max(retryDelay, pace.reconnectMillis()) * 2L);
 		if (previous != null) previous.abort();
 	}
 
@@ -213,7 +254,7 @@ final class SharingLiveConnection {
 
 	static final String RECONNECTED_TEXT = "Reconnected to backend successfully";
 	static final String DROPPED_TEXT = "Lost connection to backend. Reconnecting…";
-	static final String EXHAUSTED_TEXT = "Could not connect to backend. Please relaunch your game.";
+	static final String EXHAUSTED_TEXT = "Could not connect to backend. Still trying in the background.";
 
 	private static final NoticeSink DEFAULT_NOTICES = new NoticeSink() {
 		@Override public void connected(boolean recovered) {
@@ -377,13 +418,18 @@ final class SharingLiveConnection {
 						if ("ready".equals(type)) {
 							boolean recovered = failures > 0;
 							ready = true;
-							retryDelay = 1_000L;
+							pace = SharingStreamPace.parse(event.get("pace"), pace);
+							retryDelay = pace.reconnectMillis();
 							failures = 0;
 							exhausted = false;
 							announceConnected(recovered);
 							acceptBaseline(event);
 						} else if ("changed".equals(type) && ready) {
 							acceptChange(event);
+						} else if ("pace".equals(type) && ready) {
+							// The backend's load moved. Applied from the next decision on;
+							// nothing already scheduled is cancelled.
+							pace = SharingStreamPace.parse(event.get("pace"), pace);
 						} else if ("message".equals(type)) {
 							// Sent in full by the backend. The client never asks
 							// for these; a request per message per player would

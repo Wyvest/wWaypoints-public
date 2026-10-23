@@ -158,7 +158,9 @@ final class SharingRetryBackoff {
 	}
 
 	private static boolean transientStatus(int status) {
-		return status == 500 || status == 502 || status == 503 || status == 504;
+		// 408 and 425 are the server or a proxy declining to handle this request now; like a 5xx
+		// they say nothing about the request being wrong, so the client waits and tries again.
+		return status == 408 || status == 425 || status == 500 || status == 502 || status == 503 || status == 504;
 	}
 
 	static long parseRetryAfter(String value, long now) {

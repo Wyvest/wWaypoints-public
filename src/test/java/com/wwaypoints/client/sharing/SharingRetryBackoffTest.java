@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SharingRetryBackoffTest {
 	@Test void transientFailuresWithoutRetryAfterPauseButPermanentErrorsDoNot() {
-		for (int status : new int[]{500, 502, 503, 504}) {
+		for (int status : new int[]{408, 425, 500, 502, 503, 504}) {
 			var backoff = new SharingRetryBackoff(() -> 0, () -> 0, () -> 0);
 			var error = assertThrows(SharingApiClient.SharingApiException.class,
 				() -> backoff.response(backoff.begin("a"), status, ""));

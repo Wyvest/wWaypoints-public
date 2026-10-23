@@ -418,9 +418,10 @@ class SharingLiveConnectionTest {
 		int pongs;
 		int pings;
 		int textWrites;
+		final List<String> sent = new ArrayList<>();
 		FakeSocket(Listener listener) { this.listener = listener; }
 		void text(String value, boolean last) { listener.onText(this, value, last); }
-		@Override public CompletableFuture<WebSocket> sendText(CharSequence data, boolean last) { textWrites++; return CompletableFuture.completedFuture(this); }
+		@Override public CompletableFuture<WebSocket> sendText(CharSequence data, boolean last) { textWrites++; sent.add(data.toString()); return CompletableFuture.completedFuture(this); }
 		@Override public CompletableFuture<WebSocket> sendBinary(ByteBuffer data, boolean last) { return CompletableFuture.completedFuture(this); }
 		@Override public CompletableFuture<WebSocket> sendPing(ByteBuffer message) { pings++; return CompletableFuture.completedFuture(this); }
 		@Override public CompletableFuture<WebSocket> sendPong(ByteBuffer message) { pongs++; return CompletableFuture.completedFuture(this); }

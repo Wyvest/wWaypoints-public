@@ -18,6 +18,11 @@ import net.minecraft.client.Minecraft;
  */
 final class SharingAccountStream {
 	private final SharingLiveConnection live = new SharingLiveConnection();
+
+	/** Presence down the open socket, or null when REST has to carry it. */
+	java.util.concurrent.CompletableFuture<Boolean> presence(String token, SharingWorldContext context) {
+		return live.sendPresence(token, context);
+	}
 	private final SharingAuthService auth;
 
 	SharingAccountStream(SharingAuthService auth) {

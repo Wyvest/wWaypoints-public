@@ -34,14 +34,12 @@ and obsolete async generations fail.
 `SharingAccountStream` routes the `client` channel to account revalidation and
 offer invalidation. `SharingLiveConnection` connects to `/api/v3/stream` and
 consumes refresh signals, full operator messages and pace frames; every route is
-`/api/v3/`, applied once in `SharingBackend.endpoint`. REST remains
-authoritative for waypoint data and permissions: the socket carries no waypoint
-uploads and cannot authorize a mutation.
+`/api/v3/`, applied once in `SharingBackend.endpoint`. REST remains authoritative for waypoint
+data and permissions: the socket carries no waypoint uploads and cannot authorize a mutation.
 
-`SharingLaunchGate` asks `/api/v3/client/status` once per launch (memory only) whether
-this release is served; every backend request waits for it and a deprecated release
-stays closed. A failed check backs off, never read as permission. `SharingStreamPace`
-holds the backend pace (clamped): tab-list-only presence and reads wait, moves never.
+`SharingLaunchGate` asks `/api/v3/client/status` once per launch (memory only) whether this release is
+served; every request waits for it, a deprecated release stays closed and a failed check backs off, never
+permits. `SharingStreamPace` holds the backend pace (clamped): tab-list-only presence and reads wait, moves never.
 
 The socket can operate in menus when a token already exists. It is account-owned,
 but not uninterrupted: world join/disconnect explicitly reset it, and menu ticks
@@ -49,9 +47,9 @@ can reconnect afterward. An invalid sharing context, including unpublished vanil
 singleplayer, closes it and skips world sharing requests. LAN publication or an
 Essential-hosted session supplies an eligible context on subsequent ticks.
 
-Ready frames establish revisions; later signals coalesce on the game thread.
-Already-held revisions cause no read. `presence` hashes compare equality, not order;
-network/world scopes distinguish discovery-only changes from roster invalidation.
+Ready frames establish revisions; later signals coalesce on the game thread. Already-held revisions
+cause no read. `presence` hashes compare equality, not order; network/world scopes distinguish
+discovery-only changes from roster invalidation.
 `PushRefreshSchedule` and Party recovery retain actual invalidations with bounded
 failure recovery. Successful reads add no poll; reconnect baselines repair missed
 changes, without a disconnected REST polling fallback.
@@ -78,6 +76,8 @@ Storage and sharing identities are separate; do not normalize Party save keys.
 Presence publishes changed location/visibility and after socket establishment.
 Acknowledged presence gates dependent reads. `SharingPresenceCache` coalesces
 publication; `SharingPresenceSchedule` bounds failures without an idle heartbeat.
+With `presence` in the ready frame's `features`, `SharingLiveConnection.sendPresence` sends it as a
+socket frame; `presence_nack` status/`retry_ms` become a `SharingApiException`. No feature, a drop or 10 s of silence: REST.
 Tab-list churn invalidates discovery freshness without clearing verified previews
 or pending reads; location/account changes still discard them.
 

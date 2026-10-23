@@ -44,7 +44,10 @@ public final class WaypointSharingService {
 	private String lastSessionToken = "";
 	private boolean folderRefreshAfterUpload;
 	private volatile boolean syncPending;
-	private final SharingPresenceCache presence = new SharingPresenceCache(api::presence, System::currentTimeMillis);
+	private final SharingPresenceCache presence = new SharingPresenceCache((token, context) -> {
+		CompletableFuture<Boolean> viaSocket = stream.presence(token, context);
+		return viaSocket != null ? viaSocket : api.presence(token, context);
+	}, System::currentTimeMillis);
 	private final SharingPlayerDiscovery playerDiscovery = new SharingPlayerDiscovery(presence, api::players, System::currentTimeMillis);
 	private final SharingPlayerLookup lookup = new SharingPlayerLookup(
 		auth, playerDiscovery, WaypointSharingService::context, WaypointSharingService::isLocalUsername);

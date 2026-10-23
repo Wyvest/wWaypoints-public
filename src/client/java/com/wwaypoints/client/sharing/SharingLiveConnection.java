@@ -95,6 +95,15 @@ final class SharingLiveConnection {
 	private boolean baseline;
 	private long revAll, revParty, revFolders, revClient, revPresence;
 	private final SharingPresenceHints presenceHints = new SharingPresenceHints();
+	/** Longest a presence report may wait for the backend's answer before it counts as failed. */
+	private static final long PRESENCE_ANSWER_MS = 10_000L;
+	/** Set from the ready frame: only a backend that says it takes presence frames is sent any. */
+	private boolean presenceFrames;
+	private long presenceSeq;
+	private final java.util.Map<Long, AwaitedPresence> awaitedPresence = new java.util.LinkedHashMap<>();
+	private CompletableFuture<?> lastSend = CompletableFuture.completedFuture(null);
+
+	private record AwaitedPresence(CompletableFuture<Boolean> future, long sentAt) { }
 
 	SharingLiveConnection() {
 		this(defaultConnector(), System::currentTimeMillis, () -> ThreadLocalRandom.current().nextLong(1_000L),
@@ -141,6 +150,7 @@ final class SharingLiveConnection {
 		// this release; a deprecated one never connects at all.
 		if (!gate.getAsBoolean()) return;
 		long now = clock.getAsLong();
+		expirePresence(now);
 		if (socket != null && now - lastMessageAt >= STALE_MS) fail(generation);
 		if (socket != null || connecting || now < retryAt) return;
 		connecting = true;
@@ -177,6 +187,90 @@ final class SharingLiveConnection {
 		return ready;
 	}
 
+	private static boolean advertises(com.google.gson.JsonObject event, String feature) {
+		var features = event.get("features");
+		if (features == null || !features.isJsonArray()) return false;
+		for (var entry : features.getAsJsonArray()) {
+			if (entry.isJsonPrimitive() && feature.equals(entry.getAsString())) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Reports presence down the open socket instead of as a request of its own.
+	 *
+	 * Returns null whenever the socket cannot take it: not connected, a backend that
+	 * has not said it accepts presence frames, another send still in flight, or a
+	 * different account. The caller then uses REST, so a missing feature costs
+	 * efficiency and never presence. The answer arrives as a frame; a refusal carries
+	 * the same status and delay a REST response would, so the caller's existing
+	 * back-off applies unchanged.
+	 */
+	synchronized CompletableFuture<Boolean> sendPresence(String forToken, SharingWorldContext context) {
+		if (!ready || !presenceFrames || socket == null || !token.equals(forToken) || !lastSend.isDone()) return null;
+		long seq = ++presenceSeq;
+		com.google.gson.JsonObject frame = SharingApiClient.contextJson(context);
+		frame.addProperty("type", "presence");
+		frame.addProperty("seq", seq);
+		CompletableFuture<Boolean> answer = new CompletableFuture<>();
+		try {
+			lastSend = socket.sendText(frame.toString(), true);
+		} catch (RuntimeException error) {
+			return null;
+		}
+		awaitedPresence.put(seq, new AwaitedPresence(answer, clock.getAsLong()));
+		long sent = seq;
+		lastSend.whenComplete((ignored, error) -> {
+			if (error != null) synchronized (SharingLiveConnection.this) {
+				AwaitedPresence lost = awaitedPresence.remove(sent);
+				if (lost != null) settle(lost.future(), error);
+			}
+		});
+		return answer;
+	}
+
+	private void settlePresence(com.google.gson.JsonObject event, boolean accepted) {
+		long seq = revisionOf(event, "seq");
+		AwaitedPresence awaited = awaitedPresence.remove(seq);
+		if (awaited == null) return;
+		if (accepted) {
+			settle(awaited.future(), null);
+			return;
+		}
+		int status = (int) revisionOf(event, "status");
+		long retryMs = revisionOf(event, "retry_ms");
+		var code = event.get("error");
+		settle(awaited.future(), new SharingApiClient.SharingApiException(status == 0 ? 400 : status,
+			code != null && code.isJsonPrimitive() ? code.getAsString() : "presence_refused", retryMs));
+	}
+
+	private void expirePresence(long now) {
+		var iterator = awaitedPresence.values().iterator();
+		while (iterator.hasNext()) {
+			AwaitedPresence awaited = iterator.next();
+			if (now - awaited.sentAt() < PRESENCE_ANSWER_MS) continue;
+			iterator.remove();
+			settle(awaited.future(), new java.io.IOException("No answer to a presence report."));
+		}
+	}
+
+	private void failPresence(Throwable error) {
+		presenceFrames = false;
+		for (AwaitedPresence awaited : awaitedPresence.values()) settle(awaited.future(), error);
+		awaitedPresence.clear();
+	}
+
+	/**
+	 * Completes a report's future off this connection's lock. The continuation runs
+	 * the presence cache's code, which holds its own lock while it asks this class to
+	 * send; completing here, under ours, would let the two wait for each other.
+	 */
+	private static void settle(CompletableFuture<Boolean> future, Throwable error) {
+		java.util.concurrent.ForkJoinPool.commonPool().execute(() -> {
+			if (error == null) future.complete(true); else future.completeExceptionally(error);
+		});
+	}
+
 	/** Drained on the game thread; several rapid events cause one refresh. */
 	synchronized int takeRefresh() {
 		int result = refresh;
@@ -201,6 +295,7 @@ final class SharingLiveConnection {
 		// Revisions belong to an account. Dropping them with the token stops a
 		// different account inheriting another's baseline and skipping reads.
 		baseline = false;
+		failPresence(new java.io.IOException("Stream reset."));
 		presenceHints.reset();
 		revAll = revParty = revFolders = revClient = revPresence = 0L;
 		if (previous != null) previous.abort();
@@ -215,6 +310,7 @@ final class SharingLiveConnection {
 		socket = null;
 		connecting = false;
 		boolean wasReady = ready;
+		failPresence(new java.io.IOException("Stream closed."));
 		// A dropped connection is not a resource change. Reconnect's baseline
 		// repairs missed events without switching to an HTTP polling fallback.
 		ready = false;
@@ -424,11 +520,14 @@ final class SharingLiveConnection {
 							ready = true;
 							pace = SharingStreamPace.parse(event.get("pace"), pace);
 							SharingStreamPace.publish(pace);
+							presenceFrames = advertises(event, "presence");
 							retryDelay = pace.reconnectMillis();
 							failures = 0;
 							exhausted = false;
 							announceConnected(recovered);
 							acceptBaseline(event);
+						} else if (("presence_ack".equals(type) || "presence_nack".equals(type)) && ready) {
+							settlePresence(event, "presence_ack".equals(type));
 						} else if ("changed".equals(type) && ready) {
 							acceptChange(event);
 						} else if ("pace".equals(type) && ready) {

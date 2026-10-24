@@ -55,31 +55,6 @@ public final class WaypointOverlayLabelRenderer {
 	}
 
 
-	private static double labelEyeOffsetFor(ModConfig cfg, Waypoint wp) {
-		if (cfg == null) {
-			return 0.0;
-		}
-		LabelGlobals globals = LabelPresetStore.effectiveGlobals(wp);
-		if (globals != null && Float.isFinite(globals.labelEyeOffset)) {
-			return globals.labelEyeOffset;
-		}
-		float base = cfg.labelEyeOffset;
-		if (wp == null) {
-			return base;
-		}
-		ModConfig.TypeDefaults d;
-		if (wp.getType() == Waypoint.Type.CLUMP) {
-			d = cfg.clumpDefaults;
-		} else if (wp.getType() == Waypoint.Type.NORMAL) {
-			d = cfg.singleWaypointDefaults;
-		} else {
-			return base;
-		}
-		if (d != null && d.overrideLabelStylist && d.labelEyeOffset != null && Float.isFinite(d.labelEyeOffset)) {
-			return d.labelEyeOffset;
-		}
-		return base;
-	}
 
 	static float layerHideWhenNearAlpha(double distanceBlocks) {
 		if (distanceBlocks >= DISTANCE_NEAR_FADE_START_BLOCKS) {
@@ -298,7 +273,7 @@ public final class WaypointOverlayLabelRenderer {
 				}
 			}
 
-			labelBasePos(waypointManager, wp, TMP_POS3);
+			WaypointLabelAnchor.baseInto(waypointManager, wp, TMP_POS3);
 			double wx = TMP_POS3[0];
 			double wy = TMP_POS3[1];
 			double wz = TMP_POS3[2];
@@ -323,7 +298,7 @@ public final class WaypointOverlayLabelRenderer {
 				if (!wp.isDynamicY()) wy = TMP_POS3[1];
 				wz = TMP_POS3[2];
 			}
-			double worldY = wp.isDynamicY() ? wy : wy + labelEyeOffsetFor(cfg, wp);
+			double worldY = wp.isDynamicY() ? wy : wy + WaypointLabelAnchor.heightOffset(cfg, wp);
 			double lx = wx - frame.camPos.x;
 			double ly = worldY - frame.camPos.y;
 			double lz = wz - frame.camPos.z;
@@ -488,7 +463,7 @@ public final class WaypointOverlayLabelRenderer {
 				if (waypointManager.isHiddenIncludingGroup(member, frame.navState)) continue;
 				if (!WaypointsClient.allowsWaypointInRenderNavigationScope(waypointManager, member.getId())) continue;
 				if (!member.getDisplayMode().includesLabel() && !member.getDisplayMode().includesBlock()) continue;
-				labelBasePos(waypointManager, member, TMP_POS3);
+				WaypointLabelAnchor.baseInto(waypointManager, member, TMP_POS3);
 				if (cfg.useBlockModel) {
 					WaypointLabelAnchor.modelBaseInto(waypointManager, member, TMP_POS3);
 				}
@@ -505,7 +480,7 @@ public final class WaypointOverlayLabelRenderer {
 			double gx = sumX / count;
 			double gy = sumY / count;
 			double gz = sumZ / count;
-			double worldY = gy + labelEyeOffsetFor(cfg, group);
+			double worldY = gy + WaypointLabelAnchor.heightOffset(cfg, group);
 
 			double dx = gx - frame.camPos.x;
 			double dy = worldY - frame.camPos.y;
@@ -808,9 +783,7 @@ public final class WaypointOverlayLabelRenderer {
 	}
 
 	private static double dynamicYFor(RenderFrame frame, Waypoint waypoint) {
-		double offset = waypoint != null ? waypoint.getDynamicYOffset() : 0.0;
-		double y = frame.playerEyeY + offset;
-		return Double.isFinite(y) ? y : frame.playerEyeY;
+		return WaypointLabelAnchor.dynamicY(waypoint, frame.playerEyeY);
 	}
 
 	private static void updateGroupMinDistSq(WaypointManager waypointManager, double px, double py, double eyeY, double pz, com.wwaypoints.client.WaypointMenuNavigation.State navState) {
@@ -825,7 +798,7 @@ public final class WaypointOverlayLabelRenderer {
 			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
 			if (groupId == null) continue;
 
-			labelBasePos(waypointManager, wp, TMP_POS3);
+			WaypointLabelAnchor.baseInto(waypointManager, wp, TMP_POS3);
 			double wx = TMP_POS3[0];
 			double wy = wp.isDynamicY() ? eyeY : TMP_POS3[1];
 			double wz = TMP_POS3[2];
@@ -846,18 +819,6 @@ public final class WaypointOverlayLabelRenderer {
 		return ref != null ? ref.value : Double.POSITIVE_INFINITY;
 	}
 
-	private static void labelBasePos(WaypointManager manager, Waypoint wp, double[] out3) {
-		if (out3 == null || out3.length < 3 || manager == null || wp == null) return;
-		if (wp.getType() == Waypoint.Type.CLUMP && manager.clumpAverageInto(wp.getId(), out3)) {
-			out3[0] = out3[0] + 0.5;
-			out3[2] = out3[2] + 0.5;
-			return;
-		}
-		BlockPos p = wp.getPosition();
-		out3[0] = p.getX() + 0.5;
-		out3[1] = p.getY();
-		out3[2] = p.getZ() + 0.5;
-	}
 
 	private static final class DoubleRef {
 		double value = Double.POSITIVE_INFINITY;

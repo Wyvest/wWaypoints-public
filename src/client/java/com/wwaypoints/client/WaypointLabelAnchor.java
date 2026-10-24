@@ -1,5 +1,7 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.client.label.preset.LabelGlobals;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
 import java.util.List;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
@@ -9,6 +11,53 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /** Aligns HUD labels with the same live/stored model geometry as world highlights. */
 public final class WaypointLabelAnchor {
 	private WaypointLabelAnchor() {}
+
+	public static double heightOffset(ModConfig cfg, Waypoint wp) {
+		if (cfg == null) {
+			return 0.0;
+		}
+		LabelGlobals globals = LabelPresetStore.effectiveGlobals(wp);
+		if (globals != null && Float.isFinite(globals.labelEyeOffset)) {
+			return globals.labelEyeOffset;
+		}
+		float base = cfg.labelEyeOffset;
+		if (wp == null) {
+			return base;
+		}
+		ModConfig.TypeDefaults d;
+		if (wp.getType() == Waypoint.Type.CLUMP) {
+			d = cfg.clumpDefaults;
+		} else if (wp.getType() == Waypoint.Type.NORMAL) {
+			d = cfg.singleWaypointDefaults;
+		} else {
+			return base;
+		}
+		if (d != null && d.overrideLabelStylist && d.labelEyeOffset != null && Float.isFinite(d.labelEyeOffset)) {
+			return d.labelEyeOffset;
+		}
+		return base;
+	}
+
+
+	public static void baseInto(WaypointManager manager, Waypoint wp, double[] out3) {
+		if (out3 == null || out3.length < 3 || manager == null || wp == null) return;
+		if (wp.getType() == Waypoint.Type.CLUMP && manager.clumpAverageInto(wp.getId(), out3)) {
+			out3[0] = out3[0] + 0.5;
+			out3[2] = out3[2] + 0.5;
+			return;
+		}
+		BlockPos p = wp.getPosition();
+		out3[0] = p.getX() + 0.5;
+		out3[1] = p.getY();
+		out3[2] = p.getZ() + 0.5;
+	}
+
+
+	public static double dynamicY(Waypoint waypoint, double playerEyeY) {
+		double offset = waypoint != null ? waypoint.getDynamicYOffset() : 0.0;
+		double y = playerEyeY + offset;
+		return Double.isFinite(y) ? y : playerEyeY;
+	}
 
 	public static void modelBaseInto(WaypointManager manager, Waypoint waypoint, double[] out) {
 		ClumpData clump = waypoint.getType() == Waypoint.Type.CLUMP ? manager.getClumpData(waypoint.getId()) : null;

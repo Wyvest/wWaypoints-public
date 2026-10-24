@@ -57,6 +57,10 @@ Preset libraries, templates, and both Label Stylist layouts retain their special
 
 ## Label model and resolution
 
+`WaypointLabelAnchor` shares base positions, model bounds, configured height resolution and dynamic
+player-eye height between the HUD and the optional wWorld Map adapter. Label height must not change
+the stored waypoint position or ground-level actions.
+
 The modern label type is `Waypoint.LabelType.STYLIST`. Serialized `TEXT`, `ICON`, and
 `INITIAL` values remain compatibility inputs; removing them requires a deliberate migration.
 `label/compose/LabelComposition` owns ordered icon, text, distance, and shape layers plus

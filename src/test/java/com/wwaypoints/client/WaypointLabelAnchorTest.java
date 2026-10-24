@@ -1,12 +1,34 @@
 package com.wwaypoints.client;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.wwaypoints.client.label.preset.LabelGlobals;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
 
 class WaypointLabelAnchorTest {
+	@Test
+	void heightResolutionPreservesPresetThenTypeThenGlobalPrecedence() {
+		ModConfig config = new ModConfig();
+		config.labelEyeOffset = 3.0F;
+		Waypoint waypoint = new Waypoint("height", BlockPos.ZERO, "height", 0xFFFFFF, "", false, Waypoint.Type.NORMAL);
+		LabelGlobals globals = new LabelGlobals();
+		globals.labelEyeOffset = Float.NaN;
+		waypoint.setLabelGlobals(globals);
+		assertEquals(3.0D, WaypointLabelAnchor.heightOffset(config, waypoint));
+		config.singleWaypointDefaults.overrideLabelStylist = true;
+		config.singleWaypointDefaults.labelEyeOffset = 4.0F;
+		assertEquals(4.0D, WaypointLabelAnchor.heightOffset(config, waypoint));
+		globals.labelEyeOffset = 5.0F;
+		waypoint.setLabelGlobals(globals);
+		assertEquals(5.0D, WaypointLabelAnchor.heightOffset(config, waypoint));
+		globals.labelEyeOffset = Float.NaN;
+		waypoint.setLabelGlobals(globals);
+		assertEquals(4.0D, WaypointLabelAnchor.heightOffset(config, waypoint));
+	}
+
 	@Test
 	void fullCubePreservesExistingBaseAndHeightOffset() {
 		assertAnchor(new AABB(0, 0, 0, 1, 1, 1), 10.5, 64, -4.5);

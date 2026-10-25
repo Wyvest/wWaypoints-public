@@ -48,7 +48,14 @@ public final class WaypointSharingService {
 		CompletableFuture<Boolean> viaSocket = stream.presence(token, context);
 		return viaSocket != null ? viaSocket : api.presence(token, context);
 	}, System::currentTimeMillis);
-	private final SharingPlayerDiscovery playerDiscovery = new SharingPlayerDiscovery(presence, api::players, System::currentTimeMillis);
+	private final SharingPlayerDiscovery playerDiscovery = new SharingPlayerDiscovery(presence, (token, context, network) -> {
+		// Who is near this player is pushed over the socket, so the common answer needs no request.
+		if (!network) {
+			var pushed = stream.roster(token, auth.snapshot().paid());
+			if (pushed.isPresent()) return CompletableFuture.completedFuture(pushed.get());
+		}
+		return api.players(token, context, network);
+	}, System::currentTimeMillis);
 	private final SharingPlayerLookup lookup = new SharingPlayerLookup(
 		auth, playerDiscovery, WaypointSharingService::context, WaypointSharingService::isLocalUsername);
 

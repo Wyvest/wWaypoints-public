@@ -106,6 +106,8 @@ final class SharingLiveConnection {
 	private long presenceSeq;
 	private final java.util.Map<Long, AwaitedPresence> awaitedPresence = new java.util.LinkedHashMap<>();
 	private CompletableFuture<?> lastSend = CompletableFuture.completedFuture(null);
+	/** The nearby-player list the backend pushes, when it says it does. */
+	private final SharingRoster roster = new SharingRoster();
 
 	private record AwaitedPresence(CompletableFuture<Boolean> future, long sentAt) { }
 
@@ -233,11 +235,21 @@ final class SharingLiveConnection {
 		return answer;
 	}
 
+	/**
+	 * The nearby players from the pushed list, or empty when the backend does not push one,
+	 * the list is behind this client's last report, or the answer would not be exact.
+	 */
+	synchronized java.util.Optional<java.util.List<SharingApiClient.Player>> rosterPlayers(String forToken, boolean senderPaid) {
+		if (!ready || !token.equals(forToken)) return java.util.Optional.empty();
+		return roster.players(senderPaid);
+	}
+
 	private void settlePresence(com.google.gson.JsonObject event, boolean accepted) {
 		long seq = revisionOf(event, "seq");
 		AwaitedPresence awaited = awaitedPresence.remove(seq);
 		if (awaited == null) return;
 		if (accepted) {
+			roster.require(revisionOf(event, "roster_rev"));
 			settle(awaited.future(), null);
 			return;
 		}
@@ -302,6 +314,7 @@ final class SharingLiveConnection {
 		// different account inheriting another's baseline and skipping reads.
 		baseline = false;
 		failPresence(new java.io.IOException("Stream reset."));
+		roster.reset();
 		presenceHints.reset();
 		revAll = revParty = revFolders = revClient = revPresence = 0L;
 		if (previous != null) previous.abort();
@@ -317,6 +330,7 @@ final class SharingLiveConnection {
 		connecting = false;
 		boolean wasReady = ready;
 		failPresence(new java.io.IOException("Stream closed."));
+		roster.reset();
 		// A dropped connection is not a resource change. Reconnect's baseline
 		// repairs missed events without switching to an HTTP polling fallback.
 		ready = false;
@@ -527,11 +541,20 @@ final class SharingLiveConnection {
 							pace = SharingStreamPace.parse(event.get("pace"), pace);
 							SharingStreamPace.publish(pace);
 							presenceFrames = advertises(event, "presence");
+							if (advertises(event, "roster")) roster.install(event.get("roster")); else roster.reset();
 							retryDelay = pace.reconnectMillis();
 							failures = 0;
 							exhausted = false;
 							announceConnected(recovered);
 							acceptBaseline(event);
+						} else if ("roster".equals(type) && ready) {
+							// The list changed. A skipped revision means a change was missed, which only a
+							// reconnect, starting from the full list, can repair.
+							if (!roster.apply(event)) {
+								fail(attempt);
+								return null;
+							}
+							refresh |= WORLD_PRESENCE;
 						} else if (("presence_ack".equals(type) || "presence_nack".equals(type)) && ready) {
 							settlePresence(event, "presence_ack".equals(type));
 						} else if ("changed".equals(type) && ready) {

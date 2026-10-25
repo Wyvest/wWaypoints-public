@@ -69,17 +69,17 @@ or maintaining presence.
 
 ## Context, presence and discovery
 
-`SharingContextResolver` constructs server, world, viewed dimension (including menu
-overrides), instance and visibility identities, with LAN/Essential adapters.
-Storage and sharing identities are separate; do not normalize Party save keys.
+`SharingContextResolver` constructs server, world, viewed dimension (including menu overrides), instance and
+visibility identities, with LAN/Essential adapters. Storage and sharing identities are separate; do not normalize Party save keys.
 
 Presence publishes changed location/visibility and after socket establishment.
 Acknowledged presence gates dependent reads. `SharingPresenceCache` coalesces
 publication; `SharingPresenceSchedule` bounds failures without an idle heartbeat.
 With `presence` in the ready frame's `features`, `SharingLiveConnection.sendPresence` sends it as a
-socket frame; `presence_nack` status/`retry_ms` become a `SharingApiException`. No feature, a drop or 10 s of silence: REST.
-Tab-list churn invalidates discovery freshness without clearing verified previews
-or pending reads; location/account changes still discard them.
+socket frame; `presence_nack` status/`retry_ms` become a `SharingApiException`. No feature, a drop or 10 s
+of silence: REST. With `roster` too, `SharingRoster` holds the world's nearby players from the ready snapshot
+and `roster` frames (gap: reconnect; read only at the last ack's `roster_rev`; free-to-free asks REST, since
+credits decide it) and discovery answers from it, so tab-list churn needs no request.
 
 `SharingPlayerDiscovery` coalesces scope reads, retains verified previews and spaces
 demanded world/network reads by three seconds. Queued demand uses the latest context

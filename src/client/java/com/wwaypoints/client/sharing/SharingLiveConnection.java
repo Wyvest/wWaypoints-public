@@ -95,6 +95,10 @@ final class SharingLiveConnection {
 	private boolean baseline;
 	private long revAll, revParty, revFolders, revClient, revPresence;
 	private final SharingPresenceHints presenceHints = new SharingPresenceHints();
+	/** What happens when the backend says this release is retired. A seam so tests do not latch the shared gate. */
+	private Runnable retire = SharingLaunchGate.SHARED::markDeprecated;
+
+	void onRetired(Runnable hook) { retire = hook == null ? SharingLaunchGate.SHARED::markDeprecated : hook; }
 	/** Longest a presence report may wait for the backend's answer before it counts as failed. */
 	private static final long PRESENCE_ANSWER_MS = 10_000L;
 	/** Set from the ready frame: only a backend that says it takes presence frames is sent any. */
@@ -171,7 +175,7 @@ final class SharingLiveConnection {
 							// backend into a connection storm.
 							served = SharingRetryBackoff.parseRetryAfter(
 								rejected.getResponse().headers().firstValue("Retry-After").orElse(""), System.currentTimeMillis());
-							if (status == SharingRetryBackoff.DEPRECATED) SharingLaunchGate.SHARED.markDeprecated();
+							if (status == SharingRetryBackoff.DEPRECATED) retire.run();
 						}
 						fail(attempt, served);
 					}
@@ -239,6 +243,8 @@ final class SharingLiveConnection {
 		}
 		int status = (int) revisionOf(event, "status");
 		long retryMs = revisionOf(event, "retry_ms");
+		// The same verdict a 426 on any request carries: this release is retired.
+		if (status == SharingRetryBackoff.DEPRECATED) retire.run();
 		var code = event.get("error");
 		settle(awaited.future(), new SharingApiClient.SharingApiException(status == 0 ? 400 : status,
 			code != null && code.isJsonPrimitive() ? code.getAsString() : "presence_refused", retryMs));
@@ -535,6 +541,12 @@ final class SharingLiveConnection {
 							// nothing already scheduled is cancelled.
 							pace = SharingStreamPace.parse(event.get("pace"), pace);
 							SharingStreamPace.publish(pace);
+						} else if ("deprecated".equals(type)) {
+							// The backend retired this release while the socket was open. Nothing more
+							// is sent, and no reconnect follows: the launch gate stays closed.
+							retire.run();
+							fail(attempt, 3_600_000L);
+							return null;
 						} else if ("retry".equals(type)) {
 							// The backend asks this client to come back later. Honoured as a
 							// refusal would be: close, then wait at least that long.
@@ -585,6 +597,9 @@ final class SharingLiveConnection {
 		@Override
 		public CompletionStage<?> onClose(WebSocket opened, int status, String reason) {
 			synchronized (SharingLiveConnection.this) {
+				if (attempt == generation && (status == 4426 || reason != null && reason.contains("client_outdated"))) {
+					retire.run();
+				}
 				if (attempt == generation && status == 1008) refresh |= CLIENT;
 				fail(attempt);
 			}

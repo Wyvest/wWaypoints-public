@@ -95,6 +95,47 @@ class SharingLivePresenceTest {
 		assertTrue(f.connection.connected());
 	}
 
+	@Test void aPresenceRefusalWithStatus426RetiresTheRelease() {
+		Fixture f = new Fixture();
+		int[] retired = {0};
+		f.connection.onRetired(() -> retired[0]++);
+		f.socket.text("{\"type\":\"ready\",\"features\":[\"presence\"]}");
+		CompletableFuture<Boolean> answer = f.connection.sendPresence("account", CONTEXT);
+		long seq = JsonParser.parseString(f.socket.sent.get(0)).getAsJsonObject().get("seq").getAsLong();
+		f.socket.text("{\"type\":\"presence_nack\",\"seq\":" + seq + ",\"status\":426,\"error\":\"client_outdated\"}");
+		assertThrows(ExecutionException.class, () -> answer.get(2, TimeUnit.SECONDS));
+		assertEquals(1, retired[0]);
+	}
+
+	@Test void aDeprecatedFrameRetiresTheReleaseAndStopsTheSocket() {
+		Fixture f = new Fixture();
+		int[] retired = {0};
+		f.connection.onRetired(() -> retired[0]++);
+		f.socket.text("{\"type\":\"ready\"}");
+		assertTrue(f.connection.connected());
+		f.socket.text("{\"type\":\"deprecated\"}");
+		assertEquals(1, retired[0]);
+		assertFalse(f.connection.connected(), "the connection must not stay up for a retired release");
+	}
+
+	@Test void aCloseNamingTheOutdatedClientRetiresTheRelease() {
+		Fixture f = new Fixture();
+		int[] retired = {0};
+		f.connection.onRetired(() -> retired[0]++);
+		f.socket.text("{\"type\":\"ready\"}");
+		f.socket.listener.onClose(f.socket, 4426, "client_outdated");
+		assertEquals(1, retired[0]);
+	}
+
+	@Test void anOrdinaryCloseDoesNotRetireTheRelease() {
+		Fixture f = new Fixture();
+		int[] retired = {0};
+		f.connection.onRetired(() -> retired[0]++);
+		f.socket.text("{\"type\":\"ready\"}");
+		f.socket.listener.onClose(f.socket, 1006, "gone");
+		assertEquals(0, retired[0]);
+	}
+
 	private static final class Fixture {
 		final AtomicLong now = new AtomicLong();
 		final List<WebSocket.Listener> listeners = new ArrayList<>();

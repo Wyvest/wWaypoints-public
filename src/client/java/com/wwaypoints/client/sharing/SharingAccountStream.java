@@ -24,6 +24,11 @@ final class SharingAccountStream {
 		return live.rosterPlayers(token);
 	}
 
+	/** Tells the backend which players to send a hint about; the list replaces the previous one. */
+	void watch(String token, java.util.List<String> names) {
+		live.watch(token, names);
+	}
+
 	/** Presence down the open socket, or null when REST has to carry it. */
 	java.util.concurrent.CompletableFuture<Boolean> presence(String token, SharingWorldContext context) {
 		return live.sendPresence(token, context);

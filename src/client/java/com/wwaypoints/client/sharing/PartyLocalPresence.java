@@ -32,6 +32,8 @@ final class PartyLocalPresence {
 		displayNames = Map.of();
 	}
 
+	private String watchKey = "";
+
 	void request() { refreshes.request(1); }
 
 	void tick(Minecraft client, SharingApiClient api, SharingWorldContext context, String token,
@@ -41,6 +43,7 @@ final class PartyLocalPresence {
 			return;
 		}
 		List<String> roster = requestedRoster(party);
+		watch(token, watchedNames(LocalPlayerIdentity.keys(client), party));
 		String rosterKey = party.partyId() + "\0" + String.join(",", roster);
 		select(context.presenceKey() + "\0" + token + "\0" + rosterKey);
 		PushRefreshSchedule.Ticket read = pending ? null : refreshes.begin(now, SharingStreamPace.current().discoveryMillis());
@@ -63,6 +66,22 @@ final class PartyLocalPresence {
 			presence.players().forEach(player -> SharingPlayerIdentities.remember(player.username(), player.uuid()));
 			HoplitePartyIntegration.observeConnected(observations());
 		}));
+	}
+
+	/**
+	 * Tells the backend which members to send a hint about, when the account or the members changed.
+	 * An empty list clears it, so leaving a party stops the hints.
+	 */
+	void watch(String token, List<String> names) {
+		String key = token + "\0" + String.join(",", names);
+		if (key.equals(watchKey)) return;
+		watchKey = key;
+		WaypointSharingService.get().watchParty(token, names);
+	}
+
+	/** The party members worth a hint: everyone in the party except this player's own names. */
+	static List<String> watchedNames(Set<String> own, PartySyncService.Info party) {
+		return requestedRoster(party).stream().filter(name -> !own.contains(name)).toList();
 	}
 
 	private static List<String> requestedRoster(PartySyncService.Info party) {

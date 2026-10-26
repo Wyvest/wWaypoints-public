@@ -40,6 +40,8 @@ final class SharingLiveConnection {
 	static final int PRESENCE = 16;
 	/** Proven world-only discovery change; can skip a confirmed Party roster read. */
 	static final int WORLD_PRESENCE = 64;
+	/** A player this client asked about appeared, left or moved, or the watch just took hold: read party presence again. */
+	static final int WATCHED = 128;
 	/** A successful socket establishment, not a data invalidation. */
 	static final int OPENED = 32;
 	private static final long STALE_MS = 130_000L;
@@ -108,6 +110,8 @@ final class SharingLiveConnection {
 	private CompletableFuture<?> lastSend = CompletableFuture.completedFuture(null);
 	/** The nearby-player list the backend pushes, when it says it does. */
 	private final SharingRoster roster = new SharingRoster();
+	/** The players this client asked the backend to tell it about. */
+	private final SharingWatch watch = new SharingWatch();
 
 	private record AwaitedPresence(CompletableFuture<Boolean> future, long sentAt) { }
 
@@ -157,6 +161,8 @@ final class SharingLiveConnection {
 		if (!gate.getAsBoolean()) return;
 		long now = clock.getAsLong();
 		expirePresence(now);
+		watch.expire(now);
+		pumpWatch(now);
 		if (socket != null && now - lastMessageAt >= STALE_MS) fail(generation);
 		if (socket != null || connecting || now < retryAt) return;
 		connecting = true;
@@ -244,6 +250,39 @@ final class SharingLiveConnection {
 		return roster.players();
 	}
 
+	/**
+	 * Names the players whose arrival, departure or move this client wants to hear about. The list
+	 * replaces the previous one and is sent when the socket is up, again after a reconnect, and when
+	 * it changes; a backend that does not take a watch never sees it.
+	 */
+	synchronized void watch(String forToken, java.util.List<String> names) {
+		if (!token.equals(forToken)) return;
+		watch.want(names);
+		pumpWatch(clock.getAsLong());
+	}
+
+	private void pumpWatch(long now) {
+		if (!ready || socket == null || !lastSend.isDone()) return;
+		String frame = watch.next(now);
+		if (frame == null) return;
+		try {
+			lastSend = socket.sendText(frame, true);
+		} catch (RuntimeException error) {
+			watch.sendFailed(now);
+			return;
+		}
+		lastSend.whenComplete((ignored, error) -> {
+			if (error != null) synchronized (SharingLiveConnection.this) { watch.sendFailed(clock.getAsLong()); }
+		});
+	}
+
+	private void settleWatch(com.google.gson.JsonObject event, boolean accepted) {
+		long now = clock.getAsLong();
+		// A confirmed list asks for one more read, in case a player changed before the watch took hold.
+		if (watch.answer(revisionOf(event, "seq"), accepted, (int) revisionOf(event, "status"), revisionOf(event, "retry_ms"), now)) refresh |= WATCHED;
+		pumpWatch(now);
+	}
+
 	private void settlePresence(com.google.gson.JsonObject event, boolean accepted) {
 		long seq = revisionOf(event, "seq");
 		AwaitedPresence awaited = awaitedPresence.remove(seq);
@@ -315,6 +354,7 @@ final class SharingLiveConnection {
 		baseline = false;
 		failPresence(new java.io.IOException("Stream reset."));
 		roster.reset();
+		watch.reset();
 		presenceHints.reset();
 		revAll = revParty = revFolders = revClient = revPresence = 0L;
 		if (previous != null) previous.abort();
@@ -331,6 +371,7 @@ final class SharingLiveConnection {
 		boolean wasReady = ready;
 		failPresence(new java.io.IOException("Stream closed."));
 		roster.reset();
+		watch.reset();
 		// A dropped connection is not a resource change. Reconnect's baseline
 		// repairs missed events without switching to an HTTP polling fallback.
 		ready = false;
@@ -541,12 +582,14 @@ final class SharingLiveConnection {
 							pace = SharingStreamPace.parse(event.get("pace"), pace);
 							SharingStreamPace.publish(pace);
 							presenceFrames = advertises(event, "presence");
+							watch.connected(advertises(event, "watch"));
 							if (advertises(event, "roster")) roster.install(event.get("roster")); else roster.reset();
 							retryDelay = pace.reconnectMillis();
 							failures = 0;
 							exhausted = false;
 							announceConnected(recovered);
 							acceptBaseline(event);
+							pumpWatch(clock.getAsLong());
 						} else if ("roster".equals(type) && ready) {
 							// The list changed. A skipped revision means a change was missed, which only a
 							// reconnect, starting from the full list, can repair.
@@ -557,6 +600,11 @@ final class SharingLiveConnection {
 							refresh |= WORLD_PRESENCE;
 						} else if (("presence_ack".equals(type) || "presence_nack".equals(type)) && ready) {
 							settlePresence(event, "presence_ack".equals(type));
+						} else if ("party_presence".equals(type) && ready) {
+							// A player this client asked about appeared, left or moved. The hint carries no data.
+							refresh |= WATCHED;
+						} else if (("watch_ack".equals(type) || "watch_nack".equals(type)) && ready) {
+							settleWatch(event, "watch_ack".equals(type));
 						} else if ("changed".equals(type) && ready) {
 							acceptChange(event);
 						} else if ("pace".equals(type) && ready) {

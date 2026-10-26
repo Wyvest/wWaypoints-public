@@ -187,9 +187,15 @@ public final class WaypointSharingService {
 		if ((refresh & SharingLiveConnection.OPENED) != 0) { presence.clear(); presenceSchedule.clear(); }
 		if ((refresh & (SharingLiveConnection.PRESENCE | SharingLiveConnection.WORLD_PRESENCE)) != 0) { lookup.invalidate(); discoveryRevision++; }
 		resourceRefresh.request(refresh & (SharingLiveConnection.INBOX | SharingLiveConnection.FOLDERS));
+		int presenceChange = SharingLiveConnection.PRESENCE | SharingLiveConnection.WATCHED;
 		if ((refresh & SharingLiveConnection.PARTY) != 0)
 			PartySyncService.get().requestSync((refresh & SharingLiveConnection.INBOX) != 0);
-		else if ((refresh & (SharingLiveConnection.PRESENCE | SharingLiveConnection.WORLD_PRESENCE)) != 0) PartySyncService.get().requestPresenceRefresh((refresh & SharingLiveConnection.PRESENCE) == 0);
+		else if ((refresh & (presenceChange | SharingLiveConnection.WORLD_PRESENCE)) != 0) PartySyncService.get().requestPresenceRefresh((refresh & presenceChange) == 0);
+	}
+
+	/** The party members the backend should tell this client about, wherever on the network they are. */
+	void watchParty(String token, List<String> names) {
+		stream.watch(token, names);
 	}
 
 	public void loadPlayers(Consumer<Result<List<Player>>> callback) {

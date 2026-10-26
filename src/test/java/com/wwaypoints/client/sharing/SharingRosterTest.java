@@ -88,7 +88,7 @@ class SharingRosterTest {
 
 	// The same, through the live connection.
 
-	private static final class Fixture {
+	static final class Fixture {
 		final AtomicLong now = new AtomicLong();
 		final List<WebSocket.Listener> listeners = new ArrayList<>();
 		final SharingLiveConnection connection;
@@ -104,7 +104,7 @@ class SharingRosterTest {
 		}
 	}
 
-	private static final class Socket implements WebSocket {
+	static final class Socket implements WebSocket {
 		final Listener listener;
 		boolean aborted;
 		private final List<String> sent = new ArrayList<>();

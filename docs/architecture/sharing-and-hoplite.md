@@ -78,17 +78,17 @@ publication; `SharingPresenceSchedule` bounds failures without an idle heartbeat
 With `presence` in the ready frame's `features`, `SharingLiveConnection.sendPresence` sends it as a
 socket frame; `presence_nack` status/`retry_ms` become a `SharingApiException`. No feature, a drop or 10 s
 of silence: REST. With `roster` too, `SharingRoster` holds the world's nearby players from the ready snapshot
-and `roster` frames (gap: reconnect; read only at the last ack's `roster_rev`; free-to-free asks REST, since
-credits decide it) and discovery answers from it, so tab-list churn needs no request.
+and `roster` frames (gap: reconnect; read only at the last ack's `roster_rev`) and discovery answers from it,
+so tab-list churn needs no request; `canOneTimeShare` is always true there, the send quote decides credits.
+With `watch`, `SharingWatch` sends `PartyLocalPresence`'s member names (acked, one frame in flight, retried per
+`retry_ms`); `party_presence` or a confirmed watch raises `WATCHED`, a network party read for members elsewhere.
 
-`SharingPlayerDiscovery` coalesces scope reads, retains verified previews and spaces
-demanded world/network reads by three seconds. Queued demand uses the latest context
-and is cancelled before dispatch after lifecycle resets. `PartyLocalPresence` applies
-the same minimum cadence to pending roster hints. Neither cadence creates idle reads.
-`screen/ShareRecipientDiscovery` and `ShareRecipientRefresh` retain newer pending
-revisions, discard superseded results, and preserve input on identical results.
-Tab lists provide visibility, never proof of mod availability; exact manual
-usernames also require backend validation.
+`SharingPlayerDiscovery` coalesces scope reads, retains verified previews and spaces demanded
+world/network reads by three seconds. Queued demand uses the latest context and is cancelled before
+dispatch after lifecycle resets. `PartyLocalPresence` applies the same cadence to pending roster hints; neither creates idle reads.
+`screen/ShareRecipientDiscovery` and `ShareRecipientRefresh` retain newer pending revisions, discard
+superseded results, and preserve input on identical results. Tab lists provide visibility, never proof
+of mod availability; exact manual usernames also require backend validation.
 
 `screen/SharePlayerFace` shares cached faces across sharing screens. `SharingSkinProfiles`
 reuses authenticated/tab texture profiles through Minecraft's skin cache; local profile

@@ -38,6 +38,8 @@ public final class WaypointSharingService {
 	private volatile String invitationContextKey = "";
 	private final SharingPresenceSchedule presenceSchedule = new SharingPresenceSchedule();
 	private final PushRefreshSchedule resourceRefresh = new PushRefreshSchedule();
+	private final SharedFolderCreator folderCreator = new SharedFolderCreator(
+		auth, api, state, itemLimits, folderEdits, resourceRefresh, () -> this.lifecycleGeneration);
 	private long discoveryRevision;
 	private long lifecycleGeneration;
 	private SharingWorldContext lastContext;
@@ -273,65 +275,7 @@ public final class WaypointSharingService {
 		WaypointSharingCodec.AppearancePolicy appearancePolicy,
 		Consumer<Result<String>> callback
 	) {
-		Minecraft client = Minecraft.getInstance();
-		SharingWorldContext context = context(client);
-		String token = auth.sessionToken();
-		if (members != null && members.stream().anyMatch(WaypointSharingService::isLocalUsername)) {
-			complete(client, callback, Result.failure("You cannot share with yourself."));
-			return;
-		}
-		if (!auth.snapshot().paid()) {
-			complete(client, callback, Result.failure("A paid Patreon plan is required to create shared folders."));
-			return;
-		}
-		if (waypoint == null || context == null || token.isBlank()) {
-			complete(client, callback, Result.failure("Sharing is unavailable right now."));
-			return;
-		}
-		WaypointManager manager = WaypointsClient.waypointManager;
-		if (waypoint.getType() == Waypoint.Type.FOLDER && !manager.getFolderPathForWaypoint(waypoint.getId()).isEmpty()) {
-			complete(client, callback, Result.failure("Move this folder to the top level before sharing it."));
-			return;
-		}
-		boolean createdWrapper = waypoint.getType() != Waypoint.Type.FOLDER;
-		int itemCount = SharedFolderItemLimits.count(WaypointSharingCodec.snapshotSelection(manager, List.of(waypoint), appearancePolicy));
-		if (!SharedFolderItemLimits.canCreate(itemCount + (createdWrapper ? 1 : 0))) {
-			complete(client, callback, Result.failure(SharedFolderItemLimits.ERROR));
-			return;
-		}
-		Waypoint folder = waypoint;
-		if (createdWrapper) {
-			folder = manager.createEmptyFolder("Shared Folder", SharedFolderDraftService.defaultColor());
-			if (folder == null || !manager.addMemberToFolder(folder, waypoint)) {
-				complete(client, callback, Result.failure("Could not create the shared folder."));
-				return;
-			}
-		}
-		WaypointsClient.saveWaypoints();
-		JsonObject payload = WaypointSharingCodec.snapshotFolder(manager, folder.getId(), appearancePolicy);
-		SharingEditAttribution.annotateLocalChanges(payload, SharingEditAttribution.localUsername());
-		String folderName = folder.getName() == null || folder.getName().isBlank() ? "Shared Folder" : folder.getName();
-		Waypoint sharedFolder = folder;
-		long generation = lifecycleGeneration;
-		api.createFolder(token, context, folderName, members, payload).whenComplete((remote, error) -> {
-			client.execute(() -> {
-				SharingWorldContext current = context(client);
-				boolean currentLifecycle = generation == lifecycleGeneration && token.equals(auth.sessionToken())
-					&& current != null && context.instanceKey().equals(current.instanceKey())
-					&& manager == WaypointsClient.waypointManager && manager.getById(sharedFolder.getId()) == sharedFolder;
-				if (error == null && currentLifecycle) {
-					itemLimits.accepted(remote.folderId(), payload);
-					folderEdits.acknowledged(remote.folderId(), remote.revision(), payload);
-					state.put(new SharingStateStore.FolderState(remote.folderId(), sharedFolder.getId(), remote.serverKey(), remote.worldKey(),
-						remote.dimensionKey(), remote.revision(), WaypointSharingCodec.hash(payload), true));
-					resourceRefresh.request(SharingLiveConnection.ALL);
-				}
-				if (callback != null) callback.accept(error == null && currentLifecycle
-					? Result.success(folderName + " is now shared.")
-					: Result.failure(error != null ? message(error) + (createdWrapper ? " The new folder was kept locally." : "")
-						: "The world or Minecraft account changed while sharing started. The folder was kept locally."));
-			});
-		});
+		folderCreator.create(waypoint, members, appearancePolicy, callback);
 	}
 
 	public SharedFolderInfo sharedFolderFor(Waypoint waypoint) {
@@ -923,7 +867,7 @@ public final class WaypointSharingService {
 		}));
 	}
 
-	private static SharingWorldContext context(Minecraft client) {
+	static SharingWorldContext context(Minecraft client) {
 		return SharingContextResolver.resolve(client);
 	}
 
@@ -943,7 +887,7 @@ public final class WaypointSharingService {
 		return cause instanceof SharingApiClient.SharingApiException apiError ? apiError.errorCode() : "";
 	}
 
-	private static <T> void complete(Minecraft client, Consumer<Result<T>> callback, Result<T> result) {
+	static <T> void complete(Minecraft client, Consumer<Result<T>> callback, Result<T> result) {
 		if (callback == null) return;
 		if (client != null) client.execute(() -> callback.accept(result));
 		else callback.accept(result);

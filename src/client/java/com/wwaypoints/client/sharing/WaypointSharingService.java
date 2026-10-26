@@ -53,7 +53,7 @@ public final class WaypointSharingService {
 	private final SharingPlayerDiscovery playerDiscovery = new SharingPlayerDiscovery(presence, (token, context, network) -> {
 		// Who is near this player is pushed over the socket, so the common answer needs no request.
 		if (!network) {
-			var pushed = stream.roster(token, auth.snapshot().paid());
+			var pushed = stream.roster(token);
 			if (pushed.isPresent()) return CompletableFuture.completedFuture(pushed.get());
 		}
 		return api.players(token, context, network);

@@ -24,17 +24,17 @@ class SharingRosterTest {
 		return roster;
 	}
 
-	private static List<String> names(SharingRoster roster, boolean senderPaid) {
-		return roster.players(senderPaid).orElseThrow().stream().map(SharingApiClient.Player::username).toList();
+	private static List<String> names(SharingRoster roster) {
+		return roster.players().orElseThrow().stream().map(SharingApiClient.Player::username).toList();
 	}
 
 	@Test void aSnapshotThenFramesBuildTheListInOrder() {
 		SharingRoster roster = started("{\"rev\":3,\"players\":[{\"u\":2,\"n\":\"Bob\",\"id\":\"b2\",\"p\":true}]}");
-		assertEquals(List.of("Bob"), names(roster, true));
+		assertEquals(List.of("Bob"), names(roster));
 		assertTrue(roster.apply(json("{\"type\":\"roster\",\"rev\":4,\"added\":[{\"u\":3,\"n\":\"alice\",\"id\":\"a3\",\"p\":true}]}")));
-		assertEquals(List.of("alice", "Bob"), names(roster, true), "sorted by name, ignoring case");
+		assertEquals(List.of("alice", "Bob"), names(roster), "sorted by name, ignoring case");
 		assertTrue(roster.apply(json("{\"type\":\"roster\",\"rev\":5,\"removed\":[2]}")));
-		assertEquals(List.of("alice"), names(roster, true));
+		assertEquals(List.of("alice"), names(roster));
 		assertEquals(5, roster.revision());
 	}
 
@@ -48,35 +48,38 @@ class SharingRosterTest {
 		SharingRoster roster = started("{\"rev\":4,\"players\":[{\"u\":2,\"n\":\"Bob\",\"id\":\"b\",\"p\":true}]}");
 		assertTrue(roster.apply(json("{\"type\":\"roster\",\"rev\":4,\"removed\":[2]}")));
 		assertTrue(roster.apply(json("{\"type\":\"roster\",\"rev\":2,\"removed\":[2]}")));
-		assertEquals(List.of("Bob"), names(roster, true));
+		assertEquals(List.of("Bob"), names(roster));
 	}
 
 	@Test void withoutASnapshotTheRosterStaysOutOfTheWay() {
 		SharingRoster roster = new SharingRoster();
-		assertTrue(roster.players(true).isEmpty(), "inactive means ask the backend");
+		assertTrue(roster.players().isEmpty(), "inactive means ask the backend");
 		roster.install(null);
-		assertTrue(roster.players(true).isEmpty());
+		assertTrue(roster.players().isEmpty());
 	}
 
 	@Test void theListIsNotReadBeforeTheReportThatProducedItArrives() {
 		SharingRoster roster = started("{\"rev\":1,\"players\":[]}");
 		roster.require(3);
-		assertTrue(roster.players(true).isEmpty(), "the report is not reflected yet");
+		assertTrue(roster.players().isEmpty(), "the report is not reflected yet");
 		roster.apply(json("{\"type\":\"roster\",\"rev\":2,\"added\":[]}"));
-		assertTrue(roster.players(true).isEmpty());
+		assertTrue(roster.players().isEmpty());
 		roster.apply(json("{\"type\":\"roster\",\"rev\":3,\"added\":[{\"u\":2,\"n\":\"Bob\",\"id\":\"b\",\"p\":true}]}"));
-		assertEquals(List.of("Bob"), names(roster, true));
+		assertEquals(List.of("Bob"), names(roster));
 	}
 
-	@Test void aFreeSenderWithAFreePlayerAsksBecauseCreditsDecideIt() {
+	@Test void aFreePlayerIsListedForAnySenderBecauseTheQuoteDecidesAtSendTime() {
 		SharingRoster roster = started("{\"rev\":1,\"players\":[{\"u\":2,\"n\":\"Bob\",\"id\":\"b\"}]}");
-		assertTrue(roster.players(false).isEmpty(), "whether a free player can be sent to depends on credits the client cannot see");
-		assertEquals(List.of("Bob"), names(roster, true), "a paid sender can send to anyone");
+		var listed = roster.players().orElseThrow();
+		assertEquals(List.of("Bob"), listed.stream().map(SharingApiClient.Player::username).toList(),
+			"a free sender asking about a free player used to fall back to a request on every change");
+		assertFalse(listed.get(0).paid());
+		assertTrue(listed.get(0).canOneTimeShare(), "credits are checked by the quote, not hidden here");
 	}
 
 	@Test void aPaidPlayerCanBeSentToByAFreeSender() {
 		SharingRoster roster = started("{\"rev\":1,\"players\":[{\"u\":2,\"n\":\"Bob\",\"id\":\"b\",\"p\":true}]}");
-		var player = roster.players(false).orElseThrow().get(0);
+		var player = roster.players().orElseThrow().get(0);
 		assertTrue(player.canOneTimeShare());
 		assertEquals("b", player.uuid());
 	}
@@ -124,17 +127,17 @@ class SharingRosterTest {
 		Fixture f = new Fixture();
 		f.socket.text("{\"type\":\"ready\",\"v\":4,\"features\":[\"presence\",\"roster\"],\"roster\":{\"rev\":1,\"players\":[]}}");
 		f.connection.takeRefresh();
-		assertEquals(List.of(), f.connection.rosterPlayers("account", true).orElseThrow());
+		assertEquals(List.of(), f.connection.rosterPlayers("account").orElseThrow());
 		f.socket.text("{\"type\":\"roster\",\"rev\":2,\"added\":[{\"u\":2,\"n\":\"Bob\",\"id\":\"b\",\"p\":true}]}");
 		assertEquals(SharingLiveConnection.WORLD_PRESENCE, f.connection.takeRefresh());
-		assertEquals("Bob", f.connection.rosterPlayers("account", true).orElseThrow().get(0).username());
-		assertTrue(f.connection.rosterPlayers("someone-else", true).isEmpty(), "another account never sees this list");
+		assertEquals("Bob", f.connection.rosterPlayers("account").orElseThrow().get(0).username());
+		assertTrue(f.connection.rosterPlayers("someone-else").isEmpty(), "another account never sees this list");
 	}
 
 	@Test void aBackendWithoutTheRosterFeatureKeepsAskingForTheList() {
 		Fixture f = new Fixture();
 		f.socket.text("{\"type\":\"ready\",\"features\":[\"presence\"]}");
-		assertTrue(f.connection.rosterPlayers("account", true).isEmpty());
+		assertTrue(f.connection.rosterPlayers("account").isEmpty());
 	}
 
 	@Test void aGapInTheRosterDropsTheConnectionToStartFromTheFullList() {
@@ -143,7 +146,7 @@ class SharingRosterTest {
 		assertTrue(f.connection.connected());
 		f.socket.text("{\"type\":\"roster\",\"rev\":4,\"added\":[]}");
 		assertFalse(f.connection.connected(), "a missed change can only be repaired by reconnecting");
-		assertTrue(f.connection.rosterPlayers("account", true).isEmpty());
+		assertTrue(f.connection.rosterPlayers("account").isEmpty());
 	}
 
 	@Test void theListIsWithheldUntilTheAckedRevisionArrives() throws Exception {
@@ -153,8 +156,8 @@ class SharingRosterTest {
 		long seq = JsonParser.parseString(f.socket.sentText().get(0)).getAsJsonObject().get("seq").getAsLong();
 		f.socket.text("{\"type\":\"presence_ack\",\"seq\":" + seq + ",\"roster_rev\":2}");
 		answer.get(2, java.util.concurrent.TimeUnit.SECONDS);
-		assertTrue(f.connection.rosterPlayers("account", true).isEmpty(), "the list has not reached the revision of the report");
+		assertTrue(f.connection.rosterPlayers("account").isEmpty(), "the list has not reached the revision of the report");
 		f.socket.text("{\"type\":\"roster\",\"rev\":2,\"added\":[{\"u\":2,\"n\":\"Bob\",\"id\":\"b\",\"p\":true}]}");
-		assertEquals(1, f.connection.rosterPlayers("account", true).orElseThrow().size());
+		assertEquals(1, f.connection.rosterPlayers("account").orElseThrow().size());
 	}
 }

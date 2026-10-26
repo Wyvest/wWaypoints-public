@@ -73,14 +73,17 @@ final class SharingRoster {
 
 	/**
 	 * The list as player records, or empty when it cannot stand in for the backend's answer:
-	 * not active, not yet at the revision of the last report, or containing a player for whom
-	 * the one-time-share flag depends on credits the client cannot see. Empty means ask.
+	 * not active, or not yet at the revision of the last report. Empty means ask.
+	 *
+	 * Whether a free sender may send to a free player depends on credits the client does not
+	 * hold. No screen decides from that flag, and the quote taken before any send is
+	 * authoritative, so nobody is withheld from the list and a send without credits is refused
+	 * there rather than hidden here.
 	 */
-	synchronized Optional<List<SharingApiClient.Player>> players(boolean senderPaid) {
+	synchronized Optional<List<SharingApiClient.Player>> players() {
 		if (!active || revision < required) return Optional.empty();
 		List<SharingApiClient.Player> result = new ArrayList<>(members.size());
 		for (Member member : members.values()) {
-			if (!senderPaid && !member.paid()) return Optional.empty();
 			result.add(new SharingApiClient.Player(member.name(), member.uuid(), member.paid(), true));
 		}
 		result.sort(Comparator.comparing(player -> player.username().toLowerCase(Locale.ROOT)));

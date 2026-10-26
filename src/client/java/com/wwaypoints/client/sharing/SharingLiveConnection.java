@@ -239,9 +239,9 @@ final class SharingLiveConnection {
 	 * The nearby players from the pushed list, or empty when the backend does not push one,
 	 * the list is behind this client's last report, or the answer would not be exact.
 	 */
-	synchronized java.util.Optional<java.util.List<SharingApiClient.Player>> rosterPlayers(String forToken, boolean senderPaid) {
+	synchronized java.util.Optional<java.util.List<SharingApiClient.Player>> rosterPlayers(String forToken) {
 		if (!ready || !token.equals(forToken)) return java.util.Optional.empty();
-		return roster.players(senderPaid);
+		return roster.players();
 	}
 
 	private void settlePresence(com.google.gson.JsonObject event, boolean accepted) {

@@ -20,8 +20,8 @@ final class SharingAccountStream {
 	private final SharingLiveConnection live = new SharingLiveConnection();
 
 	/** The nearby players from the pushed list, or empty when the request has to ask. */
-	java.util.Optional<java.util.List<SharingApiClient.Player>> roster(String token, boolean senderPaid) {
-		return live.rosterPlayers(token, senderPaid);
+	java.util.Optional<java.util.List<SharingApiClient.Player>> roster(String token) {
+		return live.rosterPlayers(token);
 	}
 
 	/** Presence down the open socket, or null when REST has to carry it. */

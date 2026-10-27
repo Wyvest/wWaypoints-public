@@ -10,20 +10,20 @@ class SharingBackendTest {
 	@TempDir Path config;
 
 	@Test void defaultEndpointWorksWithoutAnInitializedGameLoader() {
-		assertEquals(URI.create("https://backend.wsmoothie.com/api/v3/sharing/"),
+		assertEquals(URI.create("https://api.wsmoothie.com/api/v3/sharing/"),
 			SharingBackend.endpoint("/api/v1/sharing/"));
 	}
 
 	@Test void explicitOverrideFailsClosedWhenTheGameLoaderCannotBeInspected() {
 		assertThrows(IllegalStateException.class,
 			() -> SharingBackend.configuredOrigin("https://dev.example", () -> { throw new IllegalStateException("no loader"); }));
-		assertEquals(URI.create("https://backend.wsmoothie.com"),
+		assertEquals(URI.create("https://api.wsmoothie.com"),
 			SharingBackend.configuredOrigin(null, () -> { throw new AssertionError("default must not inspect loader"); }));
 	}
 
 	@Test void installedClientsIgnoreOverridesAndKeepExistingTokenPath() {
 		URI origin = SharingBackend.select("http://unsafe.invalid", false);
-		assertEquals(URI.create("https://backend.wsmoothie.com"), origin);
+		assertEquals(URI.create("https://api.wsmoothie.com"), origin);
 		assertEquals(config.resolve("wwaypoints-sharing.json"), SharingBackend.authPath(config, origin));
 	}
 

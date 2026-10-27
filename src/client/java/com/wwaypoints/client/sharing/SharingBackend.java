@@ -11,7 +11,7 @@ import java.util.function.BooleanSupplier;
 
 /** Launch-only backend selection. Installed clients always use production. */
 final class SharingBackend {
-	private static final URI PRODUCTION = URI.create("https://backend.wsmoothie.com");
+	private static final URI PRODUCTION = URI.create("https://api.wsmoothie.com");
 	private SharingBackend() {}
 
 	private static final class Selected {

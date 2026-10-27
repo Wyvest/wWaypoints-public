@@ -208,7 +208,7 @@ class SharingAuthServiceTest {
 		long generation = longField(service, "flowGeneration");
 		var method = SharingAuthService.class.getDeclaredMethod("beginBrowserWait", URI.class, long.class, Runnable.class);
 		method.setAccessible(true);
-		method.invoke(service, URI.create("https://backend.wsmoothie.com/unlink"), generation, null);
+		method.invoke(service, URI.create("https://api.wsmoothie.com/unlink"), generation, null);
 		return generation;
 	}
 
@@ -349,7 +349,7 @@ class SharingAuthServiceTest {
 		@Override public Optional<HttpResponse<String>> previousResponse() { return Optional.empty(); }
 		@Override public HttpHeaders headers() { return HttpHeaders.of(Map.of(), (left, right) -> true); }
 		@Override public Optional<SSLSession> sslSession() { return Optional.empty(); }
-		@Override public URI uri() { return URI.create("https://backend.wsmoothie.com" + STATUS_PATH); }
+		@Override public URI uri() { return URI.create("https://api.wsmoothie.com" + STATUS_PATH); }
 		@Override public HttpClient.Version version() { return HttpClient.Version.HTTP_1_1; }
 	}
 }

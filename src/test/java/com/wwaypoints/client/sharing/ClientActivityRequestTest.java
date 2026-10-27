@@ -25,7 +25,7 @@ class ClientActivityRequestTest {
 	}
 	@Test void requestUsesVerifiedIdentityReleaseAndRuntimePlatform() {
 		var request = SharingHttpTransport.activityRequest("fixture-token", "0.8.0-alpha", "1.21.11", "fabric");
-		assertEquals("https://backend.wsmoothie.com/api/v3/client/activity", request.uri().toString());
+		assertEquals("https://api.wsmoothie.com/api/v3/client/activity", request.uri().toString());
 		assertEquals("POST", request.method());
 		assertEquals("{\"minecraft_version\":\"1.21.11\",\"loader\":\"fabric\"}", body(request));
 		assertEquals("Bearer fixture-token", request.headers().firstValue("Authorization").orElseThrow());

@@ -15,7 +15,6 @@ import net.minecraft.world.entity.player.PlayerSkin;
 *///?}
 
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -62,12 +61,11 @@ final class SharePlayerFace {
 		UUID verifiedUuid = WaypointPlayerSkinUtil.parseUuidOrNull(uuid);
 		UUID fallbackUuid = verifiedUuid != null ? verifiedUuid
 			: UUID.nameUUIDFromBytes(("OfflinePlayer:" + safeName).getBytes(StandardCharsets.UTF_8));
-		String cacheKey = safeName.toLowerCase(Locale.ROOT);
 		// Optional profile/skin providers must not prevent a known face from drawing.
 		//? if >=1.20.2 {
-		PlayerSkin skin = CACHED_SKINS.get(cacheKey);
+		PlayerSkin skin = null;
 		//?} else {
-		/*net.minecraft.resources.Identifier skin = CACHED_SKINS.get(cacheKey);
+		/*net.minecraft.resources.Identifier skin = null;
 		*///?}
 		try {
 			UUID localUuid = WaypointPlayerSkinUtil.resolveLocalUuid(minecraft);
@@ -78,10 +76,12 @@ final class SharePlayerFace {
 				verifiedUuid = localUuid;
 				fallbackUuid = verifiedUuid;
 			}
-			PlayerInfo info = verifiedUuid != null && minecraft.getConnection() != null
+			String cacheKey = SharingSkinProfiles.skinCacheKey(safeName, local ? localUuid : null);
+			skin = CACHED_SKINS.get(cacheKey);
+			PlayerInfo info = !local && verifiedUuid != null && minecraft.getConnection() != null
 				? minecraft.getConnection().getPlayerInfo(verifiedUuid) : null;
-			if (info == null && minecraft.getConnection() != null) info = minecraft.getConnection().getPlayerInfo(safeName);
-			if (info == null && minecraft.getConnection() != null) {
+			if (!local && info == null && minecraft.getConnection() != null) info = minecraft.getConnection().getPlayerInfo(safeName);
+			if (!local && info == null && minecraft.getConnection() != null) {
 				for (PlayerInfo candidate : minecraft.getConnection().getOnlinePlayers()) {
 					if (candidate.getProfile().name().equalsIgnoreCase(safeName)) {
 						info = candidate;
@@ -100,15 +100,13 @@ final class SharePlayerFace {
 					SharingPlayerIdentities.remember(safeName, listedUuid.toString());
 			}
 			UUID skinUuid = WaypointPlayerSkinUtil.remoteProfileUuid(verifiedUuid, listedUuid);
+			GameProfile knownProfile = SharingSkinProfiles.portraitProfile(local, localProfile, info != null ? info.getProfile() : null);
 			//? if >=1.20.2 {
 			PlayerSkin onlineSkin = info != null ? info.getSkin() : null;
-			if (local && minecraft.player != null) onlineSkin = minecraft.player.getSkin();
 			skin = WaypointPlayerSkinUtil.preferAvailableSkin(skin, onlineSkin, skinUuid, listedUuid);
 			boolean placeholder = WaypointPlayerSkinUtil.isLikelyDefaultRemoteSkin(skin, skinUuid, minecraft)
 				|| listedUuid != null && WaypointPlayerSkinUtil.isLikelyDefaultRemoteSkin(skin, listedUuid, minecraft);
 			if (!placeholder) CACHED_SKINS.put(cacheKey, skin);
-			GameProfile knownProfile = info != null ? info.getProfile() : null;
-			if (local && SharingSkinProfiles.hasTextures(localProfile)) knownProfile = localProfile;
 			if (placeholder && SharingSkinProfiles.hasTextures(knownProfile)) {
 				loadKnownSkin(minecraft, knownProfile, cacheKey);
 				PlayerSkin loaded = CACHED_SKINS.get(cacheKey);
@@ -134,7 +132,12 @@ final class SharePlayerFace {
 			if (onlineSkin != null) skin = onlineSkin;
 			if (onlineSkin != null) CACHED_SKINS.put(cacheKey, onlineSkin);
 			if (onlineSkin == null && !CACHED_SKINS.containsKey(cacheKey)) {
-				skin = minecraft.getSkinManager().getInsecureSkinLocation(new com.mojang.authlib.GameProfile(fallbackUuid, safeName));
+				if (SharingSkinProfiles.hasTextures(knownProfile)) {
+					skin = minecraft.getSkinManager().getInsecureSkinLocation(knownProfile);
+					CACHED_SKINS.put(cacheKey, skin);
+				} else if (!local) {
+					skin = minecraft.getSkinManager().getInsecureSkinLocation(new GameProfile(fallbackUuid, safeName));
+				}
 			}
 			*///?}
 		} catch (RuntimeException | LinkageError failure) {

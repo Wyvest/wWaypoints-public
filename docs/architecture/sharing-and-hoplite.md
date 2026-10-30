@@ -91,8 +91,8 @@ superseded results, and preserve input on identical results. Tab lists provide v
 of mod availability; exact manual usernames also require backend validation.
 
 `screen/SharePlayerFace` shares cached faces across sharing screens. `SharingSkinProfiles`
-reuses authenticated/tab texture profiles through Minecraft's skin cache; local profile
-waits stay off the render thread. Cached real faces survive tab placeholders. Pickers
+uses login textures for the local UUID, isolated from server nick skins; peer tab profiles remain reusable.
+Local profile waits stay off the render thread; account faces are UUID-keyed. Pickers
 preload at most eight suggestions; UUID-deduplicated remote lookups remain the fallback.
 
 Individual sends/durable invitations use world/mutual visibility, even on Hoplite;

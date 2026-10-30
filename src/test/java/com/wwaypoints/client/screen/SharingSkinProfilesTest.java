@@ -8,6 +8,28 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SharingSkinProfilesTest {
 	@Test
+	void ownPortraitNeverUsesTheServersNickedProfileEvenWhileLoginTexturesArePending() {
+		UUID id = UUID.randomUUID();
+		GameProfile account = new GameProfile(id, "wSmoothie");
+		GameProfile nicked = new GameProfile(id, "ServerNickname");
+		assertSame(account, SharingSkinProfiles.portraitProfile(true, account, nicked));
+		assertNull(SharingSkinProfiles.portraitProfile(true, null, nicked),
+			"Waiting for account textures must not substitute the server's nick profile");
+		assertSame(nicked, SharingSkinProfiles.portraitProfile(false, account, nicked),
+			"Other players retain their existing tab-profile skin resolution");
+	}
+
+	@Test
+	void ownSkinCacheFollowsAuthenticatedUuidAndCannotReuseANickedNameEntry() {
+		UUID id = UUID.randomUUID();
+		String accountKey = SharingSkinProfiles.skinCacheKey("wSmoothie", id);
+		assertEquals(accountKey, SharingSkinProfiles.skinCacheKey("ServerNickname", id));
+		assertNotEquals(accountKey, SharingSkinProfiles.skinCacheKey("wSmoothie", null));
+		assertNotEquals(accountKey, SharingSkinProfiles.skinCacheKey("wSmoothie", UUID.randomUUID()));
+		assertEquals(SharingSkinProfiles.skinCacheKey("WSMOOTHIE", null), SharingSkinProfiles.skinCacheKey("wSmoothie", null));
+	}
+
+	@Test
 	void authenticatedLocalIdentityWorksWithoutATabListEntry() {
 		UUID id = UUID.randomUUID();
 		GameProfile local = new GameProfile(id, "wSmoothie");

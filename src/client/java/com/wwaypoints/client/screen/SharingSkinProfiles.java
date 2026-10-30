@@ -12,13 +12,26 @@ final class SharingSkinProfiles {
 	private SharingSkinProfiles() { }
 
 	static GameProfile localProfile(Minecraft minecraft, UUID uuid) {
-		//? if >=1.20.2 {
 		// getGameProfile may join Minecraft's login profile future; never join it on the render thread.
 		return LOCAL_PROFILES.computeIfAbsent(uuid, ignored ->
-			CompletableFuture.supplyAsync(minecraft::getGameProfile).exceptionally(error -> null)).getNow(null);
-		//?} else {
-		/*return minecraft.player != null ? minecraft.player.getGameProfile() : null;
-		*///?}
+			CompletableFuture.supplyAsync(() -> {
+				//? if >=1.20.2 {
+				return minecraft.getGameProfile();
+				//?} else {
+				/*GameProfile profile = minecraft.getUser().getGameProfile();
+				profile.getProperties().putAll(minecraft.getProfileProperties());
+				return profile;
+				*///?}
+			}).exceptionally(error -> null)).getNow(null);
+	}
+
+	/** The local server entity may carry a nick skin, even under the account's real UUID. */
+	static GameProfile portraitProfile(boolean local, GameProfile authenticated, GameProfile listed) {
+		return local ? authenticated : listed;
+	}
+
+	static String skinCacheKey(String username, UUID authenticatedUuid) {
+		return authenticatedUuid != null ? "account:" + authenticatedUuid : username.toLowerCase(java.util.Locale.ROOT);
 	}
 
 	static boolean localPending(UUID uuid) {

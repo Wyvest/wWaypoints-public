@@ -79,7 +79,10 @@ final class SettingsHoplitePage {
 				openToggleSneakOptions
 			);
 			y = SettingsContentRows.addToggleRowWithKeybindButton(screen, 
-				y, btnH, rowGap, "Sign GUI popup", "When OFF, placing signs will not open the sign editor, unless disabled by server policy.", () -> cfg.signGuiPopup, v -> {
+				y, btnH, rowGap, "Sign GUI popup", "When OFF, placing signs will not open the sign editor, unless disabled by server policy.",
+				// A server that blocks sign modifications forces this off: show OFF and keep the row locked so it
+				// reads off both visually and technically. The saved preference is preserved for allowing servers.
+				() -> ServerFeaturePolicy.allows(WaypointsFeature.SIGN_MODIFICATIONS) && cfg.signGuiPopup, v -> {
 					cfg.signGuiPopup = v;
 					WaypointsClient.saveConfig();
 				}, ServerFeaturePolicy.allows(WaypointsFeature.SIGN_MODIFICATIONS), WaypointsClient.getSignGuiPopupToggleKey()

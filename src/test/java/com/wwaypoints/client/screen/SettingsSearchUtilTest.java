@@ -133,25 +133,25 @@ class SettingsSearchUtilTest {
 			productionEntry(SettingsScreen.Page.GENERAL, "General", "Sort order", "Applies on new waypoints and when opening the Waypoints menu.", 0),
 			productionEntry(SettingsScreen.Page.GENERAL, "UI", "UI Scale", "Menu size. The middle option adapts for lower resolutions.", 1),
 			productionEntry(SettingsScreen.Page.GENERAL, "UI", "Animations", "All enables full UI motion. Reduced stays non-disruptive and avoids motion that slows you down. None snaps UI changes.", 2),
-			productionEntry(SettingsScreen.Page.HOPLITE_EXTRAS, "Extras", "Sign GUI popup", "When OFF, placing signs will not open the sign editor.", 3)
+			productionEntry(SettingsScreen.Page.HOPLITE_EXTRAS, "Extras", "Disable Sign GUI popup", "When ON, placing signs will not open the sign editor. A server can turn this feature off.", 3)
 		);
 
 		assertEquals("UI Scale", topMatchLabel(entries, SettingsSearchUtil.normalizeText("make menu smaller")));
 		assertEquals("Sort order", topMatchLabel(entries, SettingsSearchUtil.normalizeText("change list order")));
 		assertEquals("Animations", topMatchLabel(entries, SettingsSearchUtil.normalizeText("turn off animations")));
-		assertEquals("Sign GUI popup", topMatchLabel(entries, SettingsSearchUtil.normalizeText("how do I stop signs popping up")));
+		assertEquals("Disable Sign GUI popup", topMatchLabel(entries, SettingsSearchUtil.normalizeText("how do I stop signs popping up")));
 	}
 
 	@Test
 	void signPopupAndToggleMetadataPreferSignGuiPopupAndToggleSneak() {
 		List<SettingsSearchEntry> entries = List.of(
-			productionEntry(SettingsScreen.Page.KEYBINDS, "Menus & Utility", "Sign GUI popup", "Toggles the Sign GUI popup feature on or off.", 0),
-			productionEntry(SettingsScreen.Page.HOPLITE_EXTRAS, "Extras", "Sign GUI popup", "When OFF, placing signs will not open the sign editor.", 1),
+			productionEntry(SettingsScreen.Page.KEYBINDS, "Menus & Utility", "Disable Sign GUI popup", "Toggles suppressing the Sign GUI popup on or off.", 0),
+			productionEntry(SettingsScreen.Page.HOPLITE_EXTRAS, "Extras", "Disable Sign GUI popup", "When ON, placing signs will not open the sign editor. A server can turn this feature off.", 1),
 			productionEntry(SettingsScreen.Page.KEYBINDS, "Extras", "Toggle Sneak", "Toggles sneak on or off.", 2, SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS)
 		);
 
-		assertEquals("Sign GUI popup", topMatchLabel(entries, SettingsSearchUtil.normalizeText("sign")),
-			"Search for sign should prefer Sign GUI popup metadata.");
+		assertEquals("Disable Sign GUI popup", topMatchLabel(entries, SettingsSearchUtil.normalizeText("sign")),
+			"Search for sign should prefer Disable Sign GUI popup metadata.");
 		assertTrue(matches(entries.get(0), SettingsSearchUtil.normalizeText("sign")),
 			"Search for sign should match the keybind row.");
 		assertTrue(matches(entries.get(1), SettingsSearchUtil.normalizeText("sign")),

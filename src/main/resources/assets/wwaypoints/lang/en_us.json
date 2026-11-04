@@ -4,7 +4,7 @@
 	"key.wwaypoints.toggle_sneak": "Toggle Sneak",
 	"key.wwaypoints.hide_waypoints": "Hide Waypoints",
 	"key.wwaypoints.clear_unlocked": "Clear Unlocked Waypoints",
-	"key.wwaypoints.sign_gui_popup_toggle": "Sign GUI Popup Toggle",
+	"key.wwaypoints.sign_gui_popup_toggle": "Disable Sign GUI Popup Toggle",
 	"key.categories.wwaypoints": "wWaypoints",
 	"key.categories.wwaypoints_extras": "wWaypoints extras",
 	"key.category.wwaypoints.wwaypoints": "wWaypoints",

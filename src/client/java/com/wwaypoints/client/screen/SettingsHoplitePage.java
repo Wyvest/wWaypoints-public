@@ -78,12 +78,13 @@ final class SettingsHoplitePage {
 				new UiButton(0, 0, 120, btnH, Component.literal("Configure"), openToggleSneakOptions),
 				openToggleSneakOptions
 			);
-			y = SettingsContentRows.addToggleRowWithKeybindButton(screen, 
-				y, btnH, rowGap, "Sign GUI popup", "When OFF, placing signs will not open the sign editor, unless disabled by server policy.",
-				// A server that blocks sign modifications forces this off: show OFF and keep the row locked so it
-				// reads off both visually and technically. The saved preference is preserved for allowing servers.
-				() -> ServerFeaturePolicy.allows(WaypointsFeature.SIGN_MODIFICATIONS) && cfg.signGuiPopup, v -> {
-					cfg.signGuiPopup = v;
+			y = SettingsContentRows.addToggleRowWithKeybindButton(screen,
+				y, btnH, rowGap, "Disable Sign GUI popup", "When ON, placing signs will not open the sign editor. A server can turn this feature off.",
+				// ON means the mod is suppressing the sign editor, which is exactly suppressesSignEditor: so a server
+				// that blocks sign modifications reads OFF and the row is locked, off both visually and technically,
+				// while "everything off" stays vanilla. The saved preference is preserved for allowing servers.
+				() -> ServerFeaturePolicy.suppressesSignEditor(cfg), v -> {
+					cfg.signGuiPopup = !v;
 					WaypointsClient.saveConfig();
 				}, ServerFeaturePolicy.allows(WaypointsFeature.SIGN_MODIFICATIONS), WaypointsClient.getSignGuiPopupToggleKey()
 			);

@@ -189,6 +189,12 @@ Require a reached title screen and zero available native loading issues;
 sound initialization alone is insufficient. Startup does not verify world/HUD
 mixin execution, widget behavior, or multiplayer synchronization.
 
+The opt-in installed-authentication probe in `dev/auth-test` tests the supplied
+0.8.1 Fabric 26.2 JAR's live Minecraft proof and Patreon launch-ticket creation.
+It uses an isolated profile with B's full settings and DevAuth identity, verifies
+the loaded artifact, and records safe stage timings. It does not exercise Lunar
+screens, browser OAuth, or multiplayer delivery; see [dev/README.md](../../dev/README.md).
+
 CI currently builds eleven targets: the six native boundaries `1.20.1-forge`,
 `1.20.1-neoforge`, `1.20.3-neoforge`, `1.20.4-neoforge`, `26.3-forge`, and
 `26.3-neoforge`, plus `1.20.5-quilt`, `1.21.11-fabric`, `26.2-forge`,

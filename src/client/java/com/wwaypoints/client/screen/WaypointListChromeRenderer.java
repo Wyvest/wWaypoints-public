@@ -31,7 +31,7 @@ final class WaypointListChromeRenderer {
 		guiGraphics.fill(windowLeft - 4, windowTop - 4, panelRight + 4, panelBottom + 4, 0x55000000);
 		guiGraphics.fill(windowLeft, windowTop, panelRight, panelBottom, 0xC0101010);
 		guiGraphics.fill(windowLeft, windowTop, panelRight, windowTop + 24, 0x80202020);
-		guiGraphics.drawCenteredString(font, title, windowLeft + windowWidth / 2, windowTop + 8, 0xFFFFFFFF);
+		guiGraphics.drawCenteredString(font, title, windowLeft + windowWidth / 2, windowTop + 8, titleColor());
 
 		if (listWidth > 0) {
 			guiGraphics.fill(listLeft - 6, listTop - 10, listLeft + listWidth + 6, listTop + listHeight + 6, 0x2B000000);
@@ -41,6 +41,13 @@ final class WaypointListChromeRenderer {
 		if (createMode) {
 			guiGraphics.fill(detailsLeft - 6, detailsBgTop, detailsLeft + detailsWidth + 6, panelBottom - 12, 0x081A6FB3);
 		}
+	}
+
+	private static int titleColor() {
+		var account = com.wwaypoints.client.sharing.SharingAuthService.get().snapshot();
+		boolean supporter = account.patreonConnected()
+			&& (account.paid() || "Early Access".equalsIgnoreCase(account.membershipTier()));
+		return supporter ? 0xFFFFC857 : 0xFFFFFFFF;
 	}
 
 	static void renderListTitle(

@@ -12,6 +12,7 @@ import net.minecraft.resources.Identifier;
 
 /** Account-wide receive-policy editor with optimistic, automatic backend saves. */
 final class SharingReceivePolicyScreen extends ScaledModalScreen {
+	private static final Identifier CLOSE_ICON = icon("close.png");
 	private static final Identifier GROUP_ICON = icon("invite_group.png");
 	private static final Identifier BLACKLIST_ICON = icon("invite_blacklist.png");
 	private static final Identifier CHECK_ICON = icon("invite_check.png");
@@ -59,6 +60,9 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 	@Override
 	protected void initModal() {
 		removeButtons.clear();
+		addModalWidget(new UiTextureButton(panelX + panelWidth - 22, panelY + 4, 16, 16,
+			Component.literal("Close"), () -> CLOSE_ICON, 10, 3, this::closeToParent)
+			.withIconTint(() -> UiTheme.TEXT_MUTED));
 		int x = panelX + padding;
 		int width = panelWidth - padding * 2;
 		int statusY = panelY + panelHeight - 27;

@@ -22,6 +22,7 @@ public final class PartyWarpService {
 	private boolean policyPending, requestPending, claimPending;
 	private long policyRetryAt, claimRetryAt;
 	private String consumedRequest = "";
+	private String diagnosticAvailability = "";
 
 	private PartyWarpService() { }
 	public static PartyWarpService get() { return INSTANCE; }
@@ -36,9 +37,16 @@ public final class PartyWarpService {
 			reset(next, client.getConnection());
 		}
 		if (session == null || !party.onCurrentNetwork() || !HoplitePartyIntegration.managesLinkedParty()) return;
+		String availability = disabledReason() + "; leader=" + HoplitePartyIntegration.canExecutePartyWarp();
+		if (!availability.equals(diagnosticAvailability)) {
+			diagnosticAvailability = availability;
+			trace("availability " + availability);
+		}
 		if (observed != latest) {
 			observed = latest;
 			state = latest.warp();
+			trace("observed request=" + !state.requestId().isEmpty() + " remaining_ms="
+				+ (state.requestExpiresAt() - System.currentTimeMillis()));
 			policyFailures = 0;
 		}
 		// Free-only shells and paused parties add no policy, claim, or warp traffic.
@@ -81,11 +89,13 @@ public final class PartyWarpService {
 		Session expected = session;
 		Object expectedConnection = connection;
 		requestPending = true;
+		trace("request started");
 		api.partyWarp(expected.token(), context, expected.partyId()).whenComplete((value, error) -> client.execute(() -> {
 			if (!acceptCallback(expected, expectedConnection)) {
 				complete(callback, WaypointSharingService.Result.failure("The party or connection changed.")); return;
 			}
 			requestPending = false;
+			trace("request " + outcome(error));
 			if (error == null) state = value;
 			PartySyncService.get().requestImmediateSync();
 			complete(callback, error == null ? WaypointSharingService.Result.success("Party warp requested.")
@@ -103,6 +113,7 @@ public final class PartyWarpService {
 			policyRetryAt = System.currentTimeMillis() + (error == null ? 0 : 10_000);
 			if (error == null) { publishedAllow = allow; state = value; policyFailures = 0; }
 			else policyFailures++;
+			trace("policy allow=" + allow + " " + outcome(error));
 		}));
 	}
 
@@ -112,9 +123,11 @@ public final class PartyWarpService {
 		String requestId = state.requestId();
 		long expiresAt = state.requestExpiresAt();
 		claimPending = true;
+		trace("claim started remaining_ms=" + (expiresAt - System.currentTimeMillis()));
 		api.claimPartyWarp(expected.token(), context, expected.partyId(), requestId).whenComplete((claimed, error) -> client.execute(() -> {
 			if (!acceptCallback(expected, expectedConnection)) return;
 			claimPending = false;
+			trace("claim " + outcome(error) + " claimed=" + claimed);
 			claimRetryAt = System.currentTimeMillis() + 1_000;
 			if (error != null || !Boolean.TRUE.equals(claimed)) return;
 			consumedRequest = requestId;
@@ -122,6 +135,9 @@ public final class PartyWarpService {
 			if (localAllowed() && powered(PartySyncService.get().snapshot())
 				&& System.currentTimeMillis() < expiresAt && HoplitePartyIntegration.canExecutePartyWarp()) {
 				HoplitePartyIntegration.executePartyWarp();
+				trace("fixed warp command dispatched");
+			} else {
+				trace("execution rejected by consent, power, expiry or native leadership recheck");
 			}
 		}));
 	}
@@ -133,6 +149,7 @@ public final class PartyWarpService {
 		// Invalidate the whole operation lifecycle, including pending flags, when integration
 		// is disabled between ticks. An older callback must not reset a newer session.
 		if (session == expected) reset(null, connection);
+		trace("callback discarded after session or connection change");
 		return false;
 	}
 
@@ -167,6 +184,16 @@ public final class PartyWarpService {
 	private static boolean localAllowed() {
 		var cfg = WaypointsClient.getConfig();
 		return cfg != null && cfg.hopliteAllowPartyWarp;
+	}
+	private static String outcome(Throwable error) {
+		if (error == null) return "succeeded";
+		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
+		return cause instanceof SharingApiClient.SharingApiException apiError
+			? "failed code=" + apiError.errorCode() : "failed type=" + cause.getClass().getSimpleName();
+	}
+	private static void trace(String event) {
+		if (Boolean.getBoolean("wwaypoints.partyTiming"))
+			com.wwaypoints.WaypointsMod.LOGGER.info("[Party warp] {}", event);
 	}
 	private static void complete(Consumer<WaypointSharingService.Result<String>> callback, WaypointSharingService.Result<String> result) {
 		if (callback != null) callback.accept(result);

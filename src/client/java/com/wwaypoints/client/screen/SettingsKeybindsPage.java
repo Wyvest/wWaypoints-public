@@ -44,7 +44,7 @@ final class SettingsKeybindsPage {
 			y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 			y = SettingsContentRows.addHeaderLink(screen, y, "Extras", SettingsScreen.Page.HOPLITE_EXTRAS);
 			y = SettingsContentRows.addKeybindRow(screen, y, btnH, rowGap, "Toggle Sneak", "Toggles sneak on or off.", WaypointsClient.getToggleSneakKey(), () -> ScreenPopupHost.open(screen, new ToggleSneakConfigScreen(screen)));
-			SettingsContentRows.addKeybindRow(screen, y, btnH, rowGap, "Sign GUI popup", "Toggles the Sign GUI popup feature on or off.", WaypointsClient.getSignGuiPopupToggleKey());
+			SettingsContentRows.addKeybindRow(screen, y, btnH, rowGap, "Disable Sign GUI popup", "Toggles suppressing the Sign GUI popup on or off.", WaypointsClient.getSignGuiPopupToggleKey());
 		}
 	}
 

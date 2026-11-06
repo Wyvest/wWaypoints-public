@@ -1,0 +1,41 @@
+package com.wwaypoints.client.sharing;
+
+/**
+ * A development-only shortcut that lets a test client present a backend session token directly,
+ * instead of signing in through the Minecraft challenge handshake.
+ *
+ * This exists so two offline developer clients can exercise sharing against the real backend
+ * without two paid Microsoft accounts. It never weakens the backend: the token it supplies must
+ * already be a valid session the operator created out of band, and the backend verifies it exactly
+ * as it verifies any other session. It only skips the client's own Mojang step.
+ *
+ * It is gated on the development environment, not merely on a system property. A shipped jar runs
+ * outside a development environment, so {@link #sessionToken()} returns empty there no matter what
+ * properties are set, and the mod behaves exactly as it always has for real players. Keep that gate:
+ * it is what stops this from becoming a way to attach to a session in a released build.
+ */
+final class SharingDevMode {
+	private static final String TOKEN_PROPERTY = "wwaypoints.devSessionToken";
+
+	private SharingDevMode() { }
+
+	/** The operator-provided dev session token, or "" when not in a development launch. */
+	static String sessionToken() {
+		if (!development()) return "";
+		String token = System.getProperty(TOKEN_PROPERTY, "");
+		return token == null ? "" : token.trim();
+	}
+
+	static boolean active() { return !sessionToken().isEmpty(); }
+
+	private static boolean development() {
+		//? if fabric
+		try {
+			return net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment();
+		} catch (RuntimeException | LinkageError unavailable) {
+			return false;
+		}
+		//? if !fabric
+		//return false;
+	}
+}

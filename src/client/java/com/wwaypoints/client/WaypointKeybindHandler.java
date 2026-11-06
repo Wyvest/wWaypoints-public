@@ -122,7 +122,8 @@ public final class WaypointKeybindHandler {
 			config.signGuiPopup = !config.signGuiPopup;
 			context.saveConfig();
 			if (client.gui != null) {
-				showActionbarFeedback(client, Component.literal("Sign GUI Popup: " + (config.signGuiPopup ? "ON" : "OFF")));
+				// ON means the sign editor is now suppressed, matching the "Disable Sign GUI popup" toggle.
+				showActionbarFeedback(client, Component.literal("Disable Sign GUI Popup: " + (config.signGuiPopup ? "OFF" : "ON")));
 			}
 		}
 	}

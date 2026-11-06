@@ -49,7 +49,10 @@ public final class SharingAuthService {
 	SharingAuthService(HttpClient httpClient, PatreonAuthStore authStore) {
 		this.httpClient = Objects.requireNonNull(httpClient);
 		this.authStore = Objects.requireNonNull(authStore);
-		this.sessionToken = authStore.loadToken();
+		// A development launch may carry a ready-made session token (see SharingDevMode); real
+		// builds never do, so this falls through to the stored token and the normal sign-in.
+		String devSession = SharingDevMode.sessionToken();
+		this.sessionToken = !devSession.isEmpty() ? devSession : authStore.loadToken();
 		this.snapshot = new Snapshot(Status.CHECKING, false, false, "", "", "", "Preparing free sharing…");
 	}
 

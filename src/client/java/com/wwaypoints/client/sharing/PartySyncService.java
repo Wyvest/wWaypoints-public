@@ -72,15 +72,14 @@ public final class PartySyncService {
 
 	public boolean onCurrentNetwork() {
 		SharingWorldContext current = SharingContextResolver.resolve(Minecraft.getInstance());
-		return info.present() && current != null && (info.localOnly()
-			&& com.wwaypoints.client.hoplite.HoplitePartyIntegration.active()
+		return com.wwaypoints.client.hoplite.HoplitePartyIntegration.active() && info.present() && current != null && (info.localOnly()
 			|| !knownPartyServerKey.isBlank() && com.wwaypoints.client.hoplite.HopliteNetwork.sameNetwork(knownPartyServerKey, current.serverKey()));
 	}
 
 	/** Materializes the free/local representation without creating backend state. */
 	public void ensureLocalShell(String owner, List<String> roster, boolean owned) {
 		WaypointManager manager = WaypointsClient.waypointManager;
-		if (manager == null || owner == null || owner.isBlank() || roster == null || roster.isEmpty()) return;
+		if (!com.wwaypoints.client.hoplite.HoplitePartyIntegration.active() || manager == null || owner == null || owner.isBlank() || roster == null || roster.isEmpty()) return;
 		nativeCleanup.resume(nativeAccount());
 		Waypoint folder = localFolderId != null ? manager.getById(localFolderId) : null;
 		if (folder == null || folder.getType() != Waypoint.Type.FOLDER) {
@@ -113,8 +112,6 @@ public final class PartySyncService {
 		nativeCleanup.confirmed(nativeAccount(), context, departed, disband);
 		clearLocalFolder();
 		onWorldJoin();
-		info = Info.none();
-		knownPartyServerKey = "";
 		complete(client, callback, WaypointSharingService.Result.success(disband ? "Party disbanded." : "You left the party."));
 	}
 
@@ -166,6 +163,8 @@ public final class PartySyncService {
 		refreshRequestedAt = 0L;
 		lifecycleGeneration++;
 		latestParty = null;
+		info = Info.none();
+		knownPartyServerKey = "";
 		uploads.consumed();
 		localFolderId = null;
 		localContextEpoch = 0L;
@@ -281,8 +280,11 @@ public final class PartySyncService {
 		if (client == null || context == null || token == null || token.isBlank()) return;
 		if (api.retryAfterMillis(token) > 0) return;
 		nativeCleanup.tick(client, api, nativeAccount(), token);
+		if (!com.wwaypoints.client.hoplite.HoplitePartyIntegration.active()) {
+			if (info.present()) { clearLocalFolder(); onWorldJoin(); }
+			localPresence.watch(token, List.of()); return;
+		}
 		if (nativeCleanup.blocked(nativeAccount())) return;
-		if (!com.wwaypoints.client.hoplite.HoplitePartyIntegration.active() && !info.present()) { localPresence.watch(token, List.of()); return; }
 		localPresence.tick(client, api, context, token, info, System.currentTimeMillis());
 		// A local shell may belong to an existing sponsored backend party. World,
 		// roster and live hints allow one recovery read even for a free member.
@@ -391,6 +393,9 @@ public final class PartySyncService {
 		Minecraft client = Minecraft.getInstance();
 		SharingWorldContext context = SharingContextResolver.resolve(client);
 		String token = auth.sessionToken();
+		if (!com.wwaypoints.client.hoplite.HoplitePartyIntegration.active()) {
+			complete(client, callback, WaypointSharingService.Result.failure("Party sharing is only available on Hoplite.")); return;
+		}
 		if (nativeCleanup.blocked(nativeAccount())) {
 			complete(client, callback, WaypointSharingService.Result.failure("Waiting for the previous Party Folder to close."));
 			return;
@@ -619,8 +624,6 @@ public final class PartySyncService {
 		if (current.localOnly()) {
 			clearLocalFolder();
 			onWorldJoin();
-			info = Info.none();
-			knownPartyServerKey = "";
 			complete(client, callback, WaypointSharingService.Result.success(
 				disband ? "Party disbanded." : "You left the party."));
 			return;
@@ -641,8 +644,6 @@ public final class PartySyncService {
 				// Invalidate old callbacks and release their pending flags together.
 				// Otherwise leaving during a GET can stall the next party forever.
 				onWorldJoin();
-				info = Info.none();
-				knownPartyServerKey = "";
 			}
 			complete(client, callback, error == null
 				? WaypointSharingService.Result.success(disband ? "Party disbanded." : "You left the party.")

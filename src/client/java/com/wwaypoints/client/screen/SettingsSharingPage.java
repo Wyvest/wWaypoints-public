@@ -42,10 +42,10 @@ final class SettingsSharingPage {
 		boolean linked = state != null && state.patreonConnected();
 		boolean pending = membershipPending(state);
 		boolean upgrade = linked && !state.paid() && !pending;
-		String label = pending ? state.status() == SharingAuthService.Status.STARTING ? "Connecting…" : "Open browser"
+		String label = pending ? state.status() == SharingAuthService.Status.STARTING ? "Connecting…" : "Restart connection"
 			: upgrade ? "Upgrade plan" : linked ? "Unlink" : "Explore benefits";
 		UiButton benefits = new UiButton(0, 0, 10, btnH, Component.literal(label),
-			pending ? () -> SharingAuthService.get().openBrowser(() -> refreshIfVisible(screen))
+			pending ? () -> SharingAuthService.get().restartBrowserConnection(() -> refreshIfVisible(screen))
 				: linked && !upgrade ? () -> unlink(screen) : () -> MembershipOfferScreen.open(screen, MembershipOffer.GENERAL, "", ""),
 			true, linked && !upgrade && !pending ? UiButton.Style.DANGER : UiButton.Style.PRIMARY);
 		if (pending || linked) benefits.active = state.status() == SharingAuthService.Status.SIGNED_IN
@@ -132,7 +132,14 @@ final class SettingsSharingPage {
 	}
 
 	private static void unlink(SettingsScreen screen) {
-		SharingAuthService.get().unlinkPatreon(() -> refreshIfVisible(screen));
+		SharingAuthService service = SharingAuthService.get();
+		String token = service.sessionToken();
+		String username = service.snapshot().minecraftUsername();
+		ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen, Component.literal("Unlink Patreon?"),
+			Component.literal("Unlink Patreon from " + username + "? This ends supporter features, disbands owned shared folders and Party Sync, and signs out browsers. Your Minecraft account and free sharing remain."),
+			confirmed -> {
+				if (confirmed && token.equals(service.sessionToken())) service.unlinkPatreon(() -> refreshIfVisible(screen));
+			}, Component.literal("Unlink Patreon"), Component.literal("Cancel")));
 	}
 
 	private static void refreshIfVisible(SettingsScreen screen) {

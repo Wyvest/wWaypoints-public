@@ -52,6 +52,27 @@ class SharingBackendTest {
 		}
 	}
 
+	@Test void connectionLinksPreserveTicketsOnTheSelectedBackend() {
+		String path = "/login?ticket=" + "a".repeat(43);
+		URI production = URI.create("https://api.wsmoothie.com");
+		assertEquals(production.resolve(path), SharingBackend.loginUri(production, path));
+		assertEquals(production.resolve(path), SharingBackend.loginUri(production, "https://backend.wsmoothie.com" + path));
+		assertEquals(production.resolve(path), SharingBackend.loginUri(production, production + path));
+		URI dev = URI.create("http://127.0.0.1:18081");
+		assertEquals(dev.resolve(path), SharingBackend.loginUri(dev, path));
+		assertThrows(IllegalArgumentException.class, () -> SharingBackend.loginUri(dev, "https://backend.wsmoothie.com" + path));
+	}
+
+	@Test void connectionLinksRejectMissingTicketsAndUntrustedDestinations() {
+		for (String link : new String[] {"", "/login", "/login?ticket=", "/login?ticket=short",
+			"/unlink?ticket=" + "a".repeat(43), "https://other.example/login?ticket=" + "a".repeat(43),
+			"//other.example/login?ticket=" + "a".repeat(43),
+			"https://user@api.wsmoothie.com/login?ticket=" + "a".repeat(43),
+			"/login?ticket=" + "a".repeat(43) + "#fragment"}) {
+			assertThrows(IllegalArgumentException.class, () -> SharingBackend.loginUri(link), link);
+		}
+	}
+
 	@Test void developmentTokensNeverReadOrClearProductionOrOtherEnvironments() {
 		Path production = SharingBackend.authPath(config, SharingBackend.select(null, false));
 		Path dev = SharingBackend.authPath(config, SharingBackend.select("https://dev.example", true));

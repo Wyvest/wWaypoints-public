@@ -21,7 +21,7 @@ public final class SharingAuthService {
 	private static final URI MINECRAFT_JOIN_URI = URI.create("https://sessionserver.mojang.com/session/minecraft/join");
 	private static final URI PATREON_LAUNCH_URI = SharingBackend.endpoint("/api/v1/oauth/patreon/launch");
 	private static final URI STATUS_URI = SharingBackend.endpoint("/api/v1/auth/session");
-	private static final URI UNLINK_URI = SharingBackend.endpoint("/unlink");
+	private static final URI UNLINK_URI = SharingBackend.endpoint("/api/v1/oauth/patreon/unlink");
 	private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(12);
 	private static final long BROWSER_WAIT_MS = TimeUnit.MINUTES.toMillis(2);
 	private static final class InstanceHolder {
@@ -33,6 +33,7 @@ public final class SharingAuthService {
 
 	private final HttpClient httpClient;
 	private final PatreonAuthStore authStore;
+	private final java.util.function.Consumer<URI> browserOpener;
 	private final Gson gson = new Gson();
 	private volatile Snapshot snapshot;
 	private volatile String verifiedActivityAccount = "";
@@ -47,8 +48,13 @@ public final class SharingAuthService {
 	private volatile long browserWaitUntil;
 
 	SharingAuthService(HttpClient httpClient, PatreonAuthStore authStore) {
+		this(httpClient, authStore, uri -> Util.getPlatform().openUri(uri));
+	}
+
+	SharingAuthService(HttpClient httpClient, PatreonAuthStore authStore, java.util.function.Consumer<URI> browserOpener) {
 		this.httpClient = Objects.requireNonNull(httpClient);
 		this.authStore = Objects.requireNonNull(authStore);
+		this.browserOpener = Objects.requireNonNull(browserOpener);
 		// A development launch may carry a ready-made session token (see SharingDevMode); real
 		// builds never do, so this falls through to the stored token and the normal sign-in.
 		String devSession = SharingDevMode.sessionToken();
@@ -68,10 +74,17 @@ public final class SharingAuthService {
 	public synchronized void openBrowser(Runnable onChanged) {
 		if (browserUri == null || endExpiredBrowserWait(flowGeneration, System.currentTimeMillis(), onChanged)) return;
 		try {
-			Util.getPlatform().openUri(browserUri);
+			browserOpener.accept(browserUri);
 		} catch (Throwable ignored) {
 			fail(flowGeneration, "Could not open your browser. Check your system browser settings and try again.", onChanged);
 		}
+	}
+
+	/** A stuck browser handoff needs a fresh ticket, not another visit to the same broken page. */
+	public synchronized void restartBrowserConnection(Runnable onChanged) {
+		if (snapshot.status() != Status.WAITING) return;
+		if (patreonTransition == PatreonTransition.DISCONNECT) unlinkPatreon(onChanged);
+		else startSignIn("", onChanged);
 	}
 
 	/** Opaque session for authenticated client services; never display or log it. */
@@ -157,7 +170,7 @@ public final class SharingAuthService {
 
 	public synchronized void startSignIn(String ignoredMinecraftUsername, Runnable onChanged) {
 		backgroundValidation = false;
-		if (sessionToken.isEmpty() || snapshot.status() != Status.SIGNED_IN) {
+		if (sessionToken.isEmpty() || (snapshot.status() != Status.SIGNED_IN && snapshot.status() != Status.WAITING)) {
 			retryMinecraftAuthentication(onChanged);
 			return;
 		}
@@ -167,6 +180,7 @@ public final class SharingAuthService {
 		validationStarted = true;
 		validationRequested = false;
 		patreonTransition = PatreonTransition.CONNECT;
+		clearBrowserWait();
 		snapshot = accountSnapshot(Status.STARTING, "Creating a secure Patreon link…");
 		notifyChanged(onChanged);
 
@@ -192,12 +206,28 @@ public final class SharingAuthService {
 		validationStarted = true;
 		validationRequested = false;
 		patreonTransition = PatreonTransition.DISCONNECT;
-		try {
-			beginBrowserWait(UNLINK_URI, generation, onChanged);
-			Util.getPlatform().openUri(UNLINK_URI);
-		} catch (Throwable ignored) {
-			fail(generation, "Could not open your browser. Check your system browser settings and try again.", onChanged);
-		}
+		clearBrowserWait();
+		snapshot = accountSnapshot(Status.STARTING, "Unlinking Patreon…");
+		notifyChanged(onChanged);
+		HttpRequest request = backendRequest(UNLINK_URI)
+			.header("Content-Type", "application/json")
+			.header("Authorization", "Bearer " + sessionToken)
+			.POST(HttpRequest.BodyPublishers.ofString("{\"confirmed\":true}"))
+			.build();
+		httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenComplete((response, error) -> {
+			if (!isCurrent(generation)) return;
+			if (error != null || response == null || response.statusCode() != 200) {
+				fail(generation, "Could not unlink Patreon. Your Minecraft session is kept; refresh access before retrying.", onChanged);
+				return;
+			}
+			try {
+				JsonObject payload = gson.fromJson(response.body(), JsonObject.class);
+				if (booleanValue(payload, "patreon_connected")) throw new IllegalArgumentException("Patreon still connected");
+				applySession(payload, generation, onChanged);
+			} catch (Exception ignored) {
+				fail(generation, "Could not confirm unlinking. Refresh access to check your account.", onChanged);
+			}
+		});
 	}
 
 	private void beginMinecraftAuthentication(long generation, Runnable onChanged) {
@@ -333,12 +363,11 @@ public final class SharingAuthService {
 			return;
 		}
 		try {
-			URI loginUri = URI.create(string(gson.fromJson(response.body(), JsonObject.class), "login_url"));
-			if (!SharingBackend.allowsLogin(loginUri)) {
-				throw new IllegalArgumentException("invalid launch URL");
-			}
+			JsonObject payload = gson.fromJson(response.body(), JsonObject.class);
+			String link = payload.has("login_path") ? string(payload, "login_path") : string(payload, "login_url");
+			URI loginUri = SharingBackend.loginUri(link);
 			beginBrowserWait(loginUri, generation, onChanged);
-			Util.getPlatform().openUri(loginUri);
+			browserOpener.accept(loginUri);
 		} catch (Throwable ignored) {
 			fail(generation, "Could not open the Patreon link. Try again.", onChanged);
 		}
@@ -477,7 +506,7 @@ public final class SharingAuthService {
 
 	/** The endpoints built by {@link #backendRequest}, for the guard test. */
 	static URI[] authenticationEndpoints() {
-		return new URI[]{MINECRAFT_CHALLENGE_URI, MINECRAFT_COMPLETE_URI, PATREON_LAUNCH_URI, STATUS_URI};
+		return new URI[]{MINECRAFT_CHALLENGE_URI, MINECRAFT_COMPLETE_URI, PATREON_LAUNCH_URI, STATUS_URI, UNLINK_URI};
 	}
 
 	private Snapshot accountSnapshot(Status status, String message) {
@@ -504,7 +533,7 @@ public final class SharingAuthService {
 	private String browserWaitMessage() {
 		long seconds = Math.max(0L, (browserWaitUntil - System.currentTimeMillis() + 999L) / 1000L);
 		return (patreonTransition == PatreonTransition.DISCONNECT ? "Confirm unlinking" : "Finish connecting Patreon")
-			+ " in your browser. Waiting for its update for " + seconds + " more seconds.";
+			+ " in your browser. If it sends you back here, choose Restart connection. Waiting for its update for " + seconds + " more seconds.";
 	}
 
 	/** Invalidates late browser responses while preserving the verified Minecraft account. */

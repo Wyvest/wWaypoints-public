@@ -128,7 +128,98 @@ class SharingAuthServiceTest {
 	}
 
 	private static final String TOKEN = "0123456789abcdef0123456789abcdef";
+
+	@Test void launchUsesCurrentOriginAndPrefersTheRelativeTicket() {
+		RecordingHttpClient http = new RecordingHttpClient();
+		List<URI> opened = new ArrayList<>();
+		SharingAuthService service = signedInService(http, opened);
+		String path = "/login?ticket=" + "a".repeat(43);
+		http.enqueue(CompletableFuture.completedFuture(response(201,
+			"{\"login_path\":\"" + path + "\",\"login_url\":\"https://backend.wsmoothie.com/login\"}")));
+		service.startSignIn("", null);
+		assertEquals(List.of(URI.create("https://api.wsmoothie.com" + path)), opened);
+		assertEquals(SharingAuthService.Status.WAITING, service.snapshot().status());
+		assertEquals(ClientReleaseVersion.current(), http.requests().get(1).headers().firstValue("X-WWaypoints-Version").orElseThrow());
+	}
+
+	@Test void oldBackendResponsesKeepTheirTicketOnTheCurrentOrigin() {
+		RecordingHttpClient http = new RecordingHttpClient();
+		List<URI> opened = new ArrayList<>();
+		SharingAuthService service = signedInService(http, opened);
+		String path = "/login?ticket=" + "b".repeat(43);
+		http.enqueue(CompletableFuture.completedFuture(response(201,
+			"{\"login_url\":\"https://backend.wsmoothie.com" + path + "\"}")));
+		service.startSignIn("", null);
+		assertEquals(List.of(URI.create("https://api.wsmoothie.com" + path)), opened);
+		assertEquals(SharingAuthService.Status.WAITING, service.snapshot().status());
+	}
+
+	@Test void missingTicketDoesNotOpenTheBrowserOrPretendToWait() throws Exception {
+		RecordingHttpClient http = new RecordingHttpClient();
+		List<URI> opened = new ArrayList<>();
+		SharingAuthService service = signedInService(http, opened);
+		http.enqueue(CompletableFuture.completedFuture(response(201, "{\"login_url\":\"https://api.wsmoothie.com/login\"}")));
+		service.startSignIn("", null);
+		assertTrue(opened.isEmpty());
+		assertEquals(SharingAuthService.Status.ERROR, service.snapshot().status());
+		assertEquals(0L, longField(service, "browserWaitUntil"));
+		assertEquals(TOKEN, service.sessionToken());
+	}
+
+	@Test void restartRequestsAFreshTicketAndInvalidatesThePreviousWait() throws Exception {
+		RecordingHttpClient http = new RecordingHttpClient();
+		List<URI> opened = new ArrayList<>();
+		SharingAuthService service = signedInService(http, opened);
+		for (String ticket : List.of("a".repeat(43), "b".repeat(43))) {
+			http.enqueue(CompletableFuture.completedFuture(response(201,
+				"{\"login_path\":\"/login?ticket=" + ticket + "\"}")));
+		}
+		service.startSignIn("", null);
+		long generation = longField(service, "flowGeneration");
+		long deadline = longField(service, "browserWaitUntil");
+		service.restartBrowserConnection(null);
+		assertEquals(2, opened.size());
+		assertFalse(opened.get(0).equals(opened.get(1)));
+		assertTrue(service.endExpiredBrowserWait(generation, deadline, null));
+		assertEquals(SharingAuthService.Status.WAITING, service.snapshot().status());
+		assertEquals(TOKEN, service.sessionToken());
+		assertEquals(3, http.requests().size());
+		for (int tick = 0; tick < 100; tick++) service.ensureValidated(null);
+		assertEquals(3, http.requests().size(), "Restart must not introduce polling");
+	}
 	private static final String STATUS_PATH = "/api/v3/auth/session";
+
+	@Test void unlinkUsesMinecraftSessionAndNeverRequiresABrowserLogin() {
+		RecordingHttpClient http = new RecordingHttpClient();
+		List<URI> opened = new ArrayList<>();
+		SharingAuthService service = signedInService(http, opened);
+		http.enqueue(CompletableFuture.completedFuture(response(200,
+			session(false, "").replace("\"patreon_connected\":true", "\"patreon_connected\":false"))));
+		service.unlinkPatreon(null);
+		assertTrue(opened.isEmpty());
+		assertEquals(2, http.requests().size());
+		var request = http.requests().get(1);
+		assertEquals("POST", request.method());
+		assertEquals("/api/v3/oauth/patreon/unlink", request.uri().getPath());
+		assertEquals("Bearer " + TOKEN, request.headers().firstValue("Authorization").orElseThrow());
+		assertEquals(ClientReleaseVersion.current(), request.headers().firstValue("X-WWaypoints-Version").orElseThrow());
+		assertEquals(SharingAuthService.Status.SIGNED_IN, service.snapshot().status());
+		assertFalse(service.snapshot().patreonConnected());
+		assertFalse(service.snapshot().paid());
+		assertEquals(TOKEN, service.sessionToken());
+	}
+
+	@Test void failedUnlinkKeepsAccountAndDoesNotWaitForAnUnopenedBrowser() {
+		RecordingHttpClient http = new RecordingHttpClient();
+		List<URI> opened = new ArrayList<>();
+		SharingAuthService service = signedInService(http, opened);
+		http.enqueue(CompletableFuture.completedFuture(response(503, "{}")));
+		service.unlinkPatreon(null);
+		assertEquals(SharingAuthService.Status.ERROR, service.snapshot().status());
+		assertTrue(service.snapshot().patreonConnected());
+		assertEquals(TOKEN, service.sessionToken());
+		assertTrue(opened.isEmpty());
+	}
 
 	@TempDir
 	Path tempDir;
@@ -280,10 +371,14 @@ class SharingAuthServiceTest {
 	}
 
 	private SharingAuthService signedInService(RecordingHttpClient http) {
+		return signedInService(http, new ArrayList<>());
+	}
+
+	private SharingAuthService signedInService(RecordingHttpClient http, List<URI> opened) {
 		PatreonAuthStore store = new PatreonAuthStore(tempDir.resolve("auth.json"));
 		assertTrue(store.saveToken(TOKEN));
 		http.enqueue(CompletableFuture.completedFuture(response(200, session(false, ""))));
-		SharingAuthService service = new SharingAuthService(http, store);
+		SharingAuthService service = new SharingAuthService(http, store, opened::add);
 		service.ensureValidated(null);
 		assertEquals(SharingAuthService.Status.SIGNED_IN, service.snapshot().status());
 		return service;

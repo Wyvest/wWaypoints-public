@@ -134,12 +134,12 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		int y = panelY + 112;
 		String label = switch (account.status()) {
 			case CHECKING, STARTING -> "Verifying…";
-			case WAITING -> "Open browser";
+			case WAITING -> "Restart connection";
 			case ERROR -> "Try again";
 			default -> "Verify Minecraft";
 		};
 		UiButton signIn = new UiButton(panelX + padding, y, panelWidth - padding * 2, buttonHeight, Component.literal(label),
-			account.status() == SharingAuthService.Status.WAITING ? () -> auth.openBrowser(this::refresh) : this::verifyMinecraft,
+			account.status() == SharingAuthService.Status.WAITING ? () -> auth.restartBrowserConnection(this::refresh) : this::verifyMinecraft,
 			true, UiButton.Style.DEFAULT);
 		signIn.active = account.status() == SharingAuthService.Status.SIGNED_OUT || account.status() == SharingAuthService.Status.ERROR
 			|| account.status() == SharingAuthService.Status.WAITING;

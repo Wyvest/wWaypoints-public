@@ -160,7 +160,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 		}
 		String linkLabel = switch (renderedAccount.status()) {
 			case CHECKING, STARTING -> "Verifying…";
-			case WAITING -> "Open browser";
+			case WAITING -> "Restart connection";
 			case ERROR, SIGNED_OUT -> "Already a member? Connect";
 			default -> checking ? "Checking…" : renderedAccount.patreonConnected()
 				? MembershipOffer.connectionLabel(renderedAccount.paid(), true)
@@ -224,7 +224,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 		if (previewing()) return;
 		SharingAuthService.Snapshot account = auth.snapshot();
 		if (account.status() == SharingAuthService.Status.WAITING) {
-			auth.openBrowser(this::accountChanged);
+			auth.restartBrowserConnection(this::accountChanged);
 			return;
 		}
 		if (account.status() != SharingAuthService.Status.SIGNED_IN) {

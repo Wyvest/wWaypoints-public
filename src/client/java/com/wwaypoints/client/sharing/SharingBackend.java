@@ -91,6 +91,21 @@ final class SharingBackend {
 	}
 
 	static boolean allowsLogin(URI uri) { return sameOrigin(origin(), uri); }
+	/** Keep launch tickets on the selected backend, including during the production hostname migration. */
+	static URI loginUri(String link) { return loginUri(origin(), link); }
+	static URI loginUri(URI origin, String link) {
+		URI uri = URI.create(link);
+		if (sameOrigin(PRODUCTION, origin) && sameOrigin(URI.create("https://backend.wsmoothie.com"), uri)) {
+			uri = origin.resolve(uri.getRawPath() + "?" + uri.getRawQuery());
+		} else {
+			uri = origin.resolve(uri);
+		}
+		if (!sameOrigin(origin, uri) || !"/login".equals(uri.getRawPath()) || uri.getRawFragment() != null
+			|| uri.getRawQuery() == null || !uri.getRawQuery().matches("ticket=[A-Za-z0-9_-]{32,128}")) {
+			throw new IllegalArgumentException("Invalid Patreon connection link");
+		}
+		return uri;
+	}
 	static boolean sameOrigin(URI origin, URI uri) {
 		if (uri == null || uri.getRawUserInfo() != null || uri.getHost() == null) return false;
 		return origin.getScheme().equalsIgnoreCase(uri.getScheme())

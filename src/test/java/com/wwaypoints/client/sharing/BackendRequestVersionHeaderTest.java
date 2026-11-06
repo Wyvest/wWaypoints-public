@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 class BackendRequestVersionHeaderTest {
 	@Test void everyAuthenticationEndpointReportsTheRelease() {
 		URI[] endpoints = SharingAuthService.authenticationEndpoints();
-		assertEquals(4, endpoints.length, "an endpoint was added or removed without updating this guard");
+		assertEquals(5, endpoints.length, "an endpoint was added or removed without updating this guard");
 		for (URI endpoint : endpoints) {
 			var request = SharingAuthService.backendRequest(endpoint).GET().build();
 			assertEquals("wWaypoints", request.headers().firstValue("X-WSmoothie-Client").orElseThrow(

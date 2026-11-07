@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.compat.GuiCompat;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
@@ -106,26 +107,20 @@ final class PresetLibraryBlockPreviewRenderer {
 
 	private static void drawPreviewLine(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
 		if (g == null || ((color >>> 24) & 0xFF) <= 0) return;
-		int dx = Math.abs(x1 - x0);
-		int dy = Math.abs(y1 - y0);
-		int sx = x0 < x1 ? 1 : -1;
-		int sy = y0 < y1 ? 1 : -1;
-		int err = dx - dy;
-		int x = x0;
-		int y = y0;
-		while (true) {
-			g.fill(x, y, x + 1, y + 1, color);
-			if (x == x1 && y == y1) break;
-			int e2 = err * 2;
-			if (e2 > -dy) {
-				err -= dy;
-				x += sx;
-			}
-			if (e2 < dx) {
-				err += dx;
-				y += sy;
-			}
-		}
+		float dx = x1 - x0;
+		float dy = y1 - y0;
+		float length = (float)Math.hypot(dx, dy);
+		// Rasterize a continuous strip at framebuffer resolution, rather than magnifying
+		// a staircase of logical GUI pixels with the menu's scale. Half-pixel caps keep
+		// the shared endpoints covered, including the original axis-aligned edges.
+		var pose = GuiCompat.pose(g);
+		pose.pushMatrix();
+		pose.translate(x0 + 0.5F, y0 + 0.5F);
+		pose.rotate((float)Math.atan2(dy, dx));
+		pose.translate(-0.5F, -0.5F);
+		pose.scale(length + 1.0F, 1.0F);
+		g.fill(0, 0, 1, 1, color);
+		pose.popMatrix();
 	}
 
 	private static void fillPolygon(GuiGraphics g, int[] xs, int[] ys, int color) {

@@ -221,10 +221,15 @@ final class SharingHttpTransport {
 
 	private static Response responseMetadata(int status, String body, HttpResponse<?> response, long startedAt) {
 		return new Response(status, body, PartyPresenceObservations.decode(
-			response.headers().firstValue("X-WWaypoints-Presence-Age").orElse(""), startedAt));
+			response.headers().firstValue("X-WWaypoints-Presence-Age").orElse(""), startedAt),
+			PartyWarpClock.from(response.headers().firstValue("Date").orElse(""), startedAt, System.currentTimeMillis()));
 	}
 
-	record Response(int statusCode, String body, Map<String, Long> presenceObservedAt) { }
+	record Response(int statusCode, String body, Map<String, Long> presenceObservedAt, PartyWarpClock warpClock) {
+		Response(int statusCode, String body, Map<String, Long> presenceObservedAt) {
+			this(statusCode, body, presenceObservedAt, PartyWarpClock.UNKNOWN);
+		}
+	}
 	record Encoded(byte[] bytes, boolean compressed) { }
 	private record Cached(String etag, String body, int bytes) { }
 

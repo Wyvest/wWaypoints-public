@@ -108,7 +108,11 @@ class SharingHttpTransportTest {
 		try {
 			var transport = new SharingHttpTransport(base(server));
 			var first = transport.request("a", "party?world=one", "GET", null).join();
-			assertEquals(first, transport.request("a", "party?world=one", "GET", null).join());
+			var cached = transport.request("a", "party?world=one", "GET", null).join();
+			assertEquals(first.body(), cached.body());
+			assertEquals(first.statusCode(), cached.statusCode());
+			assertTrue(cached.warpClock().serverTime() > 0);
+			assertTrue(cached.warpClock().startedAt() > first.warpClock().startedAt());
 			assertNotEquals(first, transport.request("a", "party?world=two", "GET", null).join());
 			assertNotEquals(first, transport.request("b", "party?world=one", "GET", null).join());
 			assertEquals("", seenValidators.get(0));

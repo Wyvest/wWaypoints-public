@@ -316,7 +316,7 @@ final class SharingApiClient {
 		body.add("folder", folder);
 		return request(token, "party/create", "POST", body).thenApply(response -> {
 			requireSuccess(response, 201);
-			return parseParty(object(response), response.presenceObservedAt());
+			return parseParty(object(response), response.presenceObservedAt(), response.warpClock());
 		});
 	}
 
@@ -328,7 +328,7 @@ final class SharingApiClient {
 			requireSuccess(response, 200);
 			JsonObject wrapper = object(response);
 			return !wrapper.has("party") || wrapper.get("party").isJsonNull()
-				? null : parseParty(wrapper.getAsJsonObject("party"), response.presenceObservedAt());
+				? null : parseParty(wrapper.getAsJsonObject("party"), response.presenceObservedAt(), response.warpClock());
 		});
 	}
 
@@ -374,14 +374,14 @@ final class SharingApiClient {
 		body.addProperty("allow", allow);
 		return request(token, "party/warp/policy", "POST", body).thenApply(response -> {
 			requireSuccess(response, 200);
-			return PartyWarpState.parse(object(response).getAsJsonObject("warp"));
+			return response.warpClock().localize(PartyWarpState.parse(object(response).getAsJsonObject("warp")));
 		});
 	}
 
 	CompletableFuture<PartyWarpState> partyWarp(String token, SharingWorldContext context, String partyId) {
 		return request(token, "party/warp", "POST", partyWarpBody(context, partyId)).thenApply(response -> {
 			requireSuccess(response, 200);
-			return PartyWarpState.parse(object(response).getAsJsonObject("warp"));
+			return response.warpClock().localize(PartyWarpState.parse(object(response).getAsJsonObject("warp")));
 		});
 	}
 
@@ -521,6 +521,10 @@ final class SharingApiClient {
 	}
 
 	static WaypointParty parseParty(JsonObject value, java.util.Map<String, Long> presenceObservedAt) {
+		return parseParty(value, presenceObservedAt, PartyWarpClock.UNKNOWN);
+	}
+
+	static WaypointParty parseParty(JsonObject value, java.util.Map<String, Long> presenceObservedAt, PartyWarpClock warpClock) {
 		List<String> members = new ArrayList<>();
 		JsonArray values = array(value, "members");
 		if (values != null) {
@@ -539,7 +543,7 @@ final class SharingApiClient {
 			bool(value, "owner_connected"),
 			bool(value, "can_edit"), bool(value, "can_coordinate"), playerUuids(value), playerPaid(value),
 			playerConnected(value, members), presenceObservedAt, timing,
-			PartyWarpState.parse(value.has("warp") && value.get("warp").isJsonObject() ? value.getAsJsonObject("warp") : null)
+			warpClock.localize(PartyWarpState.parse(value.has("warp") && value.get("warp").isJsonObject() ? value.getAsJsonObject("warp") : null))
 		);
 	}
 

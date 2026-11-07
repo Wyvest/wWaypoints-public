@@ -232,6 +232,7 @@ descendants, backing maps and external container references from save snapshots.
 request the fixed command through authenticated Party state. The leader claims a
 request before execution, then rechecks expiry, powered state, native leadership,
 consent, exact connection and context. It never executes arbitrary backend text.
+Warp deadlines use each response's `Date` (including 304), conservatively accounting for precision/latency; backend claims enforce expiry and cooldowns.
 
 `SharingOfferService` reads policy on UI/account demand with backpressure; success
 does not schedule another read. Each UI/policy demand permits at most three transient
@@ -250,7 +251,6 @@ Focused tests live in [sharing](../../src/test/java/com/wwaypoints/client/sharin
 auth/stream/backpressure, credit journals, durable paging/permissions/limits,
 Party rebase/dimensions/cleanup/warp or Hoplite roster/transition sequences.
 Then run relevant broader checks; existing tests are not evidence of a passing run.
-
 [Developer tooling](../../dev/README.md) documents timing/capture, the isolated
 backend selector, LAN protocol/durable-folder harnesses and bounded Hoplite
 scenarios. Use distinct authenticated A+B accounts for sharing tests. Live Hoplite

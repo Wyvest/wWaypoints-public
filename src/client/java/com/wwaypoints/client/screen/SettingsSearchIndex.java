@@ -42,8 +42,8 @@ final class SettingsSearchIndex {
 			entries,
 			SettingsScreen.Page.IMPORT,
 			"Waypoints",
-			"Save or Send Waypoints",
-			"Open Import / Export to export waypoint data to a file or clipboard so you can back it up or send it to someone.",
+			"Back up all wWaypoints data",
+			"Save all worlds, settings, presets, templates and custom icons in one complete backup ZIP.",
 			"save saved saving send share export backup copy copied clipboard file download transfer give upload waypoint waypoints data",
 			SettingsSearchAction.OPEN_IMPORT_EXPORT
 		);
@@ -51,27 +51,9 @@ final class SettingsSearchIndex {
 			entries,
 			SettingsScreen.Page.IMPORT,
 			"Waypoints",
-			"Receive or Load Waypoints",
-			"Open Import / Export to import waypoint data from a file, clipboard, another world, or Xaero's Minimap.",
+			"Restore backup",
+			"Restore your full setup from a backup with automatic recovery protection. Import from saved worlds or Xaero separately.",
 			"receive received load loaded open import restore bring copy paste clipboard file upload transfer move migrate world xaero waypoint waypoints data",
-			SettingsSearchAction.OPEN_IMPORT_EXPORT
-		);
-		recordSyntheticEntry(
-			entries,
-			SettingsScreen.Page.IMPORT,
-			"Settings",
-			"Save or Share Settings",
-			"Open Import / Export to save settings, pinned icons, and Waypoint Presets to a .wsettings file.",
-			"save saved saving send share export backup copy file download transfer settings pinned icons presets config configuration",
-			SettingsSearchAction.OPEN_IMPORT_EXPORT
-		);
-		recordSyntheticEntry(
-			entries,
-			SettingsScreen.Page.IMPORT,
-			"Settings",
-			"Load or Restore Settings",
-			"Open Import / Export to load settings, pinned icons, and Waypoint Presets from a .wsettings file.",
-			"load loaded receive import restore open backup file upload settings pinned icons presets config configuration",
 			SettingsSearchAction.OPEN_IMPORT_EXPORT
 		);
 		recordSyntheticEntry(
@@ -366,8 +348,8 @@ final class SettingsSearchIndex {
 			case OPEN_IMPORT_EXPORT -> new SettingsSearchEntry(
 				SettingsScreen.Page.IMPORT,
 				"Data",
-				"Open Import / Export",
-				"Opens import, export, backup, restore, and sharing tools for waypoints and settings.",
+				"Open Data",
+				"Opens complete backups and restore for your own devices, saved-world copying and Xaero import.",
 				entry.ordinal(),
 				SettingsSearchAction.OPEN_IMPORT_EXPORT,
 				entry.keywords()

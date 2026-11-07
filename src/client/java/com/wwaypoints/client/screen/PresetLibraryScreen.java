@@ -227,13 +227,16 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	private void initFooterButtons() {
 		if (activeView == View.MY_PRESETS) {
 			int y = panelY + panelH - PAD - MY_PRESET_FOOTER_BUTTON_H;
+			int doneX = panelX + PAD;
+			int doneW = 76;
 			int importW = 88;
 			int createW = 104;
 			int gap = 7;
 			int createX = panelX + panelW - PAD - createW;
 			int importX = createX - gap - importW;
-			addRenderableWidget(new PresetActionButton(importX, y, importW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Import"), IMPORT_ICON, this::openImportModal, false));
+			addRenderableWidget(new PresetActionButton(importX, y, importW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Requests"), SHARE_ICON, () -> PresetLibraryImportExport.openRequests(this), false));
 			addRenderableWidget(new UiButton(createX, y, createW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Create New"), this::openCreateFrom, true, UiButton.Style.PRIMARY));
+			addRenderableWidget(new UiButton(doneX, y, doneW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Done"), this::closeToParent, true));
 		}
 	}
 
@@ -277,11 +280,8 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	}
 
 	void openImportModal() {
-		commitInlineRename();
-		importModalOpen = true;
-		importModalOpenedAtMs = System.currentTimeMillis();
-		this.init();
-	}
+        PresetLibraryImportExport.openRequests(this);
+    }
 
 	void closeImportModal() {
 		importModalOpen = false;

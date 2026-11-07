@@ -55,7 +55,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	static final int PRESET_EXPORT_FORMAT_VERSION = 1;
 	static final Identifier EYE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/eye_icon.png");
 	static final Identifier EYE_CLOSED_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/eye_closed_icon.png");
-	static final Identifier SHARE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/share.png");
+	static final Identifier SHARE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/sharing_sent.png");
 	static final Identifier IMPORT_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/import.png");
 	static final Identifier IMPORT_DROP_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/dragndrop.png");
 	static final Identifier FOLDER_OPEN_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_open.png");

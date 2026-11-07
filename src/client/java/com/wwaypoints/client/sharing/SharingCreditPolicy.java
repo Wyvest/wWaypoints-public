@@ -6,6 +6,8 @@ import com.google.gson.JsonObject;
 public final class SharingCreditPolicy {
 	private static volatile String session = "";
 	private static volatile boolean enabled;
+	private static boolean unlimited;
+	private static java.time.Instant unlimitedUntil;
 	private static Long balance;
 	private static boolean accepting;
 	private static java.time.Instant expiresAt;
@@ -15,6 +17,8 @@ public final class SharingCreditPolicy {
 		if (!session.equals(token)) { balance = null; accepting = false; expiresAt = null; }
 		session = token;
 		enabled = enabled(response);
+		unlimited = unlimited(response, java.time.Instant.now());
+		unlimitedUntil = unlimited ? java.time.LocalDate.parse(response.get("unlimited_sharing_expires_on").getAsString()).atStartOfDay(java.time.ZoneId.of("America/Toronto")).toInstant() : null;
 		if (response.has("balance") && !response.get("balance").isJsonNull())
 			balance = response.get("balance").getAsLong();
 		if (response.has("accepting") && !response.get("accepting").isJsonNull())
@@ -33,7 +37,7 @@ public final class SharingCreditPolicy {
 	}
 
 	static synchronized boolean exhaustedForSession(String token, java.time.Instant now) {
-		return !token.isBlank() && session.equals(token) && exhausted(enabled, accepting, balance, expiresAt, now);
+		return !token.isBlank() && session.equals(token) && !(unlimited && now.isBefore(unlimitedUntil)) && exhausted(enabled, accepting, balance, expiresAt, now);
 	}
 
 	static synchronized void rejected(String token, String code) {
@@ -51,7 +55,26 @@ public final class SharingCreditPolicy {
 			&& response.get("credits_enabled").getAsBoolean();
 	}
 
+	static boolean unlimited(JsonObject response, java.time.Instant now) {
+		try {
+			return response.has("unlimited_sharing_enabled") && response.get("unlimited_sharing_enabled").getAsBoolean()
+				&& response.has("unlimited_sharing_active") && response.get("unlimited_sharing_active").getAsBoolean()
+				&& now.isBefore(java.time.LocalDate.parse(response.get("unlimited_sharing_expires_on").getAsString())
+					.atStartOfDay(java.time.ZoneId.of("America/Toronto")).toInstant());
+		} catch (RuntimeException invalid) { return false; }
+	}
+
+	public static synchronized String trialDescription() {
+		return unlimited() ? "Unlimited waypoint and preset sends, without credits, until "
+			+ unlimitedUntil.atZone(java.time.ZoneId.of("America/Toronto")).toLocalDate()
+			+ ". Backend rate limits apply. Free accounts own 1 shared folder; paid accounts own 10." : "";
+	}
+
+	public static synchronized boolean unlimited() {
+		return unlimited && java.time.Instant.now().isBefore(unlimitedUntil) && !session.isBlank() && session.equals(SharingAuthService.get().sessionToken());
+	}
+
 	public static boolean enabled() {
-		return enabled && !session.isBlank() && session.equals(SharingAuthService.get().sessionToken());
+		return !unlimited() && enabled && !session.isBlank() && session.equals(SharingAuthService.get().sessionToken());
 	}
 }

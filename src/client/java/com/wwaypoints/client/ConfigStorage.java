@@ -60,6 +60,7 @@ public class ConfigStorage {
 	}
 
 	public static ModConfig load() {
+        FullBackupRestore.beforeLoad();
 		SaveMigration.ensureOldDataBackupIfNeeded();
 		migrateLegacyConfigIfNeeded();
 		Path path = getPath();

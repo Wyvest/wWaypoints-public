@@ -13,8 +13,8 @@ final class GeneralMembershipBenefits {
 	static final int CARD_PADDING = 10;
 	static final int ICON_SIZE = 16;
 	static final List<SendMembershipBenefits.Benefit> BENEFITS = List.of(
-		new SendMembershipBenefits.Benefit("One-time sends", "Send/receive waypoints to anyone in your world", "sharing_sent"),
-		new SendMembershipBenefits.Benefit("Shared folders", "A folder that stays in sync with teammates, even offline", "folder_open"),
+		new SendMembershipBenefits.Benefit("Waypoint and preset sharing", "Unlimited sends when you or the recipient has membership; free during the sharing trial", "sharing_sent"),
+		new SendMembershipBenefits.Benefit("Shared folders", "Own 10 synced folders with membership; free accounts own 1", "folder_open"),
 		new SendMembershipBenefits.Benefit("Party folders", "Hoplite-managed folders that sync with your party", "folder_closed"),
 		new SendMembershipBenefits.Benefit(EarlyAccessPerk.TITLE, "Get new mods and releases first", "nav_integrations"));
 

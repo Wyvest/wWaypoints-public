@@ -105,7 +105,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		}
 		recipientRefresh.tick(this, auth.snapshot().status() == SharingAuthService.Status.SIGNED_IN
 			&& (isPlayerPicker() || mode == Mode.MANAGE && availablePlayersExpanded && sharedFolder != null
-				&& sharedFolder.owned() && auth.snapshot().paid()), loading || discovering, () -> {
+				&& sharedFolder.owned()), loading || discovering, () -> {
 				discovering = true;
 				ShareRecipientDiscovery.load(sharing, ShareRecipientDiscovery.Scope.WORLD, false, this::finishPlayerLoad);
 			});
@@ -182,7 +182,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		int pickerY = panelY + 86;
 		if (canChooseFolderMode()) {
 			FolderShareModeControls.build(this, x, panelY + 68, width, SHARE_ICON, CONVERT_ICON,
-				mode == Mode.CREATE_FOLDER, !loading, account.paid(), share -> selectFolderMode(
+				mode == Mode.CREATE_FOLDER, !loading, true, share -> selectFolderMode(
 					share ? Mode.CREATE_FOLDER : Mode.ONE_TIME));
 			pickerY = panelY + 152;
 		}
@@ -197,7 +197,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 				} else closeToParent();
 			}));
 		String label = switch (mode) {
-			case CREATE_FOLDER -> loading ? "Sharing…" : account.paid() ? "Share" : "Set up live sharing";
+			case CREATE_FOLDER -> loading ? "Sharing…" : "Share";
 			case INVITE -> loading ? "Inviting…" : "Send Invite";
 			default -> sendButtonLabel();
 		};
@@ -231,7 +231,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		boolean owned = sharedFolder != null && sharedFolder.owned();
 		people = SharedFolderPeopleRoster.people(sharedFolder, owner, members, sharing.invitations(), System.currentTimeMillis());
 		boolean compact = width < 450;
-		boolean showInvite = owned && account.paid();
+		boolean showInvite = owned;
 		int inviteHeight = showInvite ? (compact ? 82 : 56) : 0;
 		int availableHeight = showInvite && availablePlayersExpanded ? availableInvites.preferredHeight() + 4 : 0;
 		int ownerTop = 64 + inviteHeight + (inviteHeight > 0 ? 36 : 12) + availableHeight;
@@ -279,7 +279,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		for (int index = peopleLayout.from(); index < peopleLayout.to(); index++) {
 			var person = people.get(index);
 			String username = person.username();
-			if (!owned || !account.paid()) continue;
+			if (!owned) continue;
 			int rowY = panelY + peopleLayout.memberY(index);
 			int actionWidth = person.pending() ? 110 : 84;
 			int actionX = x + width - 20 - actionWidth;
@@ -442,11 +442,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	private void createFolder() {
 		if (loading) return;
-		if (!auth.snapshot().paid()) {
-			MembershipOfferScreen.open(this, MembershipOffer.LIVE_FOLDER, selectionSummary(),
-				recipients.selected().size() + " players selected · Your local folder stays unchanged until you share.");
-			return;
-		}
+
 		loading = true;
 		notice = "Creating Shared Folder…";
 		refresh();
@@ -705,7 +701,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		if (isPlayerPicker()) {
 			if (!account.paid() && mode != Mode.INVITE
 				&& (mode == Mode.CREATE_FOLDER || com.wwaypoints.client.sharing.SharingCreditPolicy.enabled())) {
-				String rule = mode == Mode.CREATE_FOLDER ? "Live sync needs a paid owner. Invited players join free."
+				String rule = mode == Mode.CREATE_FOLDER ? "Free accounts own 1 shared folder; paid accounts own 10. Friends join free."
 					: "Patreon recipients are free · Other sends show the credit cost before you confirm";
 				graphics.drawString(font, font.plainSubstrByWidth(rule, width), x,
 					panelY + (canChooseFolderMode() ? 132 : 68), UiTheme.TEXT_MUTED, false);
@@ -713,7 +709,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			recipients.render(graphics, font);
 		}
 		if (mode == Mode.MANAGE && availablePlayersExpanded && sharedFolder != null
-			&& sharedFolder.owned() && account.paid()) {
+			&& sharedFolder.owned()) {
 			availableInvites.render(graphics, font, discovering && !recipientRefresh.background(), playerLoadFailed);
 		}
 		if (mode == Mode.MANAGE && peopleLayout != null) renderPeople(graphics, x, width);
@@ -798,7 +794,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private void renderPeople(GuiGraphics graphics, int x, int width) {
 		boolean owned = sharedFolder != null && sharedFolder.owned();
 		long pending = people.stream().filter(SharedFolderPeopleRoster.Person::pending).count();
-		boolean showInvite = owned && auth.snapshot().paid();
+		boolean showInvite = owned;
 		if (showInvite) {
 			int cardY = panelY + 58;
 			int cardHeight = width < 450 ? 82 : 56;

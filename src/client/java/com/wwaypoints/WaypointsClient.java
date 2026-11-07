@@ -299,6 +299,8 @@ public class WaypointsClient
 	}
 
 	public static void tickClient(Minecraft client) {
+		if (com.wwaypoints.client.BackupKeybindings.needsRestore())
+			com.wwaypoints.client.BackupKeybindings.restorePending(client, keybindings.allMappings());
 		// Runs before the policy gate: most of the warmup happens on the title screen, where no
 		// server has had the chance to send a policy yet.
 		com.wwaypoints.client.GuiWarmup.tick(client);
@@ -582,6 +584,22 @@ public class WaypointsClient
 	 * Reloads the currently active dimension's waypoints from disk into the live manager.
 	 * Intended for client-thread use after background IO (e.g., imports).
 	 */
+	public static void reloadBackupState() {
+		config = com.wwaypoints.client.LiveBackupRestore.reloadStores();
+		com.wwaypoints.client.NotificationPreferences.bind(config);
+		keybindHandler.resetHideCycle();
+		com.wwaypoints.client.LiveBackupRestore.reloadNativeState(keybindings);
+		resetDeathTracking();
+		resetKeybindModifierState();
+		if (Minecraft.getInstance().level != null) {
+			com.wwaypoints.client.LanWorldSession.begin(Minecraft.getInstance());
+			currentWorldId = WorldContextResolver.worldId(Minecraft.getInstance());
+			WaypointStorage.setActiveLocation(WorldContextResolver.worldLocation(Minecraft.getInstance(), currentWorldId));
+			reloadActiveDimensionWaypoints();
+			WaypointSharingService.get().onWorldJoin(Minecraft.getInstance());
+		}
+	}
+
 	public static void reloadActiveDimensionWaypoints() {
 		if (currentWorldId == null) {
 			return;

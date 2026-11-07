@@ -462,7 +462,7 @@ public final class WaypointSharingService {
 		return folder == null ? null : folderPeople.get(folder.remoteId());
 	}
 
-	public void cloudFolders(Consumer<Result<List<CloudFolder>>> callback) {
+	public void cloudFolders(Consumer<Result<CloudFolderListing>> callback) {
 		Minecraft client = Minecraft.getInstance();
 		String token = auth.sessionToken();
 		if (token.isBlank()) {
@@ -479,6 +479,7 @@ public final class WaypointSharingService {
 	}
 
 	public record CloudFolder(String remoteId, String name, String serverKey, String worldKey, String dimensionKey) { }
+	public record CloudFolderListing(List<CloudFolder> folders, int limit) { }
 
 	public List<Invitation> invitations() {
 		long now = System.currentTimeMillis();

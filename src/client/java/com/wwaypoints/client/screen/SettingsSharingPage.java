@@ -17,7 +17,8 @@ final class SettingsSharingPage {
 		if (screen.searchIndexingMode) {
 			y = addVerificationRow(screen, y, btnH, rowGap, "Sharing automatically uses your signed-in Minecraft account. Connect Patreon for extra features.");
 			y = addMembershipRow(screen, y, btnH, rowGap, null);
-			y = addReceivedAppearanceRow(screen, y, btnH, rowGap);
+			y = addPresetRequestsRow(screen, y, btnH, rowGap);
+		y = addReceivedAppearanceRow(screen, y, btnH, rowGap);
 			y = addReceivePolicyRow(screen, y, btnH, rowGap);
 			addSharedFolders(screen, y, btnH, rowGap);
 			return;
@@ -26,7 +27,11 @@ final class SettingsSharingPage {
 		SharingAuthService service = SharingAuthService.get();
 		service.ensureValidated(() -> refreshIfVisible(screen));
 		SharingAuthService.Snapshot state = com.wwaypoints.client.dev.DeveloperPreviewState.membershipPreview(service.snapshot());
-		screen.sharingAccount.shown(state);
+		if (state.status() == SharingAuthService.Status.SIGNED_IN
+			&& !com.wwaypoints.client.dev.DeveloperPreviewState.membershipPreviewActive()) {
+			com.wwaypoints.client.sharing.SharingOfferService.get().refresh();
+		}
+		screen.sharingAccount.shown(state, com.wwaypoints.client.sharing.SharingCreditPolicy.trialDescription());
 		y = switch (state.status()) {
 			case SIGNED_OUT -> addVerificationRow(screen, y, btnH, rowGap, state.message());
 			case ERROR -> addRetryRow(screen, y, btnH, rowGap, state.message());
@@ -34,10 +39,18 @@ final class SettingsSharingPage {
 			case STARTING, WAITING, SIGNED_IN -> y;
 		};
 		y = addMembershipRow(screen, y, btnH, rowGap, state);
+		y = addPresetRequestsRow(screen, y, btnH, rowGap);
 		y = addReceivedAppearanceRow(screen, y, btnH, rowGap);
 		y = addReceivePolicyRow(screen, y, btnH, rowGap);
 		addSharedFolders(screen, y, btnH, rowGap);
 	}
+
+    private static int addPresetRequestsRow(SettingsScreen screen, int y, int btnH, int rowGap) {
+        UiButton requests = new UiButton(0, 0, 10, btnH, Component.literal("Open requests"),
+            () -> ScreenPopupHost.open(screen, new PresetRequestsScreen(screen)));
+        return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Preset sharing requests",
+            "Accept or decline presets sent to your Minecraft account. Available here from the main menu, across all worlds and servers.", requests);
+    }
 
 	private static void addSharedFolders(SettingsScreen screen, int y, int btnH, int rowGap) {
 		y = SettingsContentRows.addSectionSpacer(screen, y, 6);
@@ -45,7 +58,7 @@ final class SettingsSharingPage {
 		UiButton manage = new UiButton(0, 0, 10, btnH, Component.literal("Manage"),
 			() -> ScreenPopupHost.open(screen, new CloudFoldersScreen(screen)));
 		SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Shared folders",
-			"Manage shared folders across all worlds. Up to 10 owned folders per account.", manage);
+			"Manage shared folders across all worlds. Free: 1 owned folder. Paid: 10.", manage);
 		screen.putTip(manage, "Stop sharing unused folders to free a slot.", "Existing local copies are kept.");
 	}
 
@@ -53,7 +66,7 @@ final class SettingsSharingPage {
 		boolean linked = state != null && state.patreonConnected();
 		boolean pending = membershipPending(state);
 		boolean upgrade = linked && !state.paid() && !pending;
-		String label = pending ? state.status() == SharingAuthService.Status.STARTING ? "Connecting…" : "Restart connection"
+		String label = pending ? state.status() == SharingAuthService.Status.STARTING ? "Connectingâ€¦" : "Restart connection"
 			: upgrade ? "Upgrade plan" : linked ? "Unlink" : "Explore benefits";
 		UiButton benefits = new UiButton(0, 0, 10, btnH, Component.literal(label),
 			pending ? () -> SharingAuthService.get().restartBrowserConnection(() -> refreshIfVisible(screen))
@@ -65,7 +78,7 @@ final class SettingsSharingPage {
 		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Patreon membership",
 			pending || state != null && state.message().startsWith("Browser check ended.") ? state.message()
 				: linked ? com.wwaypoints.client.sharing.SharingMembershipStatus.description(state)
-				: "Send to any player, own live shared folders, or power your Hoplite party. Compare tiers, then connect your account.", benefits,
+				: "Send presets across worlds, send waypoints to any player, own live shared folders, or power your Hoplite party. Compare tiers, then connect your account.", benefits,
 			() -> MembershipOfferScreen.open(screen, MembershipOffer.GENERAL, "", ""));
 		if (upgrade) {
 			UiButton unlink = new UiButton(0, 0, 10, btnH, Component.literal("Unlink"), () -> unlink(screen), true, UiButton.Style.DANGER);
@@ -86,13 +99,18 @@ final class SettingsSharingPage {
 	static void tick(SettingsScreen screen) {
 		if (screen.page != SettingsScreen.Page.GENERAL && screen.page != SettingsScreen.Page.SHARING && !screen.isSearchActive()) return;
 		var state = com.wwaypoints.client.dev.DeveloperPreviewState.membershipPreview(SharingAuthService.get().snapshot());
-		if (screen.sharingAccount.changed(state)) refreshIfVisible(screen);
+		if (screen.sharingAccount.changed(state, com.wwaypoints.client.sharing.SharingCreditPolicy.trialDescription())) refreshIfVisible(screen);
 	}
 
 	static final class SnapshotObserver {
 		private SharingAuthService.Snapshot rendered;
-		void shown(SharingAuthService.Snapshot state) { rendered = state; }
-		boolean changed(SharingAuthService.Snapshot state) { return rendered != null && !rendered.equals(state); }
+		private String renderedTrial = "";
+		void shown(SharingAuthService.Snapshot state) { shown(state, ""); }
+		void shown(SharingAuthService.Snapshot state, String trial) { rendered = state; renderedTrial = trial; }
+		boolean changed(SharingAuthService.Snapshot state) { return changed(state, ""); }
+		boolean changed(SharingAuthService.Snapshot state, String trial) {
+			return rendered != null && (!rendered.equals(state) || !renderedTrial.equals(trial));
+		}
 	}
 
 	private static int addVerificationRow(SettingsScreen screen, int y, int btnH, int rowGap, String description) {
@@ -106,7 +124,7 @@ final class SettingsSharingPage {
 	}
 
 	private static int addPendingRow(SettingsScreen screen, int y, int btnH, int rowGap, SharingAuthService.Snapshot state) {
-		String label = state.status() == SharingAuthService.Status.WAITING ? "Waiting for browser" : "Verifying…";
+		String label = state.status() == SharingAuthService.Status.WAITING ? "Waiting for browser" : "Verifyingâ€¦";
 		UiButton pending = new UiButton(0, 0, 10, btnH, Component.literal(label), () -> { });
 		pending.active = false;
 		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Sharing account", state.message(), pending);
@@ -136,7 +154,7 @@ final class SettingsSharingPage {
 		if (!screen.searchIndexingMode) configure.active =
 			SharingAuthService.get().snapshot().status() == SharingAuthService.Status.SIGNED_IN;
 		return SettingsRowControls.addActionRow(screen, y, btnH, rowGap, "Invite Settings",
-			"Choose who can send you waypoints or folder invitations and find you in sharing search.", configure, null);
+			"Choose who can send you presets, waypoints or folder invitations and find you in sharing search.", configure, null);
 	}
 
 	private static void verifyMinecraft(SettingsScreen screen) {
@@ -148,7 +166,7 @@ final class SettingsSharingPage {
 		String token = service.sessionToken();
 		String username = service.snapshot().minecraftUsername();
 		ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen, Component.literal("Unlink Patreon?"),
-			Component.literal("Unlink Patreon from " + username + "? This ends supporter features, disbands owned shared folders and Party Sync, and signs out browsers. Your Minecraft account and free sharing remain."),
+			Component.literal("Unlink Patreon from " + username + "? This ends supporter features and signs out browsers. Folders above the free allowance and paid Party hosting may lose access. Your Minecraft account and free sharing remain."),
 			confirmed -> {
 				if (confirmed && token.equals(service.sessionToken())) service.unlinkPatreon(() -> refreshIfVisible(screen));
 			}, Component.literal("Unlink Patreon"), Component.literal("Cancel")));

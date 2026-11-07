@@ -70,7 +70,7 @@ public final class SharingCreditService {
 				attempt = new OneTimeSendAttempt(account, context, username, SharingApiClient.oneTimeBody(context, username, payload));
 				attempts.put(key, attempt);
 				OneTimeSendAttempt target = attempt;
-				boolean knownFree = senderPaid || knownPatreonRecipients.stream().anyMatch(username::equalsIgnoreCase);
+				boolean knownFree = SharingCreditPolicy.unlimited() || senderPaid || knownPatreonRecipients.stream().anyMatch(username::equalsIgnoreCase);
 				requests.add(quotes.submit(() -> {
 					if (!account.equals(account(client)) || !token.equals(SharingAuthService.get().sessionToken())
 						|| !context.sameLocation(SharingContextResolver.resolve(client)))

@@ -206,14 +206,14 @@ class SettingsSearchUtilTest {
 		List<SettingsSearchEntry> entries = searchState.entries();
 
 		assertEquals(
-			"Save or Send Waypoints",
+			"Back up all wWaypoints data",
 			topMatchLabel(entries, SettingsSearchUtil.normalizeText("backup share send")),
-			"Backup/share/send query should prefer Save/Send waypoints import export action."
+			"Backup query should lead to complete backup."
 		);
 		assertEquals(
-			"Receive or Load Waypoints",
+			"Restore backup",
 			topMatchLabel(entries, SettingsSearchUtil.normalizeText("restore load paste")),
-			"Restore/load/paste query should prefer Receive/Load waypoints import export action."
+			"Restore query should lead to complete restore."
 		);
 	}
 
@@ -246,7 +246,7 @@ class SettingsSearchUtilTest {
 		var visible = SettingsSearchIndex.presentationResults(results);
 		assertEquals(21, visible.size());
 		assertEquals("Setting 0", visible.getFirst().entry().label());
-		assertEquals("Open Import / Export", visible.getLast().entry().label());
+		assertEquals("Open Data", visible.getLast().entry().label());
 	}
 
 	@Test

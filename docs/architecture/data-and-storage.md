@@ -122,7 +122,7 @@ customization, and migrations. `WaypointLabelPresetService` owns application and
 `LabelPresetColorService` centralizes color transitions. See [label resolution](ui-and-rendering.md#label-model-and-resolution)
 before changing how stored snapshots and live preset globals interact.
 Optional `originColorRule`/`originFixedColorRgb` retain the independent Color reset baseline;
-copies start from the copied color policy and preset export/import carries that baseline.
+copies start from the copied color policy; preset sharing and complete backups carry that baseline.
 Older custom saves use their current color as the recoverable baseline; built-ins restore Random.
 The full Reset Preset action continues to reset composition/globals only.
 
@@ -132,19 +132,42 @@ Templates, presets, custom icons, pinned icons, and UI preferences are client-wi
 Any field change must check defaults, per-waypoint editing, presets, templates, config migration,
 serialization, import/export, and sharing where that field travels.
 
-## Import/export and save management
+## Backups, transfers, and save management
 
-`screen/ImportExportScreen` coordinates the workflow; `ImportExportDataService` owns parsing,
-export roots, dimension conversion, and storage operations. The `.wwaypoint` export envelope
-has its own format version; do not confuse it with the embedded dimension format.
-Preset/template libraries have dedicated import/export services, and clipboard batches use
-`WaypointClipboard` plus `WaypointClipboardImportService`. Templates/clipboard remain expanded.
+`FullBackupArchive` writes a bounded, checksummed ZIP envelope containing all worlds,
+settings, built-in preset modifications, templates, palettes, save labels and original
+custom icons. Explicit path/content rules exclude authentication and transport state.
+The envelope allows at most 10,000 files, 64 MiB per file and 512 MiB total expanded data;
+checksums, portable paths and staging validation are independent of embedded save formats.
+`BackupKeybindings` adds only mod-owned and preset binding entries from Minecraft's
+options, using the same `PresetKeyNames` rules as registration. After native mappings
+register, restored entries merge into the destination's complete options file and
+Minecraft reloads it; other controls and audio/video preferences are kept. The pending
+snapshot is consumed once, and an exact options recovery copy stays outside replaced data.
+`LiveBackupRestore` closes editors, flushes current saves, retires sharing callbacks and
+uses `FullBackupRestore` for a journaled disk swap with an external recovery ZIP and
+exact original tree. Device-local files excluded from archives stay on this device.
+Before commit it replaces config, presets, templates, image/palette caches and native
+mod/preset mappings, clears menu state and reloads the active world storage context.
+Preset acceptance runs on the client thread and rejects obsolete restore generations.
+Quick-create painting controllers and cross-screen waypoint undo history also retire by generation.
+Reload failure restores the original tree and reloads it; native options also roll back.
+`FullBackupRestore.beforeLoad` retains crash recovery before stores load: interrupted
+pre-commit operations roll back/retry, while committed cleanup resumes at startup.
+Partial/corrupt previous setups retain raw recovery copies; complete valid recovery
+archives can be restored normally. Archives do not change embedded persisted formats.
+
+`.wwaypoint` file/clipboard exchange is retired. `screen/ImportExportDataService`
+now owns only saved-world copy/merge operations, using `WorldCopyDimensionCodec`
+to preserve modern native item snapshots and avoid repeating legacy label migrations.
+Templates retain free `.wtemplate` import/export. Presets use consent-based account
+sharing; full backups include the complete library. Clipboard waypoint batches still
+use `WaypointClipboard` and `WaypointClipboardImportService` for in-game editing.
 `importers/xaero` owns Xaero parsing and import application; its session/form helpers
 keep source eligibility and asynchronous UI outcomes separate from data mutation.
-Saved-world restoration backs up matching files and reports any dimension-write failure.
 
 `WaypointSaveCatalog` discovers recognized modern/legacy saves and backup-only saves independently
-of Minecraft's world/server lists. It backs Manage Saves, Import From Another World, and all-world export.
+of Minecraft's world/server lists. It backs Manage Saves and Import From Another World.
 `WaypointSaveLabels` stores display names in `config/world-save-labels.json` without changing lookup IDs.
 `WaypointSaveManagement` rejects active-save deletion and moves confirmed deletions/backups to
 `Deleted Saves` for recovery; it does not delete Minecraft worlds.
@@ -159,7 +182,7 @@ Tests are under `src/test/java/com/wwaypoints/client`, unless a subpackage is sh
 
 - Model/hierarchy: `WaypointManagerVisibilityTest`, `WaypointFolderHierarchyTest`,
   `WaypointManagerEmptyGroupTest`, `WaypointManagerFolderAddPolicyTest`, `WaypointNestedFolderSharingTest`.
-- Storage/recovery: `WaypointStorageV11Test`, `ClumpCuboidCodecTest`, `WaypointSaveQueueTest`,
+- Storage/recovery: `FullBackupArchiveTest`, `WaypointStorageV11Test`, `ClumpCuboidCodecTest`, `WaypointSaveQueueTest`,
   `SaveMigrationTest`, `RealmWorldContextTest`, `LanWaypointRecoveryTest`, `LanWorldProfileStoreTest`.
 - Save tools/import: `WaypointSaveCatalogTest`, `WaypointSaveManagementTest`, `WaypointSaveLabelsTest`,
   `screen/ImportExportV11Test`, `screen/ImportExportSaveCatalogTest`, `screen/ImportExportRestoreFailureTest`,

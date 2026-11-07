@@ -390,6 +390,24 @@ public final class LabelPresetStore {
 		return preset;
 	}
 
+    /** Assign the receipt identity before the single atomic write, so crash recovery cannot duplicate it. */
+    public static synchronized LabelPreset importSharedPreset(String receiptId, LabelPreset source) {
+        ensureLoaded();
+        LabelPreset existing = findById(receiptId);
+        if (existing != null) return existing;
+        LabelPreset preset = LabelPresetFactory.imported(uniquePresetName(normalizePresetName(source.name)),
+            source.builtInId, source.composition, source.globals, source.blockRender, source.visibleInLists,
+            source.blockThroughWalls, source.outlineOpacityPercent, source.fillOpacityPercent, source.outlineThickness,
+            source.colorRule, source.fixedColorRgb, source.originBuiltInId, null,
+            source.originComposition, source.originGlobals, MIGRATION);
+        preset.id = receiptId;
+        preset.originColorRule = source.originColorRule;
+        preset.originFixedColorRgb = source.originFixedColorRgb;
+        MY_PRESETS.add(preset);
+        save();
+        return preset;
+    }
+
 	private static LabelPreset useBuiltInNoSave(String builtInId) {
 		BuiltInPresets.Definition definition = BuiltInPresets.find(builtInId);
 		if (definition == null) return null;

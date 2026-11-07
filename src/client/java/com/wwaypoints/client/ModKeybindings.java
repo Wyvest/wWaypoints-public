@@ -12,7 +12,6 @@ import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.OptionsKeyMappingsAccessor;
 
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -106,6 +105,16 @@ public final class ModKeybindings {
 
 	public KeyMapping signGuiPopupToggle() {
 		return signGuiPopupToggle;
+	}
+
+	public void reloadPresetCreateKeybindings() {
+		Minecraft mc = Minecraft.getInstance();
+		KeyMapping[] retained = java.util.Arrays.stream(mc.options.keyMappings)
+			.filter(mapping -> !presetCreateKeys.containsValue(mapping)).toArray(KeyMapping[]::new);
+		((OptionsKeyMappingsAccessor) mc.options).wwaypoints$setKeyMappings(retained);
+		presetCreateKeys.clear();
+		syncPresetCreateKeybindings();
+		KeyMapping.resetMapping();
 	}
 
 	public void syncPresetCreateKeybindings() {
@@ -220,28 +229,11 @@ public final class ModKeybindings {
 	}
 
 	private static Map<String, Integer> presetNameCounts() {
-		Map<String, Integer> counts = new HashMap<>();
-		for (LabelPreset preset : LabelPresetStore.myPresets()) {
-			if (preset == null || preset.id == null || preset.id.isBlank()) continue;
-			String name = presetDisplayName(preset);
-			counts.put(name, counts.getOrDefault(name, 0) + 1);
-		}
-		return counts;
+		return PresetKeyNames.counts(LabelPresetStore.myPresets());
 	}
 
 	private static String createPresetKeyDescription(LabelPreset preset, Map<String, Integer> nameCounts, Set<String> usedDescriptions) {
-		String name = presetDisplayName(preset);
-		String base = name + " Waypoint";
-		String description = base;
-		if (nameCounts.getOrDefault(name, 0) > 1) {
-			description = base + " (" + shortPresetId(preset.id) + ")";
-		}
-		int suffix = 2;
-		while (usedDescriptions.contains(description)) {
-			description = base + " " + suffix++;
-		}
-		usedDescriptions.add(description);
-		return description;
+		return PresetKeyNames.description(preset, nameCounts, usedDescriptions);
 	}
 
 	public static int createPresetKeyOrder(String description) {
@@ -296,11 +288,7 @@ public final class ModKeybindings {
 	}
 
 	private static String presetDisplayName(LabelPreset preset) {
-		String name = LabelPresetStore.displayName(preset);
-		if (name == null || name.isBlank() || "No presets".equals(name)) {
-			name = "Preset";
-		}
-		return name.trim();
+		return PresetKeyNames.displayName(preset);
 	}
 
 	private InputConstants.Key defaultCreateKeyForPreset(LabelPreset preset, String defaultPresetId, String legacyDescription) {
@@ -358,20 +346,10 @@ public final class ModKeybindings {
 	}
 
 	private static String shortPresetId(String presetId) {
-		String sanitized = sanitizePresetKeyId(presetId);
-		return sanitized.length() > 8 ? sanitized.substring(0, 8) : sanitized;
+		return PresetKeyNames.shortId(presetId);
 	}
 
 	private static String sanitizePresetKeyId(String presetId) {
-		StringBuilder out = new StringBuilder();
-		for (int i = 0; i < presetId.length(); i++) {
-			char c = Character.toLowerCase(presetId.charAt(i));
-			if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
-				out.append(c);
-			} else {
-				out.append('_');
-			}
-		}
-		return out.isEmpty() ? "preset" : out.toString();
+		return PresetKeyNames.sanitizeId(presetId);
 	}
 }

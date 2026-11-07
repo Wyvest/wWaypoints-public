@@ -27,7 +27,7 @@ class MembershipOfferTest {
 	@Test void eachFlowExplainsItsActualRuleAndKeepsAnExit() {
 		assertEquals("You and some selected recipients don’t have a paid Patreon membership. "
 			+ "Subscribe to Patreon to send waypoints to anyone.", MembershipOffer.ONE_TIME.rule);
-		assertTrue(MembershipOffer.LIVE_FOLDER.rule.contains("Only the folder owner"));
+		assertTrue(MembershipOffer.LIVE_FOLDER.rule.contains("Free accounts can own 1"));
 		assertTrue(MembershipOffer.PARTY.rule.contains("One paid member"));
 		for (MembershipOffer offer : MembershipOffer.values()) assertTrue(offer.returnLabel.startsWith("Back"));
 	}
@@ -48,7 +48,7 @@ class MembershipOfferTest {
 	@Test void sendingOfferListsAllSharingBenefitsAndKeepsSameWorldLimitExplicit() {
 		assertEquals("Unlock sharing ($3/mo)", MembershipOffer.ONE_TIME.action());
 		assertEquals(4, SendMembershipBenefits.BENEFITS.size());
-		assertEquals("Send/receive waypoints to anyone in your world", SendMembershipBenefits.BENEFITS.get(0).description());
+		assertEquals("Unlimited sends when you or the recipient has membership; free during the sharing trial", SendMembershipBenefits.BENEFITS.get(0).description());
 		assertEquals(SendMembershipBenefits.BENEFITS.get(0).description(), GeneralMembershipBenefits.BENEFITS.get(0).description());
 		assertTrue(SendMembershipBenefits.BENEFITS.get(2).description().contains("Hoplite"));
 		assertEquals("Benefits vary by membership tier", SendMembershipBenefits.TIER_NOTE);

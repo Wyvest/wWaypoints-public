@@ -2,17 +2,6 @@ package com.wwaypoints.client.screen;
 
 import java.nio.file.Path;
 
-enum TargetMode {
-	CURRENT_WORLD,
-	ALL_WORLDS
-}
-
-record ExportTarget(TargetMode mode, String label) {
-	boolean isAllWorlds() {
-		return mode == TargetMode.ALL_WORLDS;
-	}
-}
-
 enum FileDialogPickKind {
 	PICKED,
 	CANCELED,

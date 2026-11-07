@@ -73,6 +73,7 @@ final class SharingAccountStream {
 	}
 
 	private int route(int refresh) {
+        if ((refresh & SharingLiveConnection.ALL) != 0) PresetSharingService.invalidate();
 		if ((refresh & SharingLiveConnection.CLIENT) != 0) {
 			auth.requestRevalidation();
 			SharingOfferService.get().invalidate();

@@ -10,6 +10,20 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SharingApiClientTest {
+	@Test void cloudManagementKeepsTheAuthoritativeOwnershipLimit() {
+		JsonObject response = new JsonObject();
+		assertEquals(1, SharingApiClient.parseCloudFolderListing(response).limit());
+		for (int limit : new int[]{1, 10}) {
+			response.addProperty("limit", limit);
+			assertEquals(limit, SharingApiClient.parseCloudFolderListing(response).limit());
+			assertTrue(SharingApiClient.parseCloudFolderListing(response).folders().isEmpty());
+		}
+		for (double invalid : new double[]{0, 11, 1.5}) {
+			response.addProperty("limit", invalid);
+			assertThrows(RuntimeException.class, () -> SharingApiClient.parseCloudFolderListing(response));
+		}
+	}
+
 	@Test void creditQuotesRequireAuthoritativeNonnegativeFields() {
 		JsonObject quote = new JsonObject();
 		assertThrows(RuntimeException.class, () -> SharingApiClient.parseCreditQuote(quote));

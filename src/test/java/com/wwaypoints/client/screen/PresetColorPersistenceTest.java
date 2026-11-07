@@ -4,6 +4,7 @@ import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
+import com.wwaypoints.client.label.preset.SharedPresetSnapshot;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.AfterEach;
@@ -31,14 +32,11 @@ class PresetColorPersistenceTest {
 	}
 
 	@Test
-	void exportImportRoundTripRetainsFixedColorPolicy() throws Exception {
+	void sharedSnapshotRetainsFixedColorPolicy() throws Exception {
 		LabelPreset source = LabelPresetStore.createDefaultTextPreset("Colored");
 		assertNotNull(source);
 		LabelPresetStore.updatePresetColorPolicy(source.id, ModConfig.DefaultColorRule.FIXED, 0x13579B);
-		Path file = gameDir.resolve("colored.wwpreset.json");
-		Files.writeString(file, PresetImportExportService.buildPresetExportJson(LabelPresetStore.findById(source.id)));
-
-		LabelPreset imported = PresetImportExportService.importPresetFile(file);
+		LabelPreset imported = SharedPresetSnapshot.preview(SharedPresetSnapshot.capture(LabelPresetStore.findById(source.id)));
 
 		assertNotNull(imported);
 		assertEquals(ModConfig.DefaultColorRule.FIXED, imported.colorRule);
@@ -63,7 +61,7 @@ class PresetColorPersistenceTest {
 		assertEquals(0x2468AC, reset.fixedColorRgb);
 	}
 	@Test
-	void colorOriginSurvivesEditingReloadAndExport() throws Exception {
+	void colorOriginSurvivesEditingReloadAndSharing() throws Exception {
 		LabelPreset source = LabelPresetStore.createDefaultTextPreset("Color origin");
 		com.wwaypoints.client.LabelPresetColorService.ensureColorOrigin(source);
 		LabelPresetStore.updatePresetColorPolicy(source.id, ModConfig.DefaultColorRule.FIXED, 0x123456);
@@ -72,9 +70,7 @@ class PresetColorPersistenceTest {
 		LabelPreset loaded = LabelPresetStore.findById(id);
 		assertEquals(ModConfig.DefaultColorRule.RANDOM, loaded.originColorRule);
 		assertEquals(0xFFFFFF, loaded.originFixedColorRgb);
-		Path file = gameDir.resolve("origin.wwpreset.json");
-		Files.writeString(file, PresetImportExportService.buildPresetExportJson(loaded));
-		LabelPreset imported = PresetImportExportService.importPresetFile(file);
+		LabelPreset imported = SharedPresetSnapshot.preview(SharedPresetSnapshot.capture(loaded));
 		assertEquals(ModConfig.DefaultColorRule.RANDOM, imported.originColorRule);
 		assertEquals(0xFFFFFF, imported.originFixedColorRgb);
 		assertEquals(ModConfig.DefaultColorRule.FIXED, imported.colorRule);

@@ -11,6 +11,7 @@ import java.util.List;
 final class CloudFoldersScreen extends ScaledModalScreen {
 	private final WaypointSharingService sharing = WaypointSharingService.get();
 	private List<WaypointSharingService.CloudFolder> folders = List.of();
+	private int folderLimit = 1;
 	private boolean loaded;
 	private boolean busy;
 	private String notice = "";
@@ -60,7 +61,8 @@ final class CloudFoldersScreen extends ScaledModalScreen {
 			busy = false;
 			loaded = true;
 			if (result.successful()) {
-				folders = result.value();
+				folders = result.value().folders();
+				folderLimit = result.value().limit();
 				notice = folders.isEmpty() ? "You have no shared folders." : "";
 			} else notice = result.error();
 			rebuild();
@@ -90,7 +92,7 @@ final class CloudFoldersScreen extends ScaledModalScreen {
 	@Override
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		int x = panelX + padding;
-		graphics.drawString(font, folders.size() + " / 10 owned folders · All worlds", x, panelY + 32, UiTheme.TEXT, false);
+		graphics.drawString(font, folders.size() + " / " + folderLimit + " owned folders · All worlds", x, panelY + 32, UiTheme.TEXT, false);
 		graphics.drawString(font, font.plainSubstrByWidth(notice, panelWidth - padding * 2), x, panelY + 47, UiTheme.TEXT_MUTED, false);
 		for (int index = page * rowsPerPage; index < Math.min(folders.size(), (page + 1) * rowsPerPage); index++) {
 			var folder = folders.get(index);

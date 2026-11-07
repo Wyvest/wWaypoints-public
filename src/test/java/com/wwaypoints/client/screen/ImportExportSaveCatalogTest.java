@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ImportExportSaveCatalogTest {
 	@TempDir Path directory;
 
-	@Test void allWorldsExportsActualModernLegacyAndUnlistedLanSavesWhileAnotherWorldIsActive() throws Exception {
+	@Test void copyCatalogReadsModernLegacyAndUnlistedLanSavesWhileAnotherWorldIsActive() throws Exception {
 		var previous = WaypointStorage.getActiveLocation();
 		ModPaths.setGameDirOverrideForTests(directory);
 		var active = new WaypointStorage.WorldLocation(ModPaths.WorldKind.REALM, "unrelated-active-world");
@@ -27,14 +27,14 @@ class ImportExportSaveCatalogTest {
 			write(ModPaths.worldDir(ModPaths.WorldKind.SERVER, "192.168.1.8_50123").resolve("minecraft_overworld.json"), "lan", 202);
 			Path legacy = ModPaths.baseDir().resolve("old-flat-server.json");
 			Files.writeString(legacy, "[{\"name\":\"legacy\",\"x\":303,\"y\":64,\"z\":0}]");
-			String exported = ImportExportDataService.buildExportJson(new ExportTarget(TargetMode.ALL_WORLDS, "All worlds"));
-			assertNotNull(exported);
-			JsonObject envelope = JsonParser.parseString(exported).getAsJsonObject();
-			assertEquals("ALL_WORLDS", envelope.get("scope").getAsString());
-			assertEquals(3, envelope.getAsJsonArray("worlds").size());
+            var worlds = com.wwaypoints.client.WaypointSaveCatalog.list().stream().map(save -> {
+                try { return com.wwaypoints.client.WaypointSaveCatalog.export(save); }
+                catch (java.io.IOException failure) { throw new java.io.UncheckedIOException(failure); }
+            }).toList();
+            assertEquals(3, worlds.size());
 			Map<String, Integer> positions = new HashMap<>();
 			Map<String, String> names = new HashMap<>();
-			for (var worldElement : envelope.getAsJsonArray("worlds")) {
+			for (var worldElement : worlds) {
 				JsonObject world = worldElement.getAsJsonObject();
 				JsonObject dimension = world.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld");
 				assertEquals(1, ImportExportDataService.dimensionItemCount(dimension));

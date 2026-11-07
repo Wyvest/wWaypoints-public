@@ -104,7 +104,7 @@ final class SharingApiClient {
 	}
 
 	static CreditQuote parseCreditQuote(JsonObject value) {
-		return new CreditQuote(value.get("credits_required").getAsBigDecimal().intValueExact(), creditBalance(value),
+		return new CreditQuote(SharingCreditPolicy.unlimited(value, Instant.now()) ? 0 : value.get("credits_required").getAsBigDecimal().intValueExact(), creditBalance(value),
 			value.get("accepting").getAsBoolean(), string(value, "expires_at"), SharingCreditPolicy.enabled(value));
 	}
 
@@ -229,11 +229,17 @@ final class SharingApiClient {
 		});
 	}
 
-	CompletableFuture<List<WaypointSharingService.CloudFolder>> ownedFolders(String token) {
+	CompletableFuture<WaypointSharingService.CloudFolderListing> ownedFolders(String token) {
 		return request(token, "folders/owned", "GET", null).thenApply(response -> {
 			requireSuccess(response, 200);
-			return parseCloudFolders(object(response));
+			return parseCloudFolderListing(object(response));
 		});
+	}
+
+	static WaypointSharingService.CloudFolderListing parseCloudFolderListing(JsonObject response) {
+		int limit = response.has("limit") && !response.get("limit").isJsonNull() ? response.get("limit").getAsBigDecimal().intValueExact() : 1;
+		if (limit < 1 || limit > 10) throw new IllegalArgumentException("Invalid shared folder limit");
+		return new WaypointSharingService.CloudFolderListing(parseCloudFolders(response), limit);
 	}
 
 	static List<WaypointSharingService.CloudFolder> parseCloudFolders(JsonObject response) {

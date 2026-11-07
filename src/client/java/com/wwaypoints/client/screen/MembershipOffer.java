@@ -10,7 +10,7 @@ enum MembershipOffer {
 	ONE_TIME_EXHAUSTED("You've used all your credits",
 		"Subscribe to Patreon for unlimited sharing. Keep sending waypoints to anyone without spending credits.", "Back to send"),
 	LIVE_FOLDER("Unlock shared folders",
-		"Subscribe to Patreon for " + PartyMembershipBenefits.PRICE + "/month to create shared folders. Only the folder owner subscribes; friends join free.", "Back"),
+		"Free accounts can own 1 shared folder. Subscribe for " + PartyMembershipBenefits.PRICE + "/month to own up to 10. Friends join free.", "Back"),
 	PARTY("Give your whole party live waypoints",
 		"One paid member powers live waypoints for the whole Hoplite party. Everyone else joins free.",
 		"Back to party");

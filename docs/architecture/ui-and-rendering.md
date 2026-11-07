@@ -13,9 +13,9 @@ extend the responsibility-specific helper for page content or mutation behavior.
 | --- | --- |
 | [`WaypointListScreen`](../../src/client/java/com/wwaypoints/client/screen/WaypointListScreen.java) | `WaypointList*` helpers own tree rows, selection, scroll/layout caches, drag/drop, fields/details, menus, rendering, and undo. |
 | [`SettingsScreen`](../../src/client/java/com/wwaypoints/client/screen/SettingsScreen.java) | `Settings*Page`, lifecycle/navigation/render coordinators, search, row controls, and composer helpers own page behavior. |
-| `PresetLibraryScreen` | Preset selection/management with preset actions and library import/export helpers. `PresetBlockPropertiesActions` shares bulk edits across both block-property editors, preserving Block Only display; `BlockPropertiesEditSession` persists live slider edits on release/close. |
+| `PresetLibraryScreen` | Preset management, account sending and requests. `PresetBlockPropertiesActions` shares bulk edits; `BlockPropertiesEditSession` persists live slider edits on release/close. |
 | `TemplateEditorScreen` | Relative-structure editing with render/preview helpers and template services. |
-| `ImportExportScreen` | Import/export flow, decisions, and data-service delegation. |
+| `SettingsImportPage` | Data controls; `SettingsBackupActions` owns backup/restore, while `ImportFromWorldScreen` owns saved-world copying. |
 | `WaypointShareScreen` | One-time recipients and local/durable folder sharing flows with focused sharing helpers. |
 
 `WaypointListMutationPolicy` gates Party/durable-folder edits at both previews and mutation boundaries.
@@ -24,7 +24,7 @@ Folder-drop validity uses the manager's non-mutating `canAddMemberToFolder`, als
 Keep editor undo, selection, layout invalidation, and persistence in step with a mutation.
 
 `ImportUiChrome` shares regular-weight frames and inherits the visible parent's scale.
-Transfer separates Import/Export and confirms restoration to identities stored in the file.
+Backup/restore replaces the setup on restart; templates retain file exchange and presets use account sharing.
 `XaeroImportSession` owns usable-source selection, request generations and scan/import outcomes;
 zero-count sources expose no form. `XaeroImportScreen` coordinates the flow, while
 `XaeroImportAppearance` builds inline optional rows and `XaeroFormViewport` scrolls them

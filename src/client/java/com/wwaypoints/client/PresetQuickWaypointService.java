@@ -26,6 +26,7 @@ public final class PresetQuickWaypointService {
 	}
 
 	private final Context context;
+	private long restoreGeneration = LiveBackupRestore.generation();
 	private final Map<String, QuickWaypointController> controllers = new LinkedHashMap<>();
 
 	public PresetQuickWaypointService(Context context) {
@@ -33,6 +34,10 @@ public final class PresetQuickWaypointService {
 	}
 
 	public void tick(Minecraft client) {
+		if (restoreGeneration != LiveBackupRestore.generation()) {
+			controllers.clear();
+			restoreGeneration = LiveBackupRestore.generation();
+		}
 		ModKeybindings keybindings = context.keybindings();
 		keybindings.syncPresetCreateKeybindings();
 		HashSet<String> activePresetIds = new HashSet<>();

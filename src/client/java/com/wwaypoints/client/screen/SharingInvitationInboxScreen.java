@@ -72,6 +72,9 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 			}
 		}
 
+		addModalWidget(new UiButton(panelX + padding, footerY, 130, 20, Component.literal("Preset requests"),
+            () -> ScreenPopupHost.open(this, new PresetRequestsScreen(this))));
+
 		addModalWidget(new UiButton(panelX + panelWidth - padding - 76, footerY, 76, 20,
 			Component.literal("Close"), this::closeToParent));
 	}
@@ -142,7 +145,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		int maxTextWidth = Math.max(20, x + width - actionWidth - textX);
 		graphics.drawString(font, Component.literal(fit(title(invitation), maxTextWidth)), textX, y + 7, UiTheme.TEXT, false);
 		String countdown = invitation.expiresAtEpochMs() > 0L
-			? " · " + invitation.secondsRemaining(System.currentTimeMillis()) + "s"
+			? " Â· " + invitation.secondsRemaining(System.currentTimeMillis()) + "s"
 			: "";
 		graphics.drawString(font, Component.literal(fit(summary(invitation) + countdown, maxTextWidth)), textX, y + 21, UiTheme.TEXT_MUTED, false);
 	}
@@ -295,6 +298,6 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 			if (first.isJsonObject() && first.getAsJsonObject().has("name")) name = first.getAsJsonObject().get("name").getAsString();
 		}
 		String contents = count + (count == 1 ? " waypoint" : " waypoints");
-		return name == null || name.isBlank() ? contents : name + " · " + contents;
+		return name == null || name.isBlank() ? contents : name + " Â· " + contents;
 	}
 }

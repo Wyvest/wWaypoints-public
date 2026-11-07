@@ -160,6 +160,8 @@ public final class WaypointColors {
 		return entry;
 	}
 
+	public static synchronized void reload() { loaded = false; nextFolderCycleIndex = nextWaypointCycleIndex = 0; ensureLoaded(); }
+
 	private static synchronized void ensureLoaded() {
 		if (loaded) return;
 		loaded = true;

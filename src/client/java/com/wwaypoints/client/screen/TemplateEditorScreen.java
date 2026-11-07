@@ -263,7 +263,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 			PresetActionButton share = new PresetActionButton(
 				layout.shareX(), rowY + (ROW_H - ROW_ACTION_SIZE) / 2, layout.shareW(), ROW_ACTION_SIZE,
 				Component.literal("Export"),
-				PresetLibraryScreen.SHARE_ICON,
+				TemplateLibraryImportExport.EXPORT_ICON,
 				() -> {
 					selectTemplate(captured);
 					exportSelected();
@@ -736,7 +736,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	private void exportSelected() {
 		WaypointTemplates.Template t = selected();
 		if (t == null) return;
-		TemplateLibraryImportExport.shareTemplate(this, t);
+		TemplateLibraryImportExport.exportTemplate(this, t);
 	}
 
 	private void importTemplate() {

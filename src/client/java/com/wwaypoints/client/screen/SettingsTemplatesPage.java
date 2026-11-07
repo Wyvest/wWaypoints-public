@@ -401,7 +401,7 @@ final class SettingsTemplatesPage {
 		}
 		Font font = screen.screenFont();
 		int subtitleY = screen.templatesListY - 18;
-		guiGraphics.drawString(font, Component.literal("Manage, reorder, and share your templates."), screen.templatesListX, subtitleY, UiTheme.TEXT_MUTED, false);
+		guiGraphics.drawString(font, Component.literal("Manage, reorder, and export your templates."), screen.templatesListX, subtitleY, UiTheme.TEXT_MUTED, false);
 
 		MyPresetRowLayout layout = templateRowLayout(screen);
 		int rowX = layout.rowX();
@@ -465,15 +465,15 @@ final class SettingsTemplatesPage {
 
 			PresetActionButton share = new PresetActionButton(
 				layout.shareX(), rowY + ACTION_Y, layout.shareW(), ROW_ACTION_SIZE,
-				Component.literal("Share"),
-				PresetLibraryScreen.SHARE_ICON,
+				Component.literal("Export"),
+				TemplateLibraryImportExport.EXPORT_ICON,
 				() -> {
 					selectTemplate(screen, captured);
 					exportSelected(screen);
 				},
 				false, layout.shareW() == 24
 			);
-			screen.putTip(share, "Share template");
+			screen.putTip(share, "Export template");
 			registerTemplateRowWidget(screen, key, share);
 			screen.addSettingsWidget(share);
 

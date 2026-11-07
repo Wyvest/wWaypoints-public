@@ -8,10 +8,11 @@ import java.nio.file.Path;
 import java.util.List;
 
 final class TemplateLibraryImportExport {
+	static final net.minecraft.resources.Identifier EXPORT_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/share.png");
 	private TemplateLibraryImportExport() {
 	}
 
-	static void shareTemplate(TemplateEditorScreen screen, WaypointTemplates.Template template) {
+	static void exportTemplate(TemplateEditorScreen screen, WaypointTemplates.Template template) {
 		if (screen == null || template == null || screen.minecraftClient() == null) return;
 		String json = TemplateImportExportService.buildTemplateExportJson(template);
 		String defaultFile = TemplateImportExportService.defaultTemplateExportFileName(template);

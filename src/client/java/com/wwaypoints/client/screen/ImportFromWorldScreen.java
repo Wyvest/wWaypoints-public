@@ -284,7 +284,7 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 		if (imported < 0) {
 			setStatus("Import failed.");
 		} else {
-			setStatus("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").");
+			setStatus("Import complete (" + formatWaypointCount(imported) + ").");
 		}
 		if (this.minecraft != null) {
 			ScreenPopupHost.closeTo(this);
@@ -307,7 +307,7 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 		boolean hasOverlaps = ImportExportDataService.hasAnyOverlapsWithCurrentWorld(dims, currentWorldId);
 		if (!hasOverlaps) {
 			int imported = ImportExportDataService.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT);
-			setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
+			setStatus(imported >= 0 ? ("Import complete (" + formatWaypointCount(imported) + ").") : "Import failed.");
 			ScreenPopupHost.closeTo(this);
 			return;
 		}
@@ -319,14 +319,14 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 			"Override Existing",
 			() -> {
 				int imported = ImportExportDataService.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT);
-				setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
+				setStatus(imported >= 0 ? ("Import complete (" + formatWaypointCount(imported) + ").") : "Import failed.");
 				if (this.minecraft != null) {
 					ScreenPopupHost.closeTo(this);
 				}
 			},
 			() -> {
 				int imported = ImportExportDataService.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.OVERRIDE_CONFLICTS);
-				setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
+				setStatus(imported >= 0 ? ("Import complete (" + formatWaypointCount(imported) + ").") : "Import failed.");
 				if (this.minecraft != null) {
 					ScreenPopupHost.closeTo(this);
 				}
@@ -338,6 +338,10 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 				}
 			}
 		));
+	}
+
+	private static String formatWaypointCount(int count) {
+		return count + (count == 1 ? " waypoint" : " waypoints");
 	}
 
 	private void setStatus(String msg) {

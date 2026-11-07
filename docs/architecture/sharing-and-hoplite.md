@@ -25,35 +25,29 @@ world services. The message prompt drives menu socket ticks before the server
 policy gate. Screens present service snapshots, not authoritative permissions.
 
 ## Account and event lifecycle
-
 Minecraft ownership is proven through Mojang; `PatreonAuthStore` stores only the backend's opaque session.
 Patreon linking validates ticketed links on the selected backend, rebasing legacy production links.
 Waiting screens can request fresh tickets; unlink confirms in-game and uses the verified bearer, without browser cookies.
 Validation is initial, explicit or event-driven; obsolete async generations fail.
-
 `SharingAccountStream` routes the `client` channel to account revalidation and
 offer invalidation. `SharingLiveConnection` connects to `/api/v3/stream` and
 consumes refresh signals, full operator messages and pace frames; every route is
 `/api/v3/`, applied once in `SharingBackend.endpoint`. REST remains authoritative for waypoint
 data and permissions: the socket carries no waypoint uploads and cannot authorize a mutation.
-
 `SharingLaunchGate` asks `/api/v3/client/status` once per launch (memory only) whether this release is
 served; every request waits for it, a deprecated release stays closed and a failed check backs off, never
 permits. `SharingStreamPace` holds the backend pace (clamped): tab-list-only presence and reads wait, moves never.
-
 The socket can operate in menus when a token already exists. It is account-owned,
 but not uninterrupted: world join/disconnect explicitly reset it, and menu ticks
 can reconnect afterward. An invalid sharing context, including unpublished vanilla
 singleplayer, closes it and skips world sharing requests. LAN publication or an
 Essential-hosted session supplies an eligible context on subsequent ticks.
-
 Ready frames establish revisions; later signals coalesce on the game thread. Already-held revisions
 cause no read. `presence` hashes compare equality, not order; network/world scopes distinguish
 discovery-only changes from roster invalidation.
 `PushRefreshSchedule` and Party recovery retain actual invalidations with bounded
 failure recovery. Successful reads add no poll; reconnect baselines repair missed
 changes, without a disconnected REST polling fallback.
-
 Socket generation guards reject obsolete callbacks. Consecutive failures have a
 bounded budget reset on success/lifecycle reset; refused handshakes wait their
 Retry-After, then retry slowly. Java answers protocol Ping;
@@ -61,17 +55,14 @@ do not add duplicate Pong writes. Initial connection success is silent; recovery
 disconnect and exhausted retries use topic-scoped `UiToast` cards. `SharingToastService`
 uses those same styled cards for received waypoints, invitations, folder-sync warnings
 and Party disbands, with existing UI icons. Notices do not take focus.
-
 `ClientMessageService` queues full pushed messages for the title-screen prompt;
 local dismissal precedes acknowledgement. `ClientActivityReporter` registers
 verified runtime version/loader once per account/process without authenticating
 or maintaining presence.
 
 ## Context, presence and discovery
-
 `SharingContextResolver` constructs server, world, viewed dimension (including menu overrides), instance and
 visibility identities, with LAN/Essential adapters. Storage and sharing identities are separate; do not normalize Party save keys.
-
 Presence publishes changed location/visibility and after socket establishment.
 Acknowledged presence gates dependent reads. `SharingPresenceCache` coalesces
 publication; `SharingPresenceSchedule` bounds failures without an idle heartbeat.
@@ -82,34 +73,33 @@ and `roster` frames (gap: reconnect; read only at the last ack's `roster_rev`) a
 so tab-list churn needs no request; `canOneTimeShare` is always true there, the send quote decides credits.
 With `watch`, `SharingWatch` sends `PartyLocalPresence`'s member names (acked, one frame in flight, retried per
 `retry_ms`); `party_presence` or a confirmed watch raises `WATCHED`, a network party read for members elsewhere.
-
 `SharingPlayerDiscovery` coalesces scope reads, retains verified previews and spaces demanded
 world/network reads by three seconds. Queued demand uses the latest context and is cancelled before
 dispatch after lifecycle resets. `PartyLocalPresence` applies the same cadence to pending roster hints; neither creates idle reads.
 `screen/ShareRecipientDiscovery` and `ShareRecipientRefresh` retain newer pending revisions, discard
 superseded results, and preserve input on identical results. Tab lists provide visibility, never proof
 of mod availability; exact manual usernames also require backend validation.
-
 `screen/SharePlayerFace` shares cached faces across sharing screens. `SharingSkinProfiles`
 uses login textures for the local UUID, isolated from server nick skins; peer tab profiles remain reusable.
 Local profile waits stay off the render thread; account faces are UUID-keyed. Pickers
 preload at most eight suggestions; UUID-deduplicated remote lookups remain the fallback.
-
 Individual sends/durable invitations use world/mutual visibility, even on Hoplite;
 only Party invitations use network discovery. Deliveries are dimension-scoped,
 durable invitations world-scoped, and Party membership network-scoped. Self is
 rejected. `SharingReceivePolicyService`/`SharingReceivePolicyScreen` edit backend
 UUID-bound whitelist/blacklist account state, separate from existing accepted
-membership, visual settings and exported presets.
+membership and local visual settings.
 
 ## One-time delivery and consent
 
 `SharingCreditService` prepares selection and per-recipient quotes. Known paid
 senders/recipients can use a zero-credit cap; unknown/free cases require quotes
-and nonzero cost explicit consent. The backend owns balances/expiry/entitlement;
+and nonzero cost explicit consent. Backend `unlimited_sharing_enabled`/`unlimited_sharing_active`
+and valid `unlimited_sharing_expires_on` (YYYY-MM-DD, exclusive Toronto midnight) allow a zero
+spending cap. Missing/invalid fields disable it; credit fields retain their meaning.
+Paid badges remain truthful; no polling is added. The backend owns balances/expiry/entitlement;
 `SharingCreditPolicy` interprets availability, never grants free delivery.
 `WaypointSendBatch` retains undelivered recipients after partial success.
-
 `OneTimeSendAttempt` freezes request UUID, payload, location, account, recipient
 and spending cap. `OneTimeSendJournal` atomically records attempted sends before
 dispatch in `<gameDir>/config/wwaypoints-pending-sends.json`, without tokens or
@@ -117,11 +107,22 @@ wallet balances. Unreadable recovery data fails closed. Uncertain retries retain
 identity and consent across screen changes/restarts, updating only transient
 presence fields. The persisted attempt count bounds dispatches; exhausting it
 does not erase the UUID or make a duplicate delivery safe.
-
 Quotes share bounded admission and recheck account/location/cooldown at start.
 Waiting does not spend attempts or replace consent. Transport never replays writes;
 explicit retries reuse unresolved sends, completed plans cannot redispatch, and
 accepted deliveries become independent local copies after acknowledgement.
+
+`PresetSharingService` sends immutable snapshots to exact accounts independently of worlds.
+Sending requires sender OR recipient membership, or the backend trial; free recipients can accept.
+Recipient receive policy and explicit acceptance remain authoritative.
+Sharing settings (also from the title menu), library and world Requests open `PresetRequestsScreen`.
+Socket `all` revisions invalidate open inboxes; unopened inboxes perform no reads.
+`SharedPresetSnapshot` preserves composition, globals, block appearance and reset origins.
+`SharedPresetImages` validates referenced originals within 40 KiB/image and 64 KiB/preset,
+then installs content-addressed files without overwrite. Remote IDs never replace local identities.
+Acceptance persists assets and an independent copy (or identical existing content), then acknowledges.
+Deterministic receipts and accepted/unacknowledged retention make retries safe; unsupported
+snapshots remain declineable. Preset file exchange is retired; templates retain free file exchange.
 
 ## Durable shared folders
 
@@ -130,6 +131,8 @@ accepted deliveries become independent local copies after acknowledgement.
 dimension, revision/hash in `<gameDir>/config/wwaypoints-sharing-state.json`, with
 `.bak` recovery. Legacy links require an authoritative matching ID before adoption.
 
+Free accounts can own one durable folder; paid accounts can own ten. Client create,
+convert and owner invite/edit controls defer allowance enforcement to backend writes.
 Durable folders materialize the same world-specific tree across local dimensions.
 Transitions import authority before change detection; stale copies cannot overwrite
 newer edits. Absence affects only the requested world. `SharedFolderPages` applies
@@ -141,10 +144,9 @@ state, not a persisted lock. `WaypointListMutationPolicy` gates list/map mutatio
 and destinations, while the backend must enforce permission with revision writes.
 Owners manage access and invitations; accepted Editors can edit while the owner
 is offline. Leaving or stopping sharing retains the local tree.
-
 `SharedFolderItemLimits` caps uploads at 100 records including containers; clumps
 count once. Oversized existing trees may strictly shrink without truncation.
-Party/one-time limits are separate. `CloudFoldersScreen` reads owned metadata on demand.
+Party/one-time limits are separate. `CloudFoldersScreen` reads owned metadata and the backend ownership quota on demand.
 
 ## Revisioned edits and wire safety
 
@@ -166,7 +168,6 @@ require fresh reconciliation. Durable reads wait for upload completion.
 `SharedFolderThrottledEdits` preserves safe delayed edits using an acknowledged
 tree; a hash alone cannot reconstruct a missing base after reconnect, so unresolved
 changes remain local with export/rejoin feedback.
-
 `SharingHttpTransport` provides bounded decoding, opportunistic gzip, account-scoped
 ETag caching and `SharingRetryBackoff` cooldowns. Only validated 304 responses reuse
 cached data. Deliberate POST actions bypass existing background cooldowns at both
@@ -220,7 +221,6 @@ Party and newer authoritative ownership context. Cloud disappearance requests
 fresh native evidence rather than inferring a native disband or recreating blindly.
 `NativePartyCleanup` immediately removes departed local trees and blocks restoration
 until pending acceptance/creation and remote cleanup settle.
-
 `PartyDimensionSnapshots` retains each viewed dimension's pending tree and merge
 base; switching invalidates old callbacks and requires a destination read before
 upload. Network-wide identity survives lobby/dimension changes; process-local trees

@@ -20,8 +20,8 @@ class SharingMembershipStatusTest {
 	}
 
 	@Test void backendDecisionWinsOverTierTitleAndUnknownMembershipsAreNotCalledEligible() {
-		assertTrue(SharingMembershipStatus.description(account(false, "wWaypoint Sharing")).startsWith("Waypoint sharing inactive."));
-		assertTrue(SharingMembershipStatus.description(account(false, "")).startsWith("Waypoint sharing inactive."));
+		assertTrue(SharingMembershipStatus.description(account(false, "wWaypoint Sharing")).startsWith("Sharing membership inactive."));
+		assertTrue(SharingMembershipStatus.description(account(false, "")).startsWith("Sharing membership inactive."));
 		assertTrue(SharingMembershipStatus.description(account(true, "Early Access")).startsWith("Waypoint sharing active."));
 	}
 

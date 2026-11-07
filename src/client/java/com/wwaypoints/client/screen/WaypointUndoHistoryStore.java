@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 final class WaypointUndoHistoryStore {
+	private static long restoreGeneration = com.wwaypoints.client.LiveBackupRestore.generation();
 	private static final Map<String, UndoHistory> HISTORY_BY_CONTEXT = new HashMap<>();
 
 	private WaypointUndoHistoryStore() {
@@ -50,6 +51,10 @@ final class WaypointUndoHistoryStore {
 	}
 
 	private static String contextKey() {
+		if (restoreGeneration != com.wwaypoints.client.LiveBackupRestore.generation()) {
+			HISTORY_BY_CONTEXT.clear();
+			restoreGeneration = com.wwaypoints.client.LiveBackupRestore.generation();
+		}
 		String worldId = WaypointsClient.getCurrentWorldId();
 		String dimId = WaypointsClient.getActiveDimensionId();
 		String world = (worldId == null || worldId.isBlank()) ? "unknown" : worldId;

@@ -50,10 +50,6 @@ final class SharedFolderCreator {
 			WaypointSharingService.complete(client, callback, Result.failure("You cannot share with yourself."));
 			return;
 		}
-		if (!auth.snapshot().paid()) {
-			WaypointSharingService.complete(client, callback, Result.failure("A paid Patreon plan is required to create shared folders."));
-			return;
-		}
 		if (waypoint == null || context == null || token.isBlank()) {
 			WaypointSharingService.complete(client, callback, Result.failure("Sharing is unavailable right now."));
 			return;

@@ -226,7 +226,8 @@ Fabric discovery groups and remapping file all point at that snapshot, so subseq
 builds cannot remove classes needed by a running client. Normal launcher exit removes
 only its own snapshot. `scripts/test-fast-client-snapshot.ps1` exercises rebuild isolation
 and scoped cleanup with external fixtures.
-`-AuthProfile` reuses an established DevAuth directory without copying credentials.
+`-AuthProfile` reuses an established DevAuth directory without copying credentials;
+with window layout enabled, that account profile also selects the A/B docking side.
 Keep complete configured `options.txt` files when creating profiles; the generic
 fast launcher does not seed options automatically. Preserve existing game data.
 `-WindowTitle` labels the test window with the fix/thread and account independently

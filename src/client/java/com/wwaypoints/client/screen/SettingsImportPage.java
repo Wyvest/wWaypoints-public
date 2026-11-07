@@ -12,10 +12,12 @@ final class SettingsImportPage {
 		boolean showWaypoints = searchIndexingMode || importSubTab == 0;
 		boolean showSettings = searchIndexingMode || importSubTab == 1;
 		if (showWaypoints) {
-			y = SettingsContentRows.addHeader(screen, y, "Waypoints");
-			UiButton wwaypointsIo = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new ImportExportScreen(screen)));
-			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import / Export wWaypoints", "Import/export your wWaypoints data to .wwaypoint files or clipboard.", wwaypointsIo);
-			screen.putTip(wwaypointsIo, "Exports current world or all worlds.", "Imports from clipboard or file.");
+            y = SettingsContentRows.addHeader(screen, y, "Complete backup");
+            UiButton backup = new UiButton(0, 0, 10, btnH, Component.literal("Back up"), () -> SettingsBackupActions.backup(screen));
+            y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Back up all wWaypoints data", "Back up your worlds, settings, presets, templates and icons to move between your own devices. Use Sharing to receive someone else's waypoints.", backup);
+            UiButton restore = new UiButton(0, 0, 10, btnH, Component.literal("Restore"), () -> SettingsBackupActions.restore(screen));
+            y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Restore backup", "Restore your wWaypoints data and settings from a backup. Applies immediately and saves a recovery copy first.", restore);
+            y = SettingsContentRows.addHeader(screen, y, "Import waypoints");
 			UiButton otherWorld = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new ImportFromWorldScreen(screen)));
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import From Another World", "Import from any recognized waypoint save, including previous LAN sessions and legacy saves.", otherWorld);
 			UiButton xaeroImport = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new XaeroImportScreen(screen)));
@@ -34,12 +36,6 @@ final class SettingsImportPage {
 				y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 			}
 
-			y = SettingsContentRows.addHeader(screen, y, "Settings");
-			UiButton exportSettings = new UiButton(0, 0, 10, btnH, Component.literal("Save"), screen::exportConfigToFile);
-			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Export settings", "Saves settings, pinned icons, and Waypoint Presets to a .wsettings file.", exportSettings);
-			UiButton importSettings = new UiButton(0, 0, 10, btnH, Component.literal("Open"), screen::importConfigFromFile);
-			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import settings", "Loads settings, pinned icons, and Waypoint Presets from a .wsettings file.", importSettings);
-			y = SettingsContentRows.addSectionSpacer(screen, y, 6);
 			y = SettingsContentRows.addHeader(screen, y, "Reset");
 			UiButton resetAllBtn = new UiButton(0, 0, 10, btnH, Component.literal("Reset All"), screen::confirmResetAllSettings);
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Reset All Settings", "Resets all wWaypoints settings to defaults.", resetAllBtn);

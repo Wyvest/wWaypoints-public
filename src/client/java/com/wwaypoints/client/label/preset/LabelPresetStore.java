@@ -1,5 +1,7 @@
 package com.wwaypoints.client.label.preset;
 
+import com.wwaypoints.client.WaypointCreationStyle;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -535,13 +537,13 @@ public final class LabelPresetStore {
 		return defaultPresetId();
 	}
 
-	public static synchronized boolean repairDefaultPresetId(ModConfig.TypeDefaults defaults, String fallbackPresetId, boolean replaceSimpleBuiltIn) {
+	public static synchronized boolean repairCreationPresetId(WaypointCreationStyle defaults, String fallbackPresetId, boolean replaceSimpleBuiltIn) {
 		if (defaults == null) {
 			return false;
 		}
 		ensureLoaded();
-		LabelPreset current = defaults.defaultLabelPresetId != null && !defaults.defaultLabelPresetId.isBlank()
-			? findById(defaults.defaultLabelPresetId)
+		LabelPreset current = defaults.presetId != null && !defaults.presetId.isBlank()
+			? findById(defaults.presetId)
 			: null;
 		boolean needsRepair = current == null || (replaceSimpleBuiltIn && "builtin.simple".equals(current.builtInId));
 		if (!needsRepair) {
@@ -550,10 +552,10 @@ public final class LabelPresetStore {
 		String fallback = fallbackPresetId != null && !fallbackPresetId.isBlank() && findById(fallbackPresetId) != null
 			? fallbackPresetId
 			: defaultPresetId();
-		if (fallback == null || fallback.isBlank() || fallback.equals(defaults.defaultLabelPresetId)) {
+		if (fallback == null || fallback.isBlank() || fallback.equals(defaults.presetId)) {
 			return false;
 		}
-		defaults.defaultLabelPresetId = fallback;
+		defaults.presetId = fallback;
 		return true;
 	}
 
@@ -732,6 +734,7 @@ public final class LabelPresetStore {
 		if (p.colorRule == normalized && p.fixedColorRgb == rgb) {
 			return false;
 		}
+		com.wwaypoints.client.LabelPresetColorService.ensureColorOrigin(p);
 		p.colorRule = normalized;
 		p.fixedColorRgb = rgb;
 		p.lastModifiedMs = System.currentTimeMillis();
@@ -809,9 +812,6 @@ public final class LabelPresetStore {
 		return LabelPresetResolver.effectiveGlobals(waypoint);
 	}
 
-	public static String defaultPresetIdForWaypoint(Waypoint waypoint, ModConfig config) {
-		return LabelPresetResolver.defaultPresetIdForWaypoint(waypoint, config);
-	}
 
 	/**
 	 * Removes a preset from My Presets. Caller is responsible for handling waypoints that reference it.

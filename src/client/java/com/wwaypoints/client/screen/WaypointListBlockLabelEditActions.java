@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.WaypointCreationStyle;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
@@ -46,7 +48,7 @@ final class WaypointListBlockLabelEditActions {
 			}
 			screen.markDirty();
 		} else {
-			ModConfig.TypeDefaults d = screen.createDraftDefaults();
+			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null) {
 				d.displayMode = next;
 				if (next.includesLabel() && (d.labelType == null || d.labelType == Waypoint.LabelType.NONE)) {
@@ -105,7 +107,7 @@ final class WaypointListBlockLabelEditActions {
 				? Boolean.TRUE.equals(anchor.getRenderThroughWallsOverride())
 				: global;
 		}
-		ModConfig.TypeDefaults d = screen.createDraftDefaults();
+		WaypointCreationStyle d = screen.createDraftStyle();
 		return d != null ? d.blockThroughWalls : global;
 	}
 
@@ -117,7 +119,7 @@ final class WaypointListBlockLabelEditActions {
 				? Boolean.TRUE.equals(anchor.getShowDistanceOverride())
 				: global;
 		}
-		ModConfig.TypeDefaults d = screen.createDraftDefaults();
+		WaypointCreationStyle d = screen.createDraftStyle();
 		return d != null ? d.showDistance : global;
 	}
 
@@ -168,7 +170,7 @@ final class WaypointListBlockLabelEditActions {
 	static Float getCurrentEditLabelFadeStartEffective(WaypointListScreen screen) {
 		Waypoint anchor = screen.currentEditAnchor();
 		if (anchor == null) {
-			ModConfig.TypeDefaults d = screen.createDraftDefaults();
+			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null && d.labelFadeStartBlocks != null && Float.isFinite(d.labelFadeStartBlocks)) {
 				return Math.max(0.0f, d.labelFadeStartBlocks);
 			}
@@ -186,7 +188,7 @@ final class WaypointListBlockLabelEditActions {
 	static Float getCurrentEditLabelFadeEndEffective(WaypointListScreen screen) {
 		Waypoint anchor = screen.currentEditAnchor();
 		if (anchor == null) {
-			ModConfig.TypeDefaults d = screen.createDraftDefaults();
+			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null && d.labelFadeEndBlocks != null && Float.isFinite(d.labelFadeEndBlocks)) {
 				return Math.max(0.0f, d.labelFadeEndBlocks);
 			}
@@ -238,7 +240,7 @@ final class WaypointListBlockLabelEditActions {
 		}
 
 		if (screen.selected == null) {
-			ModConfig.TypeDefaults d = screen.createDraftDefaults();
+			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d == null) {
 				return;
 			}
@@ -277,7 +279,7 @@ final class WaypointListBlockLabelEditActions {
 		float start = getCurrentEditLabelFadeStartEffective(screen);
 		float end = getCurrentEditLabelFadeEndEffective(screen);
 		if (anchor == null) {
-			ModConfig.TypeDefaults d = screen.createDraftDefaults();
+			WaypointCreationStyle d = screen.createDraftStyle();
 			boolean overridden = d != null && d.labelFadeStartBlocks != null && d.labelFadeEndBlocks != null;
 			if (!overridden) {
 				float ds = defaultLabelFadeStartForSelected(screen);
@@ -297,7 +299,7 @@ final class WaypointListBlockLabelEditActions {
 
 	static Component outlineThicknessLabel(WaypointListScreen screen, float value) {
 		float global = WaypointsClient.getConfig().outlineThickness;
-		ModConfig.TypeDefaults d = screen.createDraftDefaults();
+		WaypointCreationStyle d = screen.createDraftStyle();
 		Waypoint anchor = screen.currentEditAnchor();
 		boolean overridden = anchor != null ? anchor.hasOutlineThicknessOverride() : (d != null && d.outlineThickness != null);
 		return WaypointListDisplayText.outlineThicknessLabel(global, value, overridden);
@@ -305,7 +307,7 @@ final class WaypointListBlockLabelEditActions {
 
 	static Component labelScaleOverrideLabel(WaypointListScreen screen, float value) {
 		float global = WaypointsClient.getConfig().iconScale;
-		ModConfig.TypeDefaults d = screen.createDraftDefaults();
+		WaypointCreationStyle d = screen.createDraftStyle();
 		Waypoint anchor = screen.currentEditAnchor();
 		boolean overridden = anchor != null ? anchor.hasIconScaleOverride() : (d != null && d.iconScale != null);
 		return WaypointListDisplayText.labelScaleOverrideLabel(global, value, overridden);
@@ -357,7 +359,7 @@ final class WaypointListBlockLabelEditActions {
 			WaypointsClient.saveWaypoints();
 		}
 		if (screen.selected == null) {
-			ModConfig.TypeDefaults d = screen.createDraftDefaults();
+			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null) {
 				d.showDistance = next;
 			}
@@ -411,7 +413,7 @@ final class WaypointListBlockLabelEditActions {
 			WaypointsClient.saveWaypoints();
 		}
 		if (screen.selected == null) {
-			ModConfig.TypeDefaults d = screen.createDraftDefaults();
+			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null) {
 				d.blockThroughWalls = next;
 			}
@@ -423,7 +425,7 @@ final class WaypointListBlockLabelEditActions {
 		float global = WaypointsClient.getConfig().outlineThickness;
 		Waypoint anchor = screen.currentEditAnchor();
 		if (anchor == null) {
-			ModConfig.TypeDefaults d = screen.createDraftDefaults();
+			WaypointCreationStyle d = screen.createDraftStyle();
 			return (d != null && d.outlineThickness != null && Float.isFinite(d.outlineThickness)) ? d.outlineThickness : global;
 		}
 		return anchor.hasOutlineThicknessOverride() ? anchor.getOutlineThicknessOverride() : global;
@@ -432,7 +434,7 @@ final class WaypointListBlockLabelEditActions {
 	static void setSelectedOutlineThickness(WaypointListScreen screen, float value) {
 		float global = WaypointsClient.getConfig().outlineThickness;
 		if (screen.selected == null && !screen.isBulkEditActive()) {
-			ModConfig.TypeDefaults d = screen.createDraftDefaults();
+			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null) {
 				d.outlineThickness = Math.abs(value - global) < 0.0001f ? null : value;
 			}
@@ -474,7 +476,7 @@ final class WaypointListBlockLabelEditActions {
 		float global = WaypointsClient.getConfig().iconScale;
 		Waypoint anchor = screen.currentEditAnchor();
 		if (anchor == null) {
-			ModConfig.TypeDefaults d = screen.createDraftDefaults();
+			WaypointCreationStyle d = screen.createDraftStyle();
 			return (d != null && d.iconScale != null && Float.isFinite(d.iconScale)) ? d.iconScale : global;
 		}
 		return anchor.hasIconScaleOverride() ? anchor.getIconScaleOverride() : global;
@@ -483,7 +485,7 @@ final class WaypointListBlockLabelEditActions {
 	static void setSelectedIconScale(WaypointListScreen screen, float value) {
 		float global = WaypointsClient.getConfig().iconScale;
 		if (screen.selected == null && !screen.isBulkEditActive()) {
-			ModConfig.TypeDefaults d = screen.createDraftDefaults();
+			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null) {
 				d.iconScale = Math.abs(value - global) < 0.0001f ? null : value;
 			}

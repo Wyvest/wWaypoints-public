@@ -917,6 +917,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	@Override
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+        if (UiDropdown.capturesPointer()) return true;
 		if (event != null && event.button() == 0 && availablePlayersExpanded
 			&& availableInvites.drag(event.y() / screenScale)) { refresh(); return true; }
 		if (event != null && event.button() == 0 && draggingPeople) { peopleDrag(event.y() / screenScale); return true; }
@@ -926,6 +927,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        if (UiDropdown.capturesPointer()) { availableInvites.release(); recipients.release(); draggingPeople = false; setDragging(false); return true; }
 		if (event != null && event.button() == 0 && availableInvites.release()) return true;
 		if (event != null && event.button() == 0 && draggingPeople) { draggingPeople = false; return true; }
 		if (event != null && event.button() == 0 && recipients.release()) return true;

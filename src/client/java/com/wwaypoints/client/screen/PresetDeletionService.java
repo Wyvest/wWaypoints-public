@@ -1,12 +1,12 @@
 package com.wwaypoints.client.screen;
 
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
-import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointStorage;
@@ -196,9 +196,6 @@ final class PresetDeletionService {
 				cfg.activeLabelPresetId = newConfigPresetId;
 				configChanged = true;
 			}
-			configChanged |= replaceDefaultPresetId(cfg.singleWaypointDefaults, preset.id, newConfigPresetId);
-			configChanged |= replaceDefaultPresetId(cfg.clumpDefaults, preset.id, newConfigPresetId);
-			configChanged |= replaceDefaultPresetId(cfg.groupDefaults, preset.id, newConfigPresetId);
 			if (configChanged) {
 				WaypointsClient.saveConfig();
 			}
@@ -206,14 +203,6 @@ final class PresetDeletionService {
 		if (!LabelPresetStore.deletePreset(preset.id)) {
 			WaypointsClient.toast("At least one label preset must exist.");
 		}
-	}
-
-	static boolean replaceDefaultPresetId(ModConfig.TypeDefaults defaults, String oldPresetId, String newPresetId) {
-		if (defaults == null || oldPresetId == null || !oldPresetId.equals(defaults.defaultLabelPresetId)) {
-			return false;
-		}
-		defaults.defaultLabelPresetId = newPresetId != null ? newPresetId : "";
-		return true;
 	}
 
 	static PresetDeleteConfirmScreen.AffectCounts countAffectedWaypoints(LabelPreset preset) {

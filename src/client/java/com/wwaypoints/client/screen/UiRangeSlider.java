@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
-public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbstractWidget {
+public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbstractWidget implements DefaultSetting {
 	private enum Handle {
 		START,
 		END
@@ -270,7 +270,7 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 		int tx = trackX();
 		int tw = trackW();
 		int th = 3;
-		int ty = y + h - 4;
+		int ty = UiSliderLayout.trackY(y, h);
 		guiGraphics.fill(tx, ty, tx + tw, ty + th, active ? 0x66383838 : 0x30303030);
 
 		int startX = Mth.clamp(handleXForValue(start), tx, tx + tw);
@@ -321,11 +321,11 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 	}
 
 	private int valueBoxY() {
-		return getY() + 1;
+		return getY();
 	}
 
 	private int valueBoxHeight() {
-		return 14;
+		return UiSliderLayout.valueBoxHeight(getHeight());
 	}
 
 	private String valueText(Handle handle) {
@@ -516,4 +516,10 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 	@Override
 	protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput narrationElementOutput) {
 	}
+    public boolean hasDefault() { return defaultStartGetter != null && defaultEndGetter != null; }
+    public boolean differsFromDefault() {
+        return hasDefault() && (!Objects.equals(startGetter.get(), defaultStartGetter.get())
+            || !Objects.equals(endGetter.get(), defaultEndGetter.get()));
+    }
+    public void revertToDefault() { setter.accept(defaultStartGetter.get(), defaultEndGetter.get()); }
 }

@@ -58,9 +58,14 @@ final class UiTooltips {
    }
 
    void renderRegistered(GuiGraphics guiGraphics, Font font, int hoverMouseX, int hoverMouseY, int tooltipMouseX, int tooltipMouseY) {
+      renderRegistered(guiGraphics, font, hoverMouseX, hoverMouseY, tooltipMouseX, tooltipMouseY, widget -> true);
+   }
+
+   void renderRegistered(GuiGraphics guiGraphics, Font font, int hoverMouseX, int hoverMouseY, int tooltipMouseX, int tooltipMouseY,
+                         java.util.function.Predicate<AbstractWidget> hoverAllowed) {
       for (Map.Entry<AbstractWidget, List<Component>> entry : this.tooltips.entrySet()) {
          AbstractWidget widget = entry.getKey();
-         if (widget != null && widget.visible && widget.isMouseOver(hoverMouseX, hoverMouseY)) {
+         if (widget != null && widget.visible && hoverAllowed.test(widget) && widget.isMouseOver(hoverMouseX, hoverMouseY)) {
             com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, font, entry.getValue(), tooltipMouseX, tooltipMouseY);
             return;
          }

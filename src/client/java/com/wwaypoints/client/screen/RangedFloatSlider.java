@@ -15,7 +15,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 @Environment(EnvType.CLIENT)
-final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderButton {
+final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderButton implements DefaultSetting {
    private final Supplier<Float> getter;
    final Consumer<Float> setter;
    final float min;
@@ -30,6 +30,7 @@ final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderB
    private Runnable onPressStart;
    private Runnable onRelease;
    private boolean inlineEditing;
+   private final UiSliderInlinePointer inlinePointer = new UiSliderInlinePointer();
    private String inlineText = "";
    private int inlineCaret;
    private boolean inlineSelectionAll;
@@ -82,6 +83,13 @@ final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderB
       this.defaultValue01 = Float.isFinite(defaultValue) ? (Mth.clamp(defaultValue, min, max) - min) / Math.max(1.0E-4F, max - min) : Double.NaN;
       this.updateMessage();
       this.animValue = this.value;
+   }
+
+   public boolean differsFromDefault() { return getter != null && Float.compare(getter.get(), defaultValue) != 0; }
+
+   public void revertToDefault() {
+      if (setter != null) setter.accept(defaultValue);
+      updateMessage();
    }
 
    protected void updateMessage() {
@@ -157,8 +165,8 @@ final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderB
    }
 
    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-      if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
-         return this.commitInlineEdit();
+      if (inlinePointer.mouseClicked(this, event, inlineEditing, this::commitInlineEdit)) {
+         return true;
       }
       if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !UiInputUtil.isShiftDown()) {
          if (doubleClick) {
@@ -325,9 +333,7 @@ final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderB
    }
 
    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-      if (this.inlineEditing) {
-         return true;
-      }
+      if (inlinePointer.blocksDrag() || inlineEditing) return true;
       if (event != null
          && this.active
          && this.visible
@@ -344,4 +350,4 @@ final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderB
       }
    }
 
-   }
+}

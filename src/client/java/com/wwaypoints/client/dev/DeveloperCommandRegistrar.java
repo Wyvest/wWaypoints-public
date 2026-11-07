@@ -11,6 +11,7 @@ public final class DeveloperCommandRegistrar {
 		if (!DeveloperPreviewState.enabled()) return;
 		dispatcher.register(LiteralArgumentBuilder.<S>literal("dev")
 			.requires(source -> DeveloperPreviewState.enabled())
+			.then(TemplatePreviewDevCommands.<S>branch())
 			.executes(ctx -> {
 				openSettings.run();
 				return 1;

@@ -3,13 +3,14 @@
 	"key.wwaypoints.open_settings": "Open wWaypoints Settings",
 	"key.wwaypoints.toggle_sneak": "Toggle Sneak",
 	"key.wwaypoints.hide_waypoints": "Hide Waypoints",
-	"key.wwaypoints.clear_unlocked": "Clear Unlocked Waypoints",
-	"key.wwaypoints.sign_gui_popup_toggle": "Disable Sign GUI Popup Toggle",
+	"key.wwaypoints.clear_unlocked": "Delete All Unlocked Waypoints",
+	"key.wwaypoints.sign_gui_popup_toggle": "Disable Sign GUI Popup",
 	"key.categories.wwaypoints": "wWaypoints",
-	"key.categories.wwaypoints_extras": "wWaypoints extras",
+	"key.categories.wwaypoints_extras": "wWaypoint Gameplay Utilities",
+	"key.categories.wwaypoints.extras": "wWaypoint Gameplay Utilities",
 	"key.category.wwaypoints.wwaypoints": "wWaypoints",
 	"key.category.wwaypoints.create_waypoint": "Create wWaypoint",
-	"key.category.wwaypoints.extras": "wWaypoint Extras",
+	"key.category.wwaypoints.extras": "wWaypoint Gameplay Utilities",
 	"wwaypoints.setting.zoom_with_fov": "Zoom With FOV",
 	"wwaypoints.setting.zoom_with_fov.tip": "Allows zoom mods to zoom into labels. Uses a fixed FOV baseline."
 }

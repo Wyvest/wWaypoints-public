@@ -97,10 +97,17 @@ final class SettingsNavigationRenderer {
 		int mouseX,
 		int mouseY,
 		java.util.function.Function<SettingsSidebarRow, String> labelFor,
-		java.util.function.Function<SettingsSidebarRow, Identifier> iconFor
+		java.util.function.Function<SettingsSidebarRow, Identifier> iconFor,
+		SettingsSidebarViewport viewport
 	) {
 		boolean pressingSidebar = pillPressGroup == SettingsPillGroup.SIDEBAR;
+		String previousGroup = "";
 		for (SettingsSidebarRow row : rows) {
+			if (!previousGroup.equals(row.group)) {
+				if (viewport.headingVisible(row)) guiGraphics.drawString(font, Component.literal(row.group), row.x + 12, row.y - 14, 0xFF969BA5, false);
+				previousGroup = row.group;
+			}
+			if (!viewport.rowVisible(row)) continue;
 			int pillX0 = row.x + 4;
 			int pillX1 = row.x + row.w - 4;
 			int pillY0 = row.y + 1;

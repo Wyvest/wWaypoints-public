@@ -40,9 +40,10 @@ final class SettingsNavigationInteractionController {
 	}
 
 	private static boolean handleSidebarClick(SettingsScreen screen, MouseButtonEvent scaled) {
+		if (!screen.sidebarViewport.contains(screen, scaled.x(), scaled.y())) return false;
 		for (int i = 0; i < screen.sidebarRows.size(); i++) {
 			SettingsSidebarRow row = screen.sidebarRows.get(i);
-			if (scaled.x() >= row.x && scaled.x() <= row.x + row.w && scaled.y() >= row.y && scaled.y() <= row.y + row.h) {
+			if (screen.sidebarViewport.rowVisible(row) && scaled.x() >= row.x && scaled.x() <= row.x + row.w && scaled.y() >= row.y && scaled.y() <= row.y + row.h) {
 				UiDropdown.closeAnyMenu();
 				SettingsTemplatesPage.closeContextMenu(screen);
 				SettingsKeybindCaptureController.cancel(screen, false);
@@ -79,25 +80,23 @@ final class SettingsNavigationInteractionController {
 		screen.pillPressHoverIdx = -1;
 		if (group == SettingsPillGroup.SIDEBAR && idx >= 0 && idx < screen.sidebarRows.size()) {
 			int hit = SettingsNavigationModel.sidebarIndexAt(screen.sidebarRows, scaled.x(), scaled.y());
-			if (hit >= 0) {
+			if (hit >= 0 && screen.sidebarViewport.contains(screen, scaled.x(), scaled.y())) {
 				SettingsSidebarRow row = screen.sidebarRows.get(hit);
+				if (!screen.sidebarViewport.rowVisible(row)) return true;
 				if (row.extension != null) {
 					SettingsExtensions.open(screen, row.extension);
 					return true;
 				}
 				if (screen.isSearchActive()
 					|| SettingsNavigationModel.sidebarOf(screen.page) != row.page
+					|| (row.page == SettingsScreen.Page.IMPORT && screen.importSubTab != row.subTab)
 					|| (row.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && screen.forceComposerStylist)) {
 					if (row.page == SettingsScreen.Page.IMPORT) {
-						screen.importSubTab = 0;
+						screen.importSubTab = row.subTab;
 					}
 
 					SettingsScreen.Page target = row.page;
-					if (target == SettingsScreen.Page.WAYPOINTS) {
-						target = SettingsScreen.Page.DEFAULTS;
-					} else if (target == SettingsScreen.Page.HOPLITE) {
-						target = SettingsScreen.Page.HOPLITE;
-					}
+
 
 					SettingsSearchCoordinator.clearAndOpenPage(screen, target);
 				}

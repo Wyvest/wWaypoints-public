@@ -24,6 +24,7 @@ final class WaypointListMouseDragHandler {
 		double deltaY,
 		WaypointMouseDragFallback fallback
 	) {
+        if (UiDropdown.capturesPointer()) return true;
 		if (event == null) {
 			return false;
 		}
@@ -119,7 +120,20 @@ final class WaypointListMouseDragHandler {
 		if (event == null) {
 			return false;
 		}
-		event = WaypointListScaleAnimation.scaleMouseEvent(screen, event);
+		if (UiDropdown.capturesPointer()) {
+            WaypointListScrollbarInput.mouseReleased(screen, event);
+            if (screen.draggingActive) screen.restoreDragCollapsedContainers();
+            screen.draggingActive = false; screen.draggingEntry = null;
+            screen.clearDragSelection();
+            screen.marqueeActive = false; screen.marqueeDragging = false;
+            screen.pendingListBlankClick = false; screen.pendingMultiSelectClick = false;
+            screen.pendingMultiSelectId = null;
+            screen.outlineOpacityHeaderDrag = false; screen.fillOpacityHeaderDrag = false;
+            screen.hsvDragSv = false; screen.hsvDragHue = false;
+            screen.setDragging(false);
+            return true;
+        }
+        event = WaypointListScaleAnimation.scaleMouseEvent(screen, event);
 		if (WaypointListScrollbarInput.mouseReleased(screen, event)) {
 			return true;
 		}

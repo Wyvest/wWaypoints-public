@@ -199,7 +199,7 @@ final class SettingsComposerElementActions {
 		boolean unset = Math.abs(x) <= 0.001F && Math.abs(y) <= 0.001F;
 		boolean invalid = !Float.isFinite(x) || !Float.isFinite(y);
 		if (force || invalid || unset) {
-			screen.composerSetOffsets(element, -comp.groupOffsetX, -comp.groupOffsetY);
+			screen.composerSetOffsets(element, 0.0F - comp.groupOffsetX, 0.0F - comp.groupOffsetY);
 		}
 	}
 

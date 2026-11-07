@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -20,6 +21,7 @@ final class SettingsComposerPropsLayout {
 		AbstractWidget control,
 		int panelX,
 		int panelW,
+        Font font,
 		RowTextSink rowTextSink,
 		Consumer<AbstractWidget> addWidget,
 		Consumer<AbstractWidget> registerScrollWidget
@@ -27,7 +29,7 @@ final class SettingsComposerPropsLayout {
 		int x = panelX + 8;
 		int w = Math.max(1, panelW - 16);
 		boolean wideControl = control instanceof EditBox;
-		int labelW = wideControl ? Math.max(48, Math.round(w * 0.35F)) : Math.min(110, Math.round(w * 0.5F));
+		int labelW = wideControl ? w : Math.min(110, Math.round(w * 0.5F));
 		int gap = 8;
 		int controlX = x + labelW + gap;
 		int controlW = Math.max(40, w - labelW - gap);
@@ -50,9 +52,14 @@ final class SettingsComposerPropsLayout {
 			controlX = x + w - controlW - 8;
 			labelW = Math.max(40, controlX - x - gap);
 		}
+        if (SettingsRowReverts.supports(control)) labelW = Math.max(1, labelW - SettingsRowReverts.LABEL_SPACE);
 		rowTextSink.add(y, label, description, x, labelW, rowH);
 		int sliderH = Math.max(rowH, 20);
-		int controlY = numericSlider ? y + rowH - 3 : (squareToggle || squareButton ? y + Math.max(0, (rowH - controlW) / 2) : y);
+		if (wideControl) {
+			controlX = x;
+			controlW = w;
+		}
+		int controlY = wideControl ? y + rowH : numericSlider ? y + rowH - 3 : (squareToggle || squareButton ? y + Math.max(0, (rowH - controlW) / 2) : y);
 		control.setX(controlX);
 		control.setY(controlY);
 		control.setWidth(controlW);
@@ -60,6 +67,14 @@ final class SettingsComposerPropsLayout {
 		prepareCompactEditBox(control);
 		addWidget.accept(control);
 		registerScrollWidget.accept(control);
+        if (SettingsRowReverts.supports(control)) {
+            SettingsRevertButton revert = SettingsRowReverts.besideLabel(control, (DefaultSetting) control, label,
+                x, y + SettingsComposerPropertiesRenderer.labelOffset(font, rowH),
+                font.width(SettingsComposerPropertiesRenderer.fitLabel(font, label, labelW)));
+            addWidget.accept(revert);
+            registerScrollWidget.accept(revert);
+        }
+		if (wideControl) return y + rowH * 2 + rowGap;
 		if (numericSlider) {
 			return y + rowH + sliderH + rowGap + 1;
 		}

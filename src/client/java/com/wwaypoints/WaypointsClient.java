@@ -28,7 +28,7 @@ import com.wwaypoints.client.WaypointTemplateService;
 import com.wwaypoints.client.SystemFolderService;
 import com.wwaypoints.client.WaypointColorService;
 import com.wwaypoints.client.WaypointMenuContextService;
-import com.wwaypoints.client.WaypointDefaultsService;
+import com.wwaypoints.client.WaypointCreationService;
 import com.wwaypoints.client.WaypointRenderProjectionService;
 import com.wwaypoints.client.WorldBlockIconService;
 import com.wwaypoints.client.WaypointTargetingService;
@@ -252,6 +252,7 @@ public class WaypointsClient
 			return;
 		}
 		config = cfg;
+		com.wwaypoints.client.NotificationPreferences.bind(config);
 		keybindHandler.resetHideCycle();
 		saveConfig();
 	}
@@ -284,6 +285,7 @@ public class WaypointsClient
 
 	private static void loadStartupState() {
 		config = StartupStateService.load(config);
+		com.wwaypoints.client.NotificationPreferences.bind(config);
 	}
 
 	private static void registerClientCommandManager() {
@@ -795,6 +797,7 @@ public class WaypointsClient
 	public static ModConfig getConfig() {
 		if (config == null) {
 			config = ConfigStorage.load();
+			com.wwaypoints.client.NotificationPreferences.bind(config);
 		}
 		return config;
 	}
@@ -808,6 +811,7 @@ public class WaypointsClient
 
 	public static void resetConfigToDefaults() {
 		config = ConfigStorage.createDefaultConfig();
+		com.wwaypoints.client.NotificationPreferences.bind(config);
 		keybindHandler.resetHideCycle();
 		resetModKeyMappingsToDefaults();
 		syncDeathWaypointsHiddenStateAfterToggle(config.deathWaypoints);
@@ -838,14 +842,12 @@ public class WaypointsClient
 		return WorldBlockIconService.iconIdForWorldBlock(pos);
 	}
 
-	public static void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint) {
-		WaypointDefaultsService.applyDefaultsToNewWaypoint(
+	public static void initializeNewWaypoint(BlockPos pos, Waypoint waypoint) {
+		WaypointCreationService.initializeNewWaypoint(
 			pos,
 			waypoint,
-			getConfig(),
 			waypointManager,
-			WaypointsClient::iconIdForWorldBlock,
-			WaypointsClient::saveConfig
+			WaypointsClient::iconIdForWorldBlock
 		);
 	}
 

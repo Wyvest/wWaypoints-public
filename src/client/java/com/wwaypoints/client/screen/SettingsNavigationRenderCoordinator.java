@@ -20,12 +20,15 @@ final class SettingsNavigationRenderCoordinator {
 					sidebarTargetIdx = i;
 					break;
 				}
-				if (activeExtension == null && row.page != null && row.page == activeSidebar) {
+				if (activeExtension == null && row.page != null && row.page == activeSidebar
+					&& (row.page != SettingsScreen.Page.IMPORT || row.subTab == screen.importSubTab)) {
 					sidebarTargetIdx = i;
 					break;
 				}
 			}
 		}
+		if (sidebarTargetIdx >= 0 && !screen.sidebarViewport.rowVisible(screen.sidebarRows.get(sidebarTargetIdx))) sidebarTargetIdx = -1;
+		screen.sidebarViewport.begin(screen, guiGraphics);
 		if (sidebarTargetIdx >= 0) {
 			SettingsSidebarRow tr = screen.sidebarRows.get(sidebarTargetIdx);
 			screen.sidebarIndicator.setTarget(tr.x + 4, tr.y + 1, tr.x + tr.w - 4, tr.y + tr.h - 1);
@@ -38,8 +41,9 @@ final class SettingsNavigationRenderCoordinator {
 			int iy0 = Math.round(screen.sidebarIndicator.y0);
 			int ix1 = Math.round(screen.sidebarIndicator.x1);
 			int iy1 = Math.round(screen.sidebarIndicator.y1);
-			UiRenderUtil.fillRounded(guiGraphics, ix0, iy0, ix1, iy1, -14009771);
-			UiRenderUtil.outlineRounded(guiGraphics, ix0, iy0, ix1, iy1, -11756801);
+			UiRenderUtil.fillRounded(guiGraphics, ix0, iy0, ix1, iy1, UiTheme.ROW_SELECTED_BG);
+			UiRenderUtil.outlineRounded(guiGraphics, ix0, iy0, ix1, iy1, UiTheme.PANEL_BORDER);
+			guiGraphics.fill(ix0, iy0, ix0 + 2, iy1, UiTheme.ROW_SELECTED_STRIP);
 		}
 		SettingsNavigationRenderer.renderSidebarRows(
 			guiGraphics,
@@ -51,11 +55,31 @@ final class SettingsNavigationRenderCoordinator {
 			mx,
 			my,
 			row -> row.label(),
-			row -> row.icon()
+			row -> row.icon(),
+			screen.sidebarViewport
 		);
+		screen.sidebarViewport.end(screen, guiGraphics);
+		renderPageHeading(screen, guiGraphics);
 		renderTabStrip(screen, guiGraphics, mx, my, screen.tabStripRows, true);
 		renderTabStrip(screen, guiGraphics, mx, my, screen.secondaryTabStripRows, false);
 		SettingsContentRows.applyContentScroll(screen);
+	}
+
+	private static void renderPageHeading(SettingsScreen screen, GuiGraphics graphics) {
+		if (screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && screen.forceComposerStylist) return;
+		String title = screen.page != null ? SettingsNavigationModel.sidebarLabelFor(screen.page) : "Settings";
+		String group = "Settings";
+		SettingsExtensions.Entry extension = SettingsExtensions.active(screen);
+		for (SettingsSidebarRow row : screen.sidebarRows) {
+			if (extension != null ? row.extension == extension : row.page == SettingsNavigationModel.sidebarOf(screen.page)
+				&& (row.page != SettingsScreen.Page.IMPORT || row.subTab == screen.importSubTab)) {
+				title = row.label(); group = row.group; break;
+			}
+		}
+		if (screen.isSearchActive()) { title = "Search results"; group = "Settings"; }
+		graphics.drawString(screen.screenFont(), net.minecraft.network.chat.Component.literal(group + "  /  ").withStyle(net.minecraft.ChatFormatting.GRAY)
+				.append(net.minecraft.network.chat.Component.literal(title).withStyle(net.minecraft.ChatFormatting.WHITE, net.minecraft.ChatFormatting.BOLD)),
+			screen.panelLeft + 14, screen.panelTop + 2, 0xFFE8E9EC, false);
 	}
 
 	static void renderTabStrip(SettingsScreen screen, GuiGraphics g, int mx, int my, java.util.List<SettingsTabStripRow> rows, boolean primary) {

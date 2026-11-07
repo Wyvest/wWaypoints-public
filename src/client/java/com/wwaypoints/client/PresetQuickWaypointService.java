@@ -61,7 +61,7 @@ public final class PresetQuickWaypointService {
 			@Override public String defaultIconId() { return context.defaultIconId(); }
 			@Override public boolean allowsWaypointInWaypointMenuNavigationScope(String waypointId) { return context.allowsWaypoint(waypointId); }
 			@Override public int pickNewWaypointColor(Waypoint.Type type) { return colorForPreset(id, type); }
-			@Override public void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint) { applyPreset(waypoint, LabelPresetStore.findById(id)); }
+			@Override public void initializeNewWaypoint(BlockPos pos, Waypoint waypoint) { applyPreset(waypoint, LabelPresetStore.findById(id)); }
 			@Override public void placeNewUserWaypointInParty(Waypoint waypoint) {
 				com.wwaypoints.client.sharing.PartyNewWaypointPlacement.placeCurrent(context.waypointManager(), context.config(), waypoint);
 			}

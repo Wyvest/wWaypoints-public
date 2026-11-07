@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.WaypointCreationStyle;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
@@ -125,7 +127,7 @@ final class WaypointMultiActionService {
 		List<Waypoint> selection,
 		WaypointManager manager,
 		ModConfig config,
-		BiConsumer<Waypoint, ModConfig.TypeDefaults> applyDefaultLabelPreset,
+		BiConsumer<Waypoint, WaypointCreationStyle> applyCreationPreset,
 		Consumer<String> showStatusToast
 	) {
 		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(manager, selection, true);
@@ -152,7 +154,7 @@ final class WaypointMultiActionService {
 		if (result == null) {
 			return null;
 		}
-		applyGroupDefaults(result, config, applyDefaultLabelPreset);
+		applyGroupPreset(result, config, applyCreationPreset);
 		if (commonGroupId != null && action != MultiAction.GROUP) {
 			Waypoint group = manager.getById(commonGroupId);
 			if (group != null && group.getType() == Waypoint.Type.GROUP) {
@@ -176,32 +178,14 @@ final class WaypointMultiActionService {
 		return WaypointConnectionLimit.withinLimit(aWaypoint.getPosition(), bWaypoint.getPosition());
 	}
 
-	static void applyGroupDefaults(
+	static void applyGroupPreset(
 		Waypoint result,
 		ModConfig config,
-		BiConsumer<Waypoint, ModConfig.TypeDefaults> applyDefaultLabelPreset
+		BiConsumer<Waypoint, WaypointCreationStyle> applyCreationPreset
 	) {
-		if (result.getType() == Waypoint.Type.GROUP && config != null && config.groupDefaults != null) {
-			ModConfig.TypeDefaults defaults = config.groupDefaults;
-			result.setDisplayMode(defaults.displayMode != null ? defaults.displayMode : Waypoint.DisplayMode.LABEL_ONLY);
-			boolean useStylist = !defaults.overrideLabelStylist;
-			Waypoint.LabelType labelType = useStylist
-				? ((config.defaultLabelType != null && config.defaultLabelType != Waypoint.LabelType.NONE) ? config.defaultLabelType : Waypoint.LabelType.INITIAL)
-				: ((defaults.labelType != null && defaults.labelType != Waypoint.LabelType.NONE) ? defaults.labelType : Waypoint.LabelType.TEXT);
-			result.setLabelType(labelType);
-			if (useStylist) {
-				result.clearShowDistanceOverride();
-			}
-			result.setRenderThroughWallsOverride(defaults.blockThroughWalls);
-			if (defaults.outlineOpacityPercent >= 0) result.setOutlineOpacityPercentOverride(defaults.outlineOpacityPercent); else result.clearOutlineOpacityPercentOverride();
-			if (defaults.fillOpacityPercent >= 0) result.setFillOpacityPercentOverride(defaults.fillOpacityPercent); else result.clearFillOpacityPercentOverride();
-			if (defaults.outlineThickness != null && Float.isFinite(defaults.outlineThickness)) {
-				result.setOutlineThicknessOverride(defaults.outlineThickness);
-			} else {
-				result.clearOutlineThicknessOverride();
-			}
-			result.clearIconScaleOverride();
-			applyDefaultLabelPreset.accept(result, defaults);
+		if (result != null && result.getType() == Waypoint.Type.GROUP) {
+			WaypointCreationStyle style = WaypointCreationStyle.fromPreset(com.wwaypoints.client.label.preset.LabelPresetStore.defaultPreset());
+			applyCreationPreset.accept(result, style);
 			result.setColor(WaypointsClient.pickNewWaypointColor(Waypoint.Type.GROUP));
 		}
 	}

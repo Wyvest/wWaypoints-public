@@ -46,7 +46,6 @@ final class SettingsContentRows {
 			}
 			binding.widget.active = binding.widget.visible && active;
 		}
-		screen.sections.clipWidgets(screen);
 	}
 
 	static void recomputeContentScrollBounds(SettingsScreen screen) {
@@ -67,7 +66,6 @@ final class SettingsContentRows {
 			screen.contentTop,
 			screen.contentBottom
 		);
-		screen.sections.clipWidgets(screen);
 	}
 
 	static int addHeader(SettingsScreen screen, int y, String text) {
@@ -80,7 +78,7 @@ final class SettingsContentRows {
 			screen.pendingSearchSectionHeader = text;
 			return y;
 		}
-		screen.headers.add(new SettingsHeader(y, text, null, -11756801));
+		screen.headers.add(new SettingsHeader(y, text, null, UiTheme.ACCENT));
 		return y + headerBodyOffset(screen);
 	}
 
@@ -94,13 +92,13 @@ final class SettingsContentRows {
 			screen.pendingSearchSectionHeader = text;
 			return y;
 		}
-		screen.headers.add(new SettingsHeader(y, text, targetPage, -11756801));
+		screen.headers.add(new SettingsHeader(y, text, targetPage, UiTheme.ACCENT));
 		return y + headerBodyOffset(screen);
 	}
 
 	private static int headerBodyOffset(SettingsScreen screen) {
 		return !screen.detachedStylistActive() && SettingsShellRenderer.pageUsesCards(screen.page, screen.isSearchActive())
-			? SettingsSectionButton.BODY_OFFSET : 16;
+			? SettingsShellRenderer.SECTION_BODY_OFFSET : 16;
 	}
 
 	static int addSectionSpacer(SettingsScreen screen, int y, int gap) {
@@ -111,8 +109,8 @@ final class SettingsContentRows {
 		return SettingsContentLayout.controlWidthForRows(screen.panelWidth);
 	}
 
-	static int preferredSearchControlWidth(SettingsScreen screen, AbstractWidget control, int fallback) {
-		return SettingsContentLayout.preferredSearchControlWidth(screen.screenFont(), control, fallback, screen.searchFilterMode);
+	static int preferredControlWidth(SettingsScreen screen, AbstractWidget control, int fallback) {
+		return SettingsContentLayout.preferredControlWidth(screen.screenFont(), control, fallback);
 	}
 
 	static int addSettingRow(SettingsScreen screen, int y, int rowH, int rowGap, String label, String description, AbstractWidget control) {
@@ -211,8 +209,15 @@ final class SettingsContentRows {
 		return SettingsRowControls.addToggleRowWithKeybindButton(screen, y, rowH, rowGap, label, description, getter, setter, enabled, mapping);
 	}
 
+
+	static int addToggleRowWithKeybindButton(
+		SettingsScreen screen, int y, int rowH, int rowGap, String label, String description, BooleanSupplier getter, Consumer<Boolean> setter, BooleanSupplier enabled, KeyMapping mapping
+	) {
+		return SettingsRowControls.addToggleRowWithKeybindButton(screen, y, rowH, rowGap, label, description, getter, setter, enabled, mapping);
+	}
+
 	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int rowH) {
-		return addRowText(screen, y, label, description, x, w, -1381654, -7364429, rowH, null);
+		return addRowText(screen, y, label, description, x, w, UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, null);
 	}
 
 	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int labelColor, int descColor, int rowH) {
@@ -220,7 +225,7 @@ final class SettingsContentRows {
 	}
 
 	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int rowH, Runnable action) {
-		return addRowText(screen, y, label, description, x, w, -1381654, -7364429, rowH, action);
+		return addRowText(screen, y, label, description, x, w, UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, action);
 	}
 
 	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int labelColor, int descColor, int rowH, Runnable action) {
@@ -285,8 +290,8 @@ final class SettingsContentRows {
 			descriptionComponent,
 			x,
 			w,
-			-1381654,
-			-7364429,
+			UiTheme.TEXT,
+			UiTheme.TEXT_SUBTLE,
 			rowH,
 			null
 		);
@@ -313,8 +318,8 @@ final class SettingsContentRows {
 			description,
 			x,
 			w,
-			-1381654,
-			-7364429,
+			UiTheme.TEXT,
+			UiTheme.TEXT_SUBTLE,
 			rowH,
 			null
 		);
@@ -332,7 +337,7 @@ final class SettingsContentRows {
 			screen.contentScroll,
 			screen.contentTop,
 			screen.contentBottom,
-			screen.isSearchActive(),
+			false,
 			screen.resultCardX(),
 			screen.resultCardW(),
 			row -> SettingsSearchInteractionCoordinator.findSearchJumpTargetForRow(screen, row)

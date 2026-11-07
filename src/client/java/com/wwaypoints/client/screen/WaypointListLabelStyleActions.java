@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.WaypointCreationStyle;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
@@ -78,7 +80,7 @@ final class WaypointListLabelStyleActions {
 			}
 			screen.markDirty();
 		} else {
-			ModConfig.TypeDefaults d = screen.createDraftDefaults();
+			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null) {
 				d.labelType = next;
 			}
@@ -107,7 +109,7 @@ final class WaypointListLabelStyleActions {
 			if (draft != null) {
 				draft.icon.source = IconElement.Source.BLOCK;
 				draft.icon.iconId = id;
-				ModConfig.TypeDefaults d = screen.createDraftDefaults();
+				WaypointCreationStyle d = screen.createDraftStyle();
 				if (d != null) {
 					d.iconId = id;
 					d.labelType = Waypoint.LabelType.STYLIST;
@@ -159,7 +161,7 @@ final class WaypointListLabelStyleActions {
 			if (draft != null) {
 				draft.icon.source = IconElement.Source.CUSTOM;
 				draft.icon.customIconFile = name;
-				ModConfig.TypeDefaults d = screen.createDraftDefaults();
+				WaypointCreationStyle d = screen.createDraftStyle();
 				if (d != null) {
 					d.labelType = Waypoint.LabelType.STYLIST;
 				}
@@ -250,7 +252,7 @@ final class WaypointListLabelStyleActions {
 				WaypointListScreen.DEFAULT_BLOCK_ICON_ID,
 				WaypointListRules::isDefaultIconId
 			);
-			ModConfig.TypeDefaults d = screen.createDraftDefaults();
+			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null) {
 				d.labelType = Waypoint.LabelType.STYLIST;
 				d.iconId = draft.icon.iconId != null && !draft.icon.iconId.isBlank() ? draft.icon.iconId : WaypointListScreen.DEFAULT_ICON_ID;
@@ -413,7 +415,7 @@ final class WaypointListLabelStyleActions {
 			}
 			screen.markDirty();
 		} else {
-			ModConfig.TypeDefaults defaults = screen.createDraftDefaults();
+			WaypointCreationStyle defaults = screen.createDraftStyle();
 			if (defaults != null) {
 				defaults.iconId = iconId;
 			}

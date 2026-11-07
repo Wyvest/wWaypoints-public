@@ -10,7 +10,7 @@ import net.minecraft.util.Mth;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-public final class UiToggle extends com.wwaypoints.client.compat.CompatAbstractWidget {
+public final class UiToggle extends com.wwaypoints.client.compat.CompatAbstractWidget implements DefaultSetting {
 	private final BooleanSupplier getter;
 	private final Consumer<Boolean> setter;
 	private float anim = Float.NaN;
@@ -37,6 +37,15 @@ public final class UiToggle extends com.wwaypoints.client.compat.CompatAbstractW
 	}
 
 	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (UiKeyActivation.canActivate(this, event)) {
+			if (setter != null) setter.accept(!value());
+			return true;
+		}
+		return super.keyPressed(event);
+	}
+
+	@Override
 	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		int x = getX();
 		int y = getY();
@@ -58,18 +67,22 @@ public final class UiToggle extends com.wwaypoints.client.compat.CompatAbstractW
 		int trackOn = active ? 0xCC4C9AFF : 0x805D7188;
 		int track = lerpArgb(trackOff, trackOn, anim);
 
-		int border = isHovered && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
+		int border = (isHovered || isFocused()) && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
 		int knob = active ? (on ? 0xFFEAF4FF : 0xFFE6E6E6) : 0xFF9AA6B2;
 
 		guiGraphics.fill(x, y, x + w, y + h, track);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, border);
 
-		int knobSize = Math.max(8, h - 6);
+		int knobSize = knobSize(h);
 		int knobX = (int) Math.round(Mth.lerp(anim, x + 3, x + w - knobSize - 3));
 		int knobY = y + (h - knobSize) / 2;
 		guiGraphics.fill(knobX, knobY, knobX + knobSize, knobY + knobSize, knob);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, knobX, knobY, knobSize, knobSize, 0x60FFFFFF);
 	}
+
+    static int knobSize(int height) {
+        return Math.max(8, height - 6);
+    }
 
 	private static int lerpArgb(int a, int b, float t) {
 		t = Mth.clamp(t, 0.0f, 1.0f);
@@ -92,4 +105,11 @@ public final class UiToggle extends com.wwaypoints.client.compat.CompatAbstractW
 	protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
 		narrationElementOutput.add(NarratedElementType.TITLE, Component.literal(value() ? "Enabled" : "Disabled"));
 	}
+    public boolean hasDefault() { return getter instanceof SettingsDefaults.Toggle; }
+    public boolean differsFromDefault() {
+        return getter instanceof SettingsDefaults.Toggle setting && setting.stored().getAsBoolean() != setting.defaultValue();
+    }
+    public void revertToDefault() {
+        if (getter instanceof SettingsDefaults.Toggle setting && setter != null) setter.accept(setting.defaultValue());
+    }
 }

@@ -404,7 +404,7 @@ final class SettingsComposerPresetActions {
 		if (specialKind != null) {
 			LabelComposition comp = waypoint.hasLabelComposition() ? waypoint.getLabelComposition() : null;
 			LabelGlobals globals = waypoint.hasLabelGlobals() ? waypoint.getLabelGlobals() : null;
-			return LabelCompositions.equals(comp, specialComposition)
+			return LabelCompositions.equalsPresetOrigin(comp, specialComposition)
 				&& LabelGlobals.equals(globals, specialGlobals);
 		}
 		LabelPreset preset = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
@@ -413,7 +413,7 @@ final class SettingsComposerPresetActions {
 		LabelGlobals sourceGlobals = preset.globals;
 		LabelComposition wpComp = waypoint.hasLabelComposition() ? waypoint.getLabelComposition() : preset.composition;
 		LabelGlobals wpGlobals = waypoint.hasLabelGlobals() ? waypoint.getLabelGlobals() : preset.globals;
-		return LabelCompositions.equals(wpComp, sourceComp) && LabelGlobals.equals(wpGlobals, sourceGlobals);
+		return LabelCompositions.equalsPresetOrigin(wpComp, sourceComp) && LabelGlobals.equals(wpGlobals, sourceGlobals);
 	}
 
 	static boolean detachedWaypointMatchesPresetIgnoringSourcedFields(
@@ -426,14 +426,14 @@ final class SettingsComposerPresetActions {
 		if (specialKind != null) {
 			LabelComposition comp = waypoint.hasLabelComposition() ? waypoint.getLabelComposition() : null;
 			LabelGlobals globals = waypoint.hasLabelGlobals() ? waypoint.getLabelGlobals() : null;
-			return LabelCompositions.equalsIgnoringSourcedFields(comp, specialComposition)
+			return LabelCompositions.equalsPresetOriginIgnoringSourcedFields(comp, specialComposition)
 				&& LabelGlobals.equals(globals, specialGlobals);
 		}
 		LabelPreset preset = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
 		if (preset == null) return false;
 		LabelComposition wpComp = waypoint.hasLabelComposition() ? waypoint.getLabelComposition() : preset.composition;
 		LabelGlobals wpGlobals = waypoint.hasLabelGlobals() ? waypoint.getLabelGlobals() : preset.globals;
-		return LabelCompositions.equalsIgnoringSourcedFields(wpComp, preset.composition) && LabelGlobals.equals(wpGlobals, preset.globals);
+		return LabelCompositions.equalsPresetOriginIgnoringSourcedFields(wpComp, preset.composition) && LabelGlobals.equals(wpGlobals, preset.globals);
 	}
 
 	static boolean detachedWaypointElementMatchesPreset(

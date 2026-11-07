@@ -8,7 +8,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 
-final class PresetLibraryModalEditBox extends com.wwaypoints.client.compat.CompatEditBox {
+final class PresetLibraryModalEditBox extends OffsetEditBox {
 	private final BooleanSupplier modalOpen;
 	private final LongSupplier openedAtMs;
 	private final IntSupplier modalX;
@@ -30,7 +30,9 @@ final class PresetLibraryModalEditBox extends com.wwaypoints.client.compat.Compa
 		IntSupplier modalW,
 		IntSupplier modalH
 	) {
-		super(font, x, y, width, height, message);
+		super(font, x, y, width, height, message, 0);
+		withUiChrome();
+		withCompactChrome();
 		this.modalOpen = modalOpen;
 		this.openedAtMs = openedAtMs;
 		this.modalX = modalX;

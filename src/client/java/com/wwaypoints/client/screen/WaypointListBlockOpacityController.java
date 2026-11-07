@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.WaypointCreationStyle;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
@@ -152,7 +154,7 @@ final class WaypointListBlockOpacityController {
 		if (anchor != null) {
 			return anchor.hasFillOpacityPercentOverride() ? anchor.getFillOpacityPercentOverride() : global;
 		}
-		ModConfig.TypeDefaults d = screen.createDraftDefaults();
+		WaypointCreationStyle d = screen.createDraftStyle();
 		return (d != null && d.fillOpacityPercent >= 0) ? d.fillOpacityPercent : global;
 	}
 
@@ -162,7 +164,7 @@ final class WaypointListBlockOpacityController {
 		if (anchor != null) {
 			return anchor.hasOutlineOpacityPercentOverride() ? anchor.getOutlineOpacityPercentOverride() : global;
 		}
-		ModConfig.TypeDefaults d = screen.createDraftDefaults();
+		WaypointCreationStyle d = screen.createDraftStyle();
 		return (d != null && d.outlineOpacityPercent >= 0) ? d.outlineOpacityPercent : global;
 	}
 
@@ -205,7 +207,7 @@ final class WaypointListBlockOpacityController {
 			}
 			return;
 		}
-		ModConfig.TypeDefaults d = screen.createDraftDefaults();
+		WaypointCreationStyle d = screen.createDraftStyle();
 		if (d != null) {
 			d.fillOpacityPercent = pct == global ? -1 : pct;
 		}
@@ -250,7 +252,7 @@ final class WaypointListBlockOpacityController {
 			}
 			return;
 		}
-		ModConfig.TypeDefaults d = screen.createDraftDefaults();
+		WaypointCreationStyle d = screen.createDraftStyle();
 		if (d != null) {
 			d.outlineOpacityPercent = pct == global ? -1 : pct;
 		}

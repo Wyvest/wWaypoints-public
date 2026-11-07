@@ -1,4 +1,6 @@
 package com.wwaypoints.client.screen;
+
+import com.wwaypoints.client.WaypointCreationStyle;
 	import com.wwaypoints.client.GroupData;
 	import com.wwaypoints.client.FolderData;
 	import com.wwaypoints.client.ClumpData;
@@ -162,6 +164,7 @@ LabelGlobals createDraftGlobals;
 	AbstractWidget shareButton;
 	AbstractWidget stopSharingButton;
 	AbstractWidget closeButton;
+	UiTextureButton windowCloseButton;
 	AbstractWidget copyCoordsButton;
 	AbstractWidget clearUnlockedButton;
 	AbstractWidget colorEyedropperButton;
@@ -250,7 +253,7 @@ LabelGlobals createDraftGlobals;
 	boolean colorPickerClosing;
 	long colorPickerAnimStartedAtMs;
 	double opacityDragMouseX;
-	ModConfig.TypeDefaults createDraftDefaults;
+	WaypointCreationStyle createDraftStyle;
 	LabelComposition createDraftComposition;
 	boolean resumeCreateMode;
 	String resumeSelectedId;
@@ -393,12 +396,12 @@ LabelGlobals createDraftGlobals;
 		return WaypointListEditState.isCustomSortOrder();
 	}
 
-	ModConfig.TypeDefaults quickDefaultsForType(Waypoint.Type type) {
-		return WaypointListEditState.quickDefaultsForType(type);
+	WaypointCreationStyle newCreationStyle() {
+		return WaypointListEditState.newCreationStyle();
 	}
 
-	ModConfig.TypeDefaults createDraftDefaults() {
-		return WaypointListEditState.createDraftDefaults(owner());
+	WaypointCreationStyle createDraftStyle() {
+		return WaypointListEditState.createDraftStyle(owner());
 	}
 
 	Minecraft client() {
@@ -457,8 +460,8 @@ LabelGlobals createDraftGlobals;
 		return WaypointListEditState.currentEditAnchor(owner());
 	}
 
-	void applyDefaultLabelPreset(Waypoint waypoint, ModConfig.TypeDefaults defaults) {
-		WaypointListEditState.applyDefaultLabelPreset(waypoint, defaults);
+	void applyCreationPreset(Waypoint waypoint, WaypointCreationStyle defaults) {
+		WaypointListEditState.applyCreationPreset(waypoint, defaults);
 	}
 
 	void loadFoldedGroupsForCurrentContext() {

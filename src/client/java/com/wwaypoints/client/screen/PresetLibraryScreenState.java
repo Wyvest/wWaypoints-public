@@ -36,33 +36,11 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	}
 
 	final MyPresetRowLayout myPresetRowLayout() {
-		int rowX = listX + 8;
-		int rowW = Math.max(1, listW - 16);
-		int actionGap = 10;
-		int deleteW = 28;
-		int shareW = 28;
-		int editW = 28;
-		int copyW = 28;
-		int visibilityW = 28;
-		int keybindW = 132;
-		int actionRight = rowX + rowW - 14;
-		int deleteX = actionRight - deleteW;
-		int editX = deleteX - actionGap - editW;
-		int shareX = editX - actionGap - shareW;
-		int copyX = shareX - actionGap - copyW;
-		int visibilityX = copyX - actionGap - visibilityW;
-		int keybindX = visibilityX - actionGap - keybindW;
-		int previewSize = 60;
-		int previewX = rowX + 44;
-		int dragX = rowX + 18;
-		int nameX = previewX + previewSize + 16;
-		int nameRight = keybindX - 18;
-		return new MyPresetRowLayout(
-			rowX, rowW, dragX, previewX, previewSize, nameX, nameRight,
-			keybindX, keybindW,
-			visibilityX, visibilityW, copyX, copyW, editX, editW, shareX, shareW, deleteX, deleteW
-		);
+		return embeddedMode ? MyPresetRowLayout.forLibrary(panelX, Math.max(1, panelW - 8))
+			: MyPresetRowLayout.forLibrary(listX + 8, Math.max(1, listW - 16));
 	}
+
+	final int libraryTextX() { return panelX + (embeddedMode ? 8 : PAD + 8); }
 
 	static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	static final int BASE_PANEL_W = 720;
@@ -126,7 +104,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	double dragCurrentY;
 	boolean dragMoved;
 	double myPresetsScroll;
-	final Map<String, Double> myPresetAnimatedRows = new HashMap<>();
+	final PresetRowAnimation myPresetRowAnimation = new PresetRowAnimation();
 	final Map<String, List<AbstractWidget>> myPresetRowWidgets = new HashMap<>();
 	boolean draggingMyPresetScrollbar;
 	double myPresetScrollbarGrabOffset;
@@ -341,8 +319,8 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 			LabelPreset preset = myRows.get(i);
 			int visualIndex = visualMyPresetIndex(i, preset);
 			int targetY = myPresetRowTop(visualIndex);
-			int rowY = (int)Math.round(myPresetAnimatedRows.getOrDefault(preset != null && preset.id != null ? preset.id : "", (double)targetY));
-			if (mouseY >= rowY && mouseY <= rowY + MY_PRESET_ROW_H - 4) {
+			int rowY = (int)Math.round(animatedMyPresetRowY(preset, targetY));
+			if (mouseY >= rowY + layout.nameHitTop() && mouseY <= rowY + layout.nameHitBottom(MY_PRESET_ROW_H)) {
 				if (LabelPresetStore.isBlockOnlyPreset(preset)) {
 					return -1;
 				}
@@ -361,7 +339,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 			LabelPreset preset = myRows.get(i);
 			int visualIndex = visualMyPresetIndex(i, preset);
 			int targetY = myPresetRowTop(visualIndex);
-			int rowY = (int)Math.round(myPresetAnimatedRows.getOrDefault(preset != null && preset.id != null ? preset.id : "", (double)targetY));
+			int rowY = (int)Math.round(animatedMyPresetRowY(preset, targetY));
 			if (mouseY >= rowY && mouseY <= rowY + MY_PRESET_ROW_H - 4) {
 				if (LabelPresetStore.isBlockOnlyPreset(preset)) {
 					return -1;
@@ -393,7 +371,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	}
 
 	int myPresetRowsTop() {
-		return panelY + HEADER_H + 42;
+		return panelY + (embeddedMode ? 28 : HEADER_H + 42);
 	}
 
 	int myPresetRowsBottom() {
@@ -407,21 +385,19 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	}
 
 	double animatedMyPresetRowY(LabelPreset preset, int targetY) {
-		if (preset == null || preset.id == null) {
-			return targetY;
+		int contentY = targetY - myPresetRowsTop() + (int)Math.round(myPresetsScroll);
+		return myPresetRowAnimation.screenY(preset != null ? preset.id : null, contentY, myPresetRowsTop(), myPresetsScroll);
+	}
+
+	void advanceMyPresetAnimations() {
+		pruneMyPresetAnimations();
+		// Advance every row once, including offscreen rows; all drawing and input only read.
+		for (int i = 0; i < myRows.size(); i++) {
+			LabelPreset preset = myRows.get(i);
+			if (preset == null) continue;
+			int contentY = visualMyPresetIndex(i, preset) * MY_PRESET_ROW_H;
+			myPresetRowAnimation.advance(preset.id, contentY, UiAnimations.enabled());
 		}
-		if (!UiAnimations.enabled()) {
-			myPresetAnimatedRows.put(preset.id, (double)targetY);
-			return targetY;
-		}
-		double current = myPresetAnimatedRows.getOrDefault(preset.id, (double)targetY);
-		double alpha = 0.14;
-		double next = current + ((double)targetY - current) * alpha;
-		if (Math.abs(next - targetY) < 0.35) {
-			next = targetY;
-		}
-		myPresetAnimatedRows.put(preset.id, next);
-		return next;
 	}
 
 	void pruneMyPresetAnimations() {
@@ -429,7 +405,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 		for (LabelPreset preset : myRows) {
 			if (preset != null && preset.id != null) ids.add(preset.id);
 		}
-		myPresetAnimatedRows.keySet().removeIf(id -> !ids.contains(id));
+		myPresetRowAnimation.retainIds(ids);
 	}
 
 	void renderMyPresetScrollbar(GuiGraphics g, int rowsTop, int rowsBottom) {
@@ -445,7 +421,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	}
 
 	int myPresetScrollbarTrackX() {
-		return panelX + panelW - PAD - 6;
+		return panelX + panelW - (embeddedMode ? 4 : PAD + 6);
 	}
 
 	int myPresetScrollbarTrackH() {
@@ -480,6 +456,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 		if (activeView != View.MY_PRESETS || myPresetRowWidgets.isEmpty()) return;
 		int rowsTop = myPresetRowsTop();
 		int rowsBottom = myPresetRowsBottom();
+		MyPresetRowLayout layout = myPresetRowLayout();
 		for (int i = 0; i < myRows.size(); i++) {
 			LabelPreset preset = myRows.get(i);
 			if (preset == null || preset.id == null) continue;
@@ -494,7 +471,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 				if (widget == null) continue;
 				widget.visible = intersectsViewport;
 				if (!intersectsViewport) continue;
-				widget.setY(rowY + (MY_PRESET_ROW_H - widget.getHeight()) / 2);
+				widget.setY(rowY + (widget == renameBox ? layout.renameYOffset(MY_PRESET_ROW_H, widget.getHeight()) : layout.actionYOffset(MY_PRESET_ROW_H)));
 				if (widget instanceof PresetActionButton actionButton) {
 					actionButton.setVerticalClip(rowsTop, rowsBottom);
 				} else if (widget instanceof UiTextureButton textureButton) {
@@ -528,7 +505,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 			label = this.font.plainSubstrByWidth(label, nameW - this.font.width("...")) + "...";
 		}
 		if (nameW > 0) {
-			g.drawString(this.font, Component.literal(label), layout.nameX(), y + (MY_PRESET_ROW_H - this.font.lineHeight) / 2 - 1, UiTheme.TEXT, false);
+			g.drawString(this.font, Component.literal(label), layout.nameX(), y + layout.nameYOffset(MY_PRESET_ROW_H, this.font.lineHeight), UiTheme.TEXT, false);
 		}
 	}
 

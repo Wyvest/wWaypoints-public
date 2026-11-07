@@ -121,7 +121,7 @@ public final class GuiCompat {
 	}
 
 	public static void tooltip(GuiGraphics graphics, Component text, int x, int y) {
-		if (graphics == null || text == null) return;
+		if (graphics == null || text == null || com.wwaypoints.client.screen.UiDropdown.capturesPointer()) return;
 		//? if >=1.21.6 {
 		graphics.setTooltipForNextFrame(text, x, y);
 		//?} else
@@ -129,7 +129,8 @@ public final class GuiCompat {
 	}
 
 	public static void tooltip(GuiGraphics graphics, net.minecraft.client.gui.Font font, List<Component> lines, int x, int y) {
-		if (graphics == null || font == null || lines == null || lines.isEmpty()) return;
+		if (graphics == null || font == null || lines == null || lines.isEmpty()
+            || com.wwaypoints.client.screen.UiDropdown.capturesPointer()) return;
 		//? if >=1.21.6 {
 		graphics.setComponentTooltipForNextFrame(font, lines, x, y);
 		//?} else

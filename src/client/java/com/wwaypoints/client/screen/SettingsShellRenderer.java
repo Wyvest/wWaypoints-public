@@ -10,12 +10,16 @@ import java.util.List;
 import java.util.Map;
 
 final class SettingsShellRenderer {
+	static final int SECTION_BODY_OFFSET = 18;
+	private static final int CARD_GUTTER = 8;
+	private static final int ROW_DIVIDER_OFFSET = 4;
 	private SettingsShellRenderer() {
 	}
 
 	static void renderCards(
 		GuiGraphics guiGraphics,
 		List<ContentCard> contentCards,
+		List<RowText> rows,
 		int panelLeft,
 		int panelRight,
 		int contentTop,
@@ -25,21 +29,57 @@ final class SettingsShellRenderer {
 		if (contentCards == null || contentCards.isEmpty()) {
 			return;
 		}
-		int cardLeft = panelLeft + 8;
-		int cardRight = panelRight - 8;
+		int cardLeft = panelLeft + CARD_GUTTER;
+		int cardRight = panelRight - CARD_GUTTER;
 		for (int i = 0; i < contentCards.size(); i++) {
 			ContentCard card = contentCards.get(i);
-			int top = card.top() - contentScroll;
+			int top = cardBodyTop(card) - contentScroll;
 			int bottom = card.bottom() - contentScroll;
-			if (bottom >= contentTop && top <= contentBottom) {
-				UiRenderUtil.fillRounded(guiGraphics, cardLeft, top, cardRight, bottom, 806622228);
-				UiRenderUtil.outlineRounded(guiGraphics, cardLeft, top, cardRight, bottom, 822083583);
+			if (bottom > top + 4 && bottom >= contentTop && top <= contentBottom) {
+				UiRenderUtil.fillRounded(guiGraphics, cardLeft, top, cardRight, bottom, UiTheme.CONTROL_BG_STRONG);
+				UiRenderUtil.outlineRounded(guiGraphics, cardLeft, top, cardRight, bottom, UiTheme.PANEL_BORDER);
+				boolean first = true;
+				for (RowText row : rows) {
+					int rowY = row.y - contentScroll;
+					if (rowY < top || rowY >= bottom) continue;
+					if (!first) guiGraphics.fill(cardLeft + 1, rowY - ROW_DIVIDER_OFFSET, cardRight - 1, rowY - ROW_DIVIDER_OFFSET + 1, UiTheme.PANEL_BORDER);
+					first = false;
+				}
 			}
 		}
 	}
 
+	private static int cardBodyTop(ContentCard card) {
+		return card.top() + SECTION_BODY_OFFSET + 2;
+	}
+
+	static SettingsSearchHighlight.Bounds rowHighlightBounds(List<ContentCard> cards, List<RowText> rows,
+		int panelLeft, int panelRight, String section, String label) {
+		for (ContentCard card : cards) {
+			if (!java.util.Objects.equals(card.title(), section)) continue;
+			RowText previous = null;
+			for (RowText row : rows) {
+				if (row.y < cardBodyTop(card) || row.y >= card.bottom()) continue;
+				if (java.util.Objects.equals(row.label, label)) {
+					int bottom = card.bottom();
+					for (RowText next : rows) {
+						if (next.y > row.y && next.y < card.bottom()) {
+							bottom = Math.min(bottom, next.y - ROW_DIVIDER_OFFSET + 1);
+						}
+					}
+					int top = previous == null ? cardBodyTop(card) : row.y - ROW_DIVIDER_OFFSET;
+					return new SettingsSearchHighlight.Bounds(panelLeft + CARD_GUTTER, top,
+						panelRight - panelLeft - 2 * CARD_GUTTER, bottom - top,
+						previous == null, bottom == card.bottom());
+				}
+				previous = row;
+			}
+		}
+		return null;
+	}
+
 	static boolean pageUsesCards(SettingsScreen.Page page, boolean searchActive) {
-		return page != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && page != SettingsScreen.Page.TEMPLATES && !searchActive;
+		return searchActive || page != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && page != SettingsScreen.Page.TEMPLATES;
 	}
 
 	static void buildCards(
@@ -105,7 +145,7 @@ final class SettingsShellRenderer {
 		if (font == null) {
 			return;
 		}
-		guiGraphics.drawCenteredString(font, Component.literal("wWaypoints"), sidebarLeft + sidebarWidth / 2, panelTop + 2, -1381654);
+
 		renderSearchBoxChrome(guiGraphics, settingsSearchBox, searchActive);
 	}
 
@@ -125,22 +165,20 @@ final class SettingsShellRenderer {
 		boolean drawText
 	) {
 		int y0 = panelTop - 6;
-		int y1 = panelBottom;
-		guiGraphics.fill(sidebarX0, y0, sidebarX1, y1, -1341124592);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, sidebarX0, y0, sidebarX1 - sidebarX0, y1 - y0, 822083583);
-		guiGraphics.fill(sidebarX0, y0, sidebarX1, y0 + SettingsTopControlsFactory.HEADER_HEIGHT, -2145378272);
-		guiGraphics.fill(panelX0, y0, panelX1, y1, -1341124592);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
-		guiGraphics.fill(panelX0, y0, panelX1, y0 + SettingsTopControlsFactory.HEADER_HEIGHT, -2145378272);
-		if (drawText && font != null) {
-			guiGraphics.drawCenteredString(font, Component.literal("wWaypoints"), sidebarLeft + sidebarWidth / 2, panelTop + 2, -1381654);
-			renderSearchBoxChrome(guiGraphics, settingsSearchBox, searchActive);
-		}
+		int divider = sidebarX1 - 2;
+		guiGraphics.fill(sidebarX0, y0, panelX1, y0 + SettingsTopControlsFactory.HEADER_HEIGHT, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.fill(sidebarX0, y0, divider, panelBottom, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.fill(divider, y0, panelX1, panelBottom, UiTheme.PANEL_BG);
+		guiGraphics.fill(divider, y0, divider + 1, panelBottom, UiTheme.PANEL_BORDER);
+		guiGraphics.fill(sidebarX0, y0 + SettingsTopControlsFactory.HEADER_HEIGHT - 1,
+			panelX1, y0 + SettingsTopControlsFactory.HEADER_HEIGHT, UiTheme.PANEL_BORDER);
+		if (drawText && font != null) renderSearchBoxChrome(guiGraphics, settingsSearchBox, searchActive);
 	}
 
 	static void renderWindowFrame(GuiGraphics guiGraphics, int frameLeft, int frameTop, int frameRight, int frameBottom) {
 		guiGraphics.fill(frameLeft - 4, frameTop - 4, frameRight + 4, frameBottom + 4, 1426063360);
-		guiGraphics.fill(frameLeft, frameTop, frameRight, frameBottom, -1341124592);
+		guiGraphics.fill(frameLeft, frameTop, frameRight, frameBottom, UiTheme.PANEL_BG);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, frameLeft, frameTop, frameRight - frameLeft, frameBottom - frameTop, UiTheme.PANEL_BORDER_STRONG);
 	}
 
 	static void renderSearchBoxChrome(GuiGraphics guiGraphics, EditBox settingsSearchBox, boolean searchActive) {
@@ -156,7 +194,7 @@ final class SettingsShellRenderer {
 		int h = settingsSearchBox.getHeight() + 4;
 		boolean active = settingsSearchBox.isFocused() || searchActive;
 		guiGraphics.fill(x, y, x + w, y + h, active ? 0x70101010 : 0x58101010);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, active ? -11756801 : 822083583);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, active ? -11756801 : UiTheme.PANEL_BORDER);
 	}
 }
 

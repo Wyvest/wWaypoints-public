@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.WaypointCreationStyle;
+
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointLabelPresetService;
@@ -17,7 +19,7 @@ final class WaypointListStyleStatus {
 		List<Waypoint> bulkSelection,
 		Object bulkCollection,
 		Waypoint selected,
-		ModConfig.TypeDefaults defaults,
+		WaypointCreationStyle defaults,
 		boolean createDraftActive,
 		Function<Waypoint, String> effectiveSourcePresetId
 	) {
@@ -32,10 +34,9 @@ final class WaypointListStyleStatus {
 
 	static String effectiveSourcePresetId(
 		Waypoint waypoint,
-		Function<Waypoint.Type, ModConfig.TypeDefaults> defaultsForType,
 		Predicate<Waypoint> autoPick
 	) {
-		return WaypointLabelPresetService.effectiveSourcePresetId(waypoint, defaultsForType, autoPick);
+		return WaypointLabelPresetService.effectiveSourcePresetId(waypoint, autoPick);
 	}
 
 	static String dropdownText(LabelPreset preset, String currentStatus) {

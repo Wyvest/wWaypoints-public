@@ -22,6 +22,7 @@ final class DefaultPercentSlider extends com.wwaypoints.client.compat.CompatSlid
    private double animValue;
    private final double defaultValue01;
    private boolean inlineEditing;
+   private final UiSliderInlinePointer inlinePointer = new UiSliderInlinePointer();
    private String inlineText = "";
    private int inlineCaret;
    private boolean inlineSelectionAll;
@@ -77,6 +78,7 @@ final class DefaultPercentSlider extends com.wwaypoints.client.compat.CompatSlid
    }
 
    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+      if (inlinePointer.blocksDrag() || inlineEditing) return true;
       if (event != null && this.active && this.visible && event.button() == 0 && UiInputUtil.isShiftDown()) {
          this.resetToDefault();
          return true;
@@ -123,8 +125,8 @@ final class DefaultPercentSlider extends com.wwaypoints.client.compat.CompatSlid
    }
 
    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-      if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
-         return this.commitInlineEdit();
+      if (inlinePointer.mouseClicked(this, event, inlineEditing, this::commitInlineEdit)) {
+         return true;
       }
       if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !UiInputUtil.isShiftDown()) {
          if (doubleClick) {

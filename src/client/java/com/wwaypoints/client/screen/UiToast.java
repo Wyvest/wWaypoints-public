@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.NotificationPreferences;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -20,9 +21,7 @@ public record UiToast(String title, String text, Level level, Icon icon, long po
 		public String asset() { return asset; }
 	}
 
-	public static final long GOOD_LIFETIME_MS = 4_000L;
-	public static final long WARN_LIFETIME_MS = 7_000L;
-	public static final long BAD_LIFETIME_MS = 20_000L;
+	public static final long DEFAULT_LIFETIME_MS = NotificationPreferences.DEFAULT_POPUP_DURATION_SECONDS * 1_000L;
 	private static final int MAX_NOTICES = 4;
 	private static final Map<String, UiToast> NOTICES = new LinkedHashMap<>();
 
@@ -32,20 +31,25 @@ public record UiToast(String title, String text, Level level, Icon icon, long po
 
 	/** Replace stale state for this topic without erasing unrelated invitations or restrictions. */
 	public static synchronized void post(String topic, String title, String text, Level level, Icon icon, long nowMs) {
-		if (topic == null || topic.isBlank() || text == null || text.isBlank()) return;
-		prune(nowMs);
-		NOTICES.remove(topic);
-		NOTICES.put(topic, new UiToast(title == null ? "" : title, text,
-			level, icon == null ? Icon.INFO : icon, nowMs, lifetimeFor(level)));
-		while (NOTICES.size() > MAX_NOTICES) NOTICES.remove(NOTICES.keySet().iterator().next());
+		post(topic, title, text, level, icon, nowMs, false);
 	}
 
-	private static long lifetimeFor(Level level) {
-		return switch (level) {
-			case GOOD -> GOOD_LIFETIME_MS;
-			case WARN -> WARN_LIFETIME_MS;
-			case BAD -> BAD_LIFETIME_MS;
-		};
+	/** Explicit user previews bypass visibility without changing the saved category switch. */
+	public static synchronized void preview(String title, String text, Level level, Icon icon, long nowMs) {
+		post("preview", title, text, level, icon, nowMs, true);
+	}
+
+	private static void post(String topic, String title, String text, Level level, Icon icon, long nowMs, boolean preview) {
+		if (topic == null || topic.isBlank() || text == null || text.isBlank()) return;
+		prune(nowMs);
+		if (!preview && !NotificationPreferences.current().enabled(NotificationPreferences.categoryForTopic(topic))) {
+			NOTICES.remove(topic);
+			return;
+		}
+		NOTICES.remove(topic);
+		NOTICES.put(topic, new UiToast(title == null ? "" : title, text,
+			level, icon == null ? Icon.INFO : icon, nowMs, NotificationPreferences.current().durationMillis()));
+		while (NOTICES.size() > MAX_NOTICES) NOTICES.remove(NOTICES.keySet().iterator().next());
 	}
 
 	/** Newest first; the renderer uses a snapshot so network callbacks cannot mutate it. */
@@ -65,7 +69,8 @@ public record UiToast(String title, String text, Level level, Icon icon, long po
 	public static synchronized void clear() { NOTICES.clear(); }
 
 	private static void prune(long nowMs) {
-		NOTICES.values().removeIf(toast -> toast.expired(nowMs));
+		NOTICES.entrySet().removeIf(entry -> entry.getValue().expired(nowMs)
+			|| !entry.getKey().equals("preview") && !NotificationPreferences.current().enabled(NotificationPreferences.categoryForTopic(entry.getKey())));
 	}
 
 	public boolean expired(long nowMs) { return nowMs - postedAtMs >= lifetimeMs; }

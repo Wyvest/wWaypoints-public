@@ -1,33 +1,62 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.LabelPresetColorService;
+import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.PercentAlpha;
 import com.wwaypoints.client.compat.GuiCompat;
 import com.wwaypoints.client.label.preset.LabelPreset;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
 
 /** Draws the block-only preset's isometric preview geometry. */
 final class PresetLibraryBlockPreviewRenderer {
-	private static final int BLOCK_ONLY_PREVIEW_RGB = 0x4CAEFF;
-
 	private PresetLibraryBlockPreviewRenderer() {
 	}
 
 	static void render(GuiGraphics g, LabelPreset preset, int x, int y, int w, int h) {
+		if (g == null || w <= 0 || h <= 0) return;
+		PreviewStyle style = style(preset, WaypointsClient.getConfig());
+		float scale = framebufferScale(g);
+		float lineWidth = logicalLineWidth(style.thickness(), scale);
+		int inset = Math.min(Math.min(w, h) / 4, (int) Math.ceil(logicalLineWidth(10F, scale) / 2));
+		PreviewPoint[] points = projectedBlockPreviewPoints(x + inset, y + inset, w - inset * 2, h - inset * 2);
+		drawBlockPreviewFaces(g, points, style.fill());
+		drawBlockPreviewEdges(g, points, style.outline(), lineWidth);
+	}
+
+	static PreviewStyle style(LabelPreset preset, ModConfig config) {
 		int fillPct = preset != null && preset.fillOpacityPercent >= 0
 			? preset.fillOpacityPercent
-			: WaypointsClient.getConfig().fillOpacityPercent;
+			: config.fillOpacityPercent;
 		int outlinePct = preset != null && preset.outlineOpacityPercent >= 0
 			? preset.outlineOpacityPercent
-			: WaypointsClient.getConfig().outlineOpacityPercent;
-		int fillAlpha = Mth.clamp(Math.round(fillPct * 255 / 100.0F), 0, 255);
-		int outlineAlpha = Mth.clamp(Math.round(outlinePct * 255 / 100.0F), 0, 255);
-		int outline = (outlineAlpha << 24) | BLOCK_ONLY_PREVIEW_RGB;
-		int fill = (Math.min(fillAlpha, 70) << 24) | BLOCK_ONLY_PREVIEW_RGB;
-		PreviewPoint[] points = projectedBlockPreviewPoints(x, y, w, h);
-		drawBlockPreviewFaces(g, points, fill);
-		drawBlockPreviewEdges(g, points, outline);
+			: config.outlineOpacityPercent;
+		float thickness = preset != null && preset.outlineThickness != null && Float.isFinite(preset.outlineThickness)
+			? preset.outlineThickness : config.outlineThickness;
+		int rgb = LabelPresetColorService.previewRgb(preset);
+		return new PreviewStyle((PercentAlpha.toAlpha(fillPct, 64) << 24) | rgb,
+			(PercentAlpha.toAlpha(outlinePct, 255) << 24) | rgb, Mth.clamp(thickness, 0, 10));
 	}
+
+	private static float framebufferScale(GuiGraphics g) {
+		// Native highlight widths are framebuffer pixels, independent of GUI/menu scale.
+		// Include the current pose so embedded, standalone, and animated views agree.
+		//? if >=1.21.6 {
+		var matrix = g.pose();
+		//?} else {
+		/*var matrix = g.pose().last().pose();
+		*///?}
+		float poseScale = (float) Math.sqrt(Math.abs(matrix.m00() * matrix.m11() - matrix.m01() * matrix.m10()));
+		return poseScale * (float) Minecraft.getInstance().getWindow().getGuiScale();
+	}
+
+	static float logicalLineWidth(float thickness, float framebufferScale) {
+		return thickness <= 0 ? 0 : thickness / Math.max(0.0001F, framebufferScale);
+	}
+
+	record PreviewStyle(int fill, int outline, float thickness) {}
 
 	private static PreviewPoint[] projectedBlockPreviewPoints(int x, int y, int w, int h) {
 		double[][] vertices = {
@@ -77,6 +106,11 @@ final class PresetLibraryBlockPreviewRenderer {
 
 	private static void drawBlockPreviewFaces(GuiGraphics g, PreviewPoint[] points, int color) {
 		if (points == null || points.length < 8 || ((color >>> 24) & 0xFF) <= 0) return;
+		// The world fill has culling and depth writes disabled: an unobstructed cube
+		// shows both near and far translucent faces, rather than three capped-alpha faces.
+		fillPreviewFace(g, points, color, 0, 1, 2, 3);
+		fillPreviewFace(g, points, color, 0, 3, 7, 4);
+		fillPreviewFace(g, points, color, 0, 1, 5, 4);
 		fillPreviewFace(g, points, color, 3, 2, 6, 7);
 		fillPreviewFace(g, points, color, 1, 2, 6, 5);
 		fillPreviewFace(g, points, color, 4, 5, 6, 7);
@@ -91,8 +125,8 @@ final class PresetLibraryBlockPreviewRenderer {
 		);
 	}
 
-	private static void drawBlockPreviewEdges(GuiGraphics g, PreviewPoint[] points, int color) {
-		if (points == null || points.length < 8) return;
+	private static void drawBlockPreviewEdges(GuiGraphics g, PreviewPoint[] points, int color, float thickness) {
+		if (points == null || points.length < 8 || thickness <= 0) return;
 		int[][] edges = {
 			{ 0, 1 }, { 1, 5 }, { 5, 4 }, { 4, 0 },
 			{ 3, 2 }, { 2, 6 }, { 6, 7 }, { 7, 3 },
@@ -101,24 +135,23 @@ final class PresetLibraryBlockPreviewRenderer {
 		for (int[] edge : edges) {
 			PreviewPoint a = points[edge[0]];
 			PreviewPoint b = points[edge[1]];
-			drawPreviewLine(g, a.x, a.y, b.x, b.y, color);
+			drawPreviewLine(g, a.x, a.y, b.x, b.y, color, thickness);
 		}
 	}
 
-	private static void drawPreviewLine(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
+	private static void drawPreviewLine(GuiGraphics g, int x0, int y0, int x1, int y1, int color, float thickness) {
 		if (g == null || ((color >>> 24) & 0xFF) <= 0) return;
 		float dx = x1 - x0;
 		float dy = y1 - y0;
 		float length = (float)Math.hypot(dx, dy);
-		// Rasterize a continuous strip at framebuffer resolution, rather than magnifying
-		// a staircase of logical GUI pixels with the menu's scale. Half-pixel caps keep
-		// the shared endpoints covered, including the original axis-aligned edges.
+		// A continuous centered strip preserves fractional framebuffer widths, including
+		// zero (hidden), without magnifying the stroke with the menu's transform.
 		var pose = GuiCompat.pose(g);
 		pose.pushMatrix();
-		pose.translate(x0 + 0.5F, y0 + 0.5F);
+		pose.translate(x0, y0);
 		pose.rotate((float)Math.atan2(dy, dx));
-		pose.translate(-0.5F, -0.5F);
-		pose.scale(length + 1.0F, 1.0F);
+		pose.translate(-thickness / 2, -thickness / 2);
+		pose.scale(length + thickness, thickness);
 		g.fill(0, 0, 1, 1, color);
 		pose.popMatrix();
 	}

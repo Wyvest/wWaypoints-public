@@ -78,6 +78,30 @@ class LabelPresetColorServiceTest {
 		assertEquals(0x2468AC, waypoint.getColor());
 	}
 
+	@Test
+	void legacyCustomColorBecomesAStableRecoverableOrigin() {
+		LabelPreset preset = preset();
+		preset.colorRule = ModConfig.DefaultColorRule.FIXED;
+		preset.fixedColorRgb = 0x123456;
+		LabelPresetColorService.ensureColorOrigin(preset);
+		preset.colorRule = ModConfig.DefaultColorRule.RANDOM;
+		preset.fixedColorRgb = 0x654321;
+		LabelPresetColorService.ensureColorOrigin(preset);
+		assertEquals(ModConfig.DefaultColorRule.FIXED, preset.originColorRule);
+		assertEquals(0x123456, preset.originFixedColorRgb);
+	}
+
+	@Test
+	void legacyBuiltInColorOriginUsesFactoryRandomAndWhite() {
+		LabelPreset preset = preset();
+		preset.builtInId = "builtin.text";
+		preset.colorRule = ModConfig.DefaultColorRule.FIXED;
+		preset.fixedColorRgb = 0x123456;
+		LabelPresetColorService.ensureColorOrigin(preset);
+		assertEquals(ModConfig.DefaultColorRule.RANDOM, preset.originColorRule);
+		assertEquals(0xFFFFFF, preset.originFixedColorRgb);
+	}
+
 	private static LabelPreset preset() {
 		return new LabelPreset("preset", "Preset", null, null, null);
 	}

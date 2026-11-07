@@ -40,6 +40,7 @@ final class SettingsScreenLifecycle {
 
 	private static SettingsScreen stylist(Screen parent) {
 		SettingsScreen screen = new SettingsScreen(parent);
+		screen.popupLabelEditor = true;
 		screen.page = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
 		screen.lastPage = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
 		screen.stylistOpenAnimStartMs = System.currentTimeMillis();
@@ -52,8 +53,8 @@ final class SettingsScreenLifecycle {
 		screen.developerPage = source.developerPage;
 		screen.lastPage = source.lastPage;
 		screen.importSubTab = source.importSubTab;
-		screen.windowedMode = source.windowedMode;
 		screen.forceComposerStylist = source.forceComposerStylist;
+		screen.popupLabelEditor = source.popupLabelEditor;
 		screen.detachedStylistWaypoint = source.detachedStylistWaypoint;
 		screen.detachedStylistOnSave = source.detachedStylistOnSave;
 		screen.specialStylistKind = source.specialStylistKind;
@@ -84,13 +85,4 @@ final class SettingsScreenLifecycle {
 		}
 	}
 
-	static void toggleWindowedMode(SettingsScreen screen) {
-		screen.animFromLeft = screen.frameLeft; screen.animFromTop = screen.frameTop;
-		screen.animFromRight = screen.frameRight; screen.animFromBottom = screen.frameBottom;
-		SettingsScreen.windowedMode = !SettingsScreen.windowedMode;
-		screen.modeAnimActive = true;
-		screen.reinitializeFromLifecycle();
-		screen.modeAnimStartMs = System.currentTimeMillis();
-		screen.sidebarIndicator.reset(); screen.primaryTabIndicator.reset(); screen.secondaryTabIndicator.reset();
-	}
 }

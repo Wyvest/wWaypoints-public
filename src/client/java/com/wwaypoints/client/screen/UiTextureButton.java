@@ -25,6 +25,7 @@ public final class UiTextureButton extends com.wwaypoints.client.compat.CompatAb
    private boolean accentSquare;
    private boolean textLabel;
    private boolean strongChrome;
+   private boolean prominentChrome;
    private int clipTop = Integer.MIN_VALUE;
    private int clipBottom = Integer.MAX_VALUE;
 
@@ -55,6 +56,12 @@ public final class UiTextureButton extends com.wwaypoints.client.compat.CompatAb
 
    public UiTextureButton withStrongChrome() {
       this.strongChrome = true;
+      return this;
+   }
+
+   public UiTextureButton withProminentChrome() {
+      this.strongChrome = true;
+      this.prominentChrome = true;
       return this;
    }
 
@@ -107,6 +114,9 @@ public final class UiTextureButton extends com.wwaypoints.client.compat.CompatAb
       if (this.accentSquare && this.active) {
          bg = this.pressedVisual && this.isHovered ? 0x802A88E8 : (this.isHovered ? 0x66396FB3 : 0x402B5F9F);
          border = 0xFF4DA3FF;
+      } else if (this.prominentChrome && this.active) {
+         bg = this.isHovered ? 0xC04A4A4A : 0xA0353535;
+         border = this.isHovered ? 0xD0FFFFFF : 0x90FFFFFF;
       } else if (this.strongChrome && !this.active) {
          bg = UiTheme.CONTROL_BG_DISABLED;
          border = UiTheme.CONTROL_BORDER_STRONG;

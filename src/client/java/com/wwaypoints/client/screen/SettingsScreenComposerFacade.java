@@ -83,7 +83,7 @@ abstract class SettingsScreenComposerFacade extends com.wwaypoints.client.compat
          rowH,
          rowGap,
          s().specialStylistActive(),
-         s().specialStylistKind,
+         s().detachedSpecialWaypointKind(),
          s()::detachedWaypointName,
          s()::setDetachedWaypointName,
          s()::composerAddControlRow
@@ -161,8 +161,12 @@ abstract class SettingsScreenComposerFacade extends com.wwaypoints.client.compat
          control,
          s().composerPropsPanelX,
          s().composerPropsPanelW,
+         s().screenFont(),
          (rowY, labelText, rowDescription, rowX, rowW, rowHeight) -> SettingsComposerPropsCoordinator.addRowText(s(), rowY, labelText, rowDescription, rowX, rowW, rowHeight),
-         s()::addRenderableWidget,
+         widget -> {
+            s().addRenderableWidget(widget);
+            if (widget instanceof SettingsRevertButton) s().putTip(widget, "Reset to default");
+         },
          widget -> SettingsComposerPropsCoordinator.registerScrollWidget(s(), widget)
       );
    }

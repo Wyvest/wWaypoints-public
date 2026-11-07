@@ -15,33 +15,31 @@ class SharedPersistenceTest {
 	Path tempDir;
 
 	@Test
-	void typeDefaultsCopyIncludesUiAndLabelState() {
-		ModConfig.TypeDefaults source = new ModConfig.TypeDefaults();
+	void creationDraftCopyPreservesBlockOnlyAndLabelOverrides() {
+		WaypointCreationStyle source = new WaypointCreationStyle();
 		source.hiddenLabel = true;
-		source.extraOptions = true;
-		source.defaultLabelPresetId = "preset";
+		source.presetId = "preset";
 		source.iconScale = 1.75f;
 		source.labelFadeStartBlocks = 12.0f;
 		source.labelFadeEndBlocks = 48.0f;
 
-		ModConfig.TypeDefaults copy = source.copy();
+		WaypointCreationStyle copy = source.copy();
 
 		assertNotSame(source, copy);
 		assertTrue(copy.hiddenLabel);
-		assertTrue(copy.extraOptions);
-		assertEquals("preset", copy.defaultLabelPresetId);
+		assertEquals("preset", copy.presetId);
 		assertEquals(1.75f, copy.iconScale);
 		assertEquals(12.0f, copy.labelFadeStartBlocks);
 		assertEquals(48.0f, copy.labelFadeEndBlocks);
 	}
 
 	@Test
-	void typeDefaultsUseDefaultBlockSentinel() {
-		assertEquals(WaypointIcons.DEFAULT_BLOCK_ICON_ID, new ModConfig.TypeDefaults().iconId);
+	void creationDraftUsesDefaultBlockSentinel() {
+		assertEquals(WaypointIcons.DEFAULT_BLOCK_ICON_ID, new WaypointCreationStyle().iconId);
 	}
 
 	@Test
-	void settingsImportNormalizesLegacyGrassTypeDefaultsToDefaultBlock() {
+	void settingsImportPreservesRetiredCreationPreferencesWithoutInterpretingThem() {
 		ModConfig config = ConfigStorage.fromJson("""
 			{
 			  "singleWaypointDefaults": {"iconId": "minecraft:grass_block"},
@@ -51,9 +49,22 @@ class SharedPersistenceTest {
 			""");
 
 		assertNotNull(config);
-		assertEquals(WaypointIcons.DEFAULT_BLOCK_ICON_ID, config.singleWaypointDefaults.iconId);
-		assertEquals(WaypointIcons.DEFAULT_BLOCK_ICON_ID, config.clumpDefaults.iconId);
-		assertEquals(WaypointIcons.DEFAULT_BLOCK_ICON_ID, config.groupDefaults.iconId);
+		assertEquals("minecraft:grass_block", config.legacySingleWaypointDefaults.getAsJsonObject().get("iconId").getAsString());
+		assertEquals("minecraft:grass_block", config.legacyClumpDefaults.getAsJsonObject().get("iconId").getAsString());
+		assertEquals("minecraft:grass_block", config.legacyGroupDefaults.getAsJsonObject().get("iconId").getAsString());
+		JsonObject exported = new Gson().fromJson(ConfigStorage.toJson(config), JsonObject.class);
+		assertEquals(config.legacySingleWaypointDefaults, exported.get("singleWaypointDefaults"));
+		assertEquals(config.legacyClumpDefaults, exported.get("clumpDefaults"));
+		assertEquals(config.legacyGroupDefaults, exported.get("groupDefaults"));
+	}
+
+	@Test
+	void newSettingsDoNotSynthesizeRetiredCreationPreferences() {
+		JsonObject exported = new Gson().fromJson(ConfigStorage.toJson(new ModConfig()), JsonObject.class);
+		assertFalse(exported.has("singleWaypointDefaults"));
+		assertFalse(exported.has("clumpDefaults"));
+		assertFalse(exported.has("groupDefaults"));
+		assertFalse(exported.has("defaultsMode"));
 	}
 
 	@Test

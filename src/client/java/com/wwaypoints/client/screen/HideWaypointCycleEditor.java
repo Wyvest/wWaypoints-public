@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
-final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatAbstractWidget {
+final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatAbstractWidget implements DefaultSetting {
 	private static final int BLOCK_H = 22;
 	private static final int BUTTON_W = 24;
 	private static final int GAP = 8;
@@ -81,6 +81,9 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 
 	@Override
 	public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		if (!active) {
+			cancelInteraction();
+		}
 		this.cycle = currentCycle();
 		refreshLayout();
 		Font font = Minecraft.getInstance().font;
@@ -124,7 +127,7 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 			}
 		}
 
-		boolean addEnabled = cycle.length < HideWaypointCycle.MAX_BLOCKS_IN_CYCLE;
+		boolean addEnabled = active && cycle.length < HideWaypointCycle.MAX_BLOCKS_IN_CYCLE;
 		boolean addHovered = addEnabled && mouseX >= addX && mouseX <= addX + BUTTON_W && mouseY >= addY && mouseY <= addY + BLOCK_H;
 		int addBg = addEnabled ? (addHovered ? UiTheme.CONTROL_BG_STRONG_HOVER : UiTheme.CONTROL_BG_STRONG) : UiTheme.CONTROL_BG_DISABLED;
 		g.fill(addX, addY, addX + BUTTON_W, addY + BLOCK_H, addBg);
@@ -133,12 +136,12 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 	}
 
 	private void renderBlock(GuiGraphics g, Font font, int index, int x, int y, int w, int mouseX, int mouseY, boolean floating) {
-		boolean hovered = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + BLOCK_H;
-		int bg = floating ? 0xAA3A4A58 : (hovered ? UiTheme.CONTROL_BG_STRONG_HOVER : UiTheme.CONTROL_BG_STRONG);
-		int border = hovered || floating ? UiTheme.CONTROL_BORDER_STRONG_HOVER : UiTheme.CONTROL_BORDER_STRONG;
+		boolean hovered = active && mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + BLOCK_H;
+		int bg = !active ? UiTheme.CONTROL_BG_DISABLED : floating ? 0xAA3A4A58 : (hovered ? UiTheme.CONTROL_BG_STRONG_HOVER : UiTheme.CONTROL_BG_STRONG);
+		int border = !active ? UiTheme.CONTROL_BORDER : hovered || floating ? UiTheme.CONTROL_BORDER_STRONG_HOVER : UiTheme.CONTROL_BORDER_STRONG;
 		g.fill(x, y, x + w, y + BLOCK_H, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, BLOCK_H, border);
-		g.hLine(x + 1, x + w - 2, y + 1, 0x20FFFFFF);
+		if (active) g.hLine(x + 1, x + w - 2, y + 1, 0x20FFFFFF);
 
 		if (editingIndex == index) {
 			renderInlineEditBox(g, font, x, y, w);
@@ -149,6 +152,8 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 
 	private void renderBlockLabel(GuiGraphics g, Font font, int value, int x, int y, int w) {
 		int textY = y + 7;
+		int textColor = active ? 0xFFFFFFFF : UiTheme.TEXT_SUBTLE;
+		int valueColor = active ? UiTheme.ACCENT : UiTheme.TEXT_SUBTLE;
 		if (value > 0) {
 			String prefix = "Show Within ";
 			String number = Integer.toString(value);
@@ -156,17 +161,17 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 			int totalW = font.width(prefix) + font.width(number) + font.width(suffix);
 			int textX = x + Math.max(4, (w - totalW) / 2);
 			if (totalW <= w - 8) {
-				g.drawString(font, Component.literal(prefix), textX, textY, 0xFFFFFFFF, false);
+				g.drawString(font, Component.literal(prefix), textX, textY, textColor, false);
 				textX += font.width(prefix);
-				g.drawString(font, Component.literal(number), textX, textY, UiTheme.ACCENT, false);
+				g.drawString(font, Component.literal(number), textX, textY, valueColor, false);
 				textX += font.width(number);
-				g.drawString(font, Component.literal(suffix), textX, textY, UiTheme.ACCENT, false);
+				g.drawString(font, Component.literal(suffix), textX, textY, valueColor, false);
 				return;
 			}
-			drawCenteredClipped(g, font, "Within " + number + suffix, x + 5, textY, w - 10, 0xFFFFFFFF);
+			drawCenteredClipped(g, font, "Within " + number + suffix, x + 5, textY, w - 10, textColor);
 			return;
 		}
-		drawCenteredClipped(g, font, HideWaypointCycle.label(value), x + 5, textY, w - 10, 0xFFFFFFFF);
+		drawCenteredClipped(g, font, HideWaypointCycle.label(value), x + 5, textY, w - 10, textColor);
 	}
 
 	private void drawCenteredClipped(GuiGraphics g, Font font, String raw, int x, int y, int w, int color) {
@@ -210,7 +215,7 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 	private void renderHelp(GuiGraphics g, Font font) {
 		int textX = getX() + 6;
 		int y = blocksY + BLOCK_H + 8;
-		g.drawString(font, Component.literal("Drag to reorder. Double-click to edit. Right-click to delete."), textX, y, UiTheme.TEXT_SUBTLE, false);
+		g.drawString(font, Component.literal("Drag to reorder. Double-click to edit. Right-click to delete."), textX, y, active ? UiTheme.TEXT_SUBTLE : 0xFF687486, false);
 	}
 
 	private void renderDeleteMenu(GuiGraphics g, Font font, int mouseX, int mouseY) {
@@ -294,6 +299,7 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 
 	@Override
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+		if (!active || !visible) return false;
 		if (editingIndex >= 0) {
 			if (event != null && event.button() == 0 && editingMouseSelecting) {
 				editingCaret = inlineEditCaretForX(event.x());
@@ -314,6 +320,7 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 
 	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+		if (!active || !visible) return false;
 		if (editingIndex >= 0) {
 			if (event != null && event.button() == 0) {
 				editingMouseSelecting = false;
@@ -338,6 +345,7 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (!active || !visible) return false;
 		if (editingIndex >= 0 && event != null) {
 			int key = event.key();
 			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
@@ -399,6 +407,10 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 
 	@Override
 	public void setFocused(boolean focused) {
+		if (!active) {
+			cancelInteraction();
+			return;
+		}
 		if (!focused && editingIndex >= 0) {
 			commitEdit();
 			return;
@@ -447,6 +459,16 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 		editingSelectionAll = false;
 		editingMouseSelecting = false;
 		super.setFocused(false);
+	}
+
+	private void cancelInteraction() {
+		cancelEdit();
+		deleteMenuOpen = false;
+		draggingIndex = -1;
+		dragMoved = false;
+		dragTargetIndex = -1;
+		deniedShakeIndex = -1;
+		deniedShakeAtMs = 0L;
 	}
 
 	private boolean canDeleteBlock(int index) {
@@ -617,6 +639,17 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 		return Math.max(1, Math.min(cycle.length - 1, target));
 	}
 
+    public boolean differsFromDefault() {
+        return !java.util.Arrays.equals(currentCycle(), SettingsDefaults.CONFIG.hideWaypointCycleThresholds);
+    }
+
+    public void revertToDefault() {
+        deleteMenuOpen = false;
+        editingIndex = -1;
+        draggingIndex = -1;
+        applyCycle(SettingsDefaults.CONFIG.hideWaypointCycleThresholds.clone());
+    }
+
 	private int[] currentCycle() {
 		if (config == null) {
 			return new int[]{HideWaypointCycle.SHOW_ALL, HideWaypointCycle.HIDE_ALL};
@@ -693,7 +726,7 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 		String arrow = "\u2192";
 		int arrowW = font.width(arrow);
 		int arrowX = leftX + leftW + Math.max(0, (rightX - (leftX + leftW) - arrowW) / 2);
-		g.drawString(font, Component.literal(arrow), arrowX, blocksY + 7, 0xFFE8EDF3, false);
+		g.drawString(font, Component.literal(arrow), arrowX, blocksY + 7, active ? 0xFFE8EDF3 : UiTheme.TEXT_SUBTLE, false);
 	}
 
 	@Override

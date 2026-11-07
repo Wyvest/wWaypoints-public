@@ -14,7 +14,7 @@ import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
 @Environment(EnvType.CLIENT)
-final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderButton {
+final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderButton implements DefaultSetting {
    private final IntSupplier getter;
    final IntConsumer setter;
    final int min;
@@ -25,6 +25,7 @@ final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderBut
    private final double defaultValue01;
    private final int defaultValue;
    private boolean inlineEditing;
+   private final UiSliderInlinePointer inlinePointer = new UiSliderInlinePointer();
    private String inlineText = "";
    private int inlineCaret;
    private boolean inlineSelectionAll;
@@ -60,6 +61,13 @@ final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderBut
 
    void refreshFromConfig() {
       this.updateMessage();
+   }
+
+   public boolean differsFromDefault() { return getter != null && getter.getAsInt() != defaultValue; }
+
+   public void revertToDefault() {
+      if (setter != null) setter.accept(defaultValue);
+      updateMessage();
    }
 
    protected void updateMessage() {
@@ -126,8 +134,8 @@ final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderBut
    }
 
    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-      if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
-         return this.commitInlineEdit();
+      if (inlinePointer.mouseClicked(this, event, inlineEditing, this::commitInlineEdit)) {
+         return true;
       }
       if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !UiInputUtil.isShiftDown()) {
          if (doubleClick) {
@@ -152,9 +160,7 @@ final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderBut
    }
 
    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-      if (this.inlineEditing) {
-         return true;
-      }
+      if (inlinePointer.blocksDrag() || inlineEditing) return true;
       if (event != null && this.active && this.visible && event.button() == 0 && UiInputUtil.isShiftDown()) {
          this.value = this.defaultValue01;
          this.applyValue();
@@ -279,4 +285,4 @@ final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderBut
       }
       return super.keyPressed(event);
    }
-   }
+}

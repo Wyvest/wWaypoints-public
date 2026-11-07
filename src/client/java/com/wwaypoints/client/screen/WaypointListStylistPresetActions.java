@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.WaypointCreationStyle;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.client.LabelPresetColorService;
@@ -69,7 +71,7 @@ final class WaypointListStylistPresetActions {
 			screen.createDraftLabelTouched = (screen.createDraftComposition != null && !LabelCompositions.equals(screen.createDraftComposition, sourcePreset.composition))
 				|| (screen.createDraftGlobals != null && !LabelGlobals.equals(screen.createDraftGlobals, sourcePreset.globals));
 		}
-		ModConfig.TypeDefaults d = screen.createDraftDefaults();
+		WaypointCreationStyle d = screen.createDraftStyle();
 		if (d != null) {
 			d.labelType = Waypoint.LabelType.STYLIST;
 			d.displayMode = waypoint.getDisplayMode();
@@ -77,7 +79,7 @@ final class WaypointListStylistPresetActions {
 			if (icon != null && icon.iconId != null && !icon.iconId.isBlank()) {
 				d.iconId = icon.iconId;
 			}
-			d.defaultLabelPresetId = waypoint.getSourcePresetId();
+			d.presetId = waypoint.getSourcePresetId();
 		}
 		screen.createDraftTouched = true;
 	}
@@ -100,10 +102,10 @@ final class WaypointListStylistPresetActions {
 			targets.add(screen.selected);
 		}
 		if (screen.selected == null && (bulkSelection == null || bulkSelection.isEmpty())) {
-			ModConfig.TypeDefaults d = screen.createDraftDefaults();
+			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null) {
-				d.defaultLabelPresetId = preset.id;
-				WaypointLabelPresetService.applyPresetBlockPropertiesToDefaults(d, preset);
+				d.presetId = preset.id;
+				WaypointLabelPresetService.applyPresetBlockPropertiesToDraft(d, preset);
 				int rgb = LabelPresetColorService.assignmentRgb(
 					preset,
 					() -> WaypointsClient.pickNewWaypointColor(Waypoint.Type.NORMAL)

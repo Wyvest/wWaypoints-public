@@ -17,7 +17,7 @@ public final class QuickWaypointController {
 		String defaultIconId();
 		boolean allowsWaypointInWaypointMenuNavigationScope(String waypointId);
 		int pickNewWaypointColor(Waypoint.Type type);
-		void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint);
+		void initializeNewWaypoint(BlockPos pos, Waypoint waypoint);
 		void placeNewUserWaypointInParty(Waypoint waypoint);
 		void saveWaypoints();
 		void notifyWaypointsChanged();
@@ -400,7 +400,7 @@ public final class QuickWaypointController {
 		}
 
 		Waypoint created = waypointManager.createWaypoint(pos, "", context.pickNewWaypointColor(Waypoint.Type.NORMAL), context.defaultIconId(), false, Waypoint.Type.NORMAL);
-		context.applyDefaultsToNewWaypoint(pos, created);
+		context.initializeNewWaypoint(pos, created);
 		applyQuickCreateContainerToWaypoint(created, container);
 		context.placeNewUserWaypointInParty(created);
 		container = actualContainerForWaypoint(created);
@@ -648,9 +648,8 @@ public final class QuickWaypointController {
 				BlockPos stablePos = tmpQuickPos.immutable();
 				int clumpColor = seedColor != null ? seedColor : context.pickNewWaypointColor(Waypoint.Type.CLUMP);
 				Waypoint createdClump = waypointManager.createWaypoint(stablePos, "", clumpColor, context.defaultIconId(), false, Waypoint.Type.CLUMP);
-				context.applyDefaultsToNewWaypoint(stablePos, createdClump);
-				// A paint session must remain editable while it seeds members. The configured
-				// open/closed default is restored by finishPaintSession when the key is released.
+				context.initializeNewWaypoint(stablePos, createdClump);
+				// A paint session remains editable while it seeds members and after release.
 				waypointManager.setClumpOpen(createdClump.getId(), true);
 				if (seedColor != null) {
 					createdClump.setColor(seedColor);
@@ -727,9 +726,7 @@ public final class QuickWaypointController {
 			waypointManager.removeWaypoint(clump);
 			markPaintChanged();
 		} else if (paintOwnClump) {
-			ModConfig cfg = context.config();
-			boolean openDefault = cfg == null || cfg.clumpEditDefault;
-			waypointManager.setClumpOpen(paintClumpId, openDefault);
+			waypointManager.setClumpOpen(paintClumpId, true);
 		}
 		if (paintDirty) {
 			context.saveWaypoints();

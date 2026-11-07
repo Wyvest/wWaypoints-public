@@ -36,7 +36,7 @@ final class UiSliderUtil {
 		int trackH = 3;
 		int trackX0 = x + pad;
 		int trackX1 = x + w - pad;
-		int trackY = y + h - 7;
+		int trackY = UiSliderLayout.trackY(y, h);
 		int trackBg = active ? 0x66383838 : 0x30303030;
 		guiGraphics.fill(trackX0, trackY, trackX1, trackY + trackH, trackBg);
 		int knobW = 6;
@@ -48,7 +48,7 @@ final class UiSliderUtil {
 		int centerX = (int)Math.round(Mth.lerp(clampedValue, centerMin, Math.max(centerMin, centerMax)));
 		if (Double.isFinite(defaultValue01)) {
 			int notchX = (int)Math.round(Mth.lerp(Mth.clamp(defaultValue01, 0.0, 1.0), centerMin, Math.max(centerMin, centerMax)));
-			guiGraphics.fill(notchX, trackY - 4, notchX + 1, trackY + trackH + 4, active ? 0x80FFFFFF : 0x40808080);
+			guiGraphics.fill(notchX, trackY - 1, notchX + 1, trackY + trackH + 1, active ? 0x80FFFFFF : 0x40808080);
 		}
 
 		int knobX = centerX - knobHalf;
@@ -73,7 +73,7 @@ final class UiSliderUtil {
 		if (message != null) {
 			int color = active ? -1381654 : -9667957;
 			Font font = Minecraft.getInstance().font;
-			guiGraphics.drawCenteredString(font, message, x + w / 2, y + 4, color);
+			guiGraphics.drawCenteredString(font, message, x + w / 2, UiSliderLayout.textY(y, h, font.lineHeight), color);
 		}
 	}
 
@@ -96,9 +96,9 @@ final class UiSliderUtil {
 		String s = suffix != null ? suffix : "";
 		renderSlider(guiGraphics, 0, 0, x, y, w, h, sliderValue, defaultValue01, null, false, false);
 		int bw = Mth.clamp(font.width(raw + s) + 12, 38, Math.max(38, w - 32));
-		int bh = Math.max(14, Math.min(16, h - 8));
+		int bh = UiSliderLayout.valueBoxHeight(h);
 		int bx = x + Math.max(0, (w - bw) / 2);
-		int by = y + 2;
+		int by = y;
 		guiGraphics.fill(bx, by, bx + bw, by + bh, active ? 0xB0101010 : 0x70101010);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, bx, by, bw, bh, active ? 0xCC69B0FF : 0x60708090);
 		int textX = bx + Math.max(3, (bw - font.width(raw + s)) / 2);

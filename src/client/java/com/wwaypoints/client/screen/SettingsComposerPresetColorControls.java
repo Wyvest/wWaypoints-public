@@ -19,6 +19,7 @@ final class SettingsComposerPresetColorControls {
 		if (preset == null) {
 			return y;
 		}
+		LabelPresetColorService.ensureColorOrigin(preset);
 		y = firstControlY(y, screen.composerPropsScrollTop);
 		ModConfig.DefaultColorRule selected = LabelPresetColorService.normalizedRule(preset);
 		UiDropdown<ModConfig.DefaultColorRule> rule = new UiDropdown<>(
@@ -35,6 +36,15 @@ final class SettingsComposerPresetColorControls {
 				persist(screen, current, value, current.fixedColorRgb, true);
 			}
 		);
+		rule.withDefaultSetting(new DefaultSetting() {
+			public boolean differsFromDefault() {
+				return LabelPresetColorService.differsFromColorOrigin(currentPreset(screen));
+			}
+			public void revertToDefault() {
+				LabelPreset current = currentPreset(screen);
+				if (current != null) persist(screen, current, current.originColorRule, current.originFixedColorRgb, true);
+			}
+		});
 		y = screen.composerAddControlRow(
 			y,
 			rowH,

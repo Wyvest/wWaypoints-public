@@ -1,7 +1,6 @@
 package com.wwaypoints.client.screen;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 
@@ -175,27 +174,24 @@ final class SettingsContentLayout {
 		return null;
 	}
 
-	static int preferredSearchControlWidth(Font font, AbstractWidget control, int fallback, boolean searchFilterMode) {
-		if (!searchFilterMode || control == null) {
+	static int preferredControlWidth(Font font, AbstractWidget control, int fallback) {
+		if (control == null) {
 			return fallback;
-		}
-		String className = control.getClass().getSimpleName();
-		if (control instanceof AbstractSliderButton) {
-			return Math.min(320, Math.max(240, fallback));
-		}
-		if (className != null && className.toLowerCase(java.util.Locale.ROOT).contains("dropdown")) {
-			return Math.min(320, Math.max(240, fallback));
 		}
 		if (control instanceof UiButton button) {
 			int textW = font != null ? font.width(button.getMessage()) : 80;
-			return Math.min(220, Math.max(132, textW + 34));
+			return actionButtonWidth(textW);
 		}
-		return Math.min(220, Math.max(164, fallback));
+		return fallback;
+	}
+
+	static int actionButtonWidth(int textWidth) {
+		return Math.max(60, textWidth + 24);
 	}
 
 	static int controlWidthForRows(int panelWidth) {
 		int innerW = Math.max(1, panelWidth - 28);
-		return Math.min(260, Math.max(160, (int)Math.round(innerW * 0.34)));
+		return Math.min(160, Math.max(112, (int)Math.round(innerW * 0.22)));
 	}
 
 	static RowLayout rowLayout(
@@ -206,7 +202,7 @@ final class SettingsContentLayout {
 		int controlWidth,
 		boolean allowStack
 	) {
-		int pad = searchFilterMode ? 40 : 14;
+		int pad = searchFilterMode ? 40 : 24;
 		int innerX = panelLeft + pad;
 		int innerW = Math.max(1, panelWidth - pad * 2);
 		int gap = searchFilterMode ? 18 : 12;
@@ -218,8 +214,8 @@ final class SettingsContentLayout {
 			controlX = panelRight - pad - resolvedControlW;
 			labelW = Math.max(160, controlX - innerX - gap);
 		} else {
-			labelW = Math.min(380, Math.max(200, innerW - controlWidth - gap));
-			controlX = innerX + labelW + gap;
+			controlX = panelRight - pad - resolvedControlW;
+			labelW = Math.max(0, controlX - innerX - gap);
 		}
 		if (controlX + controlWidth > panelRight - pad) {
 			controlX = panelRight - pad - controlWidth;
@@ -284,6 +280,14 @@ final class SettingsContentLayout {
 
 	record RowLayout(int pad, int innerX, int innerW, int gap, int labelW, int controlX, int controlW, boolean stackControl) {
 	}
+	static ToggleActions toggleActions(int controlX, int controlW, int toggleW) {
+		int buttonW = Math.max(54, Math.min(96, controlW - toggleW - 8));
+		int toggleX = controlX + controlW - toggleW;
+		return new ToggleActions(toggleX - 8 - buttonW, buttonW, toggleX);
+	}
+
+	record ToggleActions(int buttonX, int buttonW, int toggleX) { }
+
 }
 
 

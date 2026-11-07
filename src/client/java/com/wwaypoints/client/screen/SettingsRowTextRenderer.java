@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import net.minecraft.ChatFormatting;
 import java.util.List;
 import java.util.function.Function;
 import net.minecraft.client.gui.Font;
@@ -9,6 +10,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 
 final class SettingsRowTextRenderer {
+	private static final int LABEL_DESCRIPTION_GAP = 3;
 	private SettingsRowTextRenderer() {
 	}
 
@@ -31,7 +33,7 @@ final class SettingsRowTextRenderer {
 			int lineH = 9;
 			int lineGap = 1;
 			int padTop = 2;
-			int needed = padTop + lineH + 2;
+			int needed = padTop + lineH + LABEL_DESCRIPTION_GAP;
 			if (meta != null && !meta.isBlank()) {
 				List<FormattedCharSequence> metaLines = font.split(Component.literal(meta), width);
 				int metaCount = Math.max(1, metaLines.size());
@@ -73,12 +75,11 @@ final class SettingsRowTextRenderer {
 				int metaCount = Math.max(1, metaLines.size());
 				h = Math.max(h, 2 + metaCount * lineH + Math.max(0, metaCount - 1));
 			}
-			int labelY = cursorY;
+			int labelY = yy + labelOffset(metaLines.size());
 			if (!metaLines.isEmpty()) {
-				labelY = cursorY + metaLines.size() * lineH + Math.max(0, metaLines.size() - 1) + 3;
 				h = Math.max(h, labelY - yy);
 			}
-			int descStartOff = labelY - yy + lineH + 1;
+			int descStartOff = labelY - yy + lineH + LABEL_DESCRIPTION_GAP;
 			if (row.description != null && !row.description.isBlank()) {
 				List<FormattedCharSequence> lines = font.split(Component.literal(row.description), Math.max(1, row.w));
 				int n = Math.max(1, lines.size());
@@ -113,7 +114,6 @@ final class SettingsRowTextRenderer {
 			int cardH = Math.max(64, Math.max(row.boxHeight, h));
 			UiRenderUtil.fillRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x7621262D);
 			UiRenderUtil.outlineRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x55A8B2C0);
-			guiGraphics.hLine(resultCardX + 3, resultCardX + resultCardW - 4, cardY + 2, 0x1FFFFFFF);
 			Identifier icon = SettingsNavigationModel.sidebarIconForSearchMeta(row.meta);
 			if (icon != null) {
 				int iconSize = 32;
@@ -127,29 +127,38 @@ final class SettingsRowTextRenderer {
 		for (int i = 0; i < metaLines.size(); i++) {
 			guiGraphics.drawString(font, metaLines.get(i), x, cursorY + i * 10, disabledRow ? UiTheme.TEXT_SUBTLE : (searchFilterMode ? 0xFF4FA4FF : -4208688), false);
 		}
-		String label = fit(font, row.label != null ? row.label : "", w, "...");
+		Component labelComponent = fitLabel(font, row.labelComponent != null ? row.labelComponent
+			: Component.literal(row.label != null ? row.label : ""), w);
 		SettingsSearchJumpTarget jumpTarget = searchFilterMode && jumpTargetForRow != null ? jumpTargetForRow.apply(row) : null;
-		Component labelComponent = row.labelComponent != null && font.width(row.labelComponent) <= w ? row.labelComponent : Component.literal(label);
-		int labelColor = disabledRow ? row.labelColor : (searchFilterMode && row.boxHeight > 0 ? 0xFFFFFFFF : (jumpTarget != null ? -1381654 : row.labelColor));
+		int labelColor = disabledRow ? UiTheme.TEXT_SUBTLE : (searchFilterMode && row.boxHeight > 0 ? 0xFFFFFFFF : (jumpTarget != null ? -1381654 : row.labelColor));
 		guiGraphics.drawString(font, labelComponent, x, labelY, labelColor, false);
+
 		if (row.description != null && !row.description.isBlank()) {
 			Component description = row.descriptionComponent != null ? row.descriptionComponent : Component.literal(row.description);
 			List<FormattedCharSequence> lines = font.split(description, Math.max(1, w));
 			int ty = yy + descStartOff;
 			for (int i = 0; i < lines.size(); i++) {
-				guiGraphics.drawString(font, lines.get(i), x, ty + i * 10, disabledRow ? row.descColor : (searchFilterMode && row.boxHeight > 0 ? 0xFFB8C0CC : row.descColor), false);
+				guiGraphics.drawString(font, lines.get(i), x, ty + i * 10, disabledRow ? 0xFF687486 : (searchFilterMode && row.boxHeight > 0 ? 0xFFB8C0CC : row.descColor), false);
 			}
 		}
 	}
 
-	private static String fit(Font font, String text, int width, String ellipsis) {
-		String value = text != null ? text : "";
-		String suffix = ellipsis != null ? ellipsis : "";
-		if (width > 0 && font.width(value) > width && width > font.width(suffix)) {
-			return font.plainSubstrByWidth(value, width - font.width(suffix)) + suffix;
+    static int labelOffset(int metaLines) {
+        return 2 + (metaLines > 0 ? metaLines * 9 + Math.max(0, metaLines - 1) + 3 : 0);
+    }
+
+	static Component fitLabel(Font font, Component source, int width) {
+		Component emphasized = source.copy().withStyle(ChatFormatting.BOLD);
+		if (width <= 0 || font.width(emphasized) <= width) return emphasized;
+		String plain = font.plainSubstrByWidth(source.getString(), Math.max(0, width));
+		while (!plain.isEmpty()) {
+			Component shortened = Component.literal(plain + "...").withStyle(ChatFormatting.BOLD);
+			if (font.width(shortened) <= width) return shortened;
+			plain = plain.substring(0, plain.length() - 1);
 		}
-		return value;
+		return Component.empty();
 	}
+
 }
 
 

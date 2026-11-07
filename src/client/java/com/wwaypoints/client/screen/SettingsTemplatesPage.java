@@ -19,12 +19,10 @@ import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 final class SettingsTemplatesPage {
-	private static final int ROW_H = PresetLibraryScreen.MY_PRESET_ROW_H;
-	private static final int ROW_ACTION_SIZE = 28;
-	private static final int ROW_ACTION_GAP = 10;
-	private static final int ROW_SHARE_W = 88;
-	private static final int ROW_EDIT_W = 80;
-	private static final int ROW_DELETE_W = 92;
+	private static final int ROW_H = 108;
+	private static final int NAME_Y = 38;
+	private static final int ACTION_Y = 40;
+	private static final int ROW_ACTION_SIZE = 24;
 	private static final int NAME_FIELD_H = 20;
 	private static final int FOOTER_INSET = 8;
 	private static final int FOOTER_IMPORT_W = 88;
@@ -32,8 +30,14 @@ final class SettingsTemplatesPage {
 	private SettingsTemplatesPage() {
 	}
 
+	static boolean visiblePage(SettingsScreen screen) {
+		return screen != null && screen.page == SettingsScreen.Page.TEMPLATES && !screen.isSearchActive();
+	}
+
 	static void build(SettingsScreen screen, int startY, int btnH, int rowGap) {
-		int y = SettingsContentRows.addHeader(screen, startY, "Templates");
+		if (screen.searchIndexingMode) return;
+		if (!screen.templatesDragActive) screen.templatesAnimatedRows.clear();
+		int y = startY;
 		screen.templates = new ArrayList<>(WaypointTemplates.all());
 		if (screen.templatesSelectedIdx >= screen.templates.size()) {
 			screen.templatesSelectedIdx = -1;
@@ -43,15 +47,15 @@ final class SettingsTemplatesPage {
 		closeContextMenu(screen);
 
 		int footerH = PresetLibraryScreen.MY_PRESET_FOOTER_BUTTON_H;
-		int listY = y + 24;
+		int listY = y + 28;
 		int footerY = footerY(screen, footerH);
 		int listH = Math.max(ROW_H, footerY - 30 - listY);
 		screen.templatesRowH = ROW_H;
 		screen.templatesVisibleRows = Math.max(1, listH / screen.templatesRowH);
 		screen.templatesScrollRow = UiListViewport.clampScrollRow(screen.templatesScrollRow, screen.templates.size(), screen.templatesVisibleRows);
-		screen.templatesListX = screen.panelLeft();
+		screen.templatesListX = screen.panelLeft() + 8;
 		screen.templatesListY = listY;
-		screen.templatesListW = screen.panelWidth();
+		screen.templatesListW = screen.panelWidth() - 8;
 		screen.templatesListH = listH;
 
 		PresetActionButton importButton = new PresetActionButton(
@@ -70,7 +74,7 @@ final class SettingsTemplatesPage {
 	}
 
 	static boolean isMouseOverList(SettingsScreen screen, double mouseX, double mouseY) {
-		return screen.page == SettingsScreen.Page.TEMPLATES
+		return SettingsTemplatesPage.visiblePage(screen)
 			&& screen.templatesListW > 0
 			&& screen.templatesListH > 0
 			&& TemplateListUi.contains(mouseX, mouseY, screen.templatesListX, screen.templatesListY, screen.templatesListW, screen.templatesListH);
@@ -84,7 +88,7 @@ final class SettingsTemplatesPage {
 	}
 
 	static boolean handlePageClick(SettingsScreen screen, MouseButtonEvent scaled, boolean doubleClick) {
-		if (screen.page != SettingsScreen.Page.TEMPLATES || scaled == null) {
+		if (!SettingsTemplatesPage.visiblePage(screen) || scaled == null) {
 			return false;
 		}
 		if (scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && screen.templatesRenameBox != null && screen.templatesEditingName != null) {
@@ -131,7 +135,7 @@ final class SettingsTemplatesPage {
 	}
 
 	static boolean handleDrag(SettingsScreen screen, MouseButtonEvent scaled) {
-		if (screen.page != SettingsScreen.Page.TEMPLATES
+		if (!SettingsTemplatesPage.visiblePage(screen)
 			|| scaled == null
 			|| scaled.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT
 			|| !screen.templatesDragActive
@@ -165,7 +169,7 @@ final class SettingsTemplatesPage {
 	}
 
 	static boolean handleInlineRenameKey(SettingsScreen screen, KeyEvent event) {
-		if (screen.page != SettingsScreen.Page.TEMPLATES || screen.templatesEditingName == null || event == null) {
+		if (!SettingsTemplatesPage.visiblePage(screen) || screen.templatesEditingName == null || event == null) {
 			return false;
 		}
 		if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
@@ -180,7 +184,7 @@ final class SettingsTemplatesPage {
 	}
 
 	static boolean handleImportModalKey(SettingsScreen screen, KeyEvent event) {
-		if (screen.page != SettingsScreen.Page.TEMPLATES || !screen.templatesImportModalOpen || event == null) {
+		if (!SettingsTemplatesPage.visiblePage(screen) || !screen.templatesImportModalOpen || event == null) {
 			return false;
 		}
 		if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
@@ -195,13 +199,6 @@ final class SettingsTemplatesPage {
 
 	static void renameSelected(SettingsScreen screen) {
 		beginInlineRename(screen, selected(screen));
-	}
-
-	static void editSelectedGroup(SettingsScreen screen) {
-		WaypointTemplates.Template t = selected(screen);
-		if (t != null && t.name != null) {
-			ScreenPopupHost.open(screen, new TemplateGroupSettingsScreen(screen, t.name, screen::init));
-		}
 	}
 
 	static void deleteSelected(SettingsScreen screen) {
@@ -326,7 +323,7 @@ final class SettingsTemplatesPage {
 	}
 
 	static void onFilesDrop(SettingsScreen screen, List<Path> paths) {
-		if (screen == null || paths == null) {
+		if (!visiblePage(screen) || paths == null) {
 			return;
 		}
 		for (Path path : paths) {
@@ -341,7 +338,7 @@ final class SettingsTemplatesPage {
 	}
 
 	static boolean handleImportModalClick(SettingsScreen screen, MouseButtonEvent scaled) {
-		if (screen == null || scaled == null || screen.page != SettingsScreen.Page.TEMPLATES || !screen.templatesImportModalOpen) {
+		if (screen == null || scaled == null || !SettingsTemplatesPage.visiblePage(screen) || !screen.templatesImportModalOpen) {
 			return false;
 		}
 		if (scaled.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
@@ -372,7 +369,7 @@ final class SettingsTemplatesPage {
 	}
 
 	static void renderImportModal(SettingsScreen screen, GuiGraphics graphics, int mouseX, int mouseY) {
-		if (screen == null || !screen.templatesImportModalOpen) {
+		if (!visiblePage(screen) || !screen.templatesImportModalOpen) {
 			return;
 		}
 		int modalW = importModalW(screen);
@@ -382,10 +379,10 @@ final class SettingsTemplatesPage {
 		ImportDropModalUi.render(
 			graphics,
 			screen.screenFont(),
-			screen.panelLeft,
-			screen.contentTop,
-			screen.panelWidth(),
-			screen.contentBottom - screen.contentTop,
+			0,
+			0,
+			screen.width,
+			screen.height,
 			x,
 			y,
 			modalW,
@@ -399,12 +396,12 @@ final class SettingsTemplatesPage {
 	}
 
 	static void renderList(SettingsScreen screen, GuiGraphics guiGraphics, int mouseX, int mouseY) {
-		if (screen.templatesListW <= 0 || screen.templatesListH <= 0) {
+		if (!visiblePage(screen) || screen.templatesListW <= 0 || screen.templatesListH <= 0) {
 			return;
 		}
 		Font font = screen.screenFont();
 		int subtitleY = screen.templatesListY - 18;
-		guiGraphics.drawString(font, Component.literal("Manage, reorder, and share your templates."), screen.templatesListX + 8, subtitleY, UiTheme.TEXT_MUTED, false);
+		guiGraphics.drawString(font, Component.literal("Manage, reorder, and share your templates."), screen.templatesListX, subtitleY, UiTheme.TEXT_MUTED, false);
 
 		MyPresetRowLayout layout = templateRowLayout(screen);
 		int rowX = layout.rowX();
@@ -432,20 +429,24 @@ final class SettingsTemplatesPage {
 				continue;
 			}
 			boolean hovered = mouseX >= rowX && mouseX <= rowX + rowW && mouseY >= y && mouseY <= y + ROW_H - 4;
-			int bg = hovered ? 0x4A202831 : 0x3813171B;
+			int bg = hovered ? UiTheme.CONTROL_BG_STRONG_HOVER : UiTheme.CONTROL_BG_STRONG;
 			guiGraphics.fill(rowX, y, rowX + rowW, y + ROW_H - 4, bg);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, rowX, y, rowW, ROW_H - 4, hovered ? UiTheme.CONTROL_BORDER_HOVER : 0x604F5964);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, rowX, y, rowW, ROW_H - 4, hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
 
 			if (template == null) {
 				continue;
 			}
-			renderDragDots(guiGraphics, layout.dragX(), y + 26, 0xFF7F8994);
+			renderDragDots(guiGraphics, layout.dragX(), y + (ROW_H - 24) / 2, 0xFF7F8994);
 			int previewY = y + (ROW_H - 4 - layout.previewSize()) / 2;
 			TemplatePreviewRenderer.renderPreviewBox(guiGraphics, template, layout.previewX(), previewY, layout.previewSize());
 			String name = template.name != null ? template.name : "Template";
 			if (nameMaxW > 0 && (screen.templatesEditingName == null || !name.equals(screen.templatesEditingName))) {
-				guiGraphics.drawString(font, Component.literal(ellipsize(font, name, nameMaxW)), layout.nameX(), y + (ROW_H - font.lineHeight) / 2 - 1, UiTheme.TEXT, false);
+				guiGraphics.drawString(font, TemplateCardText.title(font, name, nameMaxW), layout.nameX(), y + NAME_Y, UiTheme.TEXT, false);
 			}
+			String summary = TemplatePreviewRenderer.summary(template);
+			guiGraphics.drawString(font, Component.literal(ellipsize(font, summary, nameMaxW)),
+				layout.nameX(), y + 55, UiTheme.TEXT_SUBTLE, false);
+
 		}
 		renderTemplateDragPreview(screen, guiGraphics, nameMaxW);
 		guiGraphics.disableScissor();
@@ -463,41 +464,35 @@ final class SettingsTemplatesPage {
 			WaypointTemplates.Template captured = template;
 
 			PresetActionButton share = new PresetActionButton(
-				layout.shareX(), rowY + (ROW_H - ROW_ACTION_SIZE) / 2, layout.shareW(), ROW_ACTION_SIZE,
+				layout.shareX(), rowY + ACTION_Y, layout.shareW(), ROW_ACTION_SIZE,
 				Component.literal("Share"),
 				PresetLibraryScreen.SHARE_ICON,
 				() -> {
 					selectTemplate(screen, captured);
 					exportSelected(screen);
 				},
-				false
+				false, layout.shareW() == 24
 			);
+			screen.putTip(share, "Share template");
 			registerTemplateRowWidget(screen, key, share);
 			screen.addSettingsWidget(share);
 
-			PresetActionButton edit = new PresetActionButton(
-				layout.editX(), rowY + (ROW_H - ROW_ACTION_SIZE) / 2, layout.editW(), ROW_ACTION_SIZE,
-				Component.literal("Edit"),
-				PresetLibraryScreen.EDIT_ICON,
-				() -> {
-					selectTemplate(screen, captured);
-					editSelectedGroup(screen);
-				},
-				false
-			);
-			registerTemplateRowWidget(screen, key, edit);
-			screen.addSettingsWidget(edit);
-
+            var preset = TemplateGroupPresetPicker.create(captured, layout.editX(), rowY + ACTION_Y,
+                layout.editW(), ROW_ACTION_SIZE, layout.editW() == 24, screen::init);
+            screen.putTip(preset, "Group preset");
+            registerTemplateRowWidget(screen, key, preset);
+            screen.addSettingsWidget(preset);
 			PresetActionButton delete = new PresetActionButton(
-				layout.deleteX(), rowY + (ROW_H - ROW_ACTION_SIZE) / 2, layout.deleteW(), ROW_ACTION_SIZE,
+				layout.deleteX(), rowY + ACTION_Y, layout.deleteW(), ROW_ACTION_SIZE,
 				Component.literal("Delete"),
 				PresetLibraryScreen.DELETE_ICON,
 				() -> {
 					selectTemplate(screen, captured);
 					deleteSelected(screen);
 				},
-				true
+				true, layout.shareW() == 24
 			);
+			screen.putTip(delete, "Delete template");
 			registerTemplateRowWidget(screen, key, delete);
 			screen.addSettingsWidget(delete);
 			initInlineRenameBox(screen, captured, layout, rowY, Math.max(80, layout.nameRight() - layout.nameX()));
@@ -506,22 +501,7 @@ final class SettingsTemplatesPage {
 	}
 
 	private static MyPresetRowLayout templateRowLayout(SettingsScreen screen) {
-		int rowX = screen.templatesListX + 8;
-		int rowW = Math.max(1, screen.templatesListW - 16);
-		int actionRight = rowX + rowW - 14;
-		int deleteX = actionRight - ROW_DELETE_W;
-		int editX = deleteX - ROW_ACTION_GAP - ROW_EDIT_W;
-		int shareX = editX - ROW_ACTION_GAP - ROW_SHARE_W;
-		int previewSize = 60;
-		int previewX = rowX + 64;
-		int dragX = rowX + 18;
-		int nameX = previewX + previewSize + 16;
-		int nameRight = shareX - 18;
-		return new MyPresetRowLayout(
-			rowX, rowW, dragX, previewX, previewSize, nameX, nameRight,
-			shareX, 0,
-			shareX, 0, shareX, 0, editX, ROW_EDIT_W, shareX, ROW_SHARE_W, deleteX, ROW_DELETE_W
-		);
+		return MyPresetRowLayout.forTemplates(screen.templatesListX, Math.max(1, screen.templatesListW - 8));
 	}
 
 	private static int templateRowTop(SettingsScreen screen, int index) {
@@ -579,7 +559,7 @@ final class SettingsTemplatesPage {
 		screen.templatesRenameBox = new EditBox(
 			screen.screenFont(),
 			layout.nameX() - 4,
-			rowY + (ROW_H - NAME_FIELD_H) / 2,
+			rowY + NAME_Y - 4,
 			inlineRenameW,
 			NAME_FIELD_H,
 			Component.literal("Template name")
@@ -697,9 +677,11 @@ final class SettingsTemplatesPage {
 				if (!intersects) {
 					continue;
 				}
-				widget.setY(rowY + (ROW_H - widget.getHeight()) / 2);
+				widget.setY(rowY + ACTION_Y);
 				if (widget instanceof PresetActionButton actionButton) {
 					actionButton.setVerticalClip(rowsTop, rowsBottom);
+                } else if (widget instanceof UiDropdown<?> dropdown) {
+                    dropdown.setVerticalClip(rowsTop, rowsBottom);
 				}
 			}
 		}
@@ -732,7 +714,7 @@ final class SettingsTemplatesPage {
 		}
 		MyPresetRowLayout layout = templateRowLayout(screen);
 		int rowY = templateRowTop(screen, idx);
-		return mouseX >= layout.nameX() - 8 && mouseX <= layout.nameRight() + 8 && mouseY >= rowY && mouseY <= rowY + ROW_H - 4;
+		return mouseX >= layout.nameX() - 8 && mouseX <= layout.nameRight() + 8 && mouseY >= rowY + NAME_Y - 6 && mouseY <= rowY + NAME_Y + 14;
 	}
 
 	private static void beginDrag(SettingsScreen screen, int idx, double mouseY, WaypointTemplates.Template template) {
@@ -764,7 +746,7 @@ final class SettingsTemplatesPage {
 		}
 	}
 
-	private static void clearTemplateDrag(SettingsScreen screen) {
+	static void clearTemplateDrag(SettingsScreen screen) {
 		screen.templatesDragActive = false;
 		screen.templatesDragMoved = false;
 		screen.templatesDragStartIdx = -1;
@@ -810,24 +792,23 @@ final class SettingsTemplatesPage {
 		y = Math.max(templateRowTop(screen, 0), Math.min(screen.templatesListY + screen.templatesListH - ROW_H, y));
 		graphics.fill(layout.rowX(), y, layout.rowX() + layout.rowW(), y + ROW_H - 4, UiTheme.ROW_SELECTED_BG);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, layout.rowX(), y, layout.rowW(), ROW_H - 4, UiTheme.ACCENT);
-		renderDragDots(graphics, layout.dragX(), y + 26, 0xFFE5EDF7);
+		renderDragDots(graphics, layout.dragX(), y + (ROW_H - 24) / 2, 0xFFE5EDF7);
 		int previewY = y + (ROW_H - 4 - layout.previewSize()) / 2;
 		TemplatePreviewRenderer.renderPreviewBox(graphics, dragging, layout.previewX(), previewY, layout.previewSize());
 		String label = dragging.name != null ? dragging.name : "Template";
 		if (nameW > 0) {
-			graphics.drawString(screen.screenFont(), Component.literal(ellipsize(screen.screenFont(), label, nameW)), layout.nameX(), y + (ROW_H - screen.screenFont().lineHeight) / 2 - 1, UiTheme.TEXT, false);
+			graphics.drawString(screen.screenFont(), TemplateCardText.title(screen.screenFont(), label, nameW), layout.nameX(), y + NAME_Y, UiTheme.TEXT, false);
 		}
 	}
 
 	private static void renderFooterHint(SettingsScreen screen, GuiGraphics graphics) {
 		String hint = "Drag and drop to reorder templates.";
-		int actionLeft = screen.panelRight() - FOOTER_INSET - FOOTER_IMPORT_W;
-		int maxHintW = Math.max(40, actionLeft - screen.templatesListX - 22);
+		int maxHintW = Math.max(40, screen.templatesListW - FOOTER_INSET * 2);
 		Font font = screen.screenFont();
 		if (font.width(hint) > maxHintW && maxHintW > font.width("...")) {
 			hint = font.plainSubstrByWidth(hint, maxHintW - font.width("...")) + "...";
 		}
-		graphics.drawString(font, Component.literal(hint), screen.templatesListX + FOOTER_INSET, footerY(screen, PresetLibraryScreen.MY_PRESET_FOOTER_BUTTON_H) - 13, UiTheme.TEXT_MUTED, false);
+		graphics.drawString(font, Component.literal(hint), screen.templatesListX, footerY(screen, PresetLibraryScreen.MY_PRESET_FOOTER_BUTTON_H) - 13, UiTheme.TEXT_MUTED, false);
 	}
 
 	private static int footerY(SettingsScreen screen, int footerH) {
@@ -843,11 +824,11 @@ final class SettingsTemplatesPage {
 	}
 
 	private static int importModalX(SettingsScreen screen, int modalW) {
-		return screen.panelLeft() + (screen.panelWidth() - modalW) / 2;
+		return (screen.width - modalW) / 2;
 	}
 
 	private static int importModalY(SettingsScreen screen, int modalH) {
-		return screen.contentTop + Math.max(0, (screen.contentBottom() - screen.contentTop - modalH) / 2);
+		return (screen.height - modalH) / 2;
 	}
 
 	private static void renderDragDots(GuiGraphics graphics, int x, int y, int color) {

@@ -62,4 +62,36 @@ class PresetColorPersistenceTest {
 		assertEquals(ModConfig.DefaultColorRule.FIXED, reset.colorRule);
 		assertEquals(0x2468AC, reset.fixedColorRgb);
 	}
+	@Test
+	void colorOriginSurvivesEditingReloadAndExport() throws Exception {
+		LabelPreset source = LabelPresetStore.createDefaultTextPreset("Color origin");
+		com.wwaypoints.client.LabelPresetColorService.ensureColorOrigin(source);
+		LabelPresetStore.updatePresetColorPolicy(source.id, ModConfig.DefaultColorRule.FIXED, 0x123456);
+		String id = source.id;
+		LabelPresetStore.resetForTests();
+		LabelPreset loaded = LabelPresetStore.findById(id);
+		assertEquals(ModConfig.DefaultColorRule.RANDOM, loaded.originColorRule);
+		assertEquals(0xFFFFFF, loaded.originFixedColorRgb);
+		Path file = gameDir.resolve("origin.wwpreset.json");
+		Files.writeString(file, PresetImportExportService.buildPresetExportJson(loaded));
+		LabelPreset imported = PresetImportExportService.importPresetFile(file);
+		assertEquals(ModConfig.DefaultColorRule.RANDOM, imported.originColorRule);
+		assertEquals(0xFFFFFF, imported.originFixedColorRgb);
+		assertEquals(ModConfig.DefaultColorRule.FIXED, imported.colorRule);
+	}
+
+	@Test
+	void fixedCopyResetsToItsOwnStartingColor() {
+		LabelPreset source = LabelPresetStore.createDefaultTextPreset("Fixed source");
+		LabelPresetStore.updatePresetColorPolicy(source.id, ModConfig.DefaultColorRule.FIXED, 0x2468AC);
+		LabelPreset copy = LabelPresetStore.duplicatePreset(source.id, "Fixed copy");
+		LabelPresetStore.updatePresetColorPolicy(copy.id, ModConfig.DefaultColorRule.RANDOM, 0x112233);
+		assertEquals(ModConfig.DefaultColorRule.FIXED, copy.originColorRule);
+		assertEquals(0x2468AC, copy.originFixedColorRgb);
+		LabelPresetStore.updatePresetColorPolicy(copy.id, copy.originColorRule, copy.originFixedColorRgb);
+		assertEquals(ModConfig.DefaultColorRule.FIXED, copy.colorRule);
+		assertEquals(0x2468AC, copy.fixedColorRgb);
+		org.junit.jupiter.api.Assertions.assertFalse(com.wwaypoints.client.LabelPresetColorService.differsFromColorOrigin(copy));
+	}
+
 }

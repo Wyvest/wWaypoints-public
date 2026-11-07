@@ -3,6 +3,8 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.ConfigStorage;
 import com.wwaypoints.client.ModConfig;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,16 +49,37 @@ class SettingsHoplitePageTest {
 		assertEquals(0x123456, restored.hoplitePartyPersonalFolderColor);
 	}
 
-	@Test
-	void disablingMasterSwitchAlsoDisablesPartyManagement() {
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void masterSwitchPreservesDependentPreferencesThroughConfigRoundTrip(boolean partyManagement) {
 		ModConfig config = new ModConfig();
 		config.hopliteEnabled = true;
-		config.hoplitePartyManagement = true;
+		config.hoplitePartyManagement = partyManagement;
+		config.hopliteAutoSupplyDropWaypoints = false;
+		config.hopliteAutoPickCreatesWaypoint = true;
+		config.hopliteNewWaypointsToParty = true;
+		config.hopliteAllowPartyWarp = false;
 
 		SettingsHoplitePage.applyMasterToggle(config, false);
 
 		assertFalse(config.hopliteEnabled);
-		assertFalse(config.hoplitePartyManagement);
+		ModConfig restored = ConfigStorage.fromJson(ConfigStorage.toJson(config));
+		assertNotNull(restored);
+		assertFalse(restored.hopliteEnabled);
+		assertDependentPreferences(restored, partyManagement);
+
+		SettingsHoplitePage.applyMasterToggle(restored, true);
+
+		assertTrue(restored.hopliteEnabled);
+		assertDependentPreferences(restored, partyManagement);
+	}
+
+	private static void assertDependentPreferences(ModConfig config, boolean partyManagement) {
+		assertEquals(partyManagement, config.hoplitePartyManagement);
+		assertFalse(config.hopliteAutoSupplyDropWaypoints);
+		assertTrue(config.hopliteAutoPickCreatesWaypoint);
+		assertTrue(config.hopliteNewWaypointsToParty);
+		assertFalse(config.hopliteAllowPartyWarp);
 	}
 
 	@Test

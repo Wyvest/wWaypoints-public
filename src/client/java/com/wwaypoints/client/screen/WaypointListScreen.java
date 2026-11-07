@@ -1,4 +1,6 @@
 package com.wwaypoints.client.screen;
+
+import com.wwaypoints.client.WaypointCreationStyle;
 	import com.wwaypoints.client.GroupData;
 	import com.wwaypoints.client.FolderData;
 	import com.wwaypoints.client.ClumpData;
@@ -228,7 +230,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 	void applyMultiAction(MultiAction action, List<Waypoint> selection) {
 		Waypoint result = WaypointMultiActionService.applyAction(
 			action, selection, WaypointsClient.waypointManager, WaypointsClient.getConfig(),
-			this::applyDefaultLabelPreset, this::showStatusToast
+			this::applyCreationPreset, this::showStatusToast
 		);
 		if (result == null) {
 			return;
@@ -552,7 +554,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 		if (anchor != null) {
 			return anchor.getLabelType();
 		}
-		ModConfig.TypeDefaults d = createDraftDefaults();
+		WaypointCreationStyle d = createDraftStyle();
 		return d != null ? WaypointListRules.normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL;
 	}
 
@@ -561,7 +563,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 		if (anchor != null) {
 			return WaypointListRules.normalizeDisplayMode(anchor.getDisplayMode());
 		}
-		ModConfig.TypeDefaults d = createDraftDefaults();
+		WaypointCreationStyle d = createDraftStyle();
 		return WaypointListRules.normalizeDisplayMode(d != null ? d.displayMode : null);
 	}
 

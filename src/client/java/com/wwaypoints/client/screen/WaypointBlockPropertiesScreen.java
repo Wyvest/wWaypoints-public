@@ -9,36 +9,38 @@ import net.minecraft.util.Mth;
 
 final class WaypointBlockPropertiesScreen extends ScaledModalScreen {
 	private final WaypointListScreen owner;
-	private ToggleRowWidget blockDisplayToggle;
-	private ToggleRowWidget throughWallsToggle;
+	private BlockPropertiesToggle blockDisplayToggle;
+	private BlockPropertiesToggle throughWallsToggle;
 	private PercentSlider fillOpacitySlider;
 	private PercentSlider outlineOpacitySlider;
 
 	WaypointBlockPropertiesScreen(WaypointListScreen owner) {
-		super(owner, Component.literal("Block Properties"), 360, 198, 184);
+		super(owner, Component.literal("Block Properties"), BlockPropertiesUi.WIDTH, BlockPropertiesUi.WAYPOINT_HEIGHT, BlockPropertiesUi.WAYPOINT_HEIGHT);
 		this.owner = owner;
 	}
 
 	@Override
 	protected void initModal() {
-		int rowH = 22;
-		int gap = 8;
+		padding = BlockPropertiesUi.PADDING;
+		addModalWidget(BlockPropertiesUi.closeButton(panelX, panelY, panelWidth, this::closeToParent));
+		int rowH = BlockPropertiesUi.ROW_HEIGHT;
+		int gap = BlockPropertiesUi.ROW_GAP;
 		int x = panelX + padding;
-		int y = panelY + 34;
+		int y = panelY + BlockPropertiesUi.CONTENT_TOP;
 		int w = panelWidth - padding * 2;
 
-		blockDisplayToggle = new ToggleRowWidget(x, y, w, rowH, "Block Display", this::blockDisplayEnabled, () -> {
+		blockDisplayToggle = BlockPropertiesUi.toggle(x, y, "Block Display", this::blockDisplayEnabled, () -> {
 			WaypointListBlockLabelEditActions.toggleBlockEnabled(owner);
 			refreshState();
-		});
-		addModalWidget(blockDisplayToggle);
+		}).withDefault(() -> true);
+		BlockPropertiesUi.addRow(this::addModalWidget, blockDisplayToggle, x, y, w, "Block Display", "Show the block highlight.");
 		y += rowH + gap;
 
-		throughWallsToggle = new ToggleRowWidget(x, y, w, rowH, "Render Through Walls", this::renderThroughWalls, () -> {
+		throughWallsToggle = BlockPropertiesUi.toggle(x, y, "Render Through Walls", this::renderThroughWalls, () -> {
 			WaypointListBlockLabelEditActions.toggleRenderThroughBlocks(owner);
 			refreshState();
-		});
-		addModalWidget(throughWallsToggle);
+		}).withDefault(() -> WaypointsClient.getConfig().renderThroughWalls);
+		BlockPropertiesUi.addRow(this::addModalWidget, throughWallsToggle, x, y, w, "Through Walls", "Show highlights behind blocks.");
 		y += rowH + gap;
 
 		fillOpacitySlider = new PercentSlider(x, y, w, rowH,
@@ -47,10 +49,10 @@ final class WaypointBlockPropertiesScreen extends ScaledModalScreen {
 				WaypointListBlockOpacityController.setFillOpacityHeaderPercent(owner, value, true);
 				owner.updateActionButtons();
 			},
-			value -> Component.literal("Fill Opacity: " + value + "%"),
+			value -> Component.literal(value + "%"),
 			WaypointsClient.getConfig().fillOpacityPercent
 		);
-		addModalWidget(fillOpacitySlider);
+		BlockPropertiesUi.addRow(this::addModalWidget, fillOpacitySlider, x, y, w, "Fill Opacity", "Block fill transparency.");
 		y += rowH + gap;
 
 		outlineOpacitySlider = new PercentSlider(x, y, w, rowH,
@@ -59,10 +61,10 @@ final class WaypointBlockPropertiesScreen extends ScaledModalScreen {
 				WaypointListBlockOpacityController.setOutlineOpacityHeaderPercent(owner, value, true);
 				owner.updateActionButtons();
 			},
-			value -> Component.literal("Outline Opacity: " + value + "%"),
+			value -> Component.literal(value + "%"),
 			WaypointsClient.getConfig().outlineOpacityPercent
 		);
-		addModalWidget(outlineOpacitySlider);
+		BlockPropertiesUi.addRow(this::addModalWidget, outlineOpacitySlider, x, y, w, "Outline Opacity", "Block edge transparency.");
 
 		int buttonW = 104;
 		int bottomY = panelY + panelHeight - padding - buttonHeight;
@@ -73,7 +75,18 @@ final class WaypointBlockPropertiesScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		BlockPropertiesUi.renderDisabledOverlay(this, graphics, blockDisplayEnabled(), throughWallsToggle, outlineOpacitySlider);
+		BlockPropertiesUi.renderChrome(graphics, panelX, panelY, panelWidth, panelHeight);
+	}
+
+	@Override
+	protected int minimumLayoutWidth() { return BlockPropertiesUi.WIDTH + 24; }
+
+	@Override
+	protected int minimumLayoutHeight() { return preferredPanelHeight + 24; }
+
+	@Override
+	protected void renderModalHeaderTitle(GuiGraphics graphics) {
+		graphics.drawString(font, title, panelX + BlockPropertiesUi.PADDING, panelY + 8, UiTheme.TEXT, false);
 	}
 
 	@Override

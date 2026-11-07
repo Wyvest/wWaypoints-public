@@ -15,7 +15,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -36,10 +35,10 @@ class WaypointLabelPresetServiceTest {
 	}
 
 	@Test
-	void applyDefaultLabelPresetRepairsMissingDefaultAndAppliesPresetStyle() {
+	void applyCreationPresetRepairsMissingDraftSelectionAndAppliesPresetStyle() {
 		LabelPresetStore.ensureLoaded();
-		ModConfig.TypeDefaults defaults = new ModConfig.TypeDefaults();
-		defaults.defaultLabelPresetId = "missing";
+		WaypointCreationStyle defaults = new WaypointCreationStyle();
+		defaults.presetId = "missing";
 		LabelPreset preset = LabelPresetStore.defaultPreset();
 		assertNotNull(preset);
 		preset.blockRender = false;
@@ -49,13 +48,11 @@ class WaypointLabelPresetServiceTest {
 		preset.outlineThickness = 2.5f;
 		Waypoint waypoint = waypoint(Waypoint.Type.NORMAL);
 		waypoint.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
-		AtomicInteger saves = new AtomicInteger();
 
-		assertTrue(WaypointLabelPresetService.applyDefaultLabelPreset(waypoint, defaults, saves::incrementAndGet));
+		assertTrue(WaypointLabelPresetService.applyCreationPreset(waypoint, defaults));
 
-		assertEquals(1, saves.get());
-		assertFalse(defaults.defaultLabelPresetId.isBlank());
-		assertEquals(defaults.defaultLabelPresetId, waypoint.getSourcePresetId());
+		assertFalse(defaults.presetId.isBlank());
+		assertEquals(defaults.presetId, waypoint.getSourcePresetId());
 		assertEquals(Waypoint.LabelType.STYLIST, waypoint.getLabelType());
 		assertEquals(Waypoint.DisplayMode.LABEL_ONLY, waypoint.getDisplayMode());
 		assertTrue(waypoint.hasRenderThroughWallsOverride());
@@ -66,22 +63,22 @@ class WaypointLabelPresetServiceTest {
 		assertNotNull(waypoint.getLabelComposition());
 		assertNull(waypoint.getLabelGlobals());
 
-		preset = LabelPresetStore.findById(defaults.defaultLabelPresetId);
+		preset = LabelPresetStore.findById(defaults.presetId);
 		assertNotNull(preset);
 		assertNotSame(preset.composition, waypoint.getLabelComposition());
 	}
 
 	@Test
-	void applyingPresetToCreateDefaultsCopiesBlockProperties() {
+	void applyingPresetToDraftCopiesBlockProperties() {
 		LabelPreset preset = new LabelPreset("preset", "Preset", null, new LabelComposition(), new LabelGlobals());
 		preset.blockRender = false;
 		preset.blockThroughWalls = true;
 		preset.outlineOpacityPercent = 19;
 		preset.fillOpacityPercent = 53;
 		preset.outlineThickness = 3.25f;
-		ModConfig.TypeDefaults defaults = new ModConfig.TypeDefaults();
+		WaypointCreationStyle defaults = new WaypointCreationStyle();
 
-		WaypointLabelPresetService.applyPresetBlockPropertiesToDefaults(defaults, preset);
+		WaypointLabelPresetService.applyPresetBlockPropertiesToDraft(defaults, preset);
 
 		assertEquals(Waypoint.DisplayMode.LABEL_ONLY, defaults.displayMode);
 		assertTrue(defaults.blockThroughWalls);
@@ -91,17 +88,15 @@ class WaypointLabelPresetServiceTest {
 	}
 
 	@Test
-	void folderClearsPresetBackedStyleWithoutSaving() {
+	void folderClearsPresetBackedStyle() {
 		Waypoint folder = waypoint(Waypoint.Type.FOLDER);
 		folder.setSourcePresetId("preset");
 		folder.setLabelComposition(new LabelComposition());
-		ModConfig.TypeDefaults defaults = new ModConfig.TypeDefaults();
-		defaults.defaultLabelPresetId = "preset";
-		AtomicInteger saves = new AtomicInteger();
+		WaypointCreationStyle defaults = new WaypointCreationStyle();
+		defaults.presetId = "preset";
 
-		assertFalse(WaypointLabelPresetService.applyDefaultLabelPreset(folder, defaults, saves::incrementAndGet));
+		assertFalse(WaypointLabelPresetService.applyCreationPreset(folder, defaults));
 
-		assertEquals(0, saves.get());
 		assertFalse(folder.hasSourcePresetId());
 		assertNull(folder.getLabelComposition());
 		assertNull(folder.getLabelGlobals());
@@ -113,20 +108,20 @@ class WaypointLabelPresetServiceTest {
 		String fallback = LabelPresetStore.defaultPresetId();
 		assertFalse(fallback.isBlank());
 
-		ModConfig.TypeDefaults defaults = new ModConfig.TypeDefaults();
-		defaults.defaultLabelPresetId = fallback;
+		WaypointCreationStyle defaults = new WaypointCreationStyle();
+		defaults.presetId = fallback;
 		Waypoint fromDefaults = waypoint(Waypoint.Type.NORMAL);
-		assertEquals(fallback, WaypointLabelPresetService.effectiveSourcePresetId(fromDefaults, type -> defaults, wp -> false));
+		assertEquals(fallback, WaypointLabelPresetService.effectiveSourcePresetId(fromDefaults, wp -> false));
 
 		Waypoint missingSource = waypoint(Waypoint.Type.NORMAL);
 		missingSource.setSourcePresetId("missing");
-		assertEquals(fallback, WaypointLabelPresetService.effectiveSourcePresetId(missingSource, type -> null, wp -> false));
+		assertEquals(fallback, WaypointLabelPresetService.effectiveSourcePresetId(missingSource, wp -> false));
 
 		String simple = LabelPresetStore.builtInPresetId("builtin.simple");
 		if (simple != null && !simple.isBlank()) {
 			Waypoint sourced = waypoint(Waypoint.Type.NORMAL);
 			sourced.setSourcePresetId(simple);
-			assertEquals(simple, WaypointLabelPresetService.effectiveSourcePresetId(sourced, type -> defaults, wp -> false));
+			assertEquals(simple, WaypointLabelPresetService.effectiveSourcePresetId(sourced, wp -> false));
 		}
 	}
 
@@ -134,15 +129,15 @@ class WaypointLabelPresetServiceTest {
 	void effectiveSourcePresetIdIgnoresFoldersAndSystemWaypoints() {
 		LabelPresetStore.ensureLoaded();
 		String fallback = LabelPresetStore.defaultPresetId();
-		ModConfig.TypeDefaults defaults = new ModConfig.TypeDefaults();
-		defaults.defaultLabelPresetId = fallback;
+		WaypointCreationStyle defaults = new WaypointCreationStyle();
+		defaults.presetId = fallback;
 
-		assertNull(WaypointLabelPresetService.effectiveSourcePresetId(waypoint(Waypoint.Type.FOLDER), type -> defaults, wp -> false));
-		assertNull(WaypointLabelPresetService.effectiveSourcePresetId(waypoint(Waypoint.Type.NORMAL), type -> defaults, wp -> true));
+		assertNull(WaypointLabelPresetService.effectiveSourcePresetId(waypoint(Waypoint.Type.FOLDER), wp -> false));
+		assertNull(WaypointLabelPresetService.effectiveSourcePresetId(waypoint(Waypoint.Type.NORMAL), wp -> true));
 
 		Waypoint death = waypoint(Waypoint.Type.NORMAL);
 		death.setDeathWaypoint(true);
-		assertNull(WaypointLabelPresetService.effectiveSourcePresetId(death, type -> defaults, wp -> false));
+		assertNull(WaypointLabelPresetService.effectiveSourcePresetId(death, wp -> false));
 	}
 
 	@Test
@@ -199,8 +194,8 @@ class WaypointLabelPresetServiceTest {
 	void currentSourcePresetFallsBackForCreateDefaultsAndCanUpdateThem() {
 		LabelPresetStore.ensureLoaded();
 		String fallback = LabelPresetStore.defaultPresetId();
-		ModConfig.TypeDefaults defaults = new ModConfig.TypeDefaults();
-		defaults.defaultLabelPresetId = "missing";
+		WaypointCreationStyle defaults = new WaypointCreationStyle();
+		defaults.presetId = "missing";
 
 		LabelPreset preset = WaypointLabelPresetService.currentSourcePreset(
 			null,
@@ -212,7 +207,7 @@ class WaypointLabelPresetServiceTest {
 
 		assertNotNull(preset);
 		assertEquals(fallback, preset.id);
-		assertEquals(fallback, defaults.defaultLabelPresetId);
+		assertEquals(fallback, defaults.presetId);
 	}
 
 	@Test

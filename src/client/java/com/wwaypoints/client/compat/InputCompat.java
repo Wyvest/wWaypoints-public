@@ -48,6 +48,15 @@ public final class InputCompat {
 		//return target.keyPressed(event.key(), event.scancode(), event.modifiers());
 	}
 
+	public static boolean isShiftDown(KeyEvent event) {
+		//? if >=26.3 {
+		/*return com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT)
+			|| com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_RSHIFT);
+		*///?} else {
+		return event != null && (event.modifiers() & org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT) != 0;
+		//?}
+	}
+
 	public static boolean keyReleased(GuiEventListener target, KeyEvent event) {
 		if (target == null || event == null) return false;
 		//? if >=1.21.9 {

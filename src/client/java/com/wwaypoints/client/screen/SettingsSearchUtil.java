@@ -57,11 +57,16 @@ final class SettingsSearchUtil {
 		pageName = normalizeText(pageName);
 		keywords = normalizeText(keywords);
 		String whole = (label + " " + section + " " + pageName + " " + description + " " + keywords).trim();
+		boolean shortQuery = normalizedQuery != null && normalizedQuery.length() < 3;
+		if (shortQuery && !wordPrefix(label, normalizedQuery)
+			&& (normalizedQuery.length() == 1 || (!wordPrefix(section, normalizedQuery)
+				&& !wordPrefix(pageName, normalizedQuery)))) return Integer.MIN_VALUE;
+
 		if (whole.isEmpty()) {
 			return Integer.MIN_VALUE;
 		}
 
-		int score = actionIsJump ? 0 : 140;
+		int score = actionIsJump || shortQuery ? 0 : 140;
 		if (normalizedQuery != null && !normalizedQuery.isEmpty()) {
 			if (label.equals(normalizedQuery)) {
 				score += 1200;
@@ -82,7 +87,7 @@ final class SettingsSearchUtil {
 		if (tokens != null) {
 			for (String token : tokens) {
 				if (token != null && !token.isBlank()) {
-					if (isQueryFillerToken(token)) {
+					if (isQueryFillerToken(token) && tokens.length > 1) {
 						continue;
 					}
 					boolean matched = false;
@@ -127,6 +132,13 @@ final class SettingsSearchUtil {
 		}
 
 		return matchedTokens == 0 && normalizedQuery != null && !normalizedQuery.isEmpty() ? Integer.MIN_VALUE : score - ordinal;
+	}
+
+	private static boolean wordPrefix(String text, String query) {
+		for (String word : text.split(" ")) {
+			if ((query.length() > 1 || !isQueryFillerToken(word)) && word.startsWith(query)) return true;
+		}
+		return false;
 	}
 
 	private static boolean isQueryFillerToken(String token) {

@@ -16,7 +16,7 @@ public final class WaypointLabelPresetService {
 	private WaypointLabelPresetService() {
 	}
 
-	public static boolean applyDefaultLabelPreset(Waypoint waypoint, ModConfig.TypeDefaults defaults, Runnable saveConfig) {
+	public static boolean applyCreationPreset(Waypoint waypoint, WaypointCreationStyle defaults) {
 		if (waypoint == null || defaults == null) {
 			return false;
 		}
@@ -26,18 +26,23 @@ public final class WaypointLabelPresetService {
 			waypoint.clearLabelGlobals();
 			return false;
 		}
-		String presetId = defaults.defaultLabelPresetId;
-		if (LabelPresetStore.repairDefaultPresetId(defaults, LabelPresetStore.defaultPresetId(), false)) {
-			presetId = defaults.defaultLabelPresetId;
-			if (saveConfig != null) {
-				saveConfig.run();
-			}
+		String presetId = defaults.presetId;
+		if (LabelPresetStore.repairCreationPresetId(defaults, LabelPresetStore.defaultPresetId(), false)) {
+			presetId = defaults.presetId;
 		}
 		if (presetId == null || presetId.isBlank() || LabelPresetStore.findById(presetId) == null) {
 			return false;
 		}
-		waypoint.setSourcePresetId(presetId);
 		LabelPreset preset = LabelPresetStore.findById(presetId);
+		if (LabelPresetStore.isBlockOnlyPreset(preset)) {
+			waypoint.clearSourcePresetId();
+			waypoint.clearLabelComposition();
+			waypoint.clearLabelGlobals();
+			applyPresetBlockProperties(waypoint, preset);
+			waypoint.setDisplayMode(Waypoint.DisplayMode.BLOCK_ONLY);
+			return true;
+		}
+		waypoint.setSourcePresetId(presetId);
 		waypoint.setLabelComposition(preset != null ? LabelCompositions.deepCopy(preset.composition) : null);
 		waypoint.clearLabelGlobals();
 		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
@@ -68,11 +73,13 @@ public final class WaypointLabelPresetService {
 		}
 	}
 
-	public static void applyPresetBlockPropertiesToDefaults(ModConfig.TypeDefaults defaults, LabelPreset preset) {
+	public static void applyPresetBlockPropertiesToDraft(WaypointCreationStyle defaults, LabelPreset preset) {
 		if (defaults == null || preset == null) {
 			return;
 		}
-		defaults.displayMode = preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY;
+		defaults.hiddenLabel = LabelPresetStore.isBlockOnlyPreset(preset);
+		defaults.displayMode = defaults.hiddenLabel ? Waypoint.DisplayMode.BLOCK_ONLY
+			: preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY;
 		defaults.blockThroughWalls = preset.blockThroughWalls;
 		defaults.outlineOpacityPercent = preset.outlineOpacityPercent;
 		defaults.fillOpacityPercent = preset.fillOpacityPercent;
@@ -83,7 +90,6 @@ public final class WaypointLabelPresetService {
 
 	public static String effectiveSourcePresetId(
 		Waypoint waypoint,
-		Function<Waypoint.Type, ModConfig.TypeDefaults> defaultsForType,
 		Predicate<Waypoint> extraAutoPickDetector
 	) {
 		if (waypoint == null) return null;
@@ -97,12 +103,6 @@ public final class WaypointLabelPresetService {
 		if (waypoint.hasSourcePresetId()) {
 			String id = waypoint.getSourcePresetId();
 			if (LabelPresetStore.findById(id) != null) return id;
-		}
-		ModConfig.TypeDefaults defaults = defaultsForType != null ? defaultsForType.apply(waypoint.getType()) : null;
-		if (defaults != null && defaults.defaultLabelPresetId != null && !defaults.defaultLabelPresetId.isBlank()) {
-			if (LabelPresetStore.findById(defaults.defaultLabelPresetId) != null) {
-				return defaults.defaultLabelPresetId;
-			}
 		}
 		String fallback = LabelPresetStore.defaultPresetId();
 		if (fallback != null && !fallback.isBlank()) return fallback;
@@ -137,7 +137,7 @@ public final class WaypointLabelPresetService {
 	public static LabelPreset currentSourcePreset(
 		List<Waypoint> bulkSelection,
 		Waypoint selected,
-		ModConfig.TypeDefaults defaults,
+		WaypointCreationStyle defaults,
 		boolean updateDefaults,
 		Function<Waypoint, String> effectiveSourcePresetId
 	) {
@@ -154,13 +154,13 @@ public final class WaypointLabelPresetService {
 		} else if (selected != null) {
 			presetId = effectiveSourcePresetId != null ? effectiveSourcePresetId.apply(selected) : null;
 		} else {
-			if (defaults != null && defaults.defaultLabelPresetId != null && !defaults.defaultLabelPresetId.isBlank()) {
-				presetId = defaults.defaultLabelPresetId;
+			if (defaults != null && defaults.presetId != null && !defaults.presetId.isBlank()) {
+				presetId = defaults.presetId;
 			}
 			if (presetId == null || presetId.isBlank() || LabelPresetStore.findById(presetId) == null) {
 				presetId = LabelPresetStore.defaultPresetId();
 				if (updateDefaults && defaults != null) {
-					defaults.defaultLabelPresetId = presetId;
+					defaults.presetId = presetId;
 				}
 			}
 		}

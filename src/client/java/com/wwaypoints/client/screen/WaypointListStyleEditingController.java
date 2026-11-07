@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.WaypointCreationStyle;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
@@ -17,13 +19,13 @@ final class WaypointListStyleEditingController {
 
 	static LabelPreset currentSourcePreset(WaypointListScreen screen) {
 		List<Waypoint> bulkSelection = screen.currentBulkEditSelection();
-		ModConfig.TypeDefaults defaults = screen.createDraftDefaults != null ? screen.createDraftDefaults : screen.quickDefaultsForType(Waypoint.Type.NORMAL);
+		WaypointCreationStyle defaults = screen.createDraftStyle != null ? screen.createDraftStyle : screen.newCreationStyle();
 		return WaypointListStyleStatus.currentSourcePreset(
 			bulkSelection,
 			screen.currentBulkEditCollection(),
 			screen.selected,
 			defaults,
-			screen.createDraftDefaults != null,
+			screen.createDraftStyle != null,
 			waypoint -> effectiveSourcePresetId(screen, waypoint)
 		);
 	}
@@ -31,7 +33,6 @@ final class WaypointListStyleEditingController {
 	static String effectiveSourcePresetId(WaypointListScreen screen, Waypoint waypoint) {
 		return WaypointListStyleStatus.effectiveSourcePresetId(
 			waypoint,
-			screen::quickDefaultsForType,
 			WaypointsClient::isAutoPickWaypoint
 		);
 	}

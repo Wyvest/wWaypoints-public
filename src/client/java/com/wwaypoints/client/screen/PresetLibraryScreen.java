@@ -70,6 +70,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 
 	@Override
 	protected void init() {
+		blockPropertiesModal.edits.finish();
 		this.clearWidgets();
 		myPresetRowWidgets.clear();
 		myPresetTooltips.clear();
@@ -97,7 +98,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		}
 		String renameValue = preset.name != null ? preset.name : "";
 		int inlineRenameW = Math.min(renameW, Math.max(Math.min(118, renameW), uiFont().width(renameValue) + 34));
-		renameBox = new EditBox(uiFont(), layout.nameX() - 4, rowY + (MY_PRESET_ROW_H - NAME_FIELD_H) / 2, inlineRenameW, NAME_FIELD_H, Component.literal("Preset name"));
+		renameBox = new EditBox(uiFont(), layout.nameX() - 4, rowY + layout.renameYOffset(MY_PRESET_ROW_H, NAME_FIELD_H), inlineRenameW, NAME_FIELD_H, Component.literal("Preset name"));
 		renameBox.setMaxLength(64);
 		renameBox.setBordered(true);
 		renameBox.setValue(renameValue);
@@ -224,18 +225,15 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	}
 
 	private void initFooterButtons() {
-		int doneW = 80;
 		if (activeView == View.MY_PRESETS) {
 			int y = panelY + panelH - PAD - MY_PRESET_FOOTER_BUTTON_H;
 			int importW = 88;
 			int createW = 104;
 			int gap = 7;
-			int doneX = panelX + panelW - PAD - doneW;
-			int createX = doneX - gap - createW;
+			int createX = panelX + panelW - PAD - createW;
 			int importX = createX - gap - importW;
 			addRenderableWidget(new PresetActionButton(importX, y, importW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Import"), IMPORT_ICON, this::openImportModal, false));
 			addRenderableWidget(new UiButton(createX, y, createW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Create New"), this::openCreateFrom, true, UiButton.Style.PRIMARY));
-			addRenderableWidget(new UiButton(doneX, y, doneW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Done"), this::closeToParent, true));
 		}
 	}
 
@@ -332,6 +330,12 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		}
 		rebuildRows();
 		this.init();
+	}
+
+	@Override
+	public void removed() {
+		blockPropertiesModal.edits.finish();
+		super.removed();
 	}
 
 	private void closeToParent() {
@@ -443,10 +447,8 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		int bgMx = modalActive ? -100000 : mx;
 		int bgMy = modalActive ? -100000 : my;
 		if (embeddedMode) {
-			g.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0x70101010);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
-			g.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H, UiTheme.PANEL_HEADER_BG);
-			g.drawCenteredString(uiFont(), Component.literal(renderer.titleText()), panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
+			g.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.POPUP_PANEL_BG | 0xFF000000);
+			advanceMyPresetAnimations();
 			renderer.renderMyPresetsView(g, bgMx, bgMy);
 			updateMyPresetRowWidgetPositions();
 			renderer.renderStatus(g);
@@ -486,6 +488,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		g.drawCenteredString(uiFont(), Component.literal(renderer.titleText()), panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
 		if (activeView == View.MY_PRESETS) {
+			advanceMyPresetAnimations();
 			renderer.renderMyPresetsView(g, bgMx, bgMy);
 			updateMyPresetRowWidgetPositions();
 		}
@@ -497,10 +500,15 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 			com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 		}
 		com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
-		myPresetTooltips.renderRegistered(g, uiFont(), bgMx, bgMy, mouseX, mouseY);
+		renderMyPresetTooltips(g, mx, my, mouseX, mouseY);
 	}
 
 	void renderMyPresetTooltips(GuiGraphics g, int hoverMouseX, int hoverMouseY, int tooltipMouseX, int tooltipMouseY) {
+		if (blockPropertiesModal.active()) {
+			if (blockPropertiesModal.blockDisplayToggle != null) blockPropertiesModal.blockDisplayToggle.renderLockTooltip(
+				g, uiFont(), hoverMouseX, hoverMouseY, tooltipMouseX, tooltipMouseY);
+			return;
+		}
 		myPresetTooltips.renderRegistered(g, uiFont(), hoverMouseX, hoverMouseY, tooltipMouseX, tooltipMouseY);
 	}
 
@@ -703,7 +711,11 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		if (importModalOpen) {
 			return true;
 		}
-		if (blockPropertiesModal.active()) return super.mouseReleased(scaled);
+		if (blockPropertiesModal.active()) {
+			boolean handled = super.mouseReleased(scaled);
+			if (scaled.button() == 0) blockPropertiesModal.edits.finish();
+			return handled;
+		}
 		if (scaled.button() == 0 && draggingMyPresetScrollbar) {
 			draggingMyPresetScrollbar = false;
 			return true;
@@ -745,10 +757,8 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 			return true;
 		}
 		if (blockPropertiesModal.active()) {
-			if (PresetLibraryBlockPropertiesModal.contains(this, scaled.x(), scaled.y())) {
-				return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);
-			}
-			return true;
+			// The focused slider owns the gesture even when the pointer leaves the modal.
+			return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);
 		}
 		if (renameBox != null && editingPresetId != null && this.getFocused() == renameBox) {
 			return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);

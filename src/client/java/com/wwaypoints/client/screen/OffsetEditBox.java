@@ -10,11 +10,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
-final class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox {
+class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox implements DefaultSetting {
 	private final int textYOffset;
 	boolean glassyChrome;
 	boolean compactChrome;
 	private boolean clearButton;
+	private String defaultValue;
 	private int chromePadLeft = 4;
 	private int chromePadRight = 4;
 	private Identifier leadingIcon;
@@ -40,6 +41,25 @@ final class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox {
 	OffsetEditBox withCompactChrome() {
 		this.compactChrome = true;
 		return this;
+	}
+
+	OffsetEditBox withDefault(String value) {
+		this.defaultValue = value;
+		return this;
+	}
+
+	@Override public boolean hasDefault() { return defaultValue != null; }
+	@Override public boolean differsFromDefault() { return hasDefault() && !defaultValue.equals(getValue()); }
+	@Override public void revertToDefault() {
+		if (hasDefault()) {
+			setValue(defaultValue);
+			setCursorPosition(0);
+			setHighlightPos(0);
+		}
+	}
+
+	@Override public int getInnerWidth() {
+		return Math.max(1, super.getInnerWidth() - (glassyChrome && compactChrome ? chromePadLeft + chromePadRight : 0));
 	}
 
 	OffsetEditBox withClearButton() {
@@ -72,8 +92,8 @@ final class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox {
 			int y = this.compactChrome ? this.getY() : this.getY() - 2;
 			int w = this.compactChrome ? this.getWidth() : this.getWidth() + this.chromePadLeft + this.chromePadRight;
 			int h = this.compactChrome ? this.getHeight() : this.getHeight() + 4;
-			guiGraphics.fill(x, y, x + w, y + h, this.isFocused() ? 0x70101010 : 0x58101010);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, this.isFocused() ? -11756801 : 822083583);
+			guiGraphics.fill(x, y, x + w, y + h, this.isFocused() ? UiTheme.INPUT_BG_FOCUSED : UiTheme.INPUT_BG);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, (this.isFocused() || this.isMouseOver(mouseX, mouseY)) ? UiTheme.CONTROL_BORDER_STRONG_HOVER : UiTheme.CONTROL_BORDER);
 			if (this.leadingIcon != null) {
 				int iconX = x + Math.max(5, (this.chromePadLeft - this.leadingIconSize) / 2);
 				int iconY = y + Math.max(0, (h - this.leadingIconSize) / 2);

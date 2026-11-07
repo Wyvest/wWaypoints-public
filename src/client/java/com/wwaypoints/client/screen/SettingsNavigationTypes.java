@@ -9,6 +9,9 @@ final class SettingsSidebarEntry {
 	final SettingsScreen.Page page;
 	final SettingsExtensions.Entry extension;
 	final int indentLevel;
+	String group = "";
+	int subTab;
+	String title;
 
 	SettingsSidebarEntry(SettingsScreen.Page page, int indentLevel) {
 		this.page = page;
@@ -28,10 +31,13 @@ final class SettingsSidebarRow {
 	final SettingsScreen.Page page;
 	final SettingsExtensions.Entry extension;
 	final int x;
-	final int y;
+	int y;
 	final int w;
 	final int h;
 	final int indentLevel;
+	String group = "";
+	int subTab;
+	String title;
 
 	SettingsSidebarRow(SettingsScreen.Page page, int x, int y, int w, int h, int indentLevel) {
 		this.page = page;
@@ -54,11 +60,12 @@ final class SettingsSidebarRow {
 	}
 
 	String label() {
+		if (title != null) return title;
 		return extension != null ? extension.label() : SettingsNavigationModel.sidebarLabelFor(page);
 	}
 
 	Identifier icon() {
-		return extension != null ? extension.icon() : SettingsNavigationModel.sidebarIconFor(page);
+		return extension != null ? extension.icon() : SettingsNavigationModel.sidebarIconFor(page, subTab);
 	}
 }
 
@@ -97,7 +104,7 @@ final class SettingsTabStripRow {
 	final SettingsScreen.Page target;
 	final int subTab;
 	final int x;
-	final int y;
+	int y;
 	final int w;
 	final int h;
 

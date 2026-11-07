@@ -25,6 +25,7 @@ public final class DeveloperPreviewState {
 	public static void setMembershipPreview(MembershipPreview value) { if (enabled()) membershipPreview = value; }
 
 	public static void reset() {
+		TemplatePreviewDevState.reset();
 		freeUntil = null;
 		trialPreview = null;
 		membershipPreview = null;

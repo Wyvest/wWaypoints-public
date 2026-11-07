@@ -20,7 +20,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
-import java.util.Objects;
 
 public class ConfigStorage {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -58,47 +57,6 @@ public class ConfigStorage {
 				}
 			}
 		}
-	}
-
-	static boolean defaultsDiffer(ModConfig.TypeDefaults single, ModConfig.TypeDefaults clump, ModConfig.TypeDefaults group) {
-		return !defaultsEquivalent(single, clump) || !defaultsEquivalent(single, group);
-	}
-
-	private static boolean defaultsEquivalent(ModConfig.TypeDefaults a, ModConfig.TypeDefaults b) {
-		if (a == b) return true;
-		if (a == null || b == null) return false;
-		return a.displayMode == b.displayMode
-			&& a.labelType == b.labelType
-			&& a.colorRule == b.colorRule
-			&& a.fixedColorRgb == b.fixedColorRgb
-			&& Objects.equals(a.iconId, b.iconId)
-			&& Objects.equals(a.defaultLabelPresetId, b.defaultLabelPresetId)
-			&& a.hiddenLabel == b.hiddenLabel
-			&& a.showDistance == b.showDistance
-			&& a.blockThroughWalls == b.blockThroughWalls
-			&& a.outlineOpacityPercent == b.outlineOpacityPercent
-			&& a.fillOpacityPercent == b.fillOpacityPercent
-			&& Objects.equals(a.outlineThickness, b.outlineThickness)
-			&& Objects.equals(a.iconScale, b.iconScale)
-			&& Objects.equals(a.labelEyeOffset, b.labelEyeOffset)
-			&& Objects.equals(a.labelFadeStartBlocks, b.labelFadeStartBlocks)
-			&& Objects.equals(a.labelFadeEndBlocks, b.labelFadeEndBlocks);
-	}
-
-	static boolean migrateHiddenLabelDefault(ModConfig.TypeDefaults d) {
-		if (d == null) return false;
-		boolean changed = false;
-		if (d.displayMode == Waypoint.DisplayMode.BLOCK_ONLY || d.labelType == Waypoint.LabelType.NONE) {
-			if (!d.hiddenLabel) changed = true;
-			d.hiddenLabel = true;
-		}
-		if (d.displayMode != Waypoint.DisplayMode.BOTH) changed = true;
-		d.displayMode = Waypoint.DisplayMode.BOTH;
-		if (d.labelType == Waypoint.LabelType.NONE) {
-			d.labelType = Waypoint.LabelType.INITIAL;
-			changed = true;
-		}
-		return changed;
 	}
 
 	public static ModConfig load() {
@@ -293,15 +251,6 @@ public class ConfigStorage {
 		}
 
 		// Hidden is no longer a user-facing display mode. Clamp legacy configs.
-		if (cfg.singleWaypointDefaults != null && cfg.singleWaypointDefaults.displayMode == Waypoint.DisplayMode.HIDDEN) {
-			cfg.singleWaypointDefaults.displayMode = Waypoint.DisplayMode.BOTH;
-		}
-		if (cfg.clumpDefaults != null && cfg.clumpDefaults.displayMode == Waypoint.DisplayMode.HIDDEN) {
-			cfg.clumpDefaults.displayMode = Waypoint.DisplayMode.BOTH;
-		}
-		if (cfg.groupDefaults != null && cfg.groupDefaults.displayMode == Waypoint.DisplayMode.HIDDEN) {
-			cfg.groupDefaults.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
-		}
 		if (cfg.hopliteSupplyDropAppearance != null && cfg.hopliteSupplyDropAppearance.displayMode == Waypoint.DisplayMode.HIDDEN) {
 			cfg.hopliteSupplyDropAppearance.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
 		}
@@ -309,23 +258,6 @@ public class ConfigStorage {
 			cfg.hopliteAutoPickAppearance.displayMode = Waypoint.DisplayMode.BOTH;
 		}
 
-		normalizeLegacyDefaultBlockIcons(cfg);
-		sanitizeTypeDefaultEyeOffsets(cfg);
-	}
-
-	private static void normalizeLegacyDefaultBlockIcons(ModConfig cfg) {
-		if (cfg == null) {
-			return;
-		}
-		normalizeLegacyDefaultBlockIcon(cfg.singleWaypointDefaults);
-		normalizeLegacyDefaultBlockIcon(cfg.clumpDefaults);
-		normalizeLegacyDefaultBlockIcon(cfg.groupDefaults);
-	}
-
-	private static void normalizeLegacyDefaultBlockIcon(ModConfig.TypeDefaults defaults) {
-		if (defaults != null && "minecraft:grass_block".equals(defaults.iconId)) {
-			defaults.iconId = WaypointIcons.DEFAULT_BLOCK_ICON_ID;
-		}
 	}
 
 	private static String sanitizeLabelTextDefaultName(String raw) {
@@ -339,30 +271,6 @@ public class ConfigStorage {
 
 	static int alphaToPercent(int alpha) {
 		return clampPercent(Math.round(ColorUtil.clampChannel(alpha) / 255.0f * 100.0f));
-	}
-
-	private static void sanitizeTypeDefaultEyeOffsets(ModConfig cfg) {
-		if (cfg == null) {
-			return;
-		}
-		float min = LABEL_EYE_OFFSET_MIN;
-		float max = LABEL_EYE_OFFSET_MAX;
-		if (cfg.singleWaypointDefaults != null && cfg.singleWaypointDefaults.labelEyeOffset != null) {
-			Float v = cfg.singleWaypointDefaults.labelEyeOffset;
-			if (v == null || !Float.isFinite(v)) {
-				cfg.singleWaypointDefaults.labelEyeOffset = null;
-			} else {
-				cfg.singleWaypointDefaults.labelEyeOffset = Math.max(min, Math.min(max, v));
-			}
-		}
-		if (cfg.clumpDefaults != null && cfg.clumpDefaults.labelEyeOffset != null) {
-			Float v = cfg.clumpDefaults.labelEyeOffset;
-			if (v == null || !Float.isFinite(v)) {
-				cfg.clumpDefaults.labelEyeOffset = null;
-			} else {
-				cfg.clumpDefaults.labelEyeOffset = Math.max(min, Math.min(max, v));
-			}
-		}
 	}
 
 	private static void sanitizeSpecialWaypointFadeDefaults(ModConfig cfg) {
@@ -446,18 +354,6 @@ public class ConfigStorage {
 			return false;
 		}
 		boolean changed = false;
-		if (cfg.singleWaypointDefaults != null && cfg.singleWaypointDefaults.colorRule == ModConfig.DefaultColorRule.INHERIT) {
-			cfg.singleWaypointDefaults.colorRule = ModConfig.DefaultColorRule.FIXED;
-			changed = true;
-		}
-		if (cfg.clumpDefaults != null && cfg.clumpDefaults.colorRule == ModConfig.DefaultColorRule.INHERIT) {
-			cfg.clumpDefaults.colorRule = ModConfig.DefaultColorRule.FIXED;
-			changed = true;
-		}
-		if (cfg.groupDefaults != null && cfg.groupDefaults.colorRule == ModConfig.DefaultColorRule.INHERIT) {
-			cfg.groupDefaults.colorRule = ModConfig.DefaultColorRule.FIXED;
-			changed = true;
-		}
 		if (cfg.hopliteSupplyDropAppearance != null && cfg.hopliteSupplyDropAppearance.colorRule == ModConfig.DefaultColorRule.INHERIT) {
 			cfg.hopliteSupplyDropAppearance.colorRule = ModConfig.DefaultColorRule.FIXED;
 			changed = true;
@@ -524,6 +420,8 @@ public class ConfigStorage {
 		if (cfg == null) {
 			return;
 		}
+		if (cfg.notificationPreferences == null) cfg.notificationPreferences = new NotificationPreferences();
+		cfg.notificationPreferences.normalize();
 		migrateBasicLabelDefaults(cfg);
 		migrateLabelAppearanceDefaults(cfg);
 		migrateLabelFadeAndScaleDefaults(cfg);

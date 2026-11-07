@@ -8,30 +8,34 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
-import java.util.Objects;
 
 final class PresetLibraryBlockPropertiesModal {
-	private static final int WIDTH = 360;
-	private static final int HEIGHT = 228;
-	private static final int PADDING = 10;
+	private static final int WIDTH = BlockPropertiesUi.WIDTH;
+	private static final int HEIGHT = BlockPropertiesUi.PRESET_HEIGHT;
+	private static final int PADDING = BlockPropertiesUi.PADDING;
 	private static final int BUTTON_HEIGHT = 20;
 
 	static final class State {
+		final BlockPropertiesEditSession edits = new BlockPropertiesEditSession();
+		final java.util.List<SettingsRevertButton> resets = new java.util.ArrayList<>();
 		LabelPreset preset;
 		long openedAtMs;
-		ToggleRowWidget blockDisplayToggle;
-		ToggleRowWidget throughWallsToggle;
+		BlockPropertiesToggle blockDisplayToggle;
+		BlockPropertiesToggle throughWallsToggle;
 		PercentSlider fillOpacitySlider;
 		PercentSlider outlineOpacitySlider;
 		RangedFloatSlider outlineThicknessSlider;
 		AbstractWidget applyButton;
 		UiButton doneButton;
+		UiTextureButton closeButton;
 
 		boolean active() {
 			return preset != null;
 		}
 
 		void clear() {
+			edits.finish();
+			resets.clear();
 			preset = null;
 			openedAtMs = 0L;
 			blockDisplayToggle = null;
@@ -41,6 +45,7 @@ final class PresetLibraryBlockPropertiesModal {
 			outlineThicknessSlider = null;
 			applyButton = null;
 			doneButton = null;
+			closeButton = null;
 		}
 	}
 
@@ -77,35 +82,38 @@ final class PresetLibraryBlockPropertiesModal {
 			(graphics, mouseX, mouseY, delta) -> render(screen, graphics, screen.renderMouseX, screen.renderMouseY)
 		));
 
-		int rowH = 22;
-		int gap = 8;
+		int rowH = BlockPropertiesUi.ROW_HEIGHT;
+		int gap = BlockPropertiesUi.ROW_GAP;
 		int x = modalX(screen) + PADDING;
-		int y = modalY(screen) + 34;
+		int y = modalY(screen) + BlockPropertiesUi.CONTENT_TOP;
 		int w = modalW(screen) - PADDING * 2;
 
 		State state = screen.blockPropertiesModal;
-		state.blockDisplayToggle = new ToggleRowWidget(x, y, w, rowH, "Block Display", () -> blockDisplayEnabled(screen), () -> {
+		state.resets.clear();
+		state.closeButton = BlockPropertiesUi.closeButton(modalX(screen), modalY(screen), modalW(screen), () -> close(screen));
+		screen.addLibraryWidget(state.closeButton);
+		state.blockDisplayToggle = BlockPropertiesUi.toggle(x, y, "Block Display", () -> blockDisplayEnabled(screen), () -> {
 			LabelPreset current = preset(screen);
 			if (current == null || LabelPresetStore.isBlockOnlyPreset(current)) {
 				return;
 			}
 			current.blockRender = !current.blockRender;
-			save(current);
+			screen.blockPropertiesModal.edits.save(current);
 			refresh(screen);
-		});
-		screen.addLibraryWidget(state.blockDisplayToggle);
+		}).withDefault(() -> true);
+		BlockPropertiesUi.addPresetBlockDisplayRow(widget -> addRowWidget(screen, widget), state.blockDisplayToggle, x, y, w, LabelPresetStore.isBlockOnlyPreset(preset));
 		y += rowH + gap;
 
-		state.throughWallsToggle = new ToggleRowWidget(x, y, w, rowH, "Render Through Walls", () -> renderThroughWalls(screen), () -> {
+		state.throughWallsToggle = BlockPropertiesUi.toggle(x, y, "Render Through Walls", () -> renderThroughWalls(screen), () -> {
 			LabelPreset current = preset(screen);
 			if (current == null) {
 				return;
 			}
 			current.blockThroughWalls = !current.blockThroughWalls;
-			save(current);
+			screen.blockPropertiesModal.edits.save(current);
 			refresh(screen);
-		});
-		screen.addLibraryWidget(state.throughWallsToggle);
+		}).withDefault(() -> false);
+		BlockPropertiesUi.addRow(widget -> addRowWidget(screen, widget), state.throughWallsToggle, x, y, w, "Through Walls", "Show highlights behind blocks.");
 		y += rowH + gap;
 
 		state.fillOpacitySlider = new PercentSlider(
@@ -121,13 +129,13 @@ final class PresetLibraryBlockPropertiesModal {
 				}
 				int global = WaypointsClient.getConfig().fillOpacityPercent;
 				current.fillOpacityPercent = value == global ? -1 : Mth.clamp(value, 0, 100);
-				save(current);
+				screen.blockPropertiesModal.edits.save(current);
 				refresh(screen);
 			},
-			value -> Component.literal("Fill Opacity: " + value + "%"),
+			value -> Component.literal(value + "%"),
 			WaypointsClient.getConfig().fillOpacityPercent
 		);
-		screen.addLibraryWidget(state.fillOpacitySlider);
+		BlockPropertiesUi.addRow(widget -> addRowWidget(screen, widget), state.fillOpacitySlider, x, y, w, "Fill Opacity", "Block fill transparency.");
 		y += rowH + gap;
 
 		state.outlineOpacitySlider = new PercentSlider(
@@ -143,13 +151,13 @@ final class PresetLibraryBlockPropertiesModal {
 				}
 				int global = WaypointsClient.getConfig().outlineOpacityPercent;
 				current.outlineOpacityPercent = value == global ? -1 : Mth.clamp(value, 0, 100);
-				save(current);
+				screen.blockPropertiesModal.edits.save(current);
 				refresh(screen);
 			},
-			value -> Component.literal("Outline Opacity: " + value + "%"),
+			value -> Component.literal(value + "%"),
 			WaypointsClient.getConfig().outlineOpacityPercent
 		);
-		screen.addLibraryWidget(state.outlineOpacitySlider);
+		BlockPropertiesUi.addRow(widget -> addRowWidget(screen, widget), state.outlineOpacitySlider, x, y, w, "Outline Opacity", "Block edge transparency.");
 		y += rowH + gap;
 
 		state.outlineThicknessSlider = new RangedFloatSlider(
@@ -165,16 +173,16 @@ final class PresetLibraryBlockPropertiesModal {
 				}
 				float global = WaypointsClient.getConfig().outlineThickness;
 				current.outlineThickness = Math.abs(value - global) < 0.0001f ? null : Mth.clamp(value, 0.0f, 10.0f);
-				save(current);
+				screen.blockPropertiesModal.edits.save(current);
 				refresh(screen);
 			},
 			0.0f,
 			10.0f,
 			0.5f,
-			value -> WaypointListDisplayText.outlineThicknessLabel(WaypointsClient.getConfig().outlineThickness, value, preset(screen) != null && preset(screen).outlineThickness != null),
+			value -> BlockPropertiesUi.thicknessLabel(value, preset(screen) != null && preset(screen).outlineThickness != null),
 			WaypointsClient.getConfig().outlineThickness
 		);
-		screen.addLibraryWidget(state.outlineThicknessSlider);
+		BlockPropertiesUi.addRow(widget -> addRowWidget(screen, widget), state.outlineThicknessSlider, x, y, w, "Outline Thickness", "Block edge width.");
 
 		int bottomY = modalY(screen) + modalH(screen) - PADDING - BUTTON_HEIGHT;
 		state.applyButton = new ApplyToAllButton(modalX(screen) + PADDING, bottomY, 170, BUTTON_HEIGHT, Component.literal("Apply to All Presets"), () -> applyToAllPresets(screen), SettingsScreen.APPLY_TO_ALL_ICON);
@@ -189,6 +197,14 @@ final class PresetLibraryBlockPropertiesModal {
 		);
 		screen.addLibraryWidget(state.doneButton);
 		refresh(screen);
+	}
+
+	private static void addRowWidget(PresetLibraryScreen screen, AbstractWidget widget) {
+		if (widget instanceof SettingsRevertButton reset) {
+			screen.blockPropertiesModal.resets.add(reset);
+			screen.myPresetTooltips.put(reset, "Reset to default");
+		}
+		screen.addLibraryWidget(widget);
 	}
 
 	static boolean contains(PresetLibraryScreen screen, double mouseX, double mouseY) {
@@ -221,9 +237,18 @@ final class PresetLibraryBlockPropertiesModal {
 		if (screen == null || event == null || !screen.blockPropertiesModal.active()) {
 			return false;
 		}
+		for (SettingsRevertButton reset : screen.blockPropertiesModal.resets) {
+			if (com.wwaypoints.client.compat.InputCompat.mouseClicked(reset, event, doubleClick)) {
+				screen.setFocused(reset);
+				return true;
+			}
+		}
 		for (AbstractWidget widget : modalWidgetsInClickOrder(screen)) {
+			boolean slider = widget instanceof PercentSlider || widget instanceof RangedFloatSlider;
+			if (slider && widget.active && widget.isMouseOver(event.x(), event.y()) && event.button() == 0) screen.blockPropertiesModal.edits.begin();
 			if (widget != null && com.wwaypoints.client.compat.InputCompat.mouseClicked(widget, event, doubleClick)) {
 				screen.setFocused(widget);
+				if (event.button() == 0) screen.setDragging(true);
 				return true;
 			}
 		}
@@ -246,20 +271,8 @@ final class PresetLibraryBlockPropertiesModal {
 		graphics.fill(x, y, x + w, y + h, BlockPropertiesUi.MODAL_BG);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, w, h, UiTheme.PANEL_BORDER);
 		graphics.fill(x, y, x + w, y + 24, BlockPropertiesUi.MODAL_HEADER_BG);
-		graphics.drawCenteredString(screen.uiFont(), Component.literal("Block Properties"), x + w / 2, y + 8, UiTheme.TEXT);
-		renderDisabledOverlay(screen, graphics);
-	}
-
-	private static void renderDisabledOverlay(PresetLibraryScreen screen, GuiGraphics graphics) {
-		if (blockDisplayEnabled(screen)) {
-			return;
-		}
-		int x = modalX(screen) + PADDING;
-		int y = screen.blockPropertiesModal.throughWallsToggle != null ? screen.blockPropertiesModal.throughWallsToggle.getY() - 3 : modalY(screen) + 64;
-		int h = screen.blockPropertiesModal.outlineThicknessSlider != null
-			? screen.blockPropertiesModal.outlineThicknessSlider.getY() + screen.blockPropertiesModal.outlineThicknessSlider.getHeight() + 3 - y
-			: 96;
-		graphics.fill(x - 2, y, x + modalW(screen) - PADDING * 2 + 2, y + h, 0x30000000);
+		graphics.drawString(screen.uiFont(), Component.literal("Block Properties"), x + PADDING, y + 8, UiTheme.TEXT, false);
+		BlockPropertiesUi.renderChrome(graphics, x, y, w, h);
 	}
 
 	private static LabelPreset preset(PresetLibraryScreen screen) {
@@ -282,46 +295,12 @@ final class PresetLibraryBlockPropertiesModal {
 	}
 
 	private static void applyToAllPresets(PresetLibraryScreen screen) {
-		LabelPreset source = preset(screen);
-		if (!canApplyToAllPresets(source)) {
-			return;
-		}
-		for (LabelPreset target : LabelPresetStore.myPresets()) {
-			if (target == null || LabelPresetStore.isBlockOnlyPreset(target)) {
-				continue;
-			}
-			target.blockRender = source.blockRender;
-			target.blockThroughWalls = source.blockThroughWalls;
-			target.fillOpacityPercent = source.fillOpacityPercent;
-			target.outlineOpacityPercent = source.outlineOpacityPercent;
-			target.outlineThickness = source.outlineThickness;
-			target.lastModifiedMs = System.currentTimeMillis();
-		}
-		LabelPresetStore.save();
+		if (PresetBlockPropertiesActions.apply(preset(screen), LabelPresetStore.myPresets(), WaypointsClient.getConfig())) LabelPresetStore.save();
 		refresh(screen);
 	}
 
 	private static boolean canApplyToAllPresets(LabelPreset source) {
-		if (source == null || LabelPresetStore.isBlockOnlyPreset(source)) {
-			return false;
-		}
-		for (LabelPreset target : LabelPresetStore.myPresets()) {
-			if (target == null || target == source || Objects.equals(source.id, target.id) || LabelPresetStore.isBlockOnlyPreset(target)) {
-				continue;
-			}
-			if (!blockPropertiesMatch(source, target)) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private static boolean blockPropertiesMatch(LabelPreset source, LabelPreset target) {
-		return source.blockRender == target.blockRender
-			&& source.blockThroughWalls == target.blockThroughWalls
-			&& source.fillOpacityPercent == target.fillOpacityPercent
-			&& source.outlineOpacityPercent == target.outlineOpacityPercent
-			&& Objects.equals(source.outlineThickness, target.outlineThickness);
+		return PresetBlockPropertiesActions.canApply(source, LabelPresetStore.myPresets(), WaypointsClient.getConfig());
 	}
 
 	private static int effectiveFillOpacity(LabelPreset preset) {
@@ -339,17 +318,10 @@ final class PresetLibraryBlockPropertiesModal {
 		return preset != null && preset.outlineThickness != null && Float.isFinite(preset.outlineThickness) ? preset.outlineThickness : global;
 	}
 
-	private static void save(LabelPreset preset) {
-		if (preset == null) {
-			return;
-		}
-		preset.lastModifiedMs = System.currentTimeMillis();
-		LabelPresetStore.save();
-	}
-
 	private static AbstractWidget[] modalWidgetsInClickOrder(PresetLibraryScreen screen) {
 		State state = screen.blockPropertiesModal;
 		return new AbstractWidget[] {
+			state.closeButton,
 			state.doneButton,
 			state.applyButton,
 			state.outlineThicknessSlider,
@@ -362,12 +334,11 @@ final class PresetLibraryBlockPropertiesModal {
 
 	private static int modalW(PresetLibraryScreen screen) {
 		int basis = screen.embeddedMode ? screen.modalViewportW : screen.panelW;
-		return Math.min(WIDTH, Math.max(260, basis - 80));
+		return Math.min(WIDTH, Math.max(320, basis - 80));
 	}
 
 	private static int modalH(PresetLibraryScreen screen) {
-		int basis = screen.embeddedMode ? screen.modalViewportH : screen.panelH;
-		return Math.min(HEIGHT, Math.max(214, basis - 64));
+		return HEIGHT;
 	}
 
 	private static int modalX(PresetLibraryScreen screen) {

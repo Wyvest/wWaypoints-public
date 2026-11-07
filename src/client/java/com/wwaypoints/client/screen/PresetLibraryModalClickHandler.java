@@ -81,6 +81,7 @@ final class PresetLibraryModalClickHandler {
 	}
 
 	static boolean handleDeleteModalClick(PresetLibraryScreen screen, double mouseX, double mouseY, int button) {
+        if (PresetLibraryDropdownInput.click(screen, mouseX, mouseY, button)) return true;
 		if (button != 0 || screen.deleteModalPreset == null) return true;
 		int modalW = screen.deleteModalW();
 		int modalH = screen.deleteModalH();
@@ -97,19 +98,6 @@ final class PresetLibraryModalClickHandler {
 		int dropdownW = modalW - 36;
 		int dropdownH = 46;
 		boolean dropdownActive = screen.deleteModalShowImpact && !screen.deleteModalReplacements.isEmpty();
-		if (screen.deleteModalDropdownOpen && dropdownActive) {
-			int rowH = 46;
-			int visible = Math.min(4, screen.deleteModalReplacements.size());
-			int menuY = dropdownY + dropdownH + 3;
-			if (mouseX >= dropdownX && mouseX <= dropdownX + dropdownW && mouseY >= menuY && mouseY <= menuY + visible * rowH) {
-				int idx = (int)((mouseY - menuY + screen.deleteModalDropdownScroll) / rowH);
-				if (idx >= 0 && idx < screen.deleteModalReplacements.size()) {
-					screen.deleteModalReplacement = screen.deleteModalReplacements.get(idx);
-				}
-				screen.closeDeleteModalDropdown();
-				return true;
-			}
-		}
 		if (dropdownActive && mouseX >= dropdownX && mouseX <= dropdownX + dropdownW && mouseY >= dropdownY && mouseY <= dropdownY + dropdownH) {
 			if (screen.deleteModalDropdownOpen) {
 				screen.closeDeleteModalDropdown();

@@ -70,6 +70,10 @@ final class SettingsKeyboardHandler {
 			UiDropdown.closeAnyMenu();
 			return true;
 		}
+		if (screen.isSearchActive()) {
+			SettingsSearchCoordinator.onQueryChanged(screen, "");
+			return true;
+		}
 		return false;
 	}
 
@@ -88,7 +92,9 @@ final class SettingsKeyboardHandler {
 
 	private static boolean handleSearchEnterKey(SettingsScreen screen, KeyEvent event) {
 		List<SettingsSearchResult> cachedResults = screen.searchState.cachedResults();
-		if (screen.isSearchActive() && event != null && event.key() == GLFW.GLFW_KEY_ENTER && !cachedResults.isEmpty()) {
+		if (screen.isSearchActive() && screen.settingsSearchBox != null && screen.settingsSearchBox.isFocused()
+			&& event != null && (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)
+			&& !cachedResults.isEmpty()) {
 			SettingsSearchCoordinator.openResult(screen, cachedResults.get(0).entry());
 			return true;
 		}

@@ -154,6 +154,7 @@ final class ImportExportDataService {
 		}
 		String currentWorldId = WaypointsClient.getCurrentWorldId();
 		boolean touchedCurrent = false;
+		boolean success = true;
 		JsonArray worlds = root.getAsJsonArray("worlds");
 		for (JsonElement wEl : worlds) {
 			if (!wEl.isJsonObject()) continue;
@@ -172,7 +173,9 @@ final class ImportExportDataService {
 					Files.createDirectories(path.getParent());
 					backupIfExists(path);
 					Files.writeString(path, GSON.toJson(normalized));
-				} catch (Exception ignored) {
+				} catch (Exception failure) {
+					success = false;
+					org.slf4j.LoggerFactory.getLogger("wwaypoints").warn("Could not restore waypoint dimension", failure);
 				}
 			}
 			if (currentWorldId != null && currentWorldId.equals(worldId)) {
@@ -186,7 +189,7 @@ final class ImportExportDataService {
 			} catch (Exception ignored) {
 			}
 		}
-		return true;
+		return success;
 	}
 
 	static int applyImportSingleWorldOverrideCurrent(JsonObject world) {

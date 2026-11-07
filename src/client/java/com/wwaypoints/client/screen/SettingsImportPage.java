@@ -11,14 +11,6 @@ final class SettingsImportPage {
 		int y = startY;
 		boolean showWaypoints = searchIndexingMode || importSubTab == 0;
 		boolean showSettings = searchIndexingMode || importSubTab == 1;
-		if (searchIndexingMode || importSubTab == 2) {
-			y = SettingsContentRows.addHeader(screen, y, "Cloud");
-			UiButton cloud = new UiButton(0, 0, 10, btnH, Component.literal("Manage"),
-				() -> ScreenPopupHost.open(screen, new CloudFoldersScreen(screen)));
-			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Shared folders",
-				"Manage your shared folders across all worlds. Maximum 10 owned folders per account.", cloud);
-			screen.putTip(cloud, "Stop sharing unused folders to free a slot.", "Existing local copies are kept.");
-		}
 		if (showWaypoints) {
 			y = SettingsContentRows.addHeader(screen, y, "Waypoints");
 			UiButton wwaypointsIo = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new ImportExportScreen(screen)));
@@ -44,9 +36,9 @@ final class SettingsImportPage {
 
 			y = SettingsContentRows.addHeader(screen, y, "Settings");
 			UiButton exportSettings = new UiButton(0, 0, 10, btnH, Component.literal("Save"), screen::exportConfigToFile);
-			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Export settings", "Saves settings, defaults, pinned icons, and Waypoint Presets to a .wsettings file.", exportSettings);
+			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Export settings", "Saves settings, pinned icons, and Waypoint Presets to a .wsettings file.", exportSettings);
 			UiButton importSettings = new UiButton(0, 0, 10, btnH, Component.literal("Open"), screen::importConfigFromFile);
-			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import settings", "Loads settings, defaults, pinned icons, and Waypoint Presets from a .wsettings file.", importSettings);
+			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import settings", "Loads settings, pinned icons, and Waypoint Presets from a .wsettings file.", importSettings);
 			y = SettingsContentRows.addSectionSpacer(screen, y, 6);
 			y = SettingsContentRows.addHeader(screen, y, "Reset");
 			UiButton resetAllBtn = new UiButton(0, 0, 10, btnH, Component.literal("Reset All"), screen::confirmResetAllSettings);

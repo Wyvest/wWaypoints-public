@@ -16,6 +16,27 @@ public final class LabelPresetColorService {
 		return preset.colorRule;
 	}
 
+	public static boolean ensureColorOrigin(LabelPreset preset) {
+		if (preset == null) return false;
+		boolean changed = false;
+		if (preset.originColorRule == null || preset.originColorRule == ModConfig.DefaultColorRule.INHERIT) {
+			preset.originColorRule = preset.isBuiltIn() && (preset.originPresetId == null || preset.originPresetId.isBlank())
+				? ModConfig.DefaultColorRule.RANDOM : normalizedRule(preset);
+			changed = true;
+		}
+		if (preset.originFixedColorRgb == null) {
+			preset.originFixedColorRgb = preset.isBuiltIn() && (preset.originPresetId == null || preset.originPresetId.isBlank())
+				? 0xFFFFFF : preset.fixedColorRgb & 0xFFFFFF;
+			changed = true;
+		}
+		return changed;
+	}
+
+	public static boolean differsFromColorOrigin(LabelPreset preset) {
+		return preset != null && (normalizedRule(preset) != preset.originColorRule
+			|| preset.originFixedColorRgb == null || (preset.fixedColorRgb & 0xFFFFFF) != preset.originFixedColorRgb);
+	}
+
 	public static int previewRgb(LabelPreset preset) {
 		return normalizedRule(preset) == ModConfig.DefaultColorRule.FIXED
 			? fixedRgb(preset)

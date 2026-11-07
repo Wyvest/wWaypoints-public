@@ -28,7 +28,7 @@ final class PresetLibraryMyPresetRows {
 				? WaypointsClient.getPresetCreateWaypointKey(captured.id)
 				: null;
 			PresetActionButton keybind = new PresetActionButton(
-				layout.keybindX(), rowY + (PresetLibraryScreen.MY_PRESET_ROW_H - 28) / 2, layout.keybindW(), 28,
+				layout.keybindX(), rowY + layout.actionYOffset(PresetLibraryScreen.MY_PRESET_ROW_H), layout.keybindW(), layout.actionHeight(),
 				PresetLibraryKeybindController.label(screen, captured),
 				PresetLibraryScreen.KEYBOARD_ICON,
 				() -> {
@@ -46,11 +46,11 @@ final class PresetLibraryMyPresetRows {
 			screen.registerMyPresetRowWidget(captured, keybind);
 			screen.addLibraryWidget(keybind);
 			UiTextureButton visible = new UiTextureButton(
-				layout.visibilityX(), rowY + (PresetLibraryScreen.MY_PRESET_ROW_H - 28) / 2, layout.visibilityW(), 28,
+				layout.visibilityX(), rowY + layout.actionYOffset(PresetLibraryScreen.MY_PRESET_ROW_H), layout.visibilityW(), layout.actionHeight(),
 				Component.literal(captured != null && captured.visibleInLists ? "Hide preset" : "Show preset"),
 				() -> captured != null && captured.visibleInLists ? PresetLibraryScreen.EYE_ICON : PresetLibraryScreen.EYE_CLOSED_ICON,
-				14,
-				7,
+				16,
+				(layout.actionHeight() - 16) / 2,
 				() -> {
 					if (captured != null && captured.id != null) {
 						boolean visibleInLists = !captured.visibleInLists;
@@ -65,7 +65,7 @@ final class PresetLibraryMyPresetRows {
 			screen.registerMyPresetRowWidget(captured, visible);
 			screen.addLibraryWidget(visible);
 			PresetActionButton copy = new PresetActionButton(
-				layout.copyX(), rowY + (PresetLibraryScreen.MY_PRESET_ROW_H - 28) / 2, layout.copyW(), 28,
+				layout.copyX(), rowY + layout.actionYOffset(PresetLibraryScreen.MY_PRESET_ROW_H), layout.copyW(), layout.actionHeight(),
 				Component.literal("Copy"),
 				PresetLibraryScreen.COPY_ICON,
 				() -> screen.openDuplicateModal(captured),
@@ -77,7 +77,7 @@ final class PresetLibraryMyPresetRows {
 			screen.registerMyPresetRowWidget(captured, copy);
 			screen.addLibraryWidget(copy);
 			PresetActionButton share = new PresetActionButton(
-				layout.shareX(), rowY + (PresetLibraryScreen.MY_PRESET_ROW_H - 28) / 2, layout.shareW(), 28,
+				layout.shareX(), rowY + layout.actionYOffset(PresetLibraryScreen.MY_PRESET_ROW_H), layout.shareW(), layout.actionHeight(),
 				Component.literal("Share"),
 				PresetLibraryScreen.SHARE_ICON,
 				() -> PresetLibraryImportExport.sharePreset(screen, captured),
@@ -89,7 +89,7 @@ final class PresetLibraryMyPresetRows {
 			screen.registerMyPresetRowWidget(captured, share);
 			screen.addLibraryWidget(share);
 			PresetActionButton edit = new PresetActionButton(
-				layout.editX(), rowY + (PresetLibraryScreen.MY_PRESET_ROW_H - 28) / 2, layout.editW(), 28,
+				layout.editX(), rowY + layout.actionYOffset(PresetLibraryScreen.MY_PRESET_ROW_H), layout.editW(), layout.actionHeight(),
 				Component.literal("Edit"),
 				PresetLibraryScreen.EDIT_ICON,
 				() -> {
@@ -109,7 +109,7 @@ final class PresetLibraryMyPresetRows {
 			screen.registerMyPresetRowWidget(captured, edit);
 			screen.addLibraryWidget(edit);
 			PresetActionButton del = new PresetActionButton(
-				layout.deleteX(), rowY + (PresetLibraryScreen.MY_PRESET_ROW_H - 28) / 2, layout.deleteW(), 28,
+				layout.deleteX(), rowY + layout.actionYOffset(PresetLibraryScreen.MY_PRESET_ROW_H), layout.deleteW(), layout.actionHeight(),
 				Component.literal("Delete"),
 				PresetLibraryScreen.DELETE_ICON,
 				() -> screen.openDeleteConfirmation(captured),

@@ -116,7 +116,7 @@ final class WaypointListDeleteActions {
 		if (client == null) {
 			return;
 		}
-		Component title = Component.literal("Clear unlocked waypoints?");
+		Component title = Component.literal("Delete all unlocked waypoints?");
 		Component desc = Component.literal("You can undo with Ctrl+Z.");
 		StyledConfirmPopupScreen confirm = new StyledConfirmPopupScreen(screen, title, desc, confirmed -> {
 			if (confirmed) {

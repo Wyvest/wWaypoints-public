@@ -68,7 +68,7 @@ final class SettingsComposerSelectionControls {
          new RangedFloatSlider(0, 0, 10, rowH, () -> screen.composerElementScale(selected), v -> {
             SettingsComposerChangeCoordinator.mutatePreservingCenters(screen, cfg, comp, () -> screen.composerSetElementScale(selected, v));
             SettingsComposerChangeCoordinator.save(screen, cfg, comp);
-         }, SettingsScreen.COMPOSER_ELEMENT_SCALE_MIN, SettingsScreen.COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+         }, SettingsScreen.COMPOSER_ELEMENT_SCALE_MIN, SettingsScreen.COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), SettingsComposerElementModel.scale(SettingsComposerDefaults.forScreen(screen).element(screen.composerSelectedKind)))
       );
       if (selected instanceof TextElement) {
          y = addTextElementControls(screen, y, rowH, rowGap, cfg, comp, style);
@@ -89,6 +89,9 @@ final class SettingsComposerSelectionControls {
       OffsetEditBox defaultText = new OffsetEditBox(screen.composerFont(), 0, 0, 10, rowH, Component.literal(detachedText ? "Waypoint Name" : "Default Text"), 0)
          .withUiChrome()
          .withCompactChrome();
+      defaultText.withDefault(detachedText
+         ? SettingsComposerDetachedControls.defaultWaypointName(screen.specialStylistActive(), screen.detachedSpecialWaypointKind())
+         : SettingsDefaults.CONFIG.labelTextDefaultName);
       defaultText.setMaxLength(64);
       defaultText.setBordered(false);
       defaultText.setHint(Component.literal(detachedText ? "Waypoint" : "wWaypoint"));

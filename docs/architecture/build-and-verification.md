@@ -220,6 +220,12 @@ The launcher compiles stale inputs via `prepareFastClient`, caches a local
 classpath, then starts Java directly. Profile mutexes reject duplicate clients;
 a shared mutex serializes cache refresh. `-Refresh` forces regeneration, including
 after changing Stonecutter configuration, which is outside its timestamp scan.
+`fast-client-snapshot.ps1` copies target classes/resources into a per-launch directory
+under the profile's ignored `.launch` folder before starting Java. The classpath,
+Fabric discovery groups and remapping file all point at that snapshot, so subsequent
+builds cannot remove classes needed by a running client. Normal launcher exit removes
+only its own snapshot. `scripts/test-fast-client-snapshot.ps1` exercises rebuild isolation
+and scoped cleanup with external fixtures.
 `-AuthProfile` reuses an established DevAuth directory without copying credentials.
 Keep complete configured `options.txt` files when creating profiles; the generic
 fast launcher does not seed options automatically. Preserve existing game data.

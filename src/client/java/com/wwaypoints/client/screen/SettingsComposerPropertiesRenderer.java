@@ -152,19 +152,29 @@ final class SettingsComposerPropertiesRenderer {
 				return;
 			}
 		}
-		String label = row.label != null ? row.label : "";
-		if (row.w > 0 && font.width(label) > row.w && row.w > font.width("...")) {
-			label = font.plainSubstrByWidth(label, row.w - font.width("...")) + "...";
-		}
+        Component label = fitLabel(font, row.label, row.w);
 		boolean clipRow = disclosureKey != null && (yy < clipTop || yy + row.boxHeight > clipBottom);
 		if (clipRow) {
 			g.enableScissor(panelX, clipTop, panelX + panelW, clipBottom);
 		}
-		g.drawString(font, Component.literal(label), row.x, yy + Math.max(0, (row.boxHeight - font.lineHeight) / 2) + 1, row.labelColor, false);
+		g.drawString(font, label, row.x, yy + labelOffset(font, row.boxHeight), row.labelColor, false);
 		if (clipRow) {
 			g.disableScissor();
 		}
 	}
+    static Component fitLabel(Font font, String source, int width) {
+        String label = source != null ? source : "";
+        if (font.width(label) > width) {
+            int suffixWidth = font.width("...");
+            label = width > suffixWidth ? font.plainSubstrByWidth(label, width - suffixWidth) + "..."
+                : font.plainSubstrByWidth(label, Math.max(0, width));
+        }
+        return Component.literal(label);
+    }
+
+    static int labelOffset(Font font, int rowHeight) {
+        return Math.max(0, (rowHeight - font.lineHeight) / 2) + 1;
+    }
 }
 
 

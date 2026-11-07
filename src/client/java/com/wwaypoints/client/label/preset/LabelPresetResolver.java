@@ -52,9 +52,6 @@ public final class LabelPresetResolver {
 		if (g == null && waypoint != null && waypoint.hasLabelGlobals()) {
 			g = waypoint.getLabelGlobals();
 		}
-		if (g == null) {
-			g = defaultGlobalsForWaypoint(waypoint, cfg);
-		}
 		if (g != null) {
 			return new LabelPresetStore.CurveParams(g.scaleExp, g.scaleRefDistance, g.scaleMinPx, g.scaleMaxPx, g.scaleSizeAdaptStrength, g.scaleNearClamp,
 				g.scaleAnchorDistances, g.scaleAnchorSizes);
@@ -85,10 +82,6 @@ public final class LabelPresetResolver {
 				return preset;
 			}
 		}
-		LabelComposition defaultPreset = defaultCompositionForWaypoint(waypoint, cfg);
-		if (defaultPreset != null) {
-			return defaultPreset;
-		}
 		return cfg != null ? cfg.defaultLabelComposition : null;
 	}
 
@@ -109,41 +102,7 @@ public final class LabelPresetResolver {
 		if (waypoint != null && waypoint.hasSourcePresetId()) {
 			return LabelPresetStore.getGlobalsForPresetId(waypoint.getSourcePresetId());
 		}
-		ModConfig cfg = WaypointsClient.getConfig();
-		LabelGlobals defaultPresetGlobals = defaultGlobalsForWaypoint(waypoint, cfg);
-		if (defaultPresetGlobals != null) {
-			return defaultPresetGlobals;
-		}
 		return null;
-	}
-
-	static LabelComposition defaultCompositionForWaypoint(Waypoint waypoint, ModConfig cfg) {
-		String presetId = defaultPresetIdForWaypoint(waypoint, cfg);
-		return presetId != null ? LabelPresetStore.getCompositionForPresetId(presetId) : null;
-	}
-
-	static LabelGlobals defaultGlobalsForWaypoint(Waypoint waypoint, ModConfig cfg) {
-		String presetId = defaultPresetIdForWaypoint(waypoint, cfg);
-		return presetId != null ? LabelPresetStore.getGlobalsForPresetId(presetId) : null;
-	}
-
-	static String defaultPresetIdForWaypoint(Waypoint waypoint, ModConfig cfg) {
-		if (waypoint == null || cfg == null || waypoint.getType() == Waypoint.Type.FOLDER) {
-			return null;
-		}
-		if (specialAppearanceFor(waypoint, cfg) != null) {
-			return null;
-		}
-		ModConfig.TypeDefaults defaults = switch (waypoint.getType()) {
-			case CLUMP -> cfg.clumpDefaults;
-			case GROUP -> cfg.groupDefaults;
-			default -> cfg.singleWaypointDefaults;
-		};
-		String presetId = defaults != null ? defaults.defaultLabelPresetId : null;
-		if (presetId == null || presetId.isBlank() || LabelPresetStore.findById(presetId) == null) {
-			return null;
-		}
-		return presetId;
 	}
 
 	static ModConfig.HopliteAppearance specialAppearanceFor(Waypoint waypoint, ModConfig cfg) {

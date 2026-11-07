@@ -64,8 +64,7 @@ final class LegacyWaypointLabelRenderer {
 
 		boolean presetBackedStyle = labelType == Waypoint.LabelType.STYLIST
 			|| wp.hasSourcePresetId()
-			|| wp.hasLabelComposition()
-			|| LabelPresetStore.defaultPresetIdForWaypoint(wp, cfg) != null;
+			|| wp.hasLabelComposition();
 		if (presetBackedStyle) {
 			LabelComposition comp = LabelPresetStore.effectiveComposition(wp, cfg);
 			if (comp != null) {

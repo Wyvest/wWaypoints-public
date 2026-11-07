@@ -70,14 +70,18 @@ final class ComposerResetButton extends com.wwaypoints.client.compat.CompatAbstr
 		int bg;
 		int border;
 		int textColor;
-		if (this.orange) {
-			bg = !this.active ? UiTheme.CONTROL_BG_DISABLED : this.pressedVisual && this.isHovered ? 0x80543A18 : this.isHovered ? 0x70462F14 : 0x603A2812;
-			border = this.isHovered && this.active ? 0x80FFB84D : 0x50D89A35;
-			textColor = this.active ? 0xFFFFE2B8 : UiTheme.TEXT_SUBTLE;
+		if (!this.active) {
+			bg = UiTheme.CONTROL_BG_DISABLED;
+			border = UiTheme.CONTROL_BORDER;
+			textColor = UiTheme.TEXT_SUBTLE;
+		} else if (this.orange) {
+			bg = this.pressedVisual && this.isHovered ? 0x80543A18 : this.isHovered ? 0x70462F14 : 0x603A2812;
+			border = this.isHovered ? 0x80FFB84D : 0x50D89A35;
+			textColor = 0xFFFFE2B8;
 		} else {
-			bg = !this.active ? UiTheme.CONTROL_BG_DISABLED : this.pressedVisual && this.isHovered ? 0x804A2424 : this.isHovered ? 0x70402020 : 0x60382020;
-			border = this.isHovered && this.active ? 0x80FF6B6B : 0x40FF6B6B;
-			textColor = this.active ? 0xFFFFD8D8 : UiTheme.TEXT_SUBTLE;
+			bg = this.pressedVisual && this.isHovered ? 0x804A2424 : this.isHovered ? 0x70402020 : 0x60382020;
+			border = this.isHovered ? 0x80FF6B6B : 0x40FF6B6B;
+			textColor = 0xFFFFD8D8;
 		}
 		g.fill(x, y, x + w, y + h, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, border);

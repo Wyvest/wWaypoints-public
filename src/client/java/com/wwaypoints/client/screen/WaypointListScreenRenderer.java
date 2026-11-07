@@ -24,6 +24,8 @@ final class WaypointListScreenRenderer {
 		boolean scaleTransitionActive = WaypointListScaleAnimation.active(screen);
 		int mx = scaleTransitionActive ? -99999 : (int) Math.round(mouseX / renderScale);
 		int my = scaleTransitionActive ? -99999 : (int) Math.round(mouseY / renderScale);
+        var pointer = UiDropdownPointer.capture(mx, my);
+        mx = pointer.backgroundX(); my = pointer.backgroundY();
 		screen.lastScaledMouseX = mx;
 		screen.lastScaledMouseY = my;
 
@@ -137,11 +139,14 @@ final class WaypointListScreenRenderer {
 		if (screen.contextMenuOpen) {
 			screen.renderContextMenu(guiGraphics, mx, my);
 		}
-		UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
+		UiDropdown.renderGlobalMenu(guiGraphics, pointer.x(), pointer.y());
 		if (openPosePushed) {
 			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 		}
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
+		if (!overlayOpen && !scaleTransitionActive) {
+			WaypointListWindowControls.renderTooltip(screen, guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
+		}
 	}
 }
 

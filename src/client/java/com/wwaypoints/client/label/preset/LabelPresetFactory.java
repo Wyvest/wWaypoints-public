@@ -34,6 +34,8 @@ final class LabelPresetFactory {
 		copy.outlineThickness = source.outlineThickness;
 		copy.colorRule = source.colorRule != null ? source.colorRule : ModConfig.DefaultColorRule.RANDOM;
 		copy.fixedColorRgb = source.fixedColorRgb;
+		copy.originColorRule = com.wwaypoints.client.LabelPresetColorService.normalizedRule(source);
+		copy.originFixedColorRgb = source.fixedColorRgb & 0xFFFFFF;
 		copy.originBuiltInId = source.originBuiltInId;
 		copy.originPresetId = source.id;
 		copy.originComposition = source.originComposition != null
@@ -70,6 +72,8 @@ final class LabelPresetFactory {
 		preset.colorRule = colorRule != null && colorRule != ModConfig.DefaultColorRule.INHERIT
 			? colorRule : ModConfig.DefaultColorRule.RANDOM;
 		preset.fixedColorRgb = fixedColorRgb & 0xFFFFFF;
+		preset.originColorRule = preset.colorRule;
+		preset.originFixedColorRgb = preset.fixedColorRgb;
 		preset.originBuiltInId = originBuiltInId != null && !originBuiltInId.isBlank() ? originBuiltInId : null;
 		preset.originPresetId = originPresetId != null && !originPresetId.isBlank() ? originPresetId : null;
 		preset.originComposition = originComposition != null ? LabelCompositions.deepCopy(originComposition) : null;

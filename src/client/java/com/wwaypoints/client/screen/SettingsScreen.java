@@ -65,10 +65,10 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    final SettingsFactoryResetPopup factoryResetPopup = new SettingsFactoryResetPopup();
    final UiTooltips tooltips = new UiTooltips();
    final List<SettingsHeader> headers = new ArrayList<>();
-   final SettingsSectionController sections = new SettingsSectionController();
    final List<RowText> rowTexts = new ArrayList<>();
    final List<RowText> stylistRowTexts = new ArrayList<>();
    final List<AbstractWidget> fixedWidgets = new ArrayList<>();
+   final SettingsSidebarViewport sidebarViewport = new SettingsSidebarViewport();
    final List<SettingsSidebarRow> sidebarRows = new ArrayList<>();
    final List<SettingsTabStripRow> tabStripRows = new ArrayList<>();
    final List<SettingsTabStripRow> secondaryTabStripRows = new ArrayList<>();
@@ -107,17 +107,9 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    static final Identifier APPLY_TO_ALL_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/apply_to_all.png");
    static final Identifier ROTATE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/rotate.png");
    static final Identifier NAV_GLOBAL_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_global.png");
-   static boolean windowedMode = true;
-   private static final long MODE_ANIM_DURATION_MS = 200L;
    static final long SCALE_ANIM_DURATION_MS = 240L;
    static final long STYLIST_OPEN_ANIM_DURATION_MS = 235L;
-   long modeAnimStartMs;
-   boolean modeAnimActive;
    final UiSurfaceScaleTransition scaleSurfaceTransition = new UiSurfaceScaleTransition();
-   int animFromLeft;
-   int animFromTop;
-   int animFromRight;
-   int animFromBottom;
    int frameLeft;
    int frameTop;
    int frameRight;
@@ -126,7 +118,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    int prevScreenH = -1;
    int lastActualGuiWidth = -1;
    int lastActualGuiHeight = -1;
-   AbstractWidget expandButton;
    long screenOpenAnimStartMs;
    int contentScroll;
    int contentMaxScroll;
@@ -302,6 +293,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    long composerContextMenuClosingAtMs = 0L;
    float composerContextMenuClosingFromEased = 1.0F;
    LabelPreset activeLabelPreset;
+   boolean popupLabelEditor;
    Waypoint detachedStylistWaypoint;
    Runnable detachedStylistOnSave;
    HopliteAppearanceScreen.Kind specialStylistKind;
@@ -386,9 +378,13 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    float composerSnapStartB;
 
    public SettingsScreen(Screen parent) {
+      this(parent, true);
+   }
+
+   public SettingsScreen(Screen parent, boolean animateOpen) {
       super(Component.literal("wWaypoints Settings"));
       this.parent = parent;
-      this.screenOpenAnimStartMs = System.currentTimeMillis();
+      this.screenOpenAnimStartMs = animateOpen ? System.currentTimeMillis() : 0L;
    }
 
    public static SettingsScreen labelPresetStylist(Screen parent, String presetId) {
@@ -576,14 +572,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       SettingsScreenLifecycle.close(this);
    }
 
-   void toggleWindowedMode() {
-      SettingsScreenLifecycle.toggleWindowedMode(this);
-   }
-
-   void resetCurrentPageToDefaults() {
-      if (SettingsDevPage.resetIfActive(this)) return;
-      SettingsConfigActions.resetCurrentPageToDefaults(this.minecraft, this.parent, this.page);
-   }
 
    public static void openDeveloperSettings() {
       SettingsDevPage.open();
@@ -910,15 +898,10 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    @Environment(EnvType.CLIENT)
    static enum Page {
       GENERAL("General"),
+      NOTIFICATIONS("Notifications"),
       KEYBINDS("Keybinds"),
       SHARING("Sharing"),
       WAYPOINTS_LABEL_STYLIST("Waypoint Presets"),
-      WAYPOINTS("Defaults"),
-      DEFAULTS("Defaults"),
-      DEFAULTS_SINGLE("Single"),
-      DEFAULTS_CLUMP("Clumps"),
-      DEFAULTS_GROUP("Groups"),
-      QUICK_SETTINGS("Quick Settings"),
       TEMPLATES("Templates"),
       HOPLITE("Hoplite"),
       HOPLITE_EXTRAS("Extras"),

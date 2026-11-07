@@ -37,4 +37,14 @@ public final class UiTheme {
 	public static final int CONTROL_BG_STRONG_PRESSED = 0xA03A3A3A;
 	public static final int CONTROL_BORDER_STRONG = PANEL_BORDER_STRONG;
 	public static final int CONTROL_BORDER_STRONG_HOVER = 0x80FFFFFF;
+
+	// Solid surfaces reuse the existing neutral control palette.
+	public static final int INPUT_BG = CONTROL_BG_HOVER | 0xFF000000;
+	public static final int INPUT_BG_FOCUSED = CONTROL_BG_STRONG | 0xFF000000;
+	public static final int COMMAND_BG = CONTROL_BG | 0xFF000000;
+	public static final int COMMAND_BG_HOVER = CONTROL_BG_HOVER | 0xFF000000;
+	public static final int COMMAND_BG_PRESSED = PANEL_HEADER_BG | 0xFF000000;
+	public static final int COMMAND_PRIMARY_BG = CONTROL_BG_STRONG | 0xFF000000;
+	public static final int COMMAND_PRIMARY_BG_HOVER = CONTROL_BG_STRONG_HOVER | 0xFF000000;
+	public static final int COMMAND_PRIMARY_BG_PRESSED = CONTROL_BG_STRONG_PRESSED | 0xFF000000;
 }

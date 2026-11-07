@@ -511,13 +511,11 @@ public final class WaypointSharingCodec {
 			false,
 			target.getType()
 		);
-		WaypointDefaultsService.applyDefaultsToNewWaypoint(
+		WaypointCreationService.initializeNewWaypoint(
 			target.getPosition(),
 			defaults,
-			WaypointsClient.getConfig(),
 			null,
-			WorldBlockIconService::iconIdForWorldBlock,
-			WaypointsClient::saveConfig
+			WorldBlockIconService::iconIdForWorldBlock
 		);
 		target.setIconId(defaults.getIconId());
 		target.setLabelType(defaults.getLabelType());

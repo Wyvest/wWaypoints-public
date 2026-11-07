@@ -82,9 +82,6 @@ public final class StartupStateService {
 				|| LabelPresetStore.findById(config.activeLabelPresetId) == null) {
 				config.activeLabelPresetId = defaultPreset.id;
 			}
-			LabelPresetStore.repairDefaultPresetId(config.singleWaypointDefaults, defaultPreset.id, true);
-			LabelPresetStore.repairDefaultPresetId(config.clumpDefaults, defaultPreset.id, true);
-			LabelPresetStore.repairDefaultPresetId(config.groupDefaults, defaultPreset.id, true);
 		}
 		return LabelPresetStore.findById(config.activeLabelPresetId);
 	}

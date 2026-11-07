@@ -26,6 +26,7 @@ final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.Compa
 	private double animValue;
 	private boolean embeddedRow;
 	private boolean inlineEditing;
+	private final UiSliderInlinePointer inlinePointer = new UiSliderInlinePointer();
 	private String inlineText = "";
 	private int inlineCaret;
 	private boolean inlineSelectionAll;
@@ -115,8 +116,8 @@ final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.Compa
 
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-		if (event != null && inlineEditing && event.button() == 0 && !isMouseOver(event.x(), event.y())) {
-			return commitInlineEdit();
+		if (inlinePointer.mouseClicked(this, event, inlineEditing, this::commitInlineEdit)) {
+			return true;
 		}
 		if (event != null && active && visible && event.button() == 0 && isSliderInlineHotspot(event.x(), event.y()) && !UiInputUtil.isShiftDown()) {
 			if (doubleClick) {
@@ -188,9 +189,7 @@ final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.Compa
 
 	@Override
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-		if (inlineEditing) {
-			return true;
-		}
+		if (inlinePointer.blocksDrag() || inlineEditing) return true;
 		if (event != null && active && visible && event.button() == 0 && Double.isFinite(defaultValue01) && UiInputUtil.isShiftDown()) {
 			this.value = defaultValue01;
 			applyValue();
@@ -409,7 +408,7 @@ final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.Compa
 		int trackHeight = 3;
 		int trackStart = x + padding;
 		int trackEnd = x + width - padding;
-		int trackY = y + height - 7;
+		int trackY = UiSliderLayout.trackY(y, height);
 		guiGraphics.fill(trackStart, trackY, trackEnd, trackY + trackHeight, active ? 0x30FFFFFF : 0x14FFFFFF);
 
 		int knobWidth = 6;
@@ -421,7 +420,7 @@ final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.Compa
 
 		if (Double.isFinite(defaultValue01)) {
 			int notchX = (int) Math.round(Mth.lerp(Mth.clamp(defaultValue01, 0.0, 1.0), centerMin, Math.max(centerMin, centerMax)));
-			guiGraphics.fill(notchX, trackY - 4, notchX + 1, trackY + trackHeight + 4, active ? 0x80FFFFFF : 0x40FFFFFF);
+			guiGraphics.fill(notchX, trackY - 1, notchX + 1, trackY + trackHeight + 1, active ? 0x80FFFFFF : 0x40FFFFFF);
 		}
 
 		int knobX = centerX - knobHalf;
@@ -437,7 +436,7 @@ final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.Compa
 
 		if (message != null) {
 			var font = Minecraft.getInstance().font;
-			guiGraphics.drawCenteredString(font, message, x + width / 2, y + 4, active ? UiTheme.TEXT : 0xFF6C7A8B);
+			guiGraphics.drawCenteredString(font, message, x + width / 2, UiSliderLayout.textY(y, height, font.lineHeight), active ? UiTheme.TEXT : 0xFF6C7A8B);
 		}
 	}
 
@@ -458,9 +457,9 @@ final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.Compa
 		var font = Minecraft.getInstance().font;
 		String raw = value != null ? value : "";
 		int boxWidth = Mth.clamp(font.width(raw) + 12, 38, Math.max(38, width - 32));
-		int boxHeight = Math.max(14, Math.min(16, height - 8));
+		int boxHeight = UiSliderLayout.valueBoxHeight(height);
 		int boxX = x + Math.max(0, (width - boxWidth) / 2);
-		int boxY = y + 2;
+		int boxY = y;
 		guiGraphics.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, active ? 0xB0101010 : 0x70101010);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, boxX, boxY, boxWidth, boxHeight, active ? 0xCC69B0FF : 0x60708090);
 		int textX = boxX + Math.max(3, (boxWidth - font.width(raw)) / 2);

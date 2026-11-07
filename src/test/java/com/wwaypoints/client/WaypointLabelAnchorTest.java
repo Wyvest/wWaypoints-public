@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 class WaypointLabelAnchorTest {
 	@Test
-	void heightResolutionPreservesPresetThenTypeThenGlobalPrecedence() {
+	void heightResolutionUsesPresetThenGlobalWithoutRetiredCreationPreferences() {
 		ModConfig config = new ModConfig();
 		config.labelEyeOffset = 3.0F;
 		Waypoint waypoint = new Waypoint("height", BlockPos.ZERO, "height", 0xFFFFFF, "", false, Waypoint.Type.NORMAL);
@@ -18,15 +18,14 @@ class WaypointLabelAnchorTest {
 		globals.labelEyeOffset = Float.NaN;
 		waypoint.setLabelGlobals(globals);
 		assertEquals(3.0D, WaypointLabelAnchor.heightOffset(config, waypoint));
-		config.singleWaypointDefaults.overrideLabelStylist = true;
-		config.singleWaypointDefaults.labelEyeOffset = 4.0F;
-		assertEquals(4.0D, WaypointLabelAnchor.heightOffset(config, waypoint));
+		config.legacySingleWaypointDefaults = com.google.gson.JsonParser.parseString("{\"overrideLabelStylist\":true,\"labelEyeOffset\":4.0}");
+		assertEquals(3.0D, WaypointLabelAnchor.heightOffset(config, waypoint));
 		globals.labelEyeOffset = 5.0F;
 		waypoint.setLabelGlobals(globals);
 		assertEquals(5.0D, WaypointLabelAnchor.heightOffset(config, waypoint));
 		globals.labelEyeOffset = Float.NaN;
 		waypoint.setLabelGlobals(globals);
-		assertEquals(4.0D, WaypointLabelAnchor.heightOffset(config, waypoint));
+		assertEquals(3.0D, WaypointLabelAnchor.heightOffset(config, waypoint));
 	}
 
 	@Test

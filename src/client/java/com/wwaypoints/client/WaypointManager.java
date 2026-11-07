@@ -69,7 +69,7 @@ public class WaypointManager {
 		if (type == Waypoint.Type.FOLDER) {
 			foldersById.put(id, new FolderData(id));
 		}
-		WaypointsClient.applyDefaultsToNewWaypoint(position, waypoint);
+		WaypointsClient.initializeNewWaypoint(position, waypoint);
 		if (type == Waypoint.Type.NORMAL || type == Waypoint.Type.CLUMP) {
 			waypoint.setBlockModelShape(BlockModelHighlightGeometry.captureCurrentShapeData(position));
 		}

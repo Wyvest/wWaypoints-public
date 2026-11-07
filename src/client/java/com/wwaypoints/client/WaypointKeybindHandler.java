@@ -135,7 +135,7 @@ public final class WaypointKeybindHandler {
 				continue;
 			}
 			Screen previous = com.wwaypoints.client.compat.ClientScreenCompat.screen(client);
-			Component title = Component.literal("Clear unlocked waypoints?");
+			Component title = Component.literal("Delete all unlocked waypoints?");
 			Component description = Component.literal("This cannot be undone.");
 			ScreenPopupHost.open(previous, new StyledConfirmPopupScreen(previous, title, description, confirmed -> {
 				Minecraft minecraft = Minecraft.getInstance();
@@ -143,7 +143,7 @@ public final class WaypointKeybindHandler {
 					context.waypointManager().clearUnlocked();
 					context.saveWaypoints();
 					if (minecraft.gui != null && minecraft.gui.getChat() != null) {
-						com.wwaypoints.client.compat.ClientMessageCompat.chat(minecraft, Component.literal("wWaypoints: Cleared unlocked waypoints."));
+						com.wwaypoints.client.compat.ClientMessageCompat.chat(minecraft, Component.literal("wWaypoints: Deleted all unlocked waypoints."));
 					}
 				}
 			}));

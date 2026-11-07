@@ -38,6 +38,7 @@ public abstract class CompatScreen extends Screen {
 
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
+		if (com.wwaypoints.client.screen.UiDropdown.handleGlobalClick(event, doubleClick)) return true;
 		if (event.button() == 0) com.wwaypoints.client.screen.UiTextInputFocus.blurOutside(this, event.x(), event.y());
 		//? if >=1.21.9 {
 		return super.mouseClicked(event, doubleClick);
@@ -48,6 +49,7 @@ public abstract class CompatScreen extends Screen {
 	}
 
 	public boolean mouseReleased(MouseButtonEvent event) {
+        if (com.wwaypoints.client.screen.UiDropdown.capturesPointer()) { setDragging(false); return true; }
 		if (event == null) return false;
 		//? if >=1.21.9 {
 		return super.mouseReleased(event);
@@ -56,6 +58,7 @@ public abstract class CompatScreen extends Screen {
 	}
 
 	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (com.wwaypoints.client.screen.UiDropdown.capturesPointer()) return true;
 		if (event == null) return false;
 		//? if >=1.21.9 {
 		return super.mouseDragged(event, dragX, dragY);
@@ -63,7 +66,19 @@ public abstract class CompatScreen extends Screen {
 		//return super.mouseDragged(event.x(), event.y(), event.button(), dragX, dragY);
 	}
 
-	public boolean keyPressed(KeyEvent event) {
+	public boolean mouseScrolled(double mouseX, double mouseY,
+        //? if >=1.20.2
+        double deltaX,
+        double deltaY) {
+        if (com.wwaypoints.client.screen.UiDropdown.handleGlobalScroll(mouseX, mouseY, deltaY)) return true;
+        //? if >=1.20.2 {
+        return super.mouseScrolled(mouseX, mouseY, deltaX, deltaY);
+        //?} else {
+        /*return super.mouseScrolled(mouseX, mouseY, deltaY);
+        *///?}
+    }
+
+    public boolean keyPressed(KeyEvent event) {
 		if (event == null) return false;
 		//? if >=1.21.9 {
 		return super.keyPressed(event);

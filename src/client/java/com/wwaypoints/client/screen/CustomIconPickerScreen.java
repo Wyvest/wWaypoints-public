@@ -86,7 +86,8 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 	protected void init() {
 		this.clearWidgets();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
+		screenScale = parent instanceof ImportUiChrome.ScaleOwner owner ? owner.importUiScale()
+			: UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -110,7 +111,7 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 		int actionGap = 5;
 		int actionsW = openW + refreshW + zoomW + actionGap * 3;
 		searchBox = SearchEditBoxFactory.create(this.font, panelX + pad, searchY, Math.max(60, panelW - pad * 2 - actionsW), btnH, Component.literal("Search"));
-		searchBox.setHint(Component.literal("Search files..."));
+		searchBox.setHint(Component.literal("Search files (Enter selects first match)..."));
 		searchBox.setResponder(v -> {
 			applyFilter(v);
 			scrollRow = 0;
@@ -199,13 +200,13 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 				if (raw == null) continue;
 				String name = raw.trim();
 				if (name.isEmpty() || !all.contains(name)) continue;
-				if (!q.isEmpty() && !name.toLowerCase(Locale.ROOT).contains(q)) continue;
+				if (!IconSearchQuery.matches(name.toLowerCase(Locale.ROOT), q)) continue;
 				pinnedFiltered.add(name);
 			}
 		}
 		for (String name : all) {
 			if (pinnedSet.contains(name)) continue;
-			if (q.isEmpty() || name.toLowerCase(Locale.ROOT).contains(q)) {
+			if (IconSearchQuery.matches(name.toLowerCase(Locale.ROOT), q)) {
 				otherFiltered.add(name);
 			}
 		}
@@ -275,6 +276,16 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 		//?} else {
 		/*return super.mouseScrolled(mx, my, deltaY);
 		*///?}
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (event != null && (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER)
+			&& searchBox != null && searchBox.isFocused() && !searchBox.getValue().isBlank()) {
+			for (var entry : cells) if (entry != null) { select(entry); return true; }
+			return true;
+		}
+		return super.keyPressed(event);
 	}
 
 	@Override
@@ -537,14 +548,6 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 		// Scrollbar
 		IconGridLayout.renderScrollbar(guiGraphics, rowsTotal(), visibleRows, scrollRow, gridX, gridY, gridW, gridH);
 
-		// Hover tooltip
-		if (!overContext && hoverIdx >= 0 && hoverIdx < cells.size()) {
-			String name = cells.get(hoverIdx);
-			if (name != null) {
-				String hint = pinnedSet.contains(name) ? " (Favorited)" : "";
-				com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal(name + hint), mouseX, mouseY);
-			}
-		}
 
 		if (contextMenuOpen && contextEntry != null) {
 			renderContextMenu(guiGraphics, mx, my);
@@ -554,6 +557,15 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 		}
 
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
+		// Hover tooltip
+		if (!overContext && hoverIdx >= 0 && hoverIdx < cells.size()) {
+			String name = cells.get(hoverIdx);
+			if (name != null) {
+				String hint = pinnedSet.contains(name) ? " (Favorited)" : "";
+				com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal(name + hint), mouseX, mouseY);
+			}
+		}
+
 	}
 
 	private void renderZoomMenu(GuiGraphics g, int mx, int my) {

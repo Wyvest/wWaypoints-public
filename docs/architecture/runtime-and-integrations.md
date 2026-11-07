@@ -14,13 +14,13 @@ Paths below are relative to `src/client/java/com/wwaypoints/client/` unless link
 | --- | --- |
 | `WaypointTargetingService`, `StandingWaypointSupport` | Shared interaction/standing position and native collision support |
 | `QuickWaypointController` | Fresh press/hold state, create/remove and clump painting |
-| `PresetQuickWaypointService` | Preset-bound key creation, scopes and default application |
-| `WaypointDefaultsService`, `WaypointSettingsResolver` | New-item defaults and effective inherited/overridden values |
+| `PresetQuickWaypointService` | Preset-bound key creation, scopes and preset application |
+| `WaypointCreationService`, `WaypointSettingsResolver` | Preset-based initialization and effective inherited/overridden values |
 | `WaypointTemplateService`, `WaypointTemplates` | Relative structures, rotation and naming |
 | `WaypointMenuContextService`, `QuickCreateNavigationService` | Creation within logical navigation scope |
 | `ModKeybindings`, `WaypointKeybindHandler`, `FolderNavigationKeybindService` | Registration and focused action dispatch |
 
-Menu/keybind creation reuse position/default rules. New items enter manager
+Menu/keybind creation reuse position and preset rules. New items enter manager
 operations, receive configured appearance, resolve navigation/Party placement where
 applicable, and save through `WaypointsClient.saveWaypoints()`.
 

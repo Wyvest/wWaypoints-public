@@ -88,7 +88,7 @@ resolved label state, highlight passes, assets and compatibility tests.
 
 ### Creation, input and integrations
 
-Menu/keybind creation reuse targeting/default services. Quick-create painting,
+Menu/keybind creation reuse targeting/preset services. Quick-create painting,
 templates, death markers, chat coordinates and temporary Hoplite markers have
 separate owners. Input guards preserve modifier/text-capture semantics; server
 policy gates effective behavior without rewriting saved preferences.
@@ -127,11 +127,11 @@ separate results. Documentation-only edits need documentation checks.
 | Task | First owners | Related surfaces |
 | --- | --- | --- |
 | Item fields/hierarchy/saves | `Waypoint`, `WaypointManager`, storage reader/serializer/writer | Imports, backups, templates, sharing codecs |
-| Defaults/overrides | `ModConfig`, `ConfigStorage`, `WaypointDefaultsService`, `WaypointSettingsResolver` | Settings, presets, detached editing, migrations |
+| Creation styles/overrides | `ModConfig`, `ConfigStorage`, `WaypointCreationService`, `WaypointSettingsResolver` | Settings, presets, detached editing, migrations |
 | Labels/presets | `label/compose`, `LabelPresetStore`, `WaypointLabelPresetService` | Both Stylist flows, HUD resolution, import/export |
 | Highlights/visibility | `WaypointWorldRenderer`, geometry/render helpers | Labels, native render phases, depth/composite tests |
 | List/settings interactions | Matching `WaypointList*` or `Settings*` helper | Undo/live rebuild, search, popups, coordinate spaces |
-| Creation/input | `QuickWaypointController`, targeting/default services, `KeybindModifierGuard` | Menu/preset flows, locks, scope, Party routing |
+| Creation/input | `QuickWaypointController`, targeting/preset services, `KeybindModifierGuard` | Menu/preset flows, locks, scope, Party routing |
 | Sharing/discovery | `WaypointSharingService`, auth/account stream, focused sharing service | Backpressure, revisions, policy, UI completion guards |
 | Hoplite Party behavior | `HoplitePartyIntegration`, roster/state helpers, `PartySyncService` | Native evidence, invites, edit authority, epochs |
 | Server restrictions | `ServerFeaturePolicy`, `ServerPolicyEnforcement`, `WaypointsPolicyPayload` | Payload adapters, ticks, keys, commands, settings, rendering |

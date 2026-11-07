@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.WaypointCreationStyle;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.LabelPresetColorService;
 import com.wwaypoints.client.ColorUtil;
@@ -71,10 +73,10 @@ final class WaypointListCreateActions {
 			: BlockPos.ZERO;
 		screen.pushUndoState();
 		Waypoint group = WaypointsClient.waypointManager.createEmptyGroup("New Group", pos, 0xAAAAAA);
-		WaypointMultiActionService.applyGroupDefaults(
+		WaypointMultiActionService.applyGroupPreset(
 			group,
 			WaypointsClient.getConfig(),
-			screen::applyDefaultLabelPreset
+			screen::applyCreationPreset
 		);
 		screen.maybeAddWaypointToActiveScope(group);
 		WaypointsClient.saveWaypoints();
@@ -102,7 +104,7 @@ final class WaypointListCreateActions {
 		screen.selectWaypoint(folder);
 	}
 
-	static void applyCommonTypeDefaultOverrides(Waypoint waypoint, ModConfig.TypeDefaults defaults, ModConfig config) {
+	static void applyDraftStyleOverrides(Waypoint waypoint, WaypointCreationStyle defaults, ModConfig config) {
 		if (waypoint == null || defaults == null) {
 			return;
 		}
@@ -112,7 +114,7 @@ final class WaypointListCreateActions {
 		if (config != null && defaults.blockThroughWalls != config.renderThroughWalls) waypoint.setRenderThroughWallsOverride(defaults.blockThroughWalls);
 	}
 
-	static void applyLabelFadeRangeDefaultOverride(Waypoint waypoint, ModConfig.TypeDefaults defaults, float defaultStart, float defaultEnd) {
+	static void applyDraftLabelFadeOverride(Waypoint waypoint, WaypointCreationStyle defaults, float defaultStart, float defaultEnd) {
 		if (waypoint == null || defaults == null || defaults.labelFadeStartBlocks == null || defaults.labelFadeEndBlocks == null) {
 			return;
 		}
@@ -135,8 +137,8 @@ final class WaypointListCreateActions {
 	static void createWaypoint(WaypointListScreen screen) {
 		if (!requireEditableCreationScope(screen)) return;
 		ModConfig cfg = WaypointsClient.getConfig();
-		boolean usingDraft = screen.createDraftDefaults != null;
-		ModConfig.TypeDefaults d = usingDraft ? screen.createDraftDefaults : WaypointTypeDefaultsUtil.copyDefaults(screen.quickDefaultsForType(Waypoint.Type.NORMAL));
+		boolean usingDraft = screen.createDraftStyle != null;
+		WaypointCreationStyle d = usingDraft ? screen.createDraftStyle : WaypointCreationStyleUtil.copyStyle(screen.newCreationStyle());
 		BlockPos pos = screen.readPosFromFields();
 		if (pos == null) {
 			return;
@@ -160,11 +162,7 @@ final class WaypointListCreateActions {
 
 		String name = screen.nameField.getValue() != null ? screen.nameField.getValue().trim() : "";
 		Waypoint.DisplayMode dm = d != null && d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH;
-		boolean overrideLabelStylist = d != null && d.overrideLabelStylist;
-		boolean allowLabelOverrides = usingDraft || overrideLabelStylist;
-		Waypoint.LabelType lt = usingDraft
-			? (d != null ? WaypointListRules.normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL)
-			: ((!overrideLabelStylist && cfg != null) ? WaypointListRules.normalizeLabelType(cfg.defaultLabelType) : (d != null ? WaypointListRules.normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL));
+		Waypoint.LabelType lt = d != null ? WaypointListRules.normalizeLabelType(d.labelType) : Waypoint.LabelType.STYLIST;
 		String iconId = d != null ? d.iconId : WaypointListScreen.DEFAULT_ICON_ID;
 		if (lt == Waypoint.LabelType.ICON && WaypointListRules.isDefaultIconId(iconId)) {
 			String worldIconId = screen.iconIdForWorldBlock(pos);
@@ -180,7 +178,7 @@ final class WaypointListCreateActions {
 			created.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
 		}
 		if (d != null) {
-			screen.applyDefaultLabelPreset(created, d);
+			screen.applyCreationPreset(created, d);
 			LabelPreset preset = created.hasSourcePresetId() ? LabelPresetStore.findById(created.getSourcePresetId()) : WaypointListStyleEditingController.currentSourcePreset(screen);
 			if (WaypointListStyleEditingController.createDraftLabelDiffersFromPreset(screen, preset)) {
 				if (screen.createDraftComposition != null) {
@@ -193,7 +191,7 @@ final class WaypointListCreateActions {
 					created.setIconId(icon.iconId);
 				}
 			}
-			applyCommonTypeDefaultOverrides(created, d, cfg);
+			applyDraftStyleOverrides(created, d, cfg);
 			created.setDisplayMode(dm);
 		}
 		screen.maybeAddWaypointToActiveScope(created);
@@ -215,21 +213,16 @@ final class WaypointListCreateActions {
 		screen.editUndoCaptured = false;
 		screen.nameField.setValue("");
 
-		screen.createDraftDefaults = WaypointTypeDefaultsUtil.copyDefaults(screen.quickDefaultsForType(Waypoint.Type.NORMAL));
+		screen.createDraftStyle = WaypointCreationStyleUtil.copyStyle(screen.newCreationStyle());
 		screen.createDraftComposition = null;
 		screen.createDraftLabelTouched = false;
 		screen.createDraftGlobals = null;
 		ModConfig cfg = WaypointsClient.getConfig();
-		if (cfg != null && screen.createDraftDefaults != null && !screen.createDraftDefaults.overrideLabelStylist) {
-			Waypoint.LabelType lt = (cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
-			screen.createDraftDefaults.labelType = lt;
-			screen.createDraftDefaults.showDistance = cfg.showDistance;
-			screen.createDraftDefaults.iconScale = null;
-		}
 
-		ModConfig.TypeDefaults d = screen.createDraftDefaults;
-		LabelPreset preset = d != null && d.defaultLabelPresetId != null
-			? LabelPresetStore.findById(d.defaultLabelPresetId)
+
+		WaypointCreationStyle d = screen.createDraftStyle;
+		LabelPreset preset = d != null && d.presetId != null
+			? LabelPresetStore.findById(d.presetId)
 			: null;
 		int rgb = LabelPresetColorService.assignmentRgb(
 			preset,
@@ -335,7 +328,7 @@ final class WaypointListCreateActions {
 		}
 		if (!requireEditableCreationScope(screen)) return;
 		ModConfig cfg = WaypointsClient.getConfig();
-		ModConfig.TypeDefaults d = screen.quickDefaultsForType(Waypoint.Type.NORMAL);
+		WaypointCreationStyle d = screen.newCreationStyle();
 		BlockPos pos = WaypointsClient.standingWaypointPos(minecraft.player);
 		Waypoint existing = WaypointsClient.waypointManager.getWaypointAt(pos);
 		if (existing != null) {
@@ -359,9 +352,9 @@ final class WaypointListCreateActions {
 			created.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
 		}
 		if (d != null) {
-			screen.applyDefaultLabelPreset(created, d);
-			applyCommonTypeDefaultOverrides(created, d, cfg);
-			applyLabelFadeRangeDefaultOverride(created, d, WaypointListBlockLabelEditActions.globalLabelFadeStart(), WaypointListBlockLabelEditActions.globalLabelFadeEnd());
+			screen.applyCreationPreset(created, d);
+			applyDraftStyleOverrides(created, d, cfg);
+			applyDraftLabelFadeOverride(created, d, WaypointListBlockLabelEditActions.globalLabelFadeStart(), WaypointListBlockLabelEditActions.globalLabelFadeEnd());
 			created.setDisplayMode(dm);
 		}
 		Waypoint toSelect = created;

@@ -108,13 +108,23 @@ the local migration baseline or persist a recipient's display preferences.
 `ModConfig` holds client-wide settings and explicit migration fields.
 [`ConfigStorage`](../../src/client/java/com/wwaypoints/client/ConfigStorage.java) owns defaults,
 sanitization, legacy migration, settings JSON, and backup recovery.
-`WaypointDefaultsService` applies creation defaults; `WaypointSettingsResolver` resolves
-effective global/per-item rendering. Use these boundaries instead of duplicating fallback rules.
+`WaypointCreationService` initializes ordinary creation from the preset library fallback;
+keybound creation uses its bound preset through `PresetQuickWaypointService`.
+`WaypointCreationStyle` is an unsaved editor draft, initialized from preset block properties;
+there are no configurable global/per-type creation defaults. The retired JSON keys
+`singleWaypointDefaults`, `clumpDefaults`, `groupDefaults`, `defaultsMode` and `clumpEditDefault`
+are retained only as opaque compatibility payloads when reading/writing old settings files.
+They do not affect creation, label rendering or preset selection. `WaypointSettingsResolver`
+resolves effective global/per-item rendering; existing explicit item properties remain authoritative.
 
 `LabelPresetStore` owns the format-1 preset registry, stable IDs, built-in origins/reset,
 customization, and migrations. `WaypointLabelPresetService` owns application and source IDs;
 `LabelPresetColorService` centralizes color transitions. See [label resolution](ui-and-rendering.md#label-model-and-resolution)
 before changing how stored snapshots and live preset globals interact.
+Optional `originColorRule`/`originFixedColorRgb` retain the independent Color reset baseline;
+copies start from the copied color policy and preset export/import carries that baseline.
+Older custom saves use their current color as the recoverable baseline; built-ins restore Random.
+The full Reset Preset action continues to reset composition/globals only.
 
 `WaypointTemplates` owns reusable relative group/clump structures and facing rotation.
 `WaypointTemplateService` captures/applies them; `WaypointTemplatesStorage` persists the library.
@@ -129,7 +139,9 @@ export roots, dimension conversion, and storage operations. The `.wwaypoint` exp
 has its own format version; do not confuse it with the embedded dimension format.
 Preset/template libraries have dedicated import/export services, and clipboard batches use
 `WaypointClipboard` plus `WaypointClipboardImportService`. Templates/clipboard remain expanded.
-`importers/xaero` owns Xaero parsing and the importer screen.
+`importers/xaero` owns Xaero parsing and import application; its session/form helpers
+keep source eligibility and asynchronous UI outcomes separate from data mutation.
+Saved-world restoration backs up matching files and reports any dimension-write failure.
 
 `WaypointSaveCatalog` discovers recognized modern/legacy saves and backup-only saves independently
 of Minecraft's world/server lists. It backs Manage Saves, Import From Another World, and all-world export.
@@ -150,7 +162,8 @@ Tests are under `src/test/java/com/wwaypoints/client`, unless a subpackage is sh
 - Storage/recovery: `WaypointStorageV11Test`, `ClumpCuboidCodecTest`, `WaypointSaveQueueTest`,
   `SaveMigrationTest`, `RealmWorldContextTest`, `LanWaypointRecoveryTest`, `LanWorldProfileStoreTest`.
 - Save tools/import: `WaypointSaveCatalogTest`, `WaypointSaveManagementTest`, `WaypointSaveLabelsTest`,
-  `screen/ImportExportV11Test`, `screen/ImportExportSaveCatalogTest`, `screen/TemplateImportExportServiceTest`.
+  `screen/ImportExportV11Test`, `screen/ImportExportSaveCatalogTest`, `screen/ImportExportRestoreFailureTest`,
+  `screen/TemplateImportExportServiceTest`, `importers/xaero/XaeroImportSessionTest`.
 - Creation/appearance: `QuickWaypointControllerTest`, `StandingWaypointSupportTest`,
   `FloatingWaypointRemovalTest`, `DeathWaypointServiceTest`, `DeathWaypointPlacementTest`,
   `WaypointLabelPresetServiceTest`, `LabelPresetColorServiceTest`, `WaypointDimensionProjectionServiceTest`.

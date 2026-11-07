@@ -18,7 +18,7 @@ final class SettingsSpecialStylistPropertyControls {
 				rowGap,
 				"Max limit",
 				null,
-				new UiIntSlider(
+				new RangedIntSlider(
 					0,
 					0,
 					10,

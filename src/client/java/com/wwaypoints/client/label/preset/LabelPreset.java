@@ -39,6 +39,9 @@ public final class LabelPreset {
 	public Float outlineThickness = null;
 	public ModConfig.DefaultColorRule colorRule = ModConfig.DefaultColorRule.RANDOM;
 	public int fixedColorRgb = 0xFFFFFF;
+	/** Starting color policy for the independent Color reset; absent in older saves. */
+	public ModConfig.DefaultColorRule originColorRule;
+	public Integer originFixedColorRgb;
 
 	public LabelPreset() {
 	}

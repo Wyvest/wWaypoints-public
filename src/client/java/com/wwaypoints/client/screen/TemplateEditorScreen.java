@@ -88,6 +88,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	@Override
 	protected void init() {
 		this.clearWidgets();
+        UiDropdown.closeAnyMenu();
 		renameBox = null;
 		Minecraft mc = Minecraft.getInstance();
 		ModConfig cfg = WaypointsClient.getConfig();
@@ -187,29 +188,9 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	private void refreshButtons() {
 	}
 
-	private MyPresetRowLayout templateRowLayout() {
-		int rowX = listX + 8;
-		int rowW = Math.max(1, listW - 16);
-		int deleteW = ROW_ACTION_SIZE;
-		int shareW = ROW_ACTION_SIZE;
-		int editW = ROW_ACTION_SIZE;
-		int useW = USE_ACTION_W;
-		int actionRight = rowX + rowW - 14;
-		int deleteX = actionRight - deleteW;
-		int editX = deleteX - ROW_ACTION_GAP - editW;
-		int shareX = editX - ROW_ACTION_GAP - shareW;
-		int useX = shareX - ROW_ACTION_GAP - useW;
-		int previewSize = 60;
-		int previewX = rowX + 44;
-		int dragX = rowX + 18;
-		int nameX = previewX + previewSize + 16;
-		int nameRight = useX - 18;
-		return new MyPresetRowLayout(
-			rowX, rowW, dragX, previewX, previewSize, nameX, nameRight,
-			useX, useW,
-			useX, 0, useX, 0, editX, editW, shareX, shareW, deleteX, deleteW
-		);
-	}
+    private MyPresetRowLayout templateRowLayout() {
+        return MyPresetRowLayout.forTemplatePicker(listX + 8, Math.max(1, listW - 16), ROW_ACTION_SIZE, ROW_ACTION_GAP, USE_ACTION_W);
+    }
 
 	private int templateRowTop(int index) {
 		return rowsTop() + index * ROW_H - scrollRow * ROW_H;
@@ -293,20 +274,10 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 			registerTemplateRowWidget(key, share);
 			addRenderableWidget(share);
 
-			PresetActionButton edit = new PresetActionButton(
-				layout.editX(), rowY + (ROW_H - ROW_ACTION_SIZE) / 2, layout.editW(), ROW_ACTION_SIZE,
-				Component.literal("Edit"),
-				PresetLibraryScreen.EDIT_ICON,
-				() -> {
-					selectTemplate(captured);
-					editGroupSelected();
-				},
-				false,
-				true
-			);
-			registerTemplateRowWidget(key, edit);
-			addRenderableWidget(edit);
-
+            var preset = TemplateGroupPresetPicker.create(captured, layout.editX(), rowY + (ROW_H - 4 - ROW_ACTION_SIZE) / 2,
+                layout.editW(), ROW_ACTION_SIZE, true, this::reload);
+            registerTemplateRowWidget(key, preset);
+            addRenderableWidget(preset);
 			PresetActionButton delete = new PresetActionButton(
 				layout.deleteX(), rowY + (ROW_H - ROW_ACTION_SIZE) / 2, layout.deleteW(), ROW_ACTION_SIZE,
 				Component.literal("Delete"),
@@ -383,9 +354,11 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 				if (widget == null) continue;
 				widget.visible = intersects;
 				if (!intersects) continue;
-				widget.setY(rowY + (ROW_H - widget.getHeight()) / 2);
+				widget.setY(rowY + (ROW_H - 4 - widget.getHeight()) / 2);
 				if (widget instanceof PresetActionButton actionButton) {
 					actionButton.setVerticalClip(rowsTop, rowsBottom);
+                } else if (widget instanceof UiDropdown<?> dropdown) {
+                    dropdown.setVerticalClip(rowsTop, rowsBottom);
 				}
 			}
 		}
@@ -393,7 +366,10 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-		if (event != null && importModalOpen) {
+		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && UiDropdown.isAnyMenuOpen()) {
+            UiDropdown.closeAnyMenu(); return true;
+        }
+        if (event != null && importModalOpen) {
 			if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
 				closeImportModal();
 			}
@@ -434,7 +410,8 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		if (importModalOpen) {
 			return true;
 		}
-		if (isMouseOverList(mx, my)) {
+		if (UiDropdown.handleGlobalScroll(mx, my, deltaY)) return true;
+        if (isMouseOverList(mx, my)) {
 			scrollRow = UiListViewport.scrollRowByWheel(scrollRow, deltaY, templates.size(), visibleRows);
 			return true;
 		}
@@ -449,6 +426,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent e = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+        if (UiDropdown.handleGlobalClick(e, doubleClick)) return true;
 		if (importModalOpen) {
 			return handleImportModalClick(e.x(), e.y(), e.button());
 		}
@@ -511,6 +489,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 
 	@Override
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+        if (UiDropdown.capturesPointer()) return true;
 		if (event == null) {
 			return false;
 		}
@@ -531,6 +510,9 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 
 	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        if (UiDropdown.capturesPointer()) {
+            clearTemplateDrag(); draggingScrollbar = false; setDragging(false); return true;
+        }
 		if (event == null) {
 			return false;
 		}
@@ -704,6 +686,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		if (t == null) return;
 		if (WaypointsClient.applyTemplate(t)) {
 			String name = t.name != null ? t.name : "Template";
+
 			showStatusToast("Template applied: " + name);
 			if (parent instanceof WaypointListScreen list) {
 				list.showStatusToast("Template applied: " + name);
@@ -750,19 +733,6 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		this.init();
 	}
 
-	private void editGroupSelected() {
-		WaypointTemplates.Template t = selected();
-		if (t == null || t.name == null) return;
-		if (this.minecraft != null) {
-			ScreenPopupHost.open(this, new TemplateGroupSettingsScreen(this, t.name, () -> {
-				reload();
-				if (this.minecraft != null) {
-					ScreenPopupHost.closeTo(this);
-				}
-			}));
-		}
-	}
-
 	private void exportSelected() {
 		WaypointTemplates.Template t = selected();
 		if (t == null) return;
@@ -801,6 +771,8 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		int mx = (int)Math.round(mouseX / screenScale);
 		int my = (int)Math.round(mouseY / screenScale);
+        var pointer = UiDropdownPointer.capture(mx, my);
+        mx = pointer.backgroundX(); my = pointer.backgroundY();
 		TemplateEditorRenderSupport.renderFrame(guiGraphics, this.font, this.title, screenScale, this.width, this.height, panelX, panelY, panelW, panelH, HEADER_H);
 
 		if (statusToastText != null && !statusToastText.isBlank() && System.currentTimeMillis() <= statusToastUntilMs) {
@@ -842,8 +814,10 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 				TemplatePreviewRenderer.renderPreviewBox(guiGraphics, t, previewX, previewY, previewSize);
 
 				String name = t.name != null ? t.name : "Template";
+                guiGraphics.drawString(this.font, Component.literal(TemplateEditorRenderSupport.ellipsize(this.font,
+                    TemplatePreviewRenderer.summary(t), nameMaxW)), layout.nameX(), y + (ROW_H - 4) / 2 + 4, UiTheme.TEXT_SUBTLE, false);
 				if (nameMaxW > 0 && (editingTemplateName == null || !name.equals(editingTemplateName))) {
-					guiGraphics.drawString(this.font, Component.literal(TemplateEditorRenderSupport.ellipsize(this.font, name, nameMaxW)), layout.nameX(), y + (ROW_H - this.font.lineHeight) / 2 - 1, UiTheme.TEXT, false);
+					guiGraphics.drawString(this.font, TemplateCardText.title(this.font, name, nameMaxW), layout.nameX(), y + (ROW_H - 4) / 2 - 12, UiTheme.TEXT, false);
 				}
 			}
 			TemplateEditorRenderSupport.renderDragPreview(guiGraphics, this.font, templates, draggingTemplateName, templateDragMoved, templateDragTargetIdx, templateDragCurrentY, layout, templateRowTop(Math.max(0, templateDragTargetIdx)), templateRowTop(0), panelY + panelH - PAD - btnH - 30 - ROW_H, ROW_H, nameMaxW);
@@ -855,6 +829,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 
 		updateTemplateRowWidgetPositions();
 		super.render(guiGraphics, mx, my, delta);
+		UiDropdown.renderGlobalMenu(guiGraphics, pointer.x(), pointer.y());
 		TemplateEditorRenderSupport.renderImportModal(guiGraphics, this.font, importModalOpen, panelX, panelY, panelW, panelH, importModalX(), importModalY(), importModalW(), importModalH(), importModalOpenedAtMs, mx, my);
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}

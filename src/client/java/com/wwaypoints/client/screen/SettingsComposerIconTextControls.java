@@ -23,6 +23,7 @@ final class SettingsComposerIconTextControls {
 		IconElement icon,
 		ElementStyle style
 	) {
+		var defaults = SettingsComposerDefaults.forScreen(screen);
 		y += 6;
 		y = screen.composerAddSectionHeader(y, "Text");
 		y = screen.composerAddControlRow(
@@ -57,7 +58,7 @@ final class SettingsComposerIconTextControls {
 					SettingsComposerChangeCoordinator.save(screen, cfg, comp);
 					screen.init();
 				}
-			)
+			).withDefault(defaults.icon().source)
 		);
 		if (icon.source == IconElement.Source.BLOCK) {
 			UiIconButton iconPicker = new UiIconButton(
@@ -99,18 +100,18 @@ final class SettingsComposerIconTextControls {
 					style.shadowOpacityPercent = 70;
 				}
 				SettingsComposerChangeCoordinator.save(screen, cfg, comp);
-			}));
+			}).withDefault(defaults.style("icon").shadowEnabled));
 			y = screen.composerAddControlRow(
 				y, rowH, rowGap, "Capitalize", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> icon.capitalizeInitial, v -> {
 					icon.capitalizeInitial = v;
 					SettingsComposerChangeCoordinator.save(screen, cfg, comp);
-				})
+				}).withDefault(defaults.icon().capitalizeInitial)
 			);
 			y = screen.composerAddControlRow(
 				y, rowH, rowGap, "Square BG", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> icon.squareBackground, v -> {
 					icon.squareBackground = v;
 					SettingsComposerChangeCoordinator.save(screen, cfg, comp);
-				})
+				}).withDefault(defaults.icon().squareBackground)
 			);
 		}
 		return y;

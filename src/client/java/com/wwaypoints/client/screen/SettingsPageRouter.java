@@ -50,6 +50,9 @@ final class SettingsPageRouter {
 			case KEYBINDS:
 				SettingsKeybindsPage.build(screen, startY, btnH, rowGap);
 				break;
+			case NOTIFICATIONS:
+				SettingsNotificationsPage.build(screen, startY, btnH, rowGap);
+				break;
 			case SHARING:
 				SettingsSharingPage.build(screen, startY, btnH, rowGap);
 				break;
@@ -59,16 +62,6 @@ final class SettingsPageRouter {
 				} else {
 					screen.buildWaypointLabelStylistPage(startY, btnH, rowGap);
 				}
-				break;
-			case DEFAULTS:
-			case WAYPOINTS:
-			case DEFAULTS_SINGLE:
-			case DEFAULTS_CLUMP:
-			case DEFAULTS_GROUP:
-				SettingsDefaultsPage.buildUnified(screen, startY, btnH, rowGap);
-				break;
-			case QUICK_SETTINGS:
-				SettingsQuickControlsPage.build(screen, startY, btnH, rowGap);
 				break;
 			case TEMPLATES:
 				SettingsTemplatesPage.build(screen, startY, btnH, rowGap);

@@ -4,10 +4,8 @@ import java.util.List;
 
 enum SettingsSearchScope {
 	ALL("All Settings", null),
-	GENERAL("General", SettingsScreen.Page.GENERAL),
-	WAYPOINT_PRESETS("Waypoint Presets", SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST),
+	GENERAL("Preferences", SettingsScreen.Page.GENERAL),
 	CONTROLS("Controls", SettingsScreen.Page.KEYBINDS),
-	INTEGRATIONS("Integrations", SettingsScreen.Page.HOPLITE),
 	DATA("Data", SettingsScreen.Page.IMPORT);
 
 	private static final List<SettingsSearchScope> VALUES = List.of(values());
@@ -33,6 +31,12 @@ enum SettingsSearchScope {
 			return true;
 		}
 		SettingsScreen.Page page = entry != null ? entry.page() : null;
-		return page != null && SettingsNavigationModel.sidebarOf(page) == sidebarPage;
+		return page != null && switch (this) {
+			case GENERAL -> page == SettingsScreen.Page.GENERAL
+				|| page == SettingsScreen.Page.NOTIFICATIONS
+				|| page == SettingsScreen.Page.KEYBINDS || page == SettingsScreen.Page.HOPLITE
+				|| page == SettingsScreen.Page.SHARING || page == SettingsScreen.Page.HOPLITE_EXTRAS;
+			default -> SettingsNavigationModel.sidebarOf(page) == sidebarPage;
+		};
 	}
 }

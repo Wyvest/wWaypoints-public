@@ -116,25 +116,6 @@ final class SettingsConfigActions {
 		}
 	}
 
-	static void resetCurrentPageToDefaults(Minecraft minecraft, Screen parent, SettingsScreen.Page page) {
-		if (minecraft != null) {
-			Screen host = com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) instanceof SettingsScreen ? com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) : parent;
-			String pageLabel = page != null ? page.label : "current page";
-			StyledConfirmPopupScreen confirm = new StyledConfirmPopupScreen(host,
-				Component.literal("Reset " + pageLabel + " settings to default?"),
-				Component.literal("This cannot be undone."),
-				confirmed -> {
-				if (confirmed) {
-					WaypointsClient.resetConfigToDefaults();
-				}
-				SettingsScreen next = new SettingsScreen(parent);
-				next.page = page;
-				minecraft.setScreen(next);
-			});
-			ScreenPopupHost.open(host, confirm);
-		}
-	}
-
 	static void resetAllSettings(Minecraft minecraft, Screen parent, SettingsScreen.Page page) {
 		if (minecraft != null) {
 			Screen host = com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) instanceof SettingsScreen ? com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) : parent;
@@ -142,9 +123,11 @@ final class SettingsConfigActions {
 				Component.literal("Reset all settings to default?"),
 				Component.literal("This cannot be undone."),
 				confirmed -> {
-				if (confirmed) {
-					WaypointsClient.resetConfigToDefaults();
+				if (!confirmed) {
+					// Let the popup restore the existing page and its navigation/animation state.
+					return;
 				}
+				WaypointsClient.resetConfigToDefaults();
 
 				SettingsScreen next = new SettingsScreen(parent);
 				next.page = page;

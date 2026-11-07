@@ -1,13 +1,9 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.WaypointsClient;
-import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
-import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
-import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 
@@ -15,31 +11,17 @@ final class TemplatePreviewRenderer {
 	private TemplatePreviewRenderer() {
 	}
 
+	static String summary(WaypointTemplates.Template template) {
+		var stats = TemplateStructurePreview.stats(template);
+		return stats.blocks() + (stats.blocks() == 1 ? " block" : " blocks") + " - "
+			+ stats.width() + " x " + stats.height() + " x " + stats.depth();
+	}
+
 	static void renderPreviewBox(GuiGraphics graphics, WaypointTemplates.Template template, int x, int y, int size) {
 		graphics.fill(x, y, x + size, y + size, 0x3813171B);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, size, size, 0x604F5964);
 		renderChecker(graphics, x + 1, y + 1, size - 2, size - 2, 8);
-		Waypoint preview = templatePreviewWaypoint(template);
-		ModConfig cfg = WaypointsClient.getConfig();
-		if (preview == null || cfg == null) {
-			String iconId = template != null && template.group != null && template.group.iconId != null ? template.group.iconId : "minecraft:grass_block";
-			int iconX = x + (size - 16) / 2;
-			int iconY = y + (size - 16) / 2;
-			WaypointIcons.renderIcon(graphics, iconId, iconX, iconY);
-			return;
-		}
-		graphics.enableScissor(x + 1, y + 1, x + size - 1, y + size - 1);
-		WaypointOverlayLabelRenderer.renderPreview(
-			graphics,
-			cfg,
-			preview,
-			x + size / 2.0F,
-			y + size / 2.0F,
-			50,
-			Math.max(0.35F, cfg.iconScale * 0.82F),
-			false
-		);
-		graphics.disableScissor();
+		TemplateStructurePreview.render(graphics, template, x + 4, y + 4, Math.max(1, size - 8));
 	}
 
 	static Waypoint templatePreviewWaypoint(WaypointTemplates.Template template) {

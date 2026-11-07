@@ -55,20 +55,20 @@ class SaveMigrationTest {
 		assertNotNull(fallback);
 		assertFalse(fallback.isBlank());
 
-		ModConfig.TypeDefaults missing = new ModConfig.TypeDefaults();
-		missing.defaultLabelPresetId = "missing-preset";
-		assertTrue(LabelPresetStore.repairDefaultPresetId(missing, fallback, false));
-		assertEquals(fallback, missing.defaultLabelPresetId);
-		assertFalse(LabelPresetStore.repairDefaultPresetId(missing, fallback, false));
+		WaypointCreationStyle missing = new WaypointCreationStyle();
+		missing.presetId = "missing-preset";
+		assertTrue(LabelPresetStore.repairCreationPresetId(missing, fallback, false));
+		assertEquals(fallback, missing.presetId);
+		assertFalse(LabelPresetStore.repairCreationPresetId(missing, fallback, false));
 
 		String simple = LabelPresetStore.builtInPresetId("builtin.simple");
 		if (simple != null && !simple.isBlank() && !simple.equals(fallback)) {
-			ModConfig.TypeDefaults oldSimple = new ModConfig.TypeDefaults();
-			oldSimple.defaultLabelPresetId = simple;
-			assertFalse(LabelPresetStore.repairDefaultPresetId(oldSimple, fallback, false));
-			assertEquals(simple, oldSimple.defaultLabelPresetId);
-			assertTrue(LabelPresetStore.repairDefaultPresetId(oldSimple, fallback, true));
-			assertEquals(fallback, oldSimple.defaultLabelPresetId);
+			WaypointCreationStyle oldSimple = new WaypointCreationStyle();
+			oldSimple.presetId = simple;
+			assertFalse(LabelPresetStore.repairCreationPresetId(oldSimple, fallback, false));
+			assertEquals(simple, oldSimple.presetId);
+			assertTrue(LabelPresetStore.repairCreationPresetId(oldSimple, fallback, true));
+			assertEquals(fallback, oldSimple.presetId);
 		}
 	}
 

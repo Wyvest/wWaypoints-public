@@ -14,7 +14,7 @@ final class ConfigLegacyMigration {
 		}
 		JsonObject obj = root.getAsJsonObject();
 		boolean shouldSave = applyLegacyGeneralDefaults(obj, cfg);
-		shouldSave |= applyLegacyWaypointDefaults(obj, cfg);
+		shouldSave |= applyLegacyEditorPreferences(obj, cfg);
 		shouldSave |= applyLegacyHideWaypointCycle(obj, cfg);
 		shouldSave |= ConfigStorage.sanitizeColorRules(cfg);
 		ConfigStorage.sanitizeNewFields(cfg);
@@ -102,65 +102,8 @@ final class ConfigLegacyMigration {
 		return changed;
 	}
 
-	private static boolean applyLegacyWaypointDefaults(JsonObject obj, ModConfig cfg) {
+	private static boolean applyLegacyEditorPreferences(JsonObject obj, ModConfig cfg) {
 		boolean shouldSave = false;
-		// Migration: pre-defaults configs -> Defaults page structs.
-		if (!obj.has("singleWaypointDefaults")) {
-			ModConfig.TypeDefaults d = new ModConfig.TypeDefaults();
-			Waypoint.LabelType lt = cfg.defaultLabelType != null ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
-			d.displayMode = (lt == Waypoint.LabelType.NONE) ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH;
-			d.labelType = (lt == Waypoint.LabelType.NONE) ? Waypoint.LabelType.INITIAL : lt;
-			d.showDistance = cfg.showDistance;
-			d.blockThroughWalls = cfg.renderThroughWalls;
-			ModConfig.RandomColorsMode rcm = cfg.randomColorsMode != null ? cfg.randomColorsMode : ModConfig.RandomColorsMode.ON;
-			d.colorRule = (rcm == ModConfig.RandomColorsMode.OFF) ? ModConfig.DefaultColorRule.FIXED : ModConfig.DefaultColorRule.RANDOM;
-			d.fixedColorRgb = 0xFFFFFF;
-			cfg.singleWaypointDefaults = d;
-			shouldSave = true;
-		}
-		if (!obj.has("clumpDefaults")) {
-			ModConfig.TypeDefaults d = new ModConfig.TypeDefaults();
-			d.displayMode = Waypoint.DisplayMode.BOTH;
-			d.labelType = Waypoint.LabelType.INITIAL;
-			d.showDistance = cfg.showDistance;
-			d.blockThroughWalls = cfg.renderThroughWalls;
-			ModConfig.RandomColorsMode rcm = cfg.randomColorsMode != null ? cfg.randomColorsMode : ModConfig.RandomColorsMode.ON;
-			d.colorRule = (rcm == ModConfig.RandomColorsMode.OFF) ? ModConfig.DefaultColorRule.FIXED : ModConfig.DefaultColorRule.RANDOM;
-			d.fixedColorRgb = 0xAAAAAA;
-			cfg.clumpDefaults = d;
-			shouldSave = true;
-		}
-		if (!obj.has("groupDefaults")) {
-			ModConfig.TypeDefaults d = new ModConfig.TypeDefaults();
-			d.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
-			d.labelType = Waypoint.LabelType.TEXT;
-			d.showDistance = cfg.showDistance;
-			d.blockThroughWalls = cfg.renderThroughWalls;
-			d.colorRule = ModConfig.DefaultColorRule.RANDOM;
-			cfg.groupDefaults = d;
-			shouldSave = true;
-		}
-		if (!obj.has("defaultsMode")) {
-			cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
-			shouldSave = true;
-		} else if (cfg.defaultsMode == null) {
-			cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
-			shouldSave = true;
-		}
-		if (cfg.defaultsMode != ModConfig.DefaultsMode.UNIFIED) {
-			cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
-			shouldSave = true;
-		}
-		if (ConfigStorage.migrateHiddenLabelDefault(cfg.singleWaypointDefaults)) shouldSave = true;
-		if (ConfigStorage.migrateHiddenLabelDefault(cfg.clumpDefaults)) shouldSave = true;
-		if (ConfigStorage.migrateHiddenLabelDefault(cfg.groupDefaults)) shouldSave = true;
-		if (cfg.singleWaypointDefaults != null) {
-			if (ConfigStorage.defaultsDiffer(cfg.singleWaypointDefaults, cfg.clumpDefaults, cfg.groupDefaults)) {
-				shouldSave = true;
-			}
-			cfg.clumpDefaults.copyFrom(cfg.singleWaypointDefaults);
-			cfg.groupDefaults.copyFrom(cfg.singleWaypointDefaults);
-		}
 		if (!obj.has("perWaypointEditor") || cfg.perWaypointEditor == null) {
 			cfg.perWaypointEditor = new ModConfig.PerWaypointEditorCustomization();
 			shouldSave = true;

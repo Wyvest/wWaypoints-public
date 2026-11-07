@@ -1,6 +1,5 @@
 package com.wwaypoints.client.screen;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.ChatFormatting;
@@ -16,57 +15,60 @@ final class SettingsScreenChromeRenderer {
 	private SettingsScreenChromeRenderer() {
 	}
 
-	static void renderFocusOutlines(
-		GuiGraphics guiGraphics,
-		List<? extends GuiEventListener> children,
-		AbstractWidget settingsSearchBox,
-		int mouseX,
-		int mouseY,
-		Collection<AbstractWidget> clippedWidgets,
-		int clipLeft,
-		int clipTop,
-		int clipRight,
-		int clipBottom
-	) {
-		if (guiGraphics == null || children == null) {
-			return;
-		}
-		for (GuiEventListener child : children) {
-			if (child instanceof AbstractWidget widget
-				&& widget != settingsSearchBox
-				&& !(widget instanceof HideWaypointCycleEditor)
-				&& !(widget instanceof PresetColorPaletteWidget)
-				&& !(widget instanceof SettingsSectionButton)
-				&& !(widget instanceof AbstractSliderButton)
-				&& !(widget instanceof UiRangeSlider)
-				&& widget.visible
-				&& widget.active) {
-				boolean hovered = widget.isMouseOver(mouseX, mouseY);
-				if (hovered || widget.isFocused()) {
-					boolean clipped = clippedWidgets != null && clippedWidgets.contains(widget);
-					if (clipped && !SettingsComposerPropsCoordinator.intersectsViewport(widget.getY(), widget.getHeight(), clipTop, clipBottom)) {
-						continue;
-					}
-					if (clipped) {
-						guiGraphics.enableScissor(clipLeft, clipTop, clipRight, clipBottom);
-					}
-					UiRenderUtil.renderCleanOutline(
-						guiGraphics,
-						widget.getX() - 1,
-						widget.getY() - 1,
-						widget.getWidth() + 2,
-						widget.getHeight() + 2,
-						-2142463233
-					);
-					if (clipped) {
-						guiGraphics.disableScissor();
-					}
-				}
+    static boolean drawsSharedFocusOutline(AbstractWidget widget) {
+        return widget != null && !(widget instanceof OffsetEditBox box && box.glassyChrome)
+            && !(widget instanceof HideWaypointCycleEditor)
+            && !(widget instanceof PresetColorPaletteWidget)
+            && !(widget instanceof AbstractSliderButton)
+            && !(widget instanceof UiRangeSlider)
+            && !(widget instanceof SettingsRevertButton)
+            && !(widget instanceof SettingsRestrictionLock);
+    }
+
+	static void renderFocusOutlines(SettingsScreen screen, GuiGraphics guiGraphics, int mouseX, int mouseY) {
+		for (GuiEventListener child : screen.children()) {
+			if (!(child instanceof AbstractWidget widget) || widget == screen.settingsSearchBox
+				|| !drawsSharedFocusOutline(widget) || !widget.visible || !widget.active) continue;
+			WidgetClip clip = widgetClip(screen, widget);
+			boolean hovered = widget.isMouseOver(mouseX, mouseY) && (clip == null || clip.contains(mouseX, mouseY));
+			if (!hovered && !widget.isFocused()) continue;
+			if (clip != null) {
+				if (!clip.intersects(widget.getY(), widget.getHeight())) continue;
+				guiGraphics.enableScissor(clip.left(), clip.top(), clip.right(), clip.bottom());
 			}
+			UiRenderUtil.renderCleanOutline(guiGraphics, widget.getX() - 1, widget.getY() - 1,
+				widget.getWidth() + 2, widget.getHeight() + 2, -2142463233);
+			if (clip != null) guiGraphics.disableScissor();
+		}
+	}
+
+	static WidgetClip widgetClip(SettingsScreen screen, AbstractWidget widget) {
+		if (screen.composerPropsScrollWidgets.contains(widget)) {
+			return new WidgetClip(screen.composerPropsPanelX, screen.composerPropsScrollTop,
+				screen.composerPropsPanelX + screen.composerPropsPanelW, screen.composerPropsScrollBottom);
+		}
+		if (screen.stylistLeftScrollBaseYByWidget.containsKey(widget)) {
+			return new WidgetClip(screen.stylistLeftX, screen.stylistLeftScrollTop,
+				screen.stylistLeftX + screen.stylistLeftW, screen.stylistLeftScrollBottom);
+		}
+		if (screen.contentBaseY.containsKey(widget)) {
+			return new WidgetClip(screen.panelLeft - 6, screen.contentTop, screen.panelRight + 6, screen.contentBottom);
+		}
+		return null;
+	}
+
+	record WidgetClip(int left, int top, int right, int bottom) {
+		boolean contains(int x, int y) {
+			return x >= left && x < right && y >= top && y < bottom;
+		}
+
+		boolean intersects(int y, int height) {
+			return y < bottom && y + height > top;
 		}
 	}
 
 	static void renderTooltips(
+		SettingsScreen screen,
 		GuiGraphics guiGraphics,
 		Font font,
 		List<Component> floatingTooltip,
@@ -79,7 +81,10 @@ final class SettingsScreenChromeRenderer {
 		if (floatingTooltip != null && !floatingTooltip.isEmpty()) {
 			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, font, floatingTooltip, tooltipMouseX, tooltipMouseY);
 		} else {
-			tooltips.renderRegistered(guiGraphics, font, hoverMouseX, hoverMouseY, tooltipMouseX, tooltipMouseY);
+			tooltips.renderRegistered(guiGraphics, font, hoverMouseX, hoverMouseY, tooltipMouseX, tooltipMouseY, widget -> {
+				WidgetClip clip = widgetClip(screen, widget);
+				return clip == null || clip.contains(hoverMouseX, hoverMouseY);
+			});
 		}
 	}
 
@@ -100,15 +105,9 @@ final class SettingsScreenChromeRenderer {
 			int yy = header.y - contentScroll;
 			if (yy >= contentTop && yy <= contentBottom) {
 				Component text = header.targetPage() != null
-					? Component.literal(header.text).withStyle(ChatFormatting.UNDERLINE)
-					: Component.literal(header.text);
+					? Component.literal(header.text).withStyle(ChatFormatting.UNDERLINE, ChatFormatting.BOLD)
+					: Component.literal(header.text).withStyle(ChatFormatting.BOLD);
 				guiGraphics.drawString(font, text, headerX, yy, header.color(), false);
-				if (pageUsesCards) {
-					int sepY = yy + 11;
-					if (sepY >= contentTop && sepY <= contentBottom) {
-						guiGraphics.fill(headerX + 2, sepY, headerX + headerW - 2, sepY + 1, 822083583);
-					}
-				}
 			}
 		}
 	}
@@ -143,9 +142,10 @@ final class SettingsScreenChromeRenderer {
 		int panelX1 = panelRight + 6;
 		int y0 = panelTop - 6;
 		int y1 = panelBottom;
-		guiGraphics.fill(panelX0, y0, panelX1, y1, -1341124592);
+		guiGraphics.fill(panelX0 - 3, y0 - 3, panelX1 + 3, y1 + 3, UiTheme.POPUP_PANEL_SHADOW);
+		guiGraphics.fill(panelX0, y0, panelX1, y1, UiTheme.POPUP_PANEL_BG);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
-		guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, -2145378272);
+		guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, UiTheme.POPUP_HEADER_BG);
 		guiGraphics.drawCenteredString(font, Component.literal("Label Editor"), panelLeft + panelWidth / 2, panelTop + 2, -1381654);
 
 		for (GuiEventListener child : children) {

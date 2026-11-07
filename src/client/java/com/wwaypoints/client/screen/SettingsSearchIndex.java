@@ -18,7 +18,7 @@ final class SettingsSearchIndex {
 	}
 
 	static void recordEntry(List<SettingsSearchEntry> entries, SettingsScreen.Page page, String section, String label, String description) {
-		if (entries == null || page == null) {
+		if (entries == null || page == null || page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
 			return;
 		}
 
@@ -28,13 +28,8 @@ final class SettingsSearchIndex {
 			return;
 		}
 
-		SettingsSearchAction action = page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-			? SettingsSearchAction.OPEN_LABEL_STYLIST
-			: cycleOptionsRedirect(page, cleanLabel) ? SettingsSearchAction.OPEN_PAGE : SettingsSearchAction.JUMP;
-		String keywords = action == SettingsSearchAction.OPEN_LABEL_STYLIST
-			? "label stylist labels composer composition style appearance text icon distance shape background outline shadow scale fade height preview preset"
-			: "";
-		keywords = (keywords + " " + SettingsSearchUtil.inferredKeywords(page.label, section, cleanLabel, cleanDescription)).trim();
+		SettingsSearchAction action = cycleOptionsRedirect(page, cleanLabel) ? SettingsSearchAction.OPEN_PAGE : SettingsSearchAction.JUMP;
+		String keywords = SettingsSearchUtil.inferredKeywords(page.label, section, cleanLabel, cleanDescription);
 		entries.add(new SettingsSearchEntry(page, section, cleanLabel, cleanDescription, entries.size(), action, keywords));
 	}
 
@@ -43,69 +38,6 @@ final class SettingsSearchIndex {
 	}
 
 	static void addSyntheticEntries(List<SettingsSearchEntry> entries) {
-		recordSyntheticEntry(
-			entries,
-			SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST,
-			"Waypoint Presets",
-			"Open Waypoint Presets",
-			"Opens preset management for label appearance presets, sharing, creating, editing, visibility, and reordering.",
-			"label labels stylist composer composition global default style appearance preset editor menu text icon distance shape background outline shadow scale fade height preview color waypoint",
-			SettingsSearchAction.OPEN_LABEL_STYLIST
-		);
-		recordSyntheticEntry(
-			entries,
-			SettingsScreen.Page.KEYBINDS,
-			"Extras",
-			"Toggle Sneak Options",
-			"Opens Toggle Sneak settings: container persistence, better interactions, Sneak cancel behavior, HUD indicator, and the Toggle Sneak keybind.",
-			"toggle sneak options menu configure config improvements advanced containers chests inventory interactions waterlog slab bucket keybind overrides cancel release crawling crawl indicator hotbar persistent hud",
-			SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
-		);
-		recordSyntheticEntry(
-			entries,
-			SettingsScreen.Page.KEYBINDS,
-			"Toggle Sneak Options",
-			"Stay Sneaked in Containers",
-			"Open Toggle Sneak options to keep Toggle Sneak active while inventory and container screens are open.",
-			"toggle sneak stay sneaked containers container chest inventory gui screen persistent",
-			SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
-		);
-		recordSyntheticEntry(
-			entries,
-			SettingsScreen.Page.KEYBINDS,
-			"Toggle Sneak Options",
-			"Better Sneak Interactions",
-			"Open Toggle Sneak options to allow container clicks with items in hand and slab waterlogging while toggle-sneaking.",
-			"toggle sneak better interactions container chest right click item hand offhand waterlog waterlogging slab bucket",
-			SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
-		);
-		recordSyntheticEntry(
-			entries,
-			SettingsScreen.Page.KEYBINDS,
-			"Toggle Sneak Options",
-			"Sneak Keybind Overrides",
-			"Open Toggle Sneak options to make the normal Sneak key cancel Toggle Sneak when released.",
-			"toggle sneak normal key shift cancel release keybind overrides tap disable",
-			SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
-		);
-		recordSyntheticEntry(
-			entries,
-			SettingsScreen.Page.KEYBINDS,
-			"Toggle Sneak Options",
-			"Toggle Sneak Indicator",
-			"Open Toggle Sneak options to control the persistent indicator above the hotbar.",
-			"toggle sneak indicator hud hotbar crawl crawling always persistent enabled message",
-			SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
-		);
-		recordSyntheticEntry(
-			entries,
-			SettingsScreen.Page.KEYBINDS,
-			"Toggle Sneak Options",
-			"Toggle Sneak Keybind",
-			"Open Toggle Sneak options to rebind the key used to toggle sneak on or off.",
-			"toggle sneak key keybind bind rebind controls shortcut",
-			SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
-		);
 		recordSyntheticEntry(
 			entries,
 			SettingsScreen.Page.IMPORT,
@@ -129,8 +61,8 @@ final class SettingsSearchIndex {
 			SettingsScreen.Page.IMPORT,
 			"Settings",
 			"Save or Share Settings",
-			"Open Import / Export to save settings, defaults, pinned icons, and Waypoint Presets to a .wsettings file.",
-			"save saved saving send share export backup copy file download transfer settings defaults pinned icons presets config configuration",
+			"Open Import / Export to save settings, pinned icons, and Waypoint Presets to a .wsettings file.",
+			"save saved saving send share export backup copy file download transfer settings pinned icons presets config configuration",
 			SettingsSearchAction.OPEN_IMPORT_EXPORT
 		);
 		recordSyntheticEntry(
@@ -138,8 +70,8 @@ final class SettingsSearchIndex {
 			SettingsScreen.Page.IMPORT,
 			"Settings",
 			"Load or Restore Settings",
-			"Open Import / Export to load settings, defaults, pinned icons, and Waypoint Presets from a .wsettings file.",
-			"load loaded receive import restore open backup file upload settings defaults pinned icons presets config configuration",
+			"Open Import / Export to load settings, pinned icons, and Waypoint Presets from a .wsettings file.",
+			"load loaded receive import restore open backup file upload settings pinned icons presets config configuration",
 			SettingsSearchAction.OPEN_IMPORT_EXPORT
 		);
 		recordSyntheticEntry(
@@ -264,6 +196,7 @@ final class SettingsSearchIndex {
 		String pageLabel = metaPageLabel(page);
 		String section = currentSectionHeader;
 		return section != null && !section.isBlank() && !section.equalsIgnoreCase(page.label) && !section.equalsIgnoreCase(pageLabel)
+			&& !pageLabel.toLowerCase(java.util.Locale.ROOT).endsWith(" / " + section.toLowerCase(java.util.Locale.ROOT))
 			? pageLabel + " / " + section
 			: pageLabel;
 	}
@@ -272,16 +205,14 @@ final class SettingsSearchIndex {
 		if (page == null) {
 			return "";
 		}
-		if (page == SettingsScreen.Page.HOPLITE) {
-			return "Hoplite";
+		String title = SettingsNavigationModel.sidebarLabelFor(SettingsNavigationModel.sidebarOf(page));
+		for (SettingsSidebarEntry entry : SettingsNavigationModel.sidebarEntries()) {
+			if (entry.page == SettingsNavigationModel.sidebarOf(page)) {
+				if (page == SettingsScreen.Page.IMPORT) return "Data";
+				return entry.group + " / " + (entry.title != null ? entry.title : title);
+			}
 		}
-		SettingsScreen.Page sidebarPage = SettingsNavigationModel.sidebarOf(page);
-		String groupLabel = SettingsNavigationModel.sidebarLabelFor(sidebarPage);
-		String pageLabel = page.label;
-		if (page == SettingsScreen.Page.KEYBINDS || page == SettingsScreen.Page.IMPORT || groupLabel.equalsIgnoreCase(pageLabel)) {
-			return groupLabel;
-		}
-		return groupLabel + " / " + pageLabel;
+		return title;
 	}
 
 	static int metaLineHeight(Font font, String meta, int width) {
@@ -405,43 +336,24 @@ final class SettingsSearchIndex {
 		return List.copyOf(results);
 	}
 
-	static SearchResultPlan resultPlan(List<SettingsSearchResult> results, String normalizedQuery) {
-		int directLimit = normalizedQuery.length() <= 1 ? 5 : 8;
-		int actionLimit = normalizedQuery.length() <= 1 ? 2 : 4;
-		int actionCount = 0;
-		int directCount = 0;
-		List<SettingsSearchResult> actionResults = new ArrayList<>();
-		LinkedHashSet<String> actionKeys = new LinkedHashSet<>();
-		LinkedHashSet<SettingsScreen.Page> pages = new LinkedHashSet<>();
-		LinkedHashSet<String> activeKeys = new LinkedHashSet<>();
-
+	static List<SettingsSearchResult> presentationResults(List<SettingsSearchResult> results) {
+		List<SettingsSearchResult> visible = new ArrayList<>();
+		LinkedHashSet<String> keys = new LinkedHashSet<>();
+		LinkedHashSet<String> labels = new LinkedHashSet<>();
 		for (SettingsSearchResult result : results) {
 			SettingsSearchEntry entry = result.entry();
-			if (entry.action() != SettingsSearchAction.JUMP) {
-				String actionKey = actionResultKey(entry);
-				if (actionCount < actionLimit && actionKeys.add(actionKey)) {
-					actionResults.add(canonicalActionResult(result));
-					actionCount++;
-				}
-			} else if (directCount < directLimit) {
-				activeKeys.add(settingKey(entry.page(), entry.section(), entry.label()));
-				if (entry.page() != null) {
-					pages.add(entry.page());
-				}
-				directCount++;
-			}
+			String key = entry.action() == SettingsSearchAction.JUMP
+				? settingKey(entry.page(), entry.section(), entry.label()) : actionResultKey(entry);
+			if (keys.add(key) && labels.add(entry.page() + ":" + SettingsSearchUtil.normalizeText(entry.label()))) visible.add(entry.action() == SettingsSearchAction.JUMP ? result : canonicalActionResult(result));
 		}
-
-		return new SearchResultPlan(List.copyOf(actionResults), pages, activeKeys);
+		return List.copyOf(visible);
 	}
 
 	private static String actionResultKey(SettingsSearchEntry entry) {
 		if (entry == null) {
 			return "";
 		}
-		SettingsScreen.Page page = entry.action() == SettingsSearchAction.OPEN_LABEL_STYLIST
-			? SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-			: entry.page();
+		SettingsScreen.Page page = entry.page();
 		return entry.action() + ":" + (page != null ? page.name() : "");
 	}
 
@@ -451,15 +363,6 @@ final class SettingsSearchIndex {
 			return result;
 		}
 		SettingsSearchEntry canonical = switch (entry.action()) {
-			case OPEN_LABEL_STYLIST -> new SettingsSearchEntry(
-				SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST,
-				"Waypoint Presets",
-				"Open Waypoint Presets",
-				"Opens the Waypoint Presets editor for label colors, outlines, fills, text, icons, shape, scale, and visibility.",
-				entry.ordinal(),
-				SettingsSearchAction.OPEN_LABEL_STYLIST,
-				entry.keywords()
-			);
 			case OPEN_IMPORT_EXPORT -> new SettingsSearchEntry(
 				SettingsScreen.Page.IMPORT,
 				"Data",
@@ -469,42 +372,9 @@ final class SettingsSearchIndex {
 				SettingsSearchAction.OPEN_IMPORT_EXPORT,
 				entry.keywords()
 			);
-			case OPEN_PAGE -> new SettingsSearchEntry(
-				entry.page(),
-				entry.section(),
-				canonicalOpenPageLabel(entry),
-				canonicalOpenPageDescription(entry),
-				entry.ordinal(),
-				entry.action(),
-				entry.keywords()
-			);
 			default -> entry;
 		};
 		return new SettingsSearchResult(canonical, result.score());
-	}
-
-	private static String canonicalOpenPageLabel(SettingsSearchEntry entry) {
-		if (entry != null && cycleOptionsRedirect(entry.page(), entry.label())) {
-			return "Open Controls";
-		}
-		return entry != null && entry.page() != null ? "Open " + entry.page().label : (entry != null ? entry.label() : "");
-	}
-
-	private static String canonicalOpenPageDescription(SettingsSearchEntry entry) {
-		if (entry != null && cycleOptionsRedirect(entry.page(), entry.label())) {
-			return "Open Controls / Hide Waypoints to edit cycle visibility options.";
-		}
-		return entry != null ? entry.description() : "";
-	}
-
-	record SearchResultPlan(
-		List<SettingsSearchResult> actionResults,
-		LinkedHashSet<SettingsScreen.Page> pages,
-		LinkedHashSet<String> activeKeys
-	) {
-		int visibleCount() {
-			return actionResults.size() + activeKeys.size();
-		}
 	}
 
 	private static void recordSyntheticEntry(

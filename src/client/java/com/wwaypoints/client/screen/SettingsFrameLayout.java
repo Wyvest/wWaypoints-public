@@ -35,31 +35,24 @@ final class SettingsFrameLayout {
 		return new Scale(screenScale, width, height);
 	}
 
-	static Frame frame(boolean windowedMode, int width, int height, int margin) {
+	static Frame frame(int width, int height, int margin) {
 		int frameLeft;
 		int frameTop;
 		int frameRight;
 		int frameBottom;
-		if (windowedMode) {
-			int minDim = Math.min(width, height);
-			int windowMargin = Math.max(8, Math.min(24, minDim / 18));
-			int wWin = Math.min(width - windowMargin * 2, 920);
-			int hWin = Math.min(height - windowMargin * 2, 560);
-			frameLeft = (width - wWin) / 2;
-			frameTop = (height - hWin) / 2;
-			frameRight = frameLeft + wWin;
-			frameBottom = frameTop + hWin;
-		} else {
-			frameLeft = 0;
-			frameTop = 0;
-			frameRight = width;
-			frameBottom = height;
-		}
+		int minDim = Math.min(width, height);
+		int windowMargin = Math.max(12, Math.min(28, minDim / 15));
+		int wWin = Math.min(width - windowMargin * 2, 900);
+		int hWin = Math.min(height - windowMargin * 2, 540);
+		frameLeft = (width - wWin) / 2;
+		frameTop = (height - hWin) / 2;
+		frameRight = frameLeft + wWin;
+		frameBottom = frameTop + hWin;
 		int panelTop = frameTop + 6;
 		int panelBottom = frameBottom - 6;
 		int frameW = Math.max(1, frameRight - frameLeft);
-		int sidebarWidth = Math.min(190, Math.max(130, frameW / 6));
-		int gap = 8;
+		int sidebarWidth = Math.min(190, Math.max(164, frameW / 5));
+		int gap = 16;
 		int sidebarLeft = frameLeft + margin;
 		int sidebarRight = sidebarLeft + sidebarWidth;
 		int panelLeft = sidebarRight + gap;
@@ -80,6 +73,19 @@ final class SettingsFrameLayout {
 			panelWidth
 		);
 	}
+
+    static Frame labelEditorFrame(int width, int height, int margin) {
+        int frameW = Math.max(1, Math.min(820, width - 64));
+        int frameH = Math.max(1, Math.min(480, height - 64));
+        int left = (width - frameW) / 2;
+        int top = (height - frameH) / 2;
+        int right = left + frameW;
+        int bottom = top + frameH;
+        int panelLeft = left + margin;
+        int panelRight = Math.max(panelLeft + 1, right - margin);
+        return new Frame(left, top, right, bottom, top + 6, bottom - 6,
+            panelLeft, panelLeft, 0, panelLeft, panelRight, panelRight - panelLeft);
+    }
 
 	record Scale(float screenScale, int width, int height) {
 	}

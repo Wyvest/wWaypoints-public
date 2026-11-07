@@ -469,6 +469,8 @@ public final class HopliteAppearanceScreen extends com.wwaypoints.client.compat.
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		int mx = (int) Math.round(mouseX / screenScale);
 		int my = (int) Math.round(mouseY / screenScale);
+        var pointer = UiDropdownPointer.capture(mx, my);
+        mx = pointer.backgroundX(); my = pointer.backgroundY();
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
@@ -501,7 +503,7 @@ public final class HopliteAppearanceScreen extends com.wwaypoints.client.compat.
 		}
 
 		super.render(guiGraphics, mx, my, partialTick);
-		UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
+		UiDropdown.renderGlobalMenu(guiGraphics, pointer.x(), pointer.y());
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
@@ -509,7 +511,7 @@ public final class HopliteAppearanceScreen extends com.wwaypoints.client.compat.
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		if (UiDropdown.handleGlobalClick(scaled)) {
+		if (UiDropdown.handleGlobalClick(scaled, doubleClick)) {
 			return true;
 		}
 		return super.mouseClicked(scaled, doubleClick);
@@ -524,6 +526,7 @@ public final class HopliteAppearanceScreen extends com.wwaypoints.client.compat.
 
 	@Override
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+        if (UiDropdown.capturesPointer()) return true;
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
 		return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);

@@ -101,7 +101,8 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 	protected void init() {
 		this.clearWidgets();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
+		screenScale = parent instanceof ImportUiChrome.ScaleOwner owner ? owner.importUiScale()
+			: UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -122,7 +123,7 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 		int zoomW = 58;
 		int zoomGap = 5;
 		searchBox = SearchEditBoxFactory.create(this.font, panelX + pad, searchY, panelW - pad * 2 - zoomW - zoomGap, btnH, Component.literal("Search"));
-		searchBox.setHint(Component.literal("Search items..."));
+		searchBox.setHint(Component.literal("Search items (Enter selects first match)..."));
 		searchBox.setResponder(v -> {
 			applyFilter(v);
 			scrollRow = 0;
@@ -259,11 +260,11 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 				if (WaypointIcons.DEFAULT_BLOCK_ICON_ID.equals(id)) continue;
 				Entry e = byId.get(id);
 				if (e == null) continue;
-				if (!q.isEmpty() && !e.searchLower.contains(q)) continue;
+				if (!IconSearchQuery.matches(e.searchLower, q)) continue;
 				pinnedFiltered.add(e);
 			}
 		}
-		if (q.isEmpty() || DEFAULT_BLOCK_ENTRY.searchLower.contains(q)) {
+		if (IconSearchQuery.matches(DEFAULT_BLOCK_ENTRY.searchLower, q)) {
 			pinnedFiltered.add(0, DEFAULT_BLOCK_ENTRY);
 		}
 
@@ -276,7 +277,7 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 		} else {
 			for (Entry e : all) {
 				if (pinnedSet.contains(e.id)) continue;
-				if (e.searchLower.contains(q)) {
+				if (IconSearchQuery.matches(e.searchLower, q)) {
 					otherFiltered.add(e);
 				}
 			}
@@ -345,6 +346,16 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 		//?} else {
 		/*return super.mouseScrolled(mx, my, deltaY);
 		*///?}
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (event != null && (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER)
+			&& searchBox != null && searchBox.isFocused() && !searchBox.getValue().isBlank()) {
+			for (var entry : cells) if (entry != null) { select(entry.id); return true; }
+			return true;
+		}
+		return super.keyPressed(event);
 	}
 
 	@Override
@@ -619,9 +630,22 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 			}
 		);
 
+		if (cells.isEmpty()) {
+			guiGraphics.drawCenteredString(this.font, Component.literal("No matching items. Try another name or item ID."),
+				gridX + gridW / 2, gridY + Math.max(8, gridH / 2 - 4), UiTheme.TEXT_SUBTLE);
+		}
+
 		// Scrollbar
 		IconGridLayout.renderScrollbar(guiGraphics, rowsTotal(), visibleRows, scrollRow, gridX, gridY, gridW, gridH);
 
+
+		if (contextMenuOpen && contextEntry != null) {
+			renderContextMenu(guiGraphics, mx, my);
+		}
+		if (zoomMenuOpen) {
+			renderZoomMenu(guiGraphics, mx, my);
+		}
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 		// Hover tooltip
 		if (!overContext && hoverIdx >= 0 && hoverIdx < cells.size()) {
 			Entry e = cells.get(hoverIdx);
@@ -632,13 +656,6 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 			}
 		}
 
-		if (contextMenuOpen && contextEntry != null) {
-			renderContextMenu(guiGraphics, mx, my);
-		}
-		if (zoomMenuOpen) {
-			renderZoomMenu(guiGraphics, mx, my);
-		}
-		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	private ItemStack stackForEntry(Entry entry) {

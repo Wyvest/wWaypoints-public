@@ -16,23 +16,29 @@ import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 @Environment(EnvType.CLIENT)
-final class PercentSlider extends com.wwaypoints.client.compat.CompatSliderButton {
+final class PercentSlider extends com.wwaypoints.client.compat.CompatSliderButton implements DefaultSetting {
+   private final IntSupplier getter;
    private final IntConsumer setter;
    private final IntFunction<Component> label;
    private double animValue;
    private final double defaultValue01;
    private boolean inlineEditing;
+   private final UiSliderInlinePointer inlinePointer = new UiSliderInlinePointer();
    private String inlineText = "";
    private int inlineCaret;
    private boolean inlineSelectionAll;
 
    PercentSlider(int x, int y, int width, int height, IntSupplier getter, IntConsumer setter, IntFunction<Component> label, int defaultPercent) {
       super(x, y, width, height, label.apply(UiSliderUtil.clampPercent(getter.getAsInt())), UiSliderUtil.clampPercent(getter.getAsInt()) / 100.0);
+      this.getter = getter;
       this.setter = setter;
       this.label = label;
       this.animValue = this.value;
       this.defaultValue01 = UiSliderUtil.clampPercent(defaultPercent) / 100.0;
    }
+
+   public boolean differsFromDefault() { return getter.getAsInt() != (int)Math.round(defaultValue01 * 100); }
+   public void revertToDefault() { setPercentDirect((int)Math.round(defaultValue01 * 100)); updateMessage(); }
 
    protected void updateMessage() {
       int pct = (int)Math.round(this.value * 100.0);
@@ -90,8 +96,8 @@ final class PercentSlider extends com.wwaypoints.client.compat.CompatSliderButto
    }
 
    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-      if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
-         return this.commitInlineEdit();
+      if (inlinePointer.mouseClicked(this, event, inlineEditing, this::commitInlineEdit)) {
+         return true;
       }
       if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !UiInputUtil.isShiftDown()) {
          if (doubleClick) {
@@ -222,9 +228,7 @@ final class PercentSlider extends com.wwaypoints.client.compat.CompatSliderButto
    }
 
    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-      if (this.inlineEditing) {
-         return true;
-      }
+      if (inlinePointer.blocksDrag() || inlineEditing) return true;
       if (event != null && this.active && this.visible && event.button() == 0 && UiInputUtil.isShiftDown()) {
          this.value = this.defaultValue01;
          this.applyValue();

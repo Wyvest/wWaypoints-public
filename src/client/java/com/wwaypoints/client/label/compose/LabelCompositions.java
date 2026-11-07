@@ -120,8 +120,8 @@ public final class LabelCompositions {
    public static boolean equals(LabelComposition a, LabelComposition b) {
       if (a == b) return true;
       if (a == null || b == null) return false;
-      if (Float.compare(a.groupOffsetX, b.groupOffsetX) != 0) return false;
-      if (Float.compare(a.groupOffsetY, b.groupOffsetY) != 0) return false;
+      if (a.groupOffsetX != b.groupOffsetX) return false;
+      if (a.groupOffsetY != b.groupOffsetY) return false;
       if (!java.util.Objects.equals(a.layerOrder, b.layerOrder)) return false;
       if (!equalsIcon(a.icon, b.icon)) return false;
       if (!equalsText(a.text, b.text)) return false;
@@ -137,8 +137,8 @@ public final class LabelCompositions {
    public static boolean equalsPresetOrigin(LabelComposition current, LabelComposition origin) {
       if (current == origin) return true;
       if (current == null || origin == null) return false;
-      if (Float.compare(current.groupOffsetX, origin.groupOffsetX) != 0) return false;
-      if (Float.compare(current.groupOffsetY, origin.groupOffsetY) != 0) return false;
+      if (current.groupOffsetX != origin.groupOffsetX) return false;
+      if (current.groupOffsetY != origin.groupOffsetY) return false;
       if (!java.util.Objects.equals(visibleLayerOrder(current, origin), visibleLayerOrder(origin, current))) return false;
       if (!equalsIcon(current.icon, origin.icon)) return false;
       if (!equalsText(current.text, origin.text)) return false;
@@ -156,8 +156,8 @@ public final class LabelCompositions {
    public static boolean equalsIgnoringIconSource(LabelComposition a, LabelComposition b) {
       if (a == b) return true;
       if (a == null || b == null) return false;
-      if (Float.compare(a.groupOffsetX, b.groupOffsetX) != 0) return false;
-      if (Float.compare(a.groupOffsetY, b.groupOffsetY) != 0) return false;
+      if (a.groupOffsetX != b.groupOffsetX) return false;
+      if (a.groupOffsetY != b.groupOffsetY) return false;
       if (!java.util.Objects.equals(a.layerOrder, b.layerOrder)) return false;
       if (!equalsIconIgnoringSource(a.icon, b.icon)) return false;
       if (!equalsText(a.text, b.text)) return false;
@@ -172,11 +172,22 @@ public final class LabelCompositions {
     * visibility, opacity, and other visual styling.
     */
    public static boolean equalsIgnoringSourcedFields(LabelComposition a, LabelComposition b) {
+      return equalsIgnoringSourcedFields(a, b, false);
+   }
+
+   /** Reset-source comparison that also ignores hidden layer-order bookkeeping added by the editor. */
+   public static boolean equalsPresetOriginIgnoringSourcedFields(LabelComposition a, LabelComposition b) {
+      return equalsIgnoringSourcedFields(a, b, true);
+   }
+
+   private static boolean equalsIgnoringSourcedFields(LabelComposition a, LabelComposition b, boolean presetOrigin) {
       if (a == b) return true;
       if (a == null || b == null) return false;
-      if (Float.compare(a.groupOffsetX, b.groupOffsetX) != 0) return false;
-      if (Float.compare(a.groupOffsetY, b.groupOffsetY) != 0) return false;
-      if (!java.util.Objects.equals(a.layerOrder, b.layerOrder)) return false;
+      if (a.groupOffsetX != b.groupOffsetX) return false;
+      if (a.groupOffsetY != b.groupOffsetY) return false;
+      if (presetOrigin) {
+         if (!java.util.Objects.equals(visibleLayerOrder(a, b), visibleLayerOrder(b, a))) return false;
+      } else if (!java.util.Objects.equals(a.layerOrder, b.layerOrder)) return false;
       if (!equalsIconIgnoringSource(a.icon, b.icon)) return false;
       if (!equalsTextIgnoringSource(a.text, b.text)) return false;
       if (!equalsDist(a.distance, b.distance)) return false;
@@ -276,8 +287,8 @@ public final class LabelCompositions {
          && java.util.Objects.equals(a.customIconFile, b.customIconFile)
          && a.capitalizeInitial == b.capitalizeInitial
          && a.squareBackground == b.squareBackground
-         && Float.compare(a.offsetX, b.offsetX) == 0
-         && Float.compare(a.offsetY, b.offsetY) == 0
+         && a.offsetX == b.offsetX
+         && a.offsetY == b.offsetY
          && Float.compare(a.scale, b.scale) == 0
          && equalsStyle(a.style, b.style)
          && equalsAngle(a.angleVisibility, b.angleVisibility);
@@ -291,8 +302,8 @@ public final class LabelCompositions {
          && a.showOnlyWhenFacing == b.showOnlyWhenFacing
          && a.capitalizeInitial == b.capitalizeInitial
          && a.squareBackground == b.squareBackground
-         && Float.compare(a.offsetX, b.offsetX) == 0
-         && Float.compare(a.offsetY, b.offsetY) == 0
+         && a.offsetX == b.offsetX
+         && a.offsetY == b.offsetY
          && Float.compare(a.scale, b.scale) == 0
          && equalsStyle(a.style, b.style)
          && equalsAngle(a.angleVisibility, b.angleVisibility);
@@ -304,8 +315,8 @@ public final class LabelCompositions {
       return a.visible == b.visible
          && a.hideWhenNear == b.hideWhenNear
          && a.showOnlyWhenFacing == b.showOnlyWhenFacing
-         && Float.compare(a.offsetX, b.offsetX) == 0
-         && Float.compare(a.offsetY, b.offsetY) == 0
+         && a.offsetX == b.offsetX
+         && a.offsetY == b.offsetY
          && Float.compare(a.scale, b.scale) == 0
          && equalsStyle(a.style, b.style)
          && equalsAngle(a.angleVisibility, b.angleVisibility);
@@ -319,8 +330,8 @@ public final class LabelCompositions {
          && a.showOnlyWhenFacing == b.showOnlyWhenFacing
          && a.source == b.source
          && java.util.Objects.equals(a.literalText, b.literalText)
-         && Float.compare(a.offsetX, b.offsetX) == 0
-         && Float.compare(a.offsetY, b.offsetY) == 0
+         && a.offsetX == b.offsetX
+         && a.offsetY == b.offsetY
          && Float.compare(a.scale, b.scale) == 0
          && equalsStyle(a.style, b.style)
          && equalsAngle(a.angleVisibility, b.angleVisibility);
@@ -335,8 +346,8 @@ public final class LabelCompositions {
          && a.alwaysShow == b.alwaysShow
          && a.shortenDistance == b.shortenDistance
          && a.nearFadeBlocks == b.nearFadeBlocks
-         && Float.compare(a.offsetX, b.offsetX) == 0
-         && Float.compare(a.offsetY, b.offsetY) == 0
+         && a.offsetX == b.offsetX
+         && a.offsetY == b.offsetY
          && Float.compare(a.scale, b.scale) == 0
          && equalsStyle(a.style, b.style)
          && equalsAngle(a.angleVisibility, b.angleVisibility);
@@ -349,8 +360,8 @@ public final class LabelCompositions {
          && a.hideWhenNear == b.hideWhenNear
          && a.showOnlyWhenFacing == b.showOnlyWhenFacing
          && a.type == b.type
-         && Float.compare(a.offsetX, b.offsetX) == 0
-         && Float.compare(a.offsetY, b.offsetY) == 0
+         && a.offsetX == b.offsetX
+         && a.offsetY == b.offsetY
          && Float.compare(a.scaleX, b.scaleX) == 0
          && Float.compare(a.scaleY, b.scaleY) == 0
          && a.rotationDeg == b.rotationDeg

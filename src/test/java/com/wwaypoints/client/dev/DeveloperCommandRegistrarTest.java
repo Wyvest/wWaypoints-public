@@ -29,12 +29,12 @@ class DeveloperCommandRegistrarTest {
 		assertNull(DeveloperPreviewState.trialPreview());
 		assertFalse(DeveloperPreviewState.membershipPreviewActive());
 	}
-	@Test void bareCommandOpensSettingsAndAllFormerSubcommandsAreRejected() throws Exception {
+	@Test void bareCommandOpensSettingsAndFormerPreviewSubcommandsAreRejected() throws Exception {
 		System.setProperty(DeveloperPreviewState.ENABLE_PROPERTY, "true");
 		var dispatcher = new CommandDispatcher<Object>();
 		var opened = new AtomicInteger();
 		DeveloperCommandRegistrar.register(dispatcher, opened::incrementAndGet);
-		assertTrue(dispatcher.getRoot().getChild("dev").getChildren().isEmpty());
+		assertNotNull(dispatcher.getRoot().getChild("dev").getChild("templatepreview"));
 		assertEquals(1, dispatcher.execute("dev", new Object()));
 		assertEquals(1, opened.get());
 		for (String old : new String[]{"patreon tier1", "trial on", "free until 2026-10-31", "sharing exhausted", "celebration swirl"}) {

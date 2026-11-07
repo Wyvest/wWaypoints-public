@@ -76,6 +76,7 @@ final class WaypointListInitControlsCoordinator {
 		screen.detailsLeft = frameLayout.detailsLeft();
 		screen.detailsWidth = frameLayout.detailsWidth();
 		screen.detailsTop = frameLayout.detailsTop();
+		WaypointListWindowControls.addCloseButton(screen);
 
 		initListHeaderControls(screen, compact, frameLayout.largeCompact(), screen.detailsTop + headerHeight + headerGap + screen.screenFont().lineHeight + 4);
 		refreshNavigationStateAfterHeaderInit(screen);
@@ -338,7 +339,7 @@ final class WaypointListInitControlsCoordinator {
 			listControlsY,
 			screen.listWidth,
 			btnH,
-			Component.literal("Clear Unlocked"),
+			Component.literal("Delete All Unlocked Waypoints"),
 			PresetLibraryScreen.DELETE_ICON,
 			1000L,
 			() -> WaypointListDeleteActions.clearUnlockedNow(screen)

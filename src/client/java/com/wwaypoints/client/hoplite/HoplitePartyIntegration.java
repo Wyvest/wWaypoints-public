@@ -865,8 +865,9 @@ public final class HoplitePartyIntegration {
 	private static void announceBlockedMember(String name) {
 		HoplitePartyDiagnostics.decision(name + " is already in another Party Folder; not retrying");
 		com.wwaypoints.client.screen.UiToast.post(
-			name + " is already in another Party Folder, so they cannot join yours.",
-			com.wwaypoints.client.screen.UiToast.Level.WARN, System.currentTimeMillis());
+			"party", "Party member unavailable", name + " is already in another Party Folder, so they cannot join yours.",
+			com.wwaypoints.client.screen.UiToast.Level.WARN,
+			com.wwaypoints.client.screen.UiToast.Icon.PARTY, System.currentTimeMillis());
 	}
 
 	private static void requestReconciliation() {

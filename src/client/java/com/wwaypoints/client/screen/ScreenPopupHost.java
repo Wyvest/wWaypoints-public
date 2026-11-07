@@ -82,6 +82,13 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 		return current;
 	}
 
+	/** The input/render coordinate space belongs to the innermost popup, not its host. */
+	static Screen activeContent(Screen screen) {
+		Screen current = screen;
+		while (current instanceof ScreenPopupHost host && host.popup != null) current = host.popup;
+		return current;
+	}
+
 	public static boolean isOpeningOver(Screen screen) {
 		return screen != null && openingOver == screen;
 	}

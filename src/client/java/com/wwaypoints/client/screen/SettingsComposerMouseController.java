@@ -34,6 +34,9 @@ final class SettingsComposerMouseController {
          return false;
       }
       MouseButtonEvent scaled = SettingsScaleAnimation.scaleMouseEvent(screen, event);
+      if (UiDropdown.handleGlobalClick(scaled, doubleClick)) return true;
+      if (PresetLibraryDropdownInput.capturesPointer(screen.embeddedPresetLibrary))
+         return screen.embeddedPresetLibrary.mouseClicked(scaled, doubleClick);
       if (scaled.button() == 0) UiTextInputFocus.blurOutside(screen, scaled.x(), scaled.y());
       if (SettingsTemplatesPage.handleImportModalClick(screen, scaled)) {
          return true;
@@ -71,9 +74,6 @@ final class SettingsComposerMouseController {
       }
       if (SettingsKeybindCaptureController.active(screen)) {
          SettingsKeybindCaptureController.complete(screen, InputConstants.Type.MOUSE.getOrCreate(scaled.button()));
-         return true;
-      }
-      if (UiDropdown.handleGlobalClick(scaled)) {
          return true;
       }
 
@@ -392,11 +392,17 @@ final class SettingsComposerMouseController {
    }
 
    static boolean mouseReleased(SettingsScreen screen, MouseButtonEvent event, SuperMouseReleased superMouseReleased) {
+      if (UiDropdown.capturesPointer()) {
+         SettingsScaleAnimation.cancelActiveDrags(screen);
+         SettingsTemplatesPage.clearTemplateDrag(screen);
+         screen.setDragging(false);
+         return true;
+      }
       if (event == null) {
          return false;
       } else {
          MouseButtonEvent scaled = SettingsScaleAnimation.scaleMouseEvent(screen, event);
-         if (screen.page == SettingsScreen.Page.TEMPLATES && screen.templatesImportModalOpen) {
+         if (SettingsTemplatesPage.visiblePage(screen) && screen.templatesImportModalOpen) {
             return true;
          }
          if (screen.embeddedPresetMouseActive && screen.embeddedPresetLibrary != null) {
@@ -464,7 +470,7 @@ final class SettingsComposerMouseController {
                }
             }
 
-            if (screen.page == SettingsScreen.Page.TEMPLATES && scaled.button() == 0) {
+            if (SettingsTemplatesPage.visiblePage(screen) && scaled.button() == 0) {
                SettingsTemplatesPage.finishDrag(screen);
             }
 
@@ -479,11 +485,12 @@ final class SettingsComposerMouseController {
    }
 
    static boolean mouseDragged(SettingsScreen screen, MouseButtonEvent event, double dragX, double dragY, SuperMouseDragged superMouseDragged) {
+      if (UiDropdown.capturesPointer()) return true;
       if (event == null) {
          return false;
       } else {
          MouseButtonEvent scaled = SettingsScaleAnimation.scaleMouseEvent(screen, event);
-         if (screen.page == SettingsScreen.Page.TEMPLATES && screen.templatesImportModalOpen) {
+         if (SettingsTemplatesPage.visiblePage(screen) && screen.templatesImportModalOpen) {
             return true;
          }
          if (screen.embeddedPresetMouseActive && screen.embeddedPresetLibrary != null) {

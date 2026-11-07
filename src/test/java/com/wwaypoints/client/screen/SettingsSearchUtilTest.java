@@ -4,9 +4,23 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SettingsSearchUtilTest {
+	@Test
+	void toggleSneakSearchUsesInlineControlsInsteadOfPopupShortcuts() {
+		var entries = new java.util.ArrayList<SettingsSearchEntry>();
+		SettingsSearchIndex.addSyntheticEntries(entries);
+		assertFalse(entries.stream().anyMatch(e -> e.page() == SettingsScreen.Page.HOPLITE_EXTRAS));
+		SettingsSearchIndex.recordEntry(entries, SettingsScreen.Page.HOPLITE_EXTRAS, "Toggle Sneak",
+			"Stay Sneaked in Containers", "Keeps Toggle Sneak active while inventory and container screens are open.");
+		var match = entries.getLast();
+		assertEquals(SettingsSearchAction.JUMP, match.action());
+		assertEquals("Toggle Sneak", match.section());
+		assertEquals(SettingsScreen.Page.HOPLITE_EXTRAS, match.page());
+	}
+
 	@Test
 	void normalizeQueryTrimsAndLowercasesOnly() {
 		assertEquals("label style", SettingsSearchUtil.normalizeQuery("  LaBeL Style  "));
@@ -40,6 +54,29 @@ class SettingsSearchUtilTest {
 		assertTrue(presets.contains("collection"));
 		assertTrue(presets.contains("hue"));
 		assertTrue(presets.contains("rebind"));
+	}
+
+	@Test
+	void deleteAllUnlockedRetainsPreviousSearchTerms() {
+		String keywords = SettingsSearchUtil.inferredKeywords("Keybinds", "Waypoints",
+			"Delete all unlocked Waypoints", "Prompts to delete all unlocked waypoints.");
+		assertTrue(keywords.contains("clear unlocked"));
+		assertTrue(keywords.contains("delete unlocked"));
+		assertTrue(keywords.contains("remove unlocked"));
+	}
+
+	@Test
+	void shortSearchUsesWordPrefixesInsteadOfEverySubstringOrAlias() {
+		var entries = List.of(
+			productionEntry(SettingsScreen.Page.GENERAL, "Interface", "Animations", "Stays non-disruptive and avoids slow motion.", 0),
+			productionEntry(SettingsScreen.Page.GENERAL, "Waypoints", "Sort order", "Choose ordering.", 1),
+			productionEntry(SettingsScreen.Page.GENERAL, "Interface", "UI Scale", "Choose the menu size.", 2),
+			productionEntry(SettingsScreen.Page.KEYBINDS, "Menus", "Open settings", "Opens settings.", 3),
+			productionEntry(SettingsScreen.Page.SHARING, "Show notifications", "Invitations", "Shared content.", 4));
+		var labels = SettingsSearchIndex.results(entries, "s").stream().map(r -> r.entry().label()).toList();
+		assertEquals(List.of("Sort order", "UI Scale"), labels);
+		assertEquals("UI Scale", SettingsSearchIndex.results(entries, "sc").getFirst().entry().label());
+		assertEquals("Animations", SettingsSearchIndex.results(entries, "motion").getFirst().entry().label());
 	}
 
 	@Test
@@ -147,7 +184,7 @@ class SettingsSearchUtilTest {
 		List<SettingsSearchEntry> entries = List.of(
 			productionEntry(SettingsScreen.Page.KEYBINDS, "Menus & Utility", "Disable Sign GUI popup", "Toggles suppressing the Sign GUI popup on or off.", 0),
 			productionEntry(SettingsScreen.Page.HOPLITE_EXTRAS, "Extras", "Disable Sign GUI popup", "When ON, placing signs will not open the sign editor. A server can turn this feature off.", 1),
-			productionEntry(SettingsScreen.Page.KEYBINDS, "Extras", "Toggle Sneak", "Toggles sneak on or off.", 2, SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS)
+			productionEntry(SettingsScreen.Page.KEYBINDS, "Extras", "Toggle Sneak", "Toggles sneak on or off.", 2, SettingsSearchAction.JUMP)
 		);
 
 		assertEquals("Disable Sign GUI popup", topMatchLabel(entries, SettingsSearchUtil.normalizeText("sign")),
@@ -185,48 +222,54 @@ class SettingsSearchUtilTest {
 		List<SettingsScreen.Page> pages = SettingsSearchCoordinator.searchablePages();
 		assertTrue(pages.contains(SettingsScreen.Page.HOPLITE_EXTRAS));
 		assertTrue(pages.contains(SettingsScreen.Page.TEMPLATES));
+		assertFalse(pages.contains(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST));
 	}
 
 	@Test
 	void searchMetaUsesNavigationContextForTabbedPages() {
-		assertEquals("Hoplite", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.HOPLITE, "Hoplite"));
-		assertEquals("Controls / Extras", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.KEYBINDS, "Extras"));
-		assertEquals("Integrations / Extras", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.HOPLITE_EXTRAS, "Extras"));
+		assertEquals("Preferences / Hoplite", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.HOPLITE, "Hoplite"));
+		assertEquals("Preferences / Keybinds / Extras", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.KEYBINDS, "Extras"));
+		assertEquals("Preferences / Gameplay utilities", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.HOPLITE_EXTRAS, "Gameplay utilities"));
 		assertEquals("Data / Waypoints", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.IMPORT, "Waypoints"));
 	}
 
 	@Test
-	void waypointPresetActionResultsCollapseToOneOpenPresetCard() {
-		List<SettingsSearchResult> results = List.of(
-			new SettingsSearchResult(
-				productionEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, "Shape", "Colored Fill", "Use the waypoint color for this element's fill.", 0, SettingsSearchAction.OPEN_LABEL_STYLIST),
-				100
-			),
-			new SettingsSearchResult(
-				productionEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, "Shape", "Colored Outline", "Use the waypoint color for this element's outline.", 1, SettingsSearchAction.OPEN_LABEL_STYLIST),
-				95
-			),
-			new SettingsSearchResult(
-				productionEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, "Text", "Default Text", "Text shown by the global text layer.", 2, SettingsSearchAction.OPEN_LABEL_STYLIST),
-				90
-			)
-		);
+	void presentationKeepsAllRankedSettingsAndDeduplicatesMenuActions() {
+		var results = new java.util.ArrayList<SettingsSearchResult>();
+		for (int i = 0; i < 20; i++) results.add(new SettingsSearchResult(
+			new SettingsSearchEntry(SettingsScreen.Page.GENERAL, "Waypoints", "Setting " + i,
+				"Description", i, SettingsSearchAction.JUMP, ""), 100 - i));
+		results.add(new SettingsSearchResult(new SettingsSearchEntry(SettingsScreen.Page.IMPORT,
+			"Waypoints", "Save waypoints", "", 21, SettingsSearchAction.OPEN_IMPORT_EXPORT, ""), 2));
+		results.add(new SettingsSearchResult(new SettingsSearchEntry(SettingsScreen.Page.IMPORT,
+			"Waypoints", "Load waypoints", "", 22, SettingsSearchAction.OPEN_IMPORT_EXPORT, ""), 1));
+		var visible = SettingsSearchIndex.presentationResults(results);
+		assertEquals(21, visible.size());
+		assertEquals("Setting 0", visible.getFirst().entry().label());
+		assertEquals("Open Import / Export", visible.getLast().entry().label());
+	}
 
-		SettingsSearchIndex.SearchResultPlan plan = SettingsSearchIndex.resultPlan(results, "colored");
-
-		assertEquals(1, plan.actionResults().size());
-		assertEquals("Open Waypoint Presets", plan.actionResults().get(0).entry().label());
-		assertEquals(SettingsSearchAction.OPEN_LABEL_STYLIST, plan.actionResults().get(0).entry().action());
+	@Test
+	void presetEditorPropertiesAndPresetLibraryAreExcludedFromTheIndex() {
+		var entries = new java.util.ArrayList<SettingsSearchEntry>();
+		SettingsSearchIndex.addLabelComposerEntries((label, description) ->
+			SettingsSearchIndex.recordEntry(entries, SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, "Presets", label, description));
+		assertTrue(entries.isEmpty());
+		SettingsSearchIndex.addSyntheticEntries(entries);
+		assertTrue(entries.stream().noneMatch(e -> e.page() == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST));
+		assertTrue(SettingsSearchIndex.results(entries, "hide when near").isEmpty());
+		SettingsSearchIndex.recordEntry(entries, SettingsScreen.Page.GENERAL, "Interface", "UI Scale", "Change menu scale.");
+		assertEquals("UI Scale", SettingsSearchIndex.results(entries, "ui scale").getFirst().entry().label());
+		assertTrue(SettingsSearchScope.valuesList().stream().noneMatch(scope -> scope.label().equals("Waypoint Presets")));
 	}
 
 	@Test
 	void searchResultsRespectSidebarScope() {
 		List<SettingsSearchEntry> entries = List.of(
 			productionEntry(SettingsScreen.Page.GENERAL, "General", "Death waypoints", "Create a temporary waypoint at your death location.", 0),
-			productionEntry(SettingsScreen.Page.KEYBINDS, "Extras", "Toggle Sneak Keybind", "Open Toggle Sneak options.", 1, SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS),
+			productionEntry(SettingsScreen.Page.KEYBINDS, "Extras", "Toggle Sneak Keybind", "Open Toggle Sneak options.", 1, SettingsSearchAction.JUMP),
 			productionEntry(SettingsScreen.Page.HOPLITE_EXTRAS, "Extras", "Show hidden potion effects (HUD)", "When ON, effects with hideParticles=true still show on the HUD.", 2),
-			productionEntry(SettingsScreen.Page.IMPORT, "Waypoints", "Export waypoints", "Save waypoint data to a file.", 3),
-			productionEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, "Shape", "Colored Fill", "Use the waypoint color for this element's fill.", 4, SettingsSearchAction.OPEN_LABEL_STYLIST)
+			productionEntry(SettingsScreen.Page.IMPORT, "Waypoints", "Export waypoints", "Save waypoint data to a file.", 3)
 		);
 
 		assertEquals(
@@ -235,11 +278,7 @@ class SettingsSearchUtilTest {
 		);
 		assertEquals(
 			List.of("Show hidden potion effects (HUD)"),
-			SettingsSearchIndex.results(entries, "show", SettingsSearchScope.INTEGRATIONS).stream().map(r -> r.entry().label()).toList()
-		);
-		assertEquals(
-			List.of("Colored Fill"),
-			SettingsSearchIndex.results(entries, "color", SettingsSearchScope.WAYPOINT_PRESETS).stream().map(r -> r.entry().label()).toList()
+			SettingsSearchIndex.results(entries, "show", SettingsSearchScope.GENERAL).stream().map(r -> r.entry().label()).toList()
 		);
 	}
 
@@ -255,12 +294,11 @@ class SettingsSearchUtilTest {
 		);
 
 		List<SettingsSearchResult> results = SettingsSearchIndex.results(entries, "cycle options", SettingsSearchScope.ALL);
-		SettingsSearchIndex.SearchResultPlan plan = SettingsSearchIndex.resultPlan(results, "cycle options");
+		List<SettingsSearchResult> plan = SettingsSearchIndex.presentationResults(results);
 
-		assertEquals(1, plan.actionResults().size());
-		assertEquals(0, plan.activeKeys().size());
-		assertEquals("Open Controls", plan.actionResults().get(0).entry().label());
-		assertEquals(SettingsSearchAction.OPEN_PAGE, plan.actionResults().get(0).entry().action());
+		assertEquals(1, plan.size());
+		assertEquals("Cycle Options", plan.get(0).entry().label());
+		assertEquals(SettingsSearchAction.OPEN_PAGE, plan.get(0).entry().action());
 	}
 
 	private static SettingsSearchEntry productionEntry(

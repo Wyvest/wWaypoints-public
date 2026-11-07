@@ -25,6 +25,7 @@ final class SettingsComposerDetachedControls {
 		OffsetEditBox nameBox = new OffsetEditBox(font, 0, 0, 10, rowH, Component.literal("Waypoint Name"), 0)
 			.withUiChrome()
 			.withCompactChrome();
+		nameBox.withDefault(defaultWaypointName(specialStylistActive, specialKind));
 		nameBox.setMaxLength(64);
 		nameBox.setBordered(false);
 		nameBox.setHint(Component.literal("Waypoint"));
@@ -40,6 +41,12 @@ final class SettingsComposerDetachedControls {
 			}
 			: null;
 		return rowAdder.add(y, rowH, rowGap, "Waypoint Name", nameHint, nameBox);
+	}
+
+	static String defaultWaypointName(boolean specialEditor, HopliteAppearanceScreen.Kind kind) {
+		if (kind == null) return null;
+		String template = SettingsSpecialAppearanceModel.defaultAppearance(kind).waypointName;
+		return specialEditor ? template : SettingsSpecialAppearanceModel.previewName(kind, template);
 	}
 
 	static int addDeleteOnArrival(

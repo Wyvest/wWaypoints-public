@@ -586,6 +586,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	@Override
 	protected void renderModalOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
 		UiDropdown.renderGlobalMenu(graphics, mouseX, mouseY);
+        if (UiDropdown.capturesPointer()) return;
 		if (warpAction != null && warpAction.renderTooltip(graphics, mouseX, mouseY, mouseX, mouseY)) return;
 		renderProfileTooltip(graphics, mouseX, mouseY);
 	}
@@ -643,7 +644,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 		if (event != null) {
 			net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(
 				event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-			if (UiDropdown.handleGlobalClick(scaled)) return true;
+			if (UiDropdown.handleGlobalClick(scaled, doubleClick)) return true;
 		}
 		if (event != null && event.button() == 0 && availablePlayersExpanded
 			&& availableInvites.click(event.x() / screenScale, event.y() / screenScale)) return true;
@@ -664,6 +665,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	@Override
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+        if (UiDropdown.capturesPointer()) return true;
 		if (event != null && event.button() == 0 && availablePlayersExpanded
 			&& availableInvites.drag(event.y() / screenScale)) { refresh(); return true; }
 		if (event != null && event.button() == 0 && draggingPeople) { peopleDrag(event.y() / screenScale); return true; }
@@ -673,6 +675,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        if (UiDropdown.capturesPointer()) { availableInvites.release(); recipients.release(); draggingPeople = false; setDragging(false); return true; }
 		if (event != null && event.button() == 0 && availableInvites.release()) return true;
 		if (event != null && event.button() == 0 && draggingPeople) { draggingPeople = false; return true; }
 		if (event != null && event.button() == 0 && recipients.release()) return true;

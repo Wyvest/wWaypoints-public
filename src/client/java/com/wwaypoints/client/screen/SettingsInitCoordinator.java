@@ -14,11 +14,11 @@ final class SettingsInitCoordinator {
 		int headerHeight = SettingsTopControlsFactory.HEADER_HEIGHT - 6;
 		int headerGap = Math.max(4, Math.round(6.0F * ui));
 		int btnH = Math.max(14, Math.round(20.0F * ui));
-		int rowGap = Math.max(3, Math.round(6.0F * ui));
+		int rowGap = Math.max(3, Math.round((screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST ? 6.0F : 8.0F) * ui));
 		screen.contentBottom = screen.panelBottom - 6;
 		screen.contentTop = screen.panelTop + 2 + headerHeight + headerGap;
-		if (screen.detachedStylistActive()) {
-			buildDetachedStylistInit(screen, margin, headerHeight, headerGap, btnH, rowGap);
+		if (screen.popupLabelEditor) {
+			buildPopupLabelEditorInit(screen, margin, headerHeight, headerGap, btnH, rowGap);
 			return;
 		}
 		buildSettingsInitContent(screen, headerHeight, headerGap, btnH, rowGap);
@@ -26,7 +26,6 @@ final class SettingsInitCoordinator {
 	}
 
 	static void resetInitState(SettingsScreen screen) {
-		screen.sections.resetLayout();
 		if (screen.page == SettingsScreen.Page.DEV && !SettingsDevPage.visible(screen)) {
 			screen.page = SettingsScreen.Page.GENERAL;
 		}
@@ -36,7 +35,7 @@ final class SettingsInitCoordinator {
 		if (screen.lastPage != screen.page) {
 			screen.contentScroll = 0;
 			screen.lastPage = screen.page;
-			if (screen.page != SettingsScreen.Page.TEMPLATES) {
+			if (!SettingsTemplatesPage.visiblePage(screen)) {
 				SettingsTemplatesPage.closeImportModal(screen);
 			}
 		}
@@ -101,7 +100,9 @@ final class SettingsInitCoordinator {
 	}
 
 	static void computeFrameLayout(SettingsScreen screen, int margin) {
-		SettingsFrameLayout.Frame layout = SettingsFrameLayout.frame(SettingsScreen.windowedMode, screen.width, screen.height, margin);
+		SettingsFrameLayout.Frame layout = screen.popupLabelEditor
+			? SettingsFrameLayout.labelEditorFrame(screen.width, screen.height, margin)
+			: SettingsFrameLayout.frame(screen.width, screen.height, margin);
 		screen.frameLeft = layout.frameLeft();
 		screen.frameTop = layout.frameTop();
 		screen.frameRight = layout.frameRight();
@@ -116,7 +117,7 @@ final class SettingsInitCoordinator {
 		screen.panelWidth = layout.panelWidth();
 	}
 
-	static void buildDetachedStylistInit(SettingsScreen screen, int margin, int headerHeight, int headerGap, int btnH, int rowGap) {
+	static void buildPopupLabelEditorInit(SettingsScreen screen, int margin, int headerHeight, int headerGap, int btnH, int rowGap) {
 		screen.panelLeft = screen.frameLeft + margin;
 		screen.panelRight = Math.max(screen.panelLeft + 1, screen.frameRight - margin);
 		screen.panelWidth = Math.max(1, screen.panelRight - screen.panelLeft);
@@ -125,16 +126,17 @@ final class SettingsInitCoordinator {
 		screen.sidebarWidth = 0;
 		screen.contentBottom = screen.panelBottom - 6;
 		screen.contentTop = screen.panelTop + 2 + headerHeight + headerGap;
-		screen.prepareDetachedStylistConfig();
+		if (screen.detachedStylistActive()) screen.prepareDetachedStylistConfig();
+		else screen.syncActiveLabelPresetIntoConfig();
 		screen.buildLabelComposerPage(screen.contentTop, btnH, rowGap);
-		addDetachedStylistCloseButton(screen);
+		addPopupLabelEditorCloseButton(screen);
 		SettingsContentRows.captureContentBaseY(screen);
 		screen.contentScroll = 0;
 		screen.contentMaxScroll = 0;
 		SettingsContentRows.applyContentScroll(screen);
 	}
 
-	static void addDetachedStylistCloseButton(SettingsScreen screen) {
+	static void addPopupLabelEditorCloseButton(SettingsScreen screen) {
 		UiTextureButton closeBtn = SettingsTopControlsFactory.detachedCloseButton(screen.frameRight, screen.frameTop,
 			SettingsTopControlsFactory::closeIcon, screen::closeScreen);
 		screen.addSettingsWidget(closeBtn);
@@ -183,9 +185,9 @@ final class SettingsInitCoordinator {
 	static void addSettingsSearchBox(SettingsScreen screen) {
 		screen.settingsSearchBox = SettingsSearchBoxFactory.create(
 			screen.screenFont(),
-			screen.panelLeft,
+			screen.sidebarLeft,
 			screen.panelTop,
-			screen.panelWidth,
+			screen.sidebarWidth,
 			screen.searchState.query(),
 			screen::onSearchQueryChanged
 		);
@@ -204,32 +206,15 @@ final class SettingsInitCoordinator {
 			SettingsContentLayout.uiScale(screen.width),
 			SettingsDevPage.visible(screen)
 		);
+		screen.sidebarViewport.layout(screen);
 	}
 
-	static void addTopButtons(SettingsScreen screen) {
-		SettingsTopControlsFactory.TopButtons buttons = SettingsTopControlsFactory.topButtons(
-			screen.frameRight,
-			screen.frameTop,
-			SettingsScreen.windowedMode,
-			SettingsExtensions.active(screen) != null ? null : screen.page,
-			SettingsTopControlsFactory::closeIcon,
-			() -> SettingsTopControlsFactory.expandIcon(SettingsScreen.windowedMode),
-			() -> ComposerResetButton.RESET_ICON,
-			screen::closeScreen,
-			screen::toggleWindowedMode,
-			screen::resetCurrentPageToDefaults
-		);
-		screen.addSettingsWidget(buttons.closeButton());
-		screen.putTip(buttons.closeButton(), buttons.closeTip());
-		screen.fixedWidgets.add(buttons.closeButton());
-		screen.addSettingsWidget(buttons.expandButton());
-		screen.putTip(buttons.expandButton(), buttons.expandTip());
-		screen.expandButton = buttons.expandButton();
-		screen.fixedWidgets.add(buttons.expandButton());
-		screen.addSettingsWidget(buttons.resetPageButton());
-		screen.putTip(buttons.resetPageButton(), buttons.resetTip());
-		screen.fixedWidgets.add(buttons.resetPageButton());
-	}
+    static void addTopButtons(SettingsScreen screen) {
+        UiTextureButton close = SettingsTopControlsFactory.closeButton(screen.frameRight, screen.frameTop, screen::closeScreen);
+        screen.addSettingsWidget(close);
+        screen.putTip(close, "Close settings");
+        screen.fixedWidgets.add(close);
+    }
 
 	static void finalizeInitScroll(SettingsScreen screen) {
 		SettingsContentRows.captureContentBaseY(screen);
@@ -244,7 +229,6 @@ final class SettingsInitCoordinator {
 		}
 
 		SettingsContentRows.applyContentScroll(screen);
-		screen.sections.capture(screen);
 	}
 }
 

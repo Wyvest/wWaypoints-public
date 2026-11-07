@@ -14,24 +14,20 @@ final class SettingsGeneralPage {
 	}
 
 	static void build(SettingsScreen screen, int startY, int btnH, int rowGap) {
-		int y = SettingsContentRows.addHeader(screen, startY, "General");
 		ModConfig cfg = WaypointsClient.getConfig();
-		y = SettingsContentRows.addSectionSpacer(screen, y, 6);
+		int y = SettingsContentRows.addHeader(screen, startY, "Waypoint behavior");
 		y = addZoomWithFovRow(screen, y, btnH, rowGap, cfg);
 		y = addDeathWaypointsRow(screen, y, btnH, rowGap, cfg);
-		y = SettingsContentRows.addSectionSpacer(screen, y, 6);
 		y = addUseBlockModelRow(screen, y, btnH, rowGap, cfg);
 		y = addSortOrderRow(screen, y, btnH, rowGap, cfg);
 		y = SettingsContentRows.addSectionSpacer(screen, y, 10);
-		y = addGeneralUiRows(screen, y, btnH, rowGap, cfg);
-		y = SettingsContentRows.addSectionSpacer(screen, y, 10);
-		SettingsSharingPage.build(screen, y, btnH, rowGap);
+		addGeneralUiRows(screen, y, btnH, rowGap, cfg);
 	}
 
 	private static int addZoomWithFovRow(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {
 		String zoomLabel = Component.translatable("wwaypoints.setting.zoom_with_fov").getString();
 		String zoomDesc = Component.translatable("wwaypoints.setting.zoom_with_fov.tip").getString();
-		return SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, zoomLabel, zoomDesc, () -> cfg.ignoreFov, v -> {
+		return SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, zoomLabel, zoomDesc, SettingsDefaults.toggle(() -> cfg.ignoreFov, SettingsDefaults.CONFIG.ignoreFov), v -> {
 			cfg.ignoreFov = v;
 			if (cfg.ignoreFov) {
 				Minecraft mc = Minecraft.getInstance();
@@ -45,7 +41,7 @@ final class SettingsGeneralPage {
 
 	private static int addDeathWaypointsRow(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {
 		return SettingsContentRows.addToggleRowWithButton(screen, 
-			y, btnH, rowGap, "Death waypoints", "Create a temporary waypoint at your death location.", () -> cfg.deathWaypoints, v -> {
+			y, btnH, rowGap, "Death waypoints", "Create a temporary waypoint at your death location.", SettingsDefaults.toggle(() -> cfg.deathWaypoints, SettingsDefaults.CONFIG.deathWaypoints), v -> {
 				boolean prev = cfg.deathWaypoints;
 				cfg.deathWaypoints = v;
 				WaypointsClient.saveConfig();
@@ -57,7 +53,7 @@ final class SettingsGeneralPage {
 	}
 
 	private static int addUseBlockModelRow(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {
-		return SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, "Use Block Model", "When ON, block highlights fit slabs, stairs, buttons, and similar block shapes.", () -> cfg.useBlockModel, v -> {
+		return SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, "Use Block Model", "When ON, block highlights fit slabs, stairs, buttons, and similar block shapes.", SettingsDefaults.toggle(() -> cfg.useBlockModel, SettingsDefaults.CONFIG.useBlockModel), v -> {
 			if (cfg.useBlockModel == v) {
 				return;
 			}
@@ -87,11 +83,12 @@ final class SettingsGeneralPage {
 				WaypointsClient.saveConfig();
 			}
 		);
+		sortOrder.withDefault(SettingsDefaults.CONFIG.waypointMenuSortOrder);
 		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Sort order", "Applies on new waypoints and when opening the Waypoints menu.", sortOrder);
 	}
 
 	private static int addGeneralUiRows(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {
-		y = SettingsContentRows.addHeader(screen, y, "UI");
+		y = SettingsContentRows.addHeader(screen, y, "Interface");
 		float selectedScale = UiScale.normalizeMenuReferenceScale(cfg.waypointMenuGuiScale);
 		UiDropdown<Float> menuScale = new UiDropdown<>(
 			0,
@@ -109,6 +106,7 @@ final class SettingsGeneralPage {
 				SettingsScaleAnimation.applyUiScaleChangeAnimated(screen, cfg, v != null ? v : UiScale.MENU_SCALE_MEDIUM);
 			}
 		);
+		menuScale.withDefault(SettingsDefaults.CONFIG.waypointMenuGuiScale);
 		y = SettingsContentRows.addSettingRow(screen, 
 			y,
 			btnH,
@@ -117,7 +115,6 @@ final class SettingsGeneralPage {
 			"Menu size. The middle option adapts for lower resolutions.",
 			menuScale
 		);
-		y = SettingsContentRows.addSectionSpacer(screen, y, 6);
 		AbstractSliderButton darkness = new PercentSlider(0, 0, 10, btnH, () -> cfg.menuBackgroundDarknessPercent, v -> {
 			cfg.menuBackgroundDarknessPercent = UiConfigValues.percent(v);
 			WaypointsClient.saveConfig();
@@ -145,6 +142,7 @@ final class SettingsGeneralPage {
 				screen.resetNavigationIndicators();
 			}
 		);
+		animations.withDefault(SettingsDefaults.CONFIG.uiAnimationMode);
 		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Animations", "All enables full UI motion. Reduced stays non-disruptive and avoids motion that slows you down. None snaps UI changes.", animations);
 	}
 

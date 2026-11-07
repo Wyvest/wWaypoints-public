@@ -42,7 +42,7 @@ public final class TemplateGroupSettingsScreen extends com.wwaypoints.client.com
 	private AbstractWidget iconRow;
 
 	public TemplateGroupSettingsScreen(Screen parent, String templateName, Runnable onClose) {
-		super(Component.literal("Template Group Settings"));
+		super(Component.literal("Group preset"));
 		this.parent = parent;
 		this.templateName = templateName;
 		this.onClose = onClose;
@@ -72,7 +72,7 @@ public final class TemplateGroupSettingsScreen extends com.wwaypoints.client.com
 			return;
 		}
 		if (draft == null) {
-			draft = cloneGroup(t.group);
+			draft = TemplateGroupAppearance.copy(t.group);
 		}
 		draft.collapsed = true;
 
@@ -141,7 +141,7 @@ public final class TemplateGroupSettingsScreen extends com.wwaypoints.client.com
 		draft.labelType = Waypoint.LabelType.STYLIST;
 		draft.displayMode = Waypoint.DisplayMode.BOTH;
 		draft.collapsedIconId = draft.iconId;
-		WaypointTemplates.updateGroupSettings(templateName, cloneGroup(draft));
+		WaypointTemplates.updateGroupSettings(templateName, TemplateGroupAppearance.copy(draft));
 		if (onClose != null) {
 			onClose.run();
 		}
@@ -165,6 +165,8 @@ public final class TemplateGroupSettingsScreen extends com.wwaypoints.client.com
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		int mx = (int) Math.round(mouseX / screenScale);
 		int my = (int) Math.round(mouseY / screenScale);
+        var pointer = UiDropdownPointer.capture(mx, my);
+        mx = pointer.backgroundX(); my = pointer.backgroundY();
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 
@@ -176,7 +178,7 @@ public final class TemplateGroupSettingsScreen extends com.wwaypoints.client.com
 		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
-		guiGraphics.drawString(this.font, Component.literal("Template Group Settings"), panelX + PAD, panelY + 12, UiTheme.TEXT, false);
+		guiGraphics.drawString(this.font, Component.literal("Group preset"), panelX + PAD, panelY + 12, UiTheme.TEXT, false);
 
 		for (RowText t : rowTexts) {
 			if (t == null) continue;
@@ -187,7 +189,7 @@ public final class TemplateGroupSettingsScreen extends com.wwaypoints.client.com
 		}
 
 		super.render(guiGraphics, mx, my, delta);
-		UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
+		UiDropdown.renderGlobalMenu(guiGraphics, pointer.x(), pointer.y());
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
@@ -195,7 +197,7 @@ public final class TemplateGroupSettingsScreen extends com.wwaypoints.client.com
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		if (UiDropdown.handleGlobalClick(scaled)) {
+		if (UiDropdown.handleGlobalClick(scaled, doubleClick)) {
 			return true;
 		}
 		return super.mouseClicked(scaled, doubleClick);
@@ -291,37 +293,6 @@ public final class TemplateGroupSettingsScreen extends com.wwaypoints.client.com
 		addRenderableWidget(toggle);
 		addRowText(y, labelX, labelW, label, description);
 		return y + rowH + rowGap;
-	}
-
-	private static WaypointTemplates.Group cloneGroup(WaypointTemplates.Group g) {
-		WaypointTemplates.Group out = new WaypointTemplates.Group();
-		if (g == null) {
-			return out;
-		}
-		out.colorRgb = g.colorRgb;
-		out.hueDeg = g.hueDeg;
-		out.saturation = g.saturation;
-		out.value = g.value;
-		out.iconId = g.iconId;
-		out.collapsedIconId = g.collapsedIconId;
-		out.collapsed = g.collapsed;
-		out.displayMode = g.displayMode;
-		out.labelType = g.labelType;
-		out.iconLabelMode = g.iconLabelMode;
-		out.locked = g.locked;
-		out.renderThroughWallsOverride = g.renderThroughWallsOverride;
-		out.outlineOpacityPercentOverride = g.outlineOpacityPercentOverride;
-		out.fillOpacityPercentOverride = g.fillOpacityPercentOverride;
-		out.outlineThicknessOverride = g.outlineThicknessOverride;
-		out.iconScaleOverride = g.iconScaleOverride;
-		out.showDistanceOverride = g.showDistanceOverride;
-		out.labelFadeStartBlocksOverride = g.labelFadeStartBlocksOverride;
-		out.labelFadeEndBlocksOverride = g.labelFadeEndBlocksOverride;
-		out.sourcePresetId = g.sourcePresetId;
-		out.labelComposition = g.labelComposition != null ? com.wwaypoints.client.label.compose.LabelCompositions.deepCopy(g.labelComposition) : null;
-		out.labelGlobals = g.labelGlobals != null ? com.wwaypoints.client.label.preset.LabelGlobals.copy(g.labelGlobals) : null;
-		out.pendingBlockIconResolution = g.pendingBlockIconResolution;
-		return out;
 	}
 
 	private final class IconPickerRowWidget extends com.wwaypoints.client.compat.CompatAbstractWidget {

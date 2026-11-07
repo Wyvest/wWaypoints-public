@@ -14,12 +14,12 @@ final class SettingsSharingPage {
 
 	static void build(SettingsScreen screen, int startY, int btnH, int rowGap) {
 		int y = SettingsContentRows.addHeader(screen, startY, "Sharing");
-		y = SettingsContentRows.addSectionSpacer(screen, y, 8);
 		if (screen.searchIndexingMode) {
 			y = addVerificationRow(screen, y, btnH, rowGap, "Sharing automatically uses your signed-in Minecraft account. Connect Patreon for extra features.");
 			y = addMembershipRow(screen, y, btnH, rowGap, null);
 			y = addReceivedAppearanceRow(screen, y, btnH, rowGap);
-			addReceivePolicyRow(screen, y, btnH, rowGap);
+			y = addReceivePolicyRow(screen, y, btnH, rowGap);
+			addSharedFolders(screen, y, btnH, rowGap);
 			return;
 		}
 
@@ -35,7 +35,18 @@ final class SettingsSharingPage {
 		};
 		y = addMembershipRow(screen, y, btnH, rowGap, state);
 		y = addReceivedAppearanceRow(screen, y, btnH, rowGap);
-		addReceivePolicyRow(screen, y, btnH, rowGap);
+		y = addReceivePolicyRow(screen, y, btnH, rowGap);
+		addSharedFolders(screen, y, btnH, rowGap);
+	}
+
+	private static void addSharedFolders(SettingsScreen screen, int y, int btnH, int rowGap) {
+		y = SettingsContentRows.addSectionSpacer(screen, y, 6);
+		y = SettingsContentRows.addHeader(screen, y, "Shared folders");
+		UiButton manage = new UiButton(0, 0, 10, btnH, Component.literal("Manage"),
+			() -> ScreenPopupHost.open(screen, new CloudFoldersScreen(screen)));
+		SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Shared folders",
+			"Manage shared folders across all worlds. Up to 10 owned folders per account.", manage);
+		screen.putTip(manage, "Stop sharing unused folders to free a slot.", "Existing local copies are kept.");
 	}
 
 	private static int addMembershipRow(SettingsScreen screen, int y, int btnH, int rowGap, SharingAuthService.Snapshot state) {
@@ -114,17 +125,18 @@ final class SettingsSharingPage {
 				WaypointsClient.saveConfig();
 			}
 		);
+		appearance.withDefault(SettingsDefaults.CONFIG.receivedLabelAppearance);
 		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Received label appearance",
 			"Use exact appearance or find the best fit to your presets. Only labels adapt; block properties stay exactly as sent.", appearance);
 	}
 
 	private static int addReceivePolicyRow(SettingsScreen screen, int y, int btnH, int rowGap) {
-		UiButton configure = new UiButton(0, 0, 10, btnH, Component.literal("Configure"),
+		UiTextureButton configure = SettingsMenuButtons.create(screen, 0, 0, btnH, "Configure invite settings",
 			() -> ScreenPopupHost.open(screen, new SharingReceivePolicyScreen(screen)));
 		if (!screen.searchIndexingMode) configure.active =
 			SharingAuthService.get().snapshot().status() == SharingAuthService.Status.SIGNED_IN;
-		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Invite Settings",
-			"Choose who can send you waypoints or folder invitations and find you in sharing search.", configure);
+		return SettingsRowControls.addActionRow(screen, y, btnH, rowGap, "Invite Settings",
+			"Choose who can send you waypoints or folder invitations and find you in sharing search.", configure, null);
 	}
 
 	private static void verifyMinecraft(SettingsScreen screen) {

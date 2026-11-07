@@ -12,7 +12,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
-public final class UiIntSlider extends com.wwaypoints.client.compat.CompatSliderButton {
+public final class UiIntSlider extends com.wwaypoints.client.compat.CompatSliderButton implements DefaultSetting {
 	private final IntSupplier getter;
 	private final IntConsumer setter;
 	private final int min;
@@ -175,7 +175,7 @@ public final class UiIntSlider extends com.wwaypoints.client.compat.CompatSlider
 		int trackH = 3;
 		int trackX0 = x + pad;
 		int trackX1 = x + w - pad;
-		int trackY = y + h - 7;
+		int trackY = UiSliderLayout.trackY(y, h);
 		int trackBg = active ? 0x30FFFFFF : 0x14FFFFFF;
 		guiGraphics.fill(trackX0, trackY, trackX1, trackY + trackH, trackBg);
 
@@ -189,7 +189,7 @@ public final class UiIntSlider extends com.wwaypoints.client.compat.CompatSlider
 
 		if (Double.isFinite(defaultValue01)) {
 			int notchX = (int) Math.round(Mth.lerp(Mth.clamp(defaultValue01, 0.0, 1.0), centerMin, Math.max(centerMin, centerMax)));
-			guiGraphics.fill(notchX, trackY - 4, notchX + 1, trackY + trackH + 4, active ? 0x80FFFFFF : 0x40FFFFFF);
+			guiGraphics.fill(notchX, trackY - 1, notchX + 1, trackY + trackH + 1, active ? 0x80FFFFFF : 0x40FFFFFF);
 		}
 
 		int knobX = centerX - knobHalf;
@@ -214,7 +214,10 @@ public final class UiIntSlider extends com.wwaypoints.client.compat.CompatSlider
 		if (message != null) {
 			int color = active ? UiTheme.TEXT : 0xFF6C7A8B;
 			var font = Minecraft.getInstance().font;
-			guiGraphics.drawCenteredString(font, message, x + w / 2, y + 4, color);
+			guiGraphics.drawCenteredString(font, message, x + w / 2, UiSliderLayout.textY(y, h, font.lineHeight), color);
 		}
 	}
+   public boolean differsFromDefault() { return getter.getAsInt() != defaultValue; }
+   public void revertToDefault() { setter.accept(defaultValue); updateMessage(); }
+
 }

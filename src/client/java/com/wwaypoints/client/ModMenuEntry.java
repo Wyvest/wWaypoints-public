@@ -8,7 +8,7 @@ import com.wwaypoints.client.screen.SettingsScreen;
 public class ModMenuEntry implements ModMenuApi {
 	@Override
 	public ConfigScreenFactory<?> getModConfigScreenFactory() {
-		return SettingsScreen::new;
+		return parent -> new SettingsScreen(parent, false);
 	}
 }
 //?}

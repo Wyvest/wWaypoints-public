@@ -116,27 +116,7 @@ final class PresetActionButton extends com.wwaypoints.client.compat.CompatAbstra
 		graphics.fill(x, y, x + width, y + height, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, border);
 		graphics.hLine(x + 1, x + width - 2, y + 1, 0x16FFFFFF);
-		if (iconOnly) {
-			if (icon != null) {
-				int iconSize = 16;
-				com.wwaypoints.client.compat.GuiCompat.blit(graphics, icon, x + (width - iconSize) / 2, y + (height - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, iconTint);
-			}
-			return;
-		}
-		if (icon != null) {
-			int iconSize = 16;
-			com.wwaypoints.client.compat.GuiCompat.blit(graphics, icon, x + 10, y + (height - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, iconTint);
-		}
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft != null) {
-			String label = getMessage() != null ? getMessage().getString() : "";
-			int textX = x + 32;
-			int maxWidth = Math.max(0, x + width - 7 - textX);
-			if (minecraft.font.width(label) > maxWidth && maxWidth > minecraft.font.width("...")) {
-				label = minecraft.font.plainSubstrByWidth(label, maxWidth - minecraft.font.width("...")) + "...";
-			}
-			graphics.drawString(minecraft.font, Component.literal(label), textX, y + Math.max(0, (height - minecraft.font.lineHeight) / 2) + 1, textColor, false);
-		}
+		UiActionContent.render(graphics, x, y, width, height, getMessage(), icon, iconOnly, textColor, iconTint);
 	}
 
 	@Override

@@ -10,6 +10,7 @@ final class SettingsComposerGlobalLayoutControls {
 	}
 
 	static int add(SettingsScreen screen, int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp) {
+		var defaults = SettingsComposerDefaults.forScreen(screen).globals();
 		y += 8;
 		y = screen.composerAddSectionHeader(y, "Label");
 		y = screen.composerAddControlRow(
@@ -32,7 +33,7 @@ final class SettingsComposerGlobalLayoutControls {
 				SettingsScreen.COMPOSER_LABEL_HEIGHT_MAX_BLOCKS,
 				0.1F,
 				v -> Component.literal(String.format(Locale.ROOT, "%.1f blocks", v)),
-				SettingsScreen.COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS,
+				defaults.labelEyeOffset,
 				true
 			)
 		);
@@ -66,7 +67,9 @@ final class SettingsComposerGlobalLayoutControls {
 						cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F,
 						cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0F
 					)
-				)
+				),
+				() -> defaults.labelFadeStartBlocks,
+				() -> defaults.labelFadeEndBlocks
 			)
 		);
 		y += 8;
@@ -90,7 +93,7 @@ final class SettingsComposerGlobalLayoutControls {
 				}
 				SettingsComposerChangeCoordinator.save(screen, cfg, comp);
 				SettingsComposerCanvasViewport.computeElementRects(screen, cfg, comp);
-			})
+			}).withDefault(defaults.alwaysCenterHorizontally)
 		);
 		return screen.composerAddControlRow(
 			y,
@@ -101,7 +104,7 @@ final class SettingsComposerGlobalLayoutControls {
 			new ComposerSquareToggle(0, 0, rowH, rowH, () -> cfg.labelStylistCenterWhenDone, v -> {
 				cfg.labelStylistCenterWhenDone = v;
 				SettingsComposerChangeCoordinator.save(screen, cfg, comp);
-			})
+			}).withDefault(defaults.centerWhenDone)
 		);
 	}
 }

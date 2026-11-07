@@ -113,7 +113,7 @@ public final class PresetDeleteConfirmScreen extends com.wwaypoints.client.compa
 
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-		if (UiDropdown.handleGlobalClick(event)) {
+		if (UiDropdown.handleGlobalClick(event, doubleClick)) {
 			return true;
 		}
 		return super.mouseClicked(event, doubleClick);
@@ -141,6 +141,8 @@ public final class PresetDeleteConfirmScreen extends com.wwaypoints.client.compa
 
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        var pointer = UiDropdownPointer.capture(mouseX, mouseY);
+        mouseX = pointer.backgroundX(); mouseY = pointer.backgroundY();
 		layoutPanel();
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
 			g.fill(0, 0, this.width, this.height, 0x78000000);
@@ -167,7 +169,7 @@ public final class PresetDeleteConfirmScreen extends com.wwaypoints.client.compa
 		g.drawString(this.font, Component.literal("Remap them to:"), contentX, y, UiTheme.TEXT_SUBTLE, false);
 
 		super.render(g, mouseX, mouseY, delta);
-		UiDropdown.renderGlobalMenu(g, mouseX, mouseY);
+		UiDropdown.renderGlobalMenu(g, pointer.x(), pointer.y());
 	}
 
 	@Override

@@ -74,7 +74,7 @@ final class PresetImportExportService {
 		if (originComposition != null) {
 			LabelCompositions.migrate(originComposition);
 		}
-		return LabelPresetStore.importPreset(
+		LabelPreset imported = LabelPresetStore.importPreset(
 			name,
 			sourceBuiltInId,
 			composition,
@@ -92,6 +92,14 @@ final class PresetImportExportService {
 			originComposition,
 			originGlobals
 		);
+		if (imported != null && origin != null) {
+			ModConfig.DefaultColorRule originRule = fromJsonObject(origin, "colorRule", ModConfig.DefaultColorRule.class);
+			Integer originRgb = fromJsonObject(origin, "fixedColorRgb", Integer.class);
+			if (originRule != null && originRule != ModConfig.DefaultColorRule.INHERIT) imported.originColorRule = originRule;
+			if (originRgb != null) imported.originFixedColorRgb = originRgb & 0xFFFFFF;
+			LabelPresetStore.save();
+		}
+		return imported;
 	}
 
 	static JsonObject jsonObject(JsonObject object, String key) {
@@ -170,6 +178,11 @@ final class PresetImportExportService {
 		}
 		if (preset != null && preset.originPresetId != null && !preset.originPresetId.isBlank()) {
 			origin.addProperty("presetId", preset.originPresetId);
+		}
+		if (preset != null) {
+			com.wwaypoints.client.LabelPresetColorService.ensureColorOrigin(preset);
+			origin.addProperty("colorRule", preset.originColorRule.name());
+			origin.addProperty("fixedColorRgb", preset.originFixedColorRgb);
 		}
 		origin.add("globals", GSON.toJsonTree(preset != null && preset.originGlobals != null ? LabelGlobals.copy(preset.originGlobals) : null));
 		origin.add("composition", GSON.toJsonTree(sanitizedExportOriginComposition(preset)));

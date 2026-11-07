@@ -13,6 +13,7 @@ final class SettingsComposerShapeControls {
    }
 
    static int addControls(SettingsScreen screen, int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, ShapeElement shape) {
+      ShapeElement defaults = SettingsComposerDefaults.forScreen(screen).shape();
       y = screen.composerAddSectionHeader(y, "Shape");
       y = screen.composerAddControlRow(
          y, rowH, rowGap, "Type", null,
@@ -30,7 +31,7 @@ final class SettingsComposerShapeControls {
                SettingsComposerChangeCoordinator.mutatePreservingCenters(screen, cfg, comp, () -> shape.type = t != null ? t : ShapeElement.Type.SQUARE);
                SettingsComposerChangeCoordinator.save(screen, cfg, comp);
             }
-         )
+         ).withDefault(defaults.type)
       );
       boolean inferredUniformScale = Math.abs(shape.scaleX - shape.scaleY) < 0.001F;
       boolean uniformScale = screen.composerShapeUniformScaleByKind.getOrDefault(screen.composerSelectedKind, inferredUniformScale);
@@ -45,7 +46,7 @@ final class SettingsComposerShapeControls {
                SettingsComposerChangeCoordinator.save(screen, cfg, comp);
             }
             screen.init();
-         })
+         }).withDefault(Math.abs(defaults.scaleX - defaults.scaleY) < 0.001F)
       );
       y = screen.composerAddControlRow(
          y, rowH, rowGap, "Scale X", null,
@@ -58,7 +59,7 @@ final class SettingsComposerShapeControls {
                }
             });
             SettingsComposerChangeCoordinator.save(screen, cfg, comp);
-         }, SettingsScreen.COMPOSER_ELEMENT_SCALE_MIN, SettingsScreen.COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+         }, SettingsScreen.COMPOSER_ELEMENT_SCALE_MIN, SettingsScreen.COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), defaults.scaleX)
       );
       float shapeScaleProgress = screen.composerDisclosureProgress(shapeScaleDisclosureKey, !uniformScale);
       if (!uniformScale || shapeScaleProgress > 0.001F) {
@@ -71,7 +72,7 @@ final class SettingsComposerShapeControls {
                   shape.scaleY = Mth.clamp(v, SettingsScreen.COMPOSER_ELEMENT_SCALE_MIN, SettingsScreen.COMPOSER_ELEMENT_SCALE_MAX);
                });
                SettingsComposerChangeCoordinator.save(screen, cfg, comp);
-            }, SettingsScreen.COMPOSER_ELEMENT_SCALE_MIN, SettingsScreen.COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+            }, SettingsScreen.COMPOSER_ELEMENT_SCALE_MIN, SettingsScreen.COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), defaults.scaleY)
          );
          y = screen.composerEndDisclosureGroup(shapeScaleDisclosureKey, groupStart, y, !uniformScale);
       }
@@ -90,14 +91,14 @@ final class SettingsComposerShapeControls {
             screen.composerColorPreviewAnimMs = System.currentTimeMillis();
             SettingsComposerChangeCoordinator.save(screen, cfg, comp);
             screen.init();
-         })
+         }).withDefault(defaults.coloredFill)
       );
       y = screen.composerAddControlRow(
          y, rowH, rowGap, "Fill opacity", null,
          new PercentSlider(0, 0, 10, rowH, () -> shape.fillOpacityPercent, v -> {
             shape.fillOpacityPercent = v;
             SettingsComposerChangeCoordinator.save(screen, cfg, comp);
-         }, v -> Component.literal(v + "%"), 50)
+         }, v -> Component.literal(v + "%"), defaults.fillOpacityPercent)
       );
       y += 8;
       y = screen.composerAddSectionHeader(y, "Outline");
@@ -109,7 +110,7 @@ final class SettingsComposerShapeControls {
             SettingsComposerChangeCoordinator.mutatePreservingCenters(screen, cfg, comp, () -> shape.outlineEnabled = v);
             SettingsComposerChangeCoordinator.save(screen, cfg, comp);
             screen.init();
-         })
+         }).withDefault(defaults.outlineEnabled)
       );
       float shapeOutlineProgress = screen.composerDisclosureProgress(shapeOutlineDisclosureKey, shape.outlineEnabled);
       if (shape.outlineEnabled || shapeOutlineProgress > 0.001F) {
@@ -121,7 +122,7 @@ final class SettingsComposerShapeControls {
                screen.composerColorPreviewAnimMs = System.currentTimeMillis();
                SettingsComposerChangeCoordinator.save(screen, cfg, comp);
                screen.init();
-            })
+            }).withDefault(defaults.coloredOutline)
          );
          y = screen.composerAddSectionHeader(y, "Outline options");
          y = screen.composerAddControlRow(
@@ -129,14 +130,14 @@ final class SettingsComposerShapeControls {
             new PercentSlider(0, 0, 10, rowH, () -> shape.outlineOpacityPercent, v -> {
                shape.outlineOpacityPercent = v;
                SettingsComposerChangeCoordinator.save(screen, cfg, comp);
-            }, v -> Component.literal(v + "%"), 100)
+            }, v -> Component.literal(v + "%"), defaults.outlineOpacityPercent)
          );
          y = screen.composerAddControlRow(
             y, rowH, rowGap, "Outline Thickness", null,
             new PercentSlider(0, 0, 10, rowH, () -> shape.outlineThicknessPercent, v -> {
                SettingsComposerChangeCoordinator.mutatePreservingCenters(screen, cfg, comp, () -> shape.outlineThicknessPercent = v);
                SettingsComposerChangeCoordinator.save(screen, cfg, comp);
-            }, v -> Component.literal(v + "%"), 50)
+            }, v -> Component.literal(v + "%"), defaults.outlineThicknessPercent)
          );
          y = screen.composerEndDisclosureGroup(shapeOutlineDisclosureKey, groupStart, y, shape.outlineEnabled);
       }

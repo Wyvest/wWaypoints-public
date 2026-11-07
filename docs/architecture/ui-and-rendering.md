@@ -6,7 +6,6 @@ Shared domain/persistence behavior belongs in [data and storage](data-and-storag
 
 ## Screen ownership
 
-Screens and their package-private helpers live in `src/client/java/com/wwaypoints/client/screen`.
 Root screens coordinate lifecycle, navigation, rendering/input dispatch, and transitions;
 extend the responsibility-specific helper for page content or mutation behavior.
 
@@ -14,7 +13,7 @@ extend the responsibility-specific helper for page content or mutation behavior.
 | --- | --- |
 | [`WaypointListScreen`](../../src/client/java/com/wwaypoints/client/screen/WaypointListScreen.java) | `WaypointList*` helpers own tree rows, selection, scroll/layout caches, drag/drop, fields/details, menus, rendering, and undo. |
 | [`SettingsScreen`](../../src/client/java/com/wwaypoints/client/screen/SettingsScreen.java) | `Settings*Page`, lifecycle/navigation/render coordinators, search, row controls, and composer helpers own page behavior. |
-| `PresetLibraryScreen` | Preset selection/management with preset actions and library import/export helpers. |
+| `PresetLibraryScreen` | Preset selection/management with preset actions and library import/export helpers. `PresetBlockPropertiesActions` shares bulk edits across both block-property editors, preserving Block Only display; `BlockPropertiesEditSession` persists live slider edits on release/close. |
 | `TemplateEditorScreen` | Relative-structure editing with render/preview helpers and template services. |
 | `ImportExportScreen` | Import/export flow, decisions, and data-service delegation. |
 | `WaypointShareScreen` | One-time recipients and local/durable folder sharing flows with focused sharing helpers. |
@@ -24,11 +23,26 @@ Folder-drop validity uses the manager's non-mutating `canAddMemberToFolder`, als
 `WaypointListHoverDistance` is shared by list/map rows; folders and unrelated dimensions have no distance.
 Keep editor undo, selection, layout invalidation, and persistence in step with a mutation.
 
+`ImportUiChrome` shares regular-weight frames and inherits the visible parent's scale.
+Transfer separates Import/Export and confirms restoration to identities stored in the file.
+`XaeroImportSession` owns usable-source selection, request generations and scan/import outcomes;
+zero-count sources expose no form. `XaeroImportScreen` coordinates the flow, while
+`XaeroImportAppearance` builds inline optional rows and `XaeroFormViewport` scrolls them
+without changing text scale or footer geometry. Rebuilds retain field state/focus.
+Saved-world selection supports mouse/arrow keys; empty/error states expose recovery actions.
+Import services retain ownership of data mutation.
+
 `Ui*` classes supply theme, buttons, sliders, dropdowns, viewport controls, texture buttons,
 animation, tooltips, and popups. Reuse existing assets and native integer raster sizes.
+`UiKeyActivation` centralizes action keys. Dropdowns stage arrow-key choices while open,
+commit with Enter/Space and cancel on Escape/focus loss. Buttons, icon buttons and toggles
+support focused activation; icon pickers accept the first search match on Enter.
+
 `ScreenPopupHost` initializes hosted screens through vanilla `Screen.init(...)` and forwards
 attach/detach lifecycle while retaining the visible parent for nested popups.
 Window resizing propagates through that parent chain before rebuilding the active popup.
+Dropdown edge placement uses the innermost popup's logical dimensions, keeping its
+rendered menu and input bounds in the same coordinate space at custom menu scales.
 Modal rendering uses `GuiCompat.beginOverlay` before the backdrop to flush parent batches
 and preserve the legacy GUI depth boundary.
 
@@ -42,18 +56,72 @@ vanilla's toast pass in gameplay and menus, below its highest occupied slot. Rea
 the slot extent also covers multiline toasts and gaps left by expired notices.
 Notices never take focus or input.
 
+Preferences > Notifications is built by `SettingsNotificationsPage`. `NotificationPreferences`
+owns topic visibility and one shared 1?30 second popup duration, defaulting to 3 seconds.
+`UiToast` filters presentation centrally; sharing delivery, polling and acknowledgement
+continue when notices are hidden. Only popup notification categories appear here; ordinary
+menu status text and chat/actionbar feedback retain their original behavior and timing.
+The tab's generated monochrome bell is a native 16 x 16 transparent raster asset.
+Each notification switch has a compact play button that triggers `NotificationPreview`'s
+local sample, including while muted, without changing preferences or sharing state.
+
+`SettingsNavigationModel` defines direct destinations grouped into Preferences, Waypoints,
+Integrations and Data. Hoplite belongs to Preferences; Integrations contains only extension-provided pages. General includes the Interface section; Sharing includes Shared folders. The retired editor-customization page is absent from navigation/search; existing
+non-Stylist waypoint editing retains its legacy saved preference. The remaining data destinations
+retain the existing import subtab state without horizontal navigation. `SettingsSidebarViewport`
+scrolls independently, clips navigation input and rendering, and reveals newly selected pages.
+The preset library and primary Label Stylist keep their specialized content layouts. Popup
+label editors (preset, per-waypoint and special labels) use a compact centered frame with
+full-width composer content and no settings sidebar; detached data editing retains its own lifecycle.
+Search routes data results to their owning import destination; Waypoint Presets and its editor properties are excluded from indexing and search scopes.
+Settings use a centered, permanently windowed frame with sidebar search, a fixed breadcrumb,
+one pane divider, and accent section titles close to their row cards. Option labels are bold
+with separately spaced, subdued descriptions; measurement and rendering share the same text gap. Sidebar icons reuse the
+established native 16-pixel gear, keyboard and import textures, with the existing paper airplane for Sharing and a monochrome Hoplite helmet
+(asset provenance under `dev/assets/settings-icons`). Templates skip search indexing and initialize
+row positions
+without replaying entry movement; the main waypoint window has its own title-bar close action.
+
 Settings search collection must be read-only: `SettingsComposerPanelBuilder` indexes static
 entries before mutable composition preparation. `FactoryResetService` and settings reset
 helpers delete owned data before rebuilding defaults/presets; failed deletion must not silently
 write fresh defaults over a partial reset.
 
-`SettingsSectionController` owns card disclosure and reflow across ordinary
-settings pages, including extension pages. Full-width headers accept clicks and Enter/Space;
-All animates height, while Reduced/None snap layout. Captured controls retain their identity
-through folding, clipped controls lose input/focus, and search jumps expand the owning section.
-`ModConfig.collapsedSettingsSections` persists page/section/occurrence keys through the existing
-config save and import/export flow; search jumps also clear the matching saved collapse state.
-Preset libraries, templates, and both Label Stylist layouts retain their specialized controls.
+Row labels reserve space for an adjacent `SettingsRevertButton`, visible only when its
+`DefaultSetting` differs from the default. Reverts use each control's normal mutation/save
+handler; restricted toggles compare saved preferences separately from effective display.
+The native reset icon gains a padded hover background without shifting labels or controls.
+`SettingsComposerDefaults` resolves preset origins, source presets and special-label defaults
+for row resets in each Stylist mode. The header contains only Close; all-settings reset remains in Data.
+
+Sections are always expanded; stored `ModConfig.collapsedSettingsSections` keys are inert
+compatibility data. `SettingsShellRenderer` owns section card geometry. Standalone and paired switches share the
+far-right edge, with compact pencil menu buttons immediately to their left. Gameplay utilities
+contains the inline Toggle Sneak section; Keybinds links and search results navigate to those
+controls rather than opening a separate popup. Search presents all
+ranked matches as standard clickable rows grouped by destination, with compact arrow actions
+and a scope filter. Short queries match word prefixes rather than description substrings. Enter
+opens the best match while the search field has focus; Escape clears the query. Search deduplicates menu shortcuts and navigates to the owning control rather than building
+a second inline editor. The preset library uses responsive name/preview/action geometry shared by standalone and embedded
+library views; narrow rows place actions below the name to preserve readable labels. Embedded
+preset and template cards share the content gutter. `TemplateStructureModel` reads stored block
+and clump offsets and captured shape boxes. `TemplateStructureCamera` defaults to yaw 130,
+pitch 25, with labels off; its optional automatic mode uses top-down for a single Y layer
+or scores oblique angles for separation and fit. `TemplateStructureDrawing` unions
+coplanar faces into translucent shapes with antialiased outlines; `TemplateStructureRaster` creates
+bounded high-resolution thumbnails without a loaded world. `TemplateStructurePreview` caches
+geometry and GPU textures, releasing invalidated/evicted textures. Large structures aggregate the full
+extent. Template cards center their controls, separate bold names from subdued dimensions, and
+use `TemplateGroupPresetPicker` for immediate group-preset selection in both list surfaces.
+Its dropdown options show fitted live compositions through `LabelPresetPreviewRenderer`, shared
+with preset library cards; each option uses the actual group name, color and icon while
+library cards retain their generic samples. Preset names remain separate from samples.
+`PresetLibraryBlockPreviewRenderer` reads effective block opacity/color and converts world outline pixel widths through GUI/menu scale for its unobstructed cube preview.
+`UiActionContent` centers native icons and text for action buttons/dropdown headers.
+`TemplateStructureLabels` projects up to four cached member label styles over the expanded
+structure, including block-only members without changing saved visibility. The group label
+belongs only to an explicitly collapsed preview. Camera experiments use launch-only
+`TemplatePreviewDevState`; the command reference is in `dev/README.md`.
 
 ## Label model and resolution
 
@@ -77,9 +145,9 @@ either always copied or always live.
 centralizes the distinction:
 
 - Stored composition prefers the waypoint snapshot, then special-feature appearance,
-  source preset, type-default preset, and global config fallback.
-- Stored globals prefer waypoint globals, then special-feature globals, source preset,
-  and type-default preset globals.
+  source preset, and global config fallback.
+- Stored globals prefer waypoint globals, then special-feature globals and source-preset
+  globals. There is no per-type creation-default fallback.
 - Scale-curve resolution deliberately prefers source-preset globals over a waypoint's
   stored globals so preset curve changes can propagate to bound waypoints.
 - Effective display resolution can apply receiver-only appearance via
@@ -156,6 +224,11 @@ into logical menu coordinates. Keep logical hit tests separate from screen-space
 `GuiCompat.tooltip` receives actual screen mouse coordinates after restoring the menu pose;
 `LegacyGuiTooltip` preserves vanilla's final tooltip pass on older targets.
 Verify changed hover text at non-1.0 menu scale and near the right/bottom edges.
+`UiDropdownPointer` retains logical menu coordinates while hiding the pointer from background
+rendering. `UiDropdown` captures input through its closing animation; screen controllers route
+clicks/scrolls before field commits or navigation, and cancel background drags on release.
+`PresetLibraryDropdownInput` applies the same policy to legacy remapping menus. Tooltip queues
+suppress background tooltips during capture while retaining vanilla placement and appearance.
 
 `LegacyGuiTextureBlit` scopes blending/tint for older native blits; scissor compatibility
 accounts for pose transforms and loader module boundaries. Use existing wrappers.

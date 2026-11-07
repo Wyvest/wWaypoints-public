@@ -120,19 +120,19 @@ final class SettingsSearchCoordinator {
 				}
 			}
 		}
+		// Preset properties belong to individual editors, not the settings search.
+		pages.remove(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST);
 		return new ArrayList<>(pages);
 	}
 
 	static void openResult(SettingsScreen screen, SettingsSearchEntry entry) {
 		if (entry != null && entry.page() != null) {
-			screen.sections.revealSearchResult(screen, entry);
-			if (entry.action() == SettingsSearchAction.OPEN_LABEL_STYLIST) {
-				clearAndOpenPage(screen, SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST);
-			} else if (entry.action() == SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS) {
-				openToggleSneakOptions(screen);
-			} else if (entry.action() == SettingsSearchAction.OPEN_IMPORT_EXPORT) {
+			if (entry.page() == SettingsScreen.Page.IMPORT) {
+				screen.importSubTab = importSubTabForSection(entry.section());
+			}
+			if (entry.action() == SettingsSearchAction.OPEN_IMPORT_EXPORT) {
 				clearAndOpenPage(screen, SettingsScreen.Page.IMPORT);
-			} else if (entry.action() == SettingsSearchAction.OPEN_PAGE) {
+			} else if (entry.action() == SettingsSearchAction.OPEN_PAGE && !"Cycle Options".equals(entry.label())) {
 				clearAndOpenPage(screen, entry.page());
 			} else {
 				screen.page = entry.page();
@@ -147,6 +147,11 @@ final class SettingsSearchCoordinator {
 		}
 	}
 
+	static int importSubTabForSection(String section) {
+		if ("Settings".equals(section) || "Reset".equals(section)) return 1;
+		return 0;
+	}
+
 	static void clearState(SettingsScreen screen) {
 		screen.searchState.clear();
 	}
@@ -155,7 +160,11 @@ final class SettingsSearchCoordinator {
 		clearState(screen);
 		screen.contentScroll = 0;
 		screen.page = SettingsScreen.Page.HOPLITE_EXTRAS;
-		ScreenPopupHost.open(screen, new ToggleSneakConfigScreen(screen));
+		screen.jumpHighlightPage = screen.page;
+		screen.jumpHighlightSection = "Toggle Sneak";
+		screen.jumpHighlightLabel = "Stay Sneaked in Containers";
+		screen.jumpHighlightUntilMs = System.currentTimeMillis() + 1000L;
+		screen.init();
 	}
 
 	static void clearAndOpenPage(SettingsScreen screen, SettingsScreen.Page targetPage) {

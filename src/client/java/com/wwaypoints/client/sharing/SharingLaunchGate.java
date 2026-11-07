@@ -185,7 +185,8 @@ final class SharingLaunchGate {
 	/** Test seam, so the notice can be observed without a game. */
 	static java.util.function.Consumer<String> deprecationSink =
 		text -> com.wwaypoints.client.screen.UiToast.post(
-			text, com.wwaypoints.client.screen.UiToast.Level.BAD, System.currentTimeMillis());
+			"backend", "wBackend", text, com.wwaypoints.client.screen.UiToast.Level.BAD,
+			com.wwaypoints.client.screen.UiToast.Icon.CONNECTION, System.currentTimeMillis());
 
 	private static CompletableFuture<Verdict> httpProbe() {
 		HttpRequest request = HttpRequest.newBuilder(statusUri()).timeout(Duration.ofSeconds(8))

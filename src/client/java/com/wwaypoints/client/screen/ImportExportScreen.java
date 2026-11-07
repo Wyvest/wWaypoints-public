@@ -41,7 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.List;
 
-public final class ImportExportScreen extends com.wwaypoints.client.compat.CompatScreen {
+public final class ImportExportScreen extends com.wwaypoints.client.compat.CompatScreen implements ImportUiChrome.ScaleOwner {
 	private static volatile Path lastNativeDialogDir;
 
 	private final Screen parent;
@@ -56,41 +56,45 @@ public final class ImportExportScreen extends com.wwaypoints.client.compat.Compa
 	private int panelW;
 	private int panelH;
 	private int statusTextY;
+	private boolean exporting;
+	private boolean scopeInitialized;
+	private String focusKey;
 
 	public ImportExportScreen(Screen parent) {
-		super(Component.literal("Import / Export wWaypoints"));
+		super(Component.literal("Transfer waypoints"));
 		this.parent = parent;
 	}
 
+	@Override public float importUiScale() { return screenScale; }
+
 	@Override
 	protected void init() {
+		if (getFocused() instanceof AbstractWidget widget) focusKey = widget.getMessage().getString();
 		this.clearWidgets();
 		UiDropdown.closeAnyMenu();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
+		screenScale = ImportUiChrome.parentScale(parent);
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
+		screenScale = ModalScaleFit.fit(screenScale, mc.getWindow().getGuiScale(), actualW, actualH, 444, 292);
 		this.width = Math.max(1, Math.round(actualW / screenScale));
 		this.height = Math.max(1, Math.round(actualH / screenScale));
 
 		syncLastNativeDialogDirFromConfig();
 
 		int pad = 14;
-		int headerH = 20;
 		int rowH = 20;
-		int rowGap = 6;
-		int sectionGap = 10;
 		int colGap = 8;
-		int statusH = 12;
-		int outerMargin = 12;
 
 		String currentLabel = currentWorldOrServerLabel(mc);
 		if (currentLabel == null || currentLabel.isBlank()) {
 			currentLabel = "Current world/server";
 		}
+		if (mc.level == null) currentLabel = "Current world (not connected)";
 		exportTargets = new ArrayList<>();
 		exportTargets.add(new ExportTarget(TargetMode.CURRENT_WORLD, currentLabel));
-		exportTargets.add(new ExportTarget(TargetMode.ALL_WORLDS, "All worlds/servers"));
+		exportTargets.add(new ExportTarget(TargetMode.ALL_WORLDS, "All saved worlds"));
+		if (!scopeInitialized && mc.level == null) exportTarget = exportTargets.get(1);
 		ExportTarget preferred = exportTargets.get(0);
 		for (ExportTarget t : exportTargets) {
 			if (t != null && exportTarget != null && t.mode() == exportTarget.mode()) {
@@ -99,61 +103,44 @@ public final class ImportExportScreen extends com.wwaypoints.client.compat.Compa
 			}
 		}
 		exportTarget = preferred;
+		scopeInitialized = true;
 
-		int maxButtonLabelW = 0;
-		maxButtonLabelW = Math.max(maxButtonLabelW, this.font.width("Export to clipboard"));
-		maxButtonLabelW = Math.max(maxButtonLabelW, this.font.width("Export to file"));
-		maxButtonLabelW = Math.max(maxButtonLabelW, this.font.width("Import clipboard"));
-		maxButtonLabelW = Math.max(maxButtonLabelW, this.font.width("Import from file"));
-
-		int minColW = Math.max(140, maxButtonLabelW + 24);
-		int innerW = minColW * 2 + colGap;
-		int maxInnerW = Math.max(240, this.width - outerMargin * 2 - pad * 2);
-		innerW = Math.min(innerW, Math.min(maxInnerW, 560));
-		int colW = Math.max(110, (innerW - colGap) / 2);
-		innerW = colW * 2 + colGap;
-
-		int computedPanelW = innerW + pad * 2;
-		panelW = Math.min(this.width - outerMargin * 2, computedPanelW);
-		int fullW = Math.max(0, panelW - pad * 2);
-		colW = Math.max(110, (fullW - colGap) / 2);
-
-		int innerH = rowH + sectionGap + rowH + rowGap + rowH + sectionGap + rowH + statusH;
-		panelH = headerH + pad * 2 + innerH;
+		panelW = Math.min(440, this.width - 24);
+		panelH = 268;
 		panelX = (this.width - panelW) / 2;
 		panelY = (this.height - panelH) / 2;
-
 		int xInner = panelX + pad;
-		int y = panelY + headerH + pad;
-
-		UiDropdown<ExportTarget> world = new UiDropdown<>(xInner, y, fullW, rowH,
-			exportTargets,
-			exportTarget,
-			t -> t != null ? t.label() : "",
-			t -> exportTarget = t != null ? t : exportTargets.get(0)
-		);
+		int fullW = panelW - pad * 2;
+		int colW = (fullW - colGap) / 2;
+		int tabW = (fullW - 8) / 2;
+		addRenderableWidget(new UiButton(xInner, panelY + 44, tabW, 22, Component.literal("Import"), () -> { exporting = false; init(); }, true,
+			exporting ? UiButton.Style.DEFAULT : UiButton.Style.PRIMARY));
+		addRenderableWidget(new UiButton(xInner + tabW + 8, panelY + 44, tabW, 22, Component.literal("Export"), () -> { exporting = true; init(); }, true,
+			exporting ? UiButton.Style.PRIMARY : UiButton.Style.DEFAULT));
+		UiDropdown<ExportTarget> world = new UiDropdown<>(xInner, panelY + 100, fullW, rowH,
+			exportTargets, exportTarget, t -> t == null ? "" : t.isAllWorlds() && !exporting ? "Worlds stored in the file" : t.label(),
+			t -> { exportTarget = t != null ? t : exportTargets.get(0); init(); });
+		world.setMessage(Component.literal("Transfer scope"));
 		addRenderableWidget(world);
-		y += rowH + sectionGap;
+		int y = panelY + 160;
+		UiButton first = new UiButton(xInner, y, colW, 24, Component.literal(exporting ? "Copy to clipboard" : "From clipboard"),
+			exporting ? this::exportToClipboard : this::importFromClipboard);
+		UiButton second = new UiButton(xInner + colW + colGap, y, colW, 24, Component.literal(exporting ? "Save to file..." : "Choose file..."),
+			exporting ? this::exportToFile : this::importFromFile);
+		first.active = second.active = exportTarget.isAllWorlds() || mc.level != null;
+		addRenderableWidget(first);
+		addRenderableWidget(second);
+		addRenderableWidget(new UiButton(panelX + panelW - pad - 80, panelY + panelH - 32, 80, rowH, Component.literal("Close"), this::closeScreen));
+		statusTextY = panelY + 200;
+		restoreTransferFocus();
+	}
 
-		int colX0 = xInner;
-		int colX1 = xInner + colW + colGap;
-
-		UiButton copy = new UiButton(colX0, y, colW, rowH, Component.literal("Export to clipboard"), this::exportToClipboard);
-		UiButton save = new UiButton(colX1, y, colW, rowH, Component.literal("Export to file"), this::exportToFile);
-		addRenderableWidget(copy);
-		addRenderableWidget(save);
-		y += rowH + rowGap;
-
-		UiButton importClipboard = new UiButton(colX0, y, colW, rowH, Component.literal("Import clipboard"), this::importFromClipboard);
-		addRenderableWidget(importClipboard);
-
-		UiButton importFile = new UiButton(colX1, y, colW, rowH, Component.literal("Import from file"), this::importFromFile);
-		addRenderableWidget(importFile);
-		y += rowH + sectionGap;
-
-		UiButton done = new UiButton(xInner, y, fullW, rowH, Component.literal("Done"), this::closeScreen);
-		addRenderableWidget(done);
-		statusTextY = y + rowH + 6;
+	private void restoreTransferFocus() {
+		if (focusKey == null) return;
+		for (var child : children()) if (child instanceof AbstractWidget widget && focusKey.equals(widget.getMessage().getString())) {
+			setFocused(widget);
+			return;
+		}
 	}
 
 	@Override
@@ -162,10 +149,13 @@ public final class ImportExportScreen extends com.wwaypoints.client.compat.Compa
 			return false;
 		}
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		if (UiDropdown.handleGlobalClick(scaled)) {
+		if (UiDropdown.handleGlobalClick(scaled, doubleClick)) {
 			return true;
 		}
-		return super.mouseClicked(scaled, doubleClick);
+		for (var child : children()) if (child instanceof AbstractWidget widget && widget.visible && widget.isMouseOver(scaled.x(), scaled.y())) setFocused(widget);
+		boolean result = super.mouseClicked(scaled, doubleClick);
+		if (!children().contains(getFocused())) restoreTransferFocus();
+		return result;
 	}
 
 	@Override
@@ -203,6 +193,8 @@ public final class ImportExportScreen extends com.wwaypoints.client.compat.Compa
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		int mx = (int) Math.round(mouseX / screenScale);
 		int my = (int) Math.round(mouseY / screenScale);
+        var pointer = UiDropdownPointer.capture(mx, my);
+        mx = pointer.backgroundX(); my = pointer.backgroundY();
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 
@@ -213,26 +205,31 @@ public final class ImportExportScreen extends com.wwaypoints.client.compat.Compa
 			guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
 		}
 
-		int x0 = panelW > 0 ? panelX : (this.width - 360) / 2;
-		int y0 = panelH > 0 ? panelY : (this.height - 160) / 2;
-		int w = panelW > 0 ? panelW : 360;
-		int h = panelH > 0 ? panelH : 160;
-		int headerH = 20;
-		guiGraphics.fill(x0, y0, x0 + w, y0 + h,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x0, y0, w, h, UiTheme.PANEL_BORDER);
-		guiGraphics.fill(x0, y0, x0 + w, y0 + headerH,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
-		guiGraphics.drawCenteredString(this.font, this.title, x0 + w / 2, y0 + 6, UiTheme.TEXT);
+		int x0 = panelX, y0 = panelY, w = panelW, h = panelH;
+		ImportUiChrome.frame(guiGraphics, font, title, x0, y0, w, h);
+		ImportUiChrome.section(guiGraphics, font, exporting ? "Export from" : "Destination", x0 + 14, y0 + 84);
+		ImportUiChrome.paragraph(guiGraphics, font, exporting
+			? "Save a copy of these waypoints to a file or your clipboard."
+			: exportTarget.isAllWorlds() ? "Restore the saved worlds in the file. You will confirm before replacing any matching data."
+			: "Add waypoints to this world, or replace its waypoints. Choose how after opening your data.",
+			x0 + 14, y0 + 134, w - 28, UiTheme.TEXT_SUBTLE);
 
 		super.render(guiGraphics, mx, my, partialTick);
 
 		if (status != null && System.currentTimeMillis() < statusUntilMs) {
 			int sy = statusTextY > 0 ? statusTextY : (y0 + h - 18);
-			guiGraphics.drawCenteredString(this.font, Component.literal(status), x0 + w / 2, sy, UiTheme.TEXT_MUTED);
+			int lineY = sy;
+			for (var line : font.split(Component.literal(status), w - 28).stream().limit(2).toList()) {
+				guiGraphics.drawString(font, line, x0 + 14, lineY, UiTheme.TEXT_MUTED, false);
+				lineY += font.lineHeight + 2;
+			}
 		}
 
-		UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
+		if ((status == null || System.currentTimeMillis() >= statusUntilMs) && !exportTarget.isAllWorlds() && Minecraft.getInstance().level == null) {
+			ImportUiChrome.paragraph(guiGraphics, font, exporting ? "Open a world, or choose All saved worlds above." : "Open a world, or choose Worlds stored in the file above.", x0 + 14, statusTextY, w - 28, UiTheme.TEXT_SUBTLE);
+		}
+
+		UiDropdown.renderGlobalMenu(guiGraphics, pointer.x(), pointer.y());
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
@@ -561,29 +558,22 @@ public final class ImportExportScreen extends com.wwaypoints.client.compat.Compa
 			return;
 		}
 
-		if (worlds.size() > 1) {
-			if (exportTarget == null || !exportTarget.isAllWorlds()) {
-				setStatus("File has multiple worlds; select All worlds/servers to import.");
-				return;
-			}
-			String msg = "This imports several worlds/servers. Continue?";
-			ScreenPopupHost.open(this, ImportDecisionScreen.confirm(this, msg, () -> {
-				boolean ok = applyImportMultipleWorldsAsStored(root);
-				setStatus(ok ? "Import complete." : "Import failed.");
-				if (this.minecraft != null) {
-					ScreenPopupHost.closeTo(this);
-				}
-			}, () -> ScreenPopupHost.closeTo(this)));
-			return;
-		}
-
-		JsonObject world = worlds.get(0);
 		if (exportTarget != null && exportTarget.isAllWorlds()) {
-			boolean ok = applyImportMultipleWorldsAsStored(root);
-			setStatus(ok ? "Import complete." : "Import failed.");
-			ScreenPopupHost.closeTo(this);
+			String message = "Restore " + worlds.size() + (worlds.size() == 1 ? " saved world?" : " saved worlds?")
+				+ " Matching waypoint data will be replaced. A recovery copy is kept.";
+			ScreenPopupHost.open(this, new ImportDecisionScreen(this, message,
+				List.of(new ImportDecisionScreen.Choice("Restore saved worlds", () -> {
+					boolean ok = applyImportMultipleWorldsAsStored(root);
+					setStatus(ok ? "Saved worlds restored." : "Could not restore every world. Check the game log.");
+					ScreenPopupHost.closeTo(this);
+				}, true)), new ImportDecisionScreen.Choice("Cancel", () -> ScreenPopupHost.closeTo(this), false)));
 			return;
 		}
+		if (worlds.size() > 1) {
+			setStatus("This file has several worlds. Choose Worlds stored in the file first.");
+			return;
+		}
+		JsonObject world = worlds.get(0);
 
 		String targetLabel = exportTarget != null && exportTarget.label() != null && !exportTarget.label().isBlank()
 			? exportTarget.label()

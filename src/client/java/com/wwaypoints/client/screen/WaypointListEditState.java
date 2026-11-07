@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.WaypointCreationStyle;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
@@ -15,30 +17,18 @@ final class WaypointListEditState {
 		return WaypointListRules.isCustomSortOrder(WaypointsClient.getConfig());
 	}
 
-	static ModConfig.TypeDefaults quickDefaultsForType(Waypoint.Type type) {
-		ModConfig cfg = WaypointsClient.getConfig();
-		if (cfg == null) {
-			return null;
-		}
-		if (cfg.defaultsMode == ModConfig.DefaultsMode.UNIFIED) {
-			return cfg.singleWaypointDefaults;
-		}
-		type = WaypointTypeDefaultsUtil.normalizeType(type);
-		return switch (type) {
-			case CLUMP -> cfg.clumpDefaults;
-			case GROUP -> cfg.groupDefaults;
-			default -> cfg.singleWaypointDefaults;
-		};
+	static WaypointCreationStyle newCreationStyle() {
+		return WaypointCreationStyle.fromPreset(com.wwaypoints.client.label.preset.LabelPresetStore.defaultPreset());
 	}
 
-	static ModConfig.TypeDefaults createDraftDefaults(WaypointListScreen screen) {
+	static WaypointCreationStyle createDraftStyle(WaypointListScreen screen) {
 		if (screen.selected != null) {
 			return null;
 		}
-		if (screen.createDraftDefaults == null) {
-			screen.createDraftDefaults = WaypointTypeDefaultsUtil.copyDefaults(quickDefaultsForType(Waypoint.Type.NORMAL));
+		if (screen.createDraftStyle == null) {
+			screen.createDraftStyle = WaypointCreationStyleUtil.copyStyle(newCreationStyle());
 		}
-		return screen.createDraftDefaults;
+		return screen.createDraftStyle;
 	}
 
 	static String getCurrentEditIconId(WaypointListScreen screen) {
@@ -47,7 +37,7 @@ final class WaypointListEditState {
 			String id = anchor.getIconId();
 			return (id == null || id.isBlank()) ? WaypointListScreen.DEFAULT_ICON_ID : id;
 		}
-		ModConfig.TypeDefaults d = screen.createDraftDefaults();
+		WaypointCreationStyle d = screen.createDraftStyle();
 		if (d == null || d.iconId == null || d.iconId.isBlank()) {
 			return WaypointListScreen.DEFAULT_ICON_ID;
 		}
@@ -125,8 +115,8 @@ final class WaypointListEditState {
 		return screen.selected;
 	}
 
-	static void applyDefaultLabelPreset(Waypoint waypoint, ModConfig.TypeDefaults defaults) {
-		WaypointLabelPresetService.applyDefaultLabelPreset(waypoint, defaults, WaypointsClient::saveConfig);
+	static void applyCreationPreset(Waypoint waypoint, WaypointCreationStyle defaults) {
+		WaypointLabelPresetService.applyCreationPreset(waypoint, defaults);
 	}
 }
 

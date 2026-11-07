@@ -27,6 +27,7 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 	protected int padding = DEFAULT_PADDING;
 	protected int buttonHeight = DEFAULT_BUTTON_HEIGHT;
 	protected float screenScale = 1.0f;
+	private final UiTooltips resetTooltips = new UiTooltips();
 
 	protected ScaledModalScreen(
 		Screen parent,
@@ -45,8 +46,10 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 	@Override
 	protected final void init() {
 		clearWidgets();
+		resetTooltips.clear();
 		Minecraft minecraft = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(minecraft, WaypointsClient.getConfig());
+		screenScale = parent instanceof ImportUiChrome.ScaleOwner owner ? owner.importUiScale()
+			: UiScale.menuScaleFactor(minecraft, WaypointsClient.getConfig());
 		int actualWidth = minecraft.getWindow().getGuiScaledWidth();
 		int actualHeight = minecraft.getWindow().getGuiScaledHeight();
 		screenScale = ModalScaleFit.fit(screenScale, minecraft.getWindow().getGuiScale(),
@@ -67,6 +70,7 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 	protected int minimumLayoutHeight() { return 0; }
 
 	final <T extends net.minecraft.client.gui.components.events.GuiEventListener & net.minecraft.client.gui.components.Renderable & net.minecraft.client.gui.narration.NarratableEntry> T addModalWidget(T widget) {
+		if (widget instanceof SettingsRevertButton reset) resetTooltips.put(reset, "Reset to default");
 		return addRenderableWidget(widget);
 	}
 
@@ -149,6 +153,8 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 	public final void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		int scaledMouseX = (int)Math.round(mouseX / screenScale);
 		int scaledMouseY = (int)Math.round(mouseY / screenScale);
+        var pointer = UiDropdownPointer.capture(scaledMouseX, scaledMouseY);
+        scaledMouseX = pointer.backgroundX(); scaledMouseY = pointer.backgroundY();
 		com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
 		com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(screenScale, screenScale);
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
@@ -164,10 +170,11 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 		renderModalHeaderTitle(graphics);
 		renderModalContent(graphics, scaledMouseX, scaledMouseY, delta);
 		super.render(graphics, scaledMouseX, scaledMouseY, delta);
-		renderModalOverlay(graphics, scaledMouseX, scaledMouseY);
+		renderModalOverlay(graphics, pointer.x(), pointer.y());
 		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 		MembershipCelebrationOverlay.render(this, graphics);
 		renderScreenOverlay(graphics, mouseX, mouseY);
+		resetTooltips.renderRegistered(graphics, font, pointer.x(), pointer.y(), mouseX, mouseY);
 	}
 
 	@Override

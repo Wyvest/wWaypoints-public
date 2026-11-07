@@ -110,90 +110,15 @@ public class ModConfig {
 		INHERIT
 	}
 
-	public enum DefaultsMode {
-		UNIFIED,
-		SEPARATE
-	}
-
-	public static final class TypeDefaults {
-		public Waypoint.DisplayMode displayMode = Waypoint.DisplayMode.BOTH;
-		public Waypoint.LabelType labelType = Waypoint.LabelType.INITIAL;
-		public DefaultColorRule colorRule = DefaultColorRule.RANDOM;
-		/** Used when {@link #colorRule} is FIXED. */
-		public int fixedColorRgb = 0xFFFFFF;
-		/** Default block icon id when using ICON labels. */
-		public String iconId = WaypointIcons.DEFAULT_BLOCK_ICON_ID;
-		/** Default label preset applied to newly created items. Empty means no preset link. */
-		public String defaultLabelPresetId = "";
-		/** New waypoints start as block-only labels while still remembering the selected preset. */
-		public boolean hiddenLabel = false;
-
-		/**
-		 * When OFF (default), label-related defaults pull from the Label Stylist composition.
-		 */
-		public boolean overrideLabelStylist = false;
-
-		public boolean showDistance = true;
-		public boolean blockThroughWalls = false;
-
-		/** UI state: when ON, show niche defaults. */
-		public boolean extraOptions = false;
-
-		/** -1 means "use global default". */
-		public int outlineOpacityPercent = -1;
-		/** -1 means "use global default". */
-		public int fillOpacityPercent = -1;
-		/** Null means "use global default". */
-		public Float outlineThickness = null;
-		/** Null means "use global default". */
-		public Float iconScale = null;
-		/** Null means "use global default". */
-		public Float labelEyeOffset = null;
-		/** Null means "use global default". */
-		public Float labelFadeStartBlocks = null;
-		/** Null means "use global default". */
-		public Float labelFadeEndBlocks = null;
-
-		public TypeDefaults() {
-		}
-
-		public TypeDefaults(TypeDefaults source) {
-			copyFrom(source);
-		}
-
-		public TypeDefaults copy() {
-			return new TypeDefaults(this);
-		}
-
-		public void copyFrom(TypeDefaults source) {
-			if (source == null || source == this) {
-				return;
-			}
-			displayMode = source.displayMode;
-			labelType = source.labelType;
-			colorRule = source.colorRule;
-			fixedColorRgb = source.fixedColorRgb;
-			iconId = source.iconId;
-			defaultLabelPresetId = source.defaultLabelPresetId;
-			hiddenLabel = source.hiddenLabel;
-			overrideLabelStylist = source.overrideLabelStylist;
-			showDistance = source.showDistance;
-			blockThroughWalls = source.blockThroughWalls;
-			extraOptions = source.extraOptions;
-			outlineOpacityPercent = source.outlineOpacityPercent;
-			fillOpacityPercent = source.fillOpacityPercent;
-			outlineThickness = source.outlineThickness;
-			iconScale = source.iconScale;
-			labelEyeOffset = source.labelEyeOffset;
-			labelFadeStartBlocks = source.labelFadeStartBlocks;
-			labelFadeEndBlocks = source.labelFadeEndBlocks;
-		}
-	}
-
-	public TypeDefaults singleWaypointDefaults = defaultSingleWaypointDefaults();
-	public TypeDefaults clumpDefaults = defaultClumpDefaults();
-	public TypeDefaults groupDefaults = defaultGroupDefaults();
-	public DefaultsMode defaultsMode = DefaultsMode.UNIFIED;
+	/** Retired creation preferences are round-tripped for existing settings exports only. */
+	@com.google.gson.annotations.SerializedName("singleWaypointDefaults")
+	public com.google.gson.JsonElement legacySingleWaypointDefaults;
+	@com.google.gson.annotations.SerializedName("clumpDefaults")
+	public com.google.gson.JsonElement legacyClumpDefaults;
+	@com.google.gson.annotations.SerializedName("groupDefaults")
+	public com.google.gson.JsonElement legacyGroupDefaults;
+	@com.google.gson.annotations.SerializedName("defaultsMode")
+	public com.google.gson.JsonElement legacyDefaultsMode;
 
 	public static final class HopliteAppearance {
 		public Waypoint.DisplayMode displayMode = Waypoint.DisplayMode.BOTH;
@@ -259,7 +184,8 @@ public class ModConfig {
 
 	/** Controls UI motion. ALL is the default, REDUCED keeps legacy motion, NONE snaps UI changes. */
 	public UiAnimationMode uiAnimationMode = UiAnimationMode.ALL;
-	/** Collapsed settings cards, keyed by page, section title and occurrence. */
+	public NotificationPreferences notificationPreferences = new NotificationPreferences();
+	/** Retired section-collapse keys, round-tripped for compatibility; settings sections stay expanded. */
 	public java.util.Set<String> collapsedSettingsSections = new java.util.LinkedHashSet<>();
 	/** Local label appearance preference for received waypoints and shared folder members. */
 	public ReceivedLabelAppearance receivedLabelAppearance = ReceivedLabelAppearance.EXACT;
@@ -272,30 +198,6 @@ public class ModConfig {
 
 	/** 0-100; label background opacity */
 	public int labelOpacityPercent = 50;
-
-	private static TypeDefaults defaultSingleWaypointDefaults() {
-		TypeDefaults d = new TypeDefaults();
-		d.displayMode = Waypoint.DisplayMode.BOTH;
-		d.labelType = Waypoint.LabelType.INITIAL;
-		d.colorRule = DefaultColorRule.RANDOM;
-		d.showDistance = true;
-		d.blockThroughWalls = false;
-		return d;
-	}
-
-	private static TypeDefaults defaultClumpDefaults() {
-		TypeDefaults d = defaultSingleWaypointDefaults();
-		d.displayMode = Waypoint.DisplayMode.BOTH;
-		return d;
-	}
-
-	private static TypeDefaults defaultGroupDefaults() {
-		TypeDefaults d = defaultSingleWaypointDefaults();
-		d.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
-		d.labelType = Waypoint.LabelType.TEXT;
-		d.colorRule = DefaultColorRule.RANDOM;
-		return d;
-	}
 
 	public static HopliteAppearance defaultHopliteSupplyDropAppearance() {
 		HopliteAppearance a = new HopliteAppearance();
@@ -406,8 +308,9 @@ public class ModConfig {
 	 */
 	public int[] hideWaypointCycleThresholds = new int[]{-1, 0};
 
-	/** When creating a new clump, set its "Edit Clump" state (open/closed) to this value. */
-	public boolean clumpEditDefault = true;
+	/** Retired clump preference, preserved only for settings round trips. */
+	@com.google.gson.annotations.SerializedName("clumpEditDefault")
+	public com.google.gson.JsonElement legacyClumpEditDefault;
 
 	public enum RandomColorsMode {
 		OFF,

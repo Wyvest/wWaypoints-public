@@ -21,7 +21,7 @@ final class LabelPresetMigration {
 
 	boolean ensureOrigin(LabelPreset p) {
 		if (p == null) return false;
-		boolean changed = false;
+		boolean changed = com.wwaypoints.client.LabelPresetColorService.ensureColorOrigin(p);
 		if ((p.originBuiltInId == null || p.originBuiltInId.isBlank()) && p.builtInId != null && !p.builtInId.isBlank()) {
 			p.originBuiltInId = p.builtInId;
 			changed = true;

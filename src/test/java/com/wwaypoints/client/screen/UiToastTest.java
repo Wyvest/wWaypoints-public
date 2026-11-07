@@ -25,15 +25,43 @@ class UiToastTest {
 
 	@Test void aNoticeExpiresOnItsOwn() {
 		UiToast.post("done", UiToast.Level.GOOD, 0L);
-		assertNotNull(UiToast.current(UiToast.GOOD_LIFETIME_MS - 1));
-		assertNull(UiToast.current(UiToast.GOOD_LIFETIME_MS));
+		assertNotNull(UiToast.current(UiToast.DEFAULT_LIFETIME_MS - 1));
+		assertNull(UiToast.current(UiToast.DEFAULT_LIFETIME_MS));
 		// Expiry must not resurrect on a later read.
-		assertNull(UiToast.current(UiToast.GOOD_LIFETIME_MS + 5_000));
+		assertNull(UiToast.current(UiToast.DEFAULT_LIFETIME_MS + 5_000));
 	}
 
-	@Test void aFailureOutlivesASuccess() {
-		assertTrue(UiToast.BAD_LIFETIME_MS > UiToast.WARN_LIFETIME_MS);
-		assertTrue(UiToast.WARN_LIFETIME_MS > UiToast.GOOD_LIFETIME_MS);
+	@Test void explicitPreviewsWorkWhileMutedWithoutChangingPreferences() {
+		var config = new com.wwaypoints.client.ModConfig();
+		var preferences = config.notificationPreferences;
+		for (var category : com.wwaypoints.client.NotificationPreferences.Category.values()) {
+			preferences.setEnabled(category, false);
+		}
+		preferences.popupDurationSeconds = 9;
+		com.wwaypoints.client.NotificationPreferences.bind(config);
+		try {
+			UiToast.preview("Party preview", "Sample", UiToast.Level.WARN, UiToast.Icon.PARTY, 100L);
+			assertEquals("Sample", UiToast.current(101L).text());
+			assertEquals(9_000L, UiToast.current(101L).lifetimeMs());
+			UiToast.post("party", "Party", "Muted", UiToast.Level.WARN, UiToast.Icon.PARTY, 102L);
+			assertEquals(1, UiToast.visible(103L).size());
+			UiToast.preview("Next preview", "Replacement", UiToast.Level.GOOD, UiToast.Icon.INFO, 104L);
+			assertEquals(1, UiToast.visible(105L).size());
+			assertEquals("Replacement", UiToast.current(105L).text());
+			assertTrue(preferences.hiddenCategories.containsAll(java.util.List.of(
+				com.wwaypoints.client.NotificationPreferences.Category.values())));
+			assertNull(UiToast.current(104L + preferences.durationMillis()));
+		} finally {
+			com.wwaypoints.client.NotificationPreferences.bind(null);
+		}
+	}
+
+	@Test void allSeveritiesShareTheConfiguredDuration() {
+		for (UiToast.Level level : UiToast.Level.values()) {
+			UiToast.post(level.name(), "Title", "Sample", level, UiToast.Icon.INFO, 0L);
+		}
+		assertEquals(3, UiToast.visible(2_999L).size());
+		assertTrue(UiToast.visible(3_000L).isEmpty());
 	}
 
 	@Test void blankTextIsNotPosted() {
@@ -53,12 +81,12 @@ class UiToastTest {
 	}
 
 	@Test void topicsExpireIndependentlyAndSnapshotsRemainStable() {
-		UiToast.post("restrictions", "W Utilities", "Restricted", UiToast.Level.WARN, UiToast.Icon.RESTRICTION, 0L);
 		UiToast.post("invitations", "Invitation", "Waiting", UiToast.Level.GOOD, UiToast.Icon.INVITATION, 0L);
-		var snapshot = UiToast.visible(1L);
-		assertEquals("Restricted", UiToast.current(UiToast.GOOD_LIFETIME_MS).text());
+		UiToast.post("restrictions", "W Utilities", "Restricted", UiToast.Level.WARN, UiToast.Icon.RESTRICTION, 1_000L);
+		var snapshot = UiToast.visible(1_001L);
+		assertEquals("Restricted", UiToast.current(UiToast.DEFAULT_LIFETIME_MS).text());
 		assertEquals(2, snapshot.size());
-		assertNull(UiToast.current(UiToast.WARN_LIFETIME_MS));
+		assertNull(UiToast.current(UiToast.DEFAULT_LIFETIME_MS + 1_000L));
 	}
 
 	@Test void burstsKeepOnlyFourRecentTopics() {

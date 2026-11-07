@@ -1,0 +1,134 @@
+package com.wwaypoints.client.screen;
+
+import org.junit.jupiter.api.Test;
+import java.util.ArrayList;
+import java.util.List;
+import static org.junit.jupiter.api.Assertions.*;
+
+class SettingsNavigationModelTest {
+    @Test void everyOrdinaryDestinationIsDirectAndGrouped() {
+        var entries = SettingsNavigationModel.sidebarEntries();
+        for (var page : List.of(SettingsScreen.Page.GENERAL,
+            SettingsScreen.Page.NOTIFICATIONS,
+            SettingsScreen.Page.SHARING,
+            SettingsScreen.Page.TEMPLATES, SettingsScreen.Page.HOPLITE, SettingsScreen.Page.HOPLITE_EXTRAS)) {
+            assertTrue(entries.stream().anyMatch(e -> e.page == page && !e.group.isBlank()), page.name());
+            assertTrue(SettingsSearchCoordinator.searchablePages().contains(page), page.name());
+            assertTrue(SettingsNavigationModel.tabsFor(page).isEmpty());
+        }
+        assertEquals(List.of(0, 1), entries.stream().filter(e -> e.page == SettingsScreen.Page.IMPORT).map(e -> e.subTab).toList());
+    }
+
+    @Test void preferencesFollowTheSidebarOrderAndShareTheirSearchScope() {
+        var preferences = SettingsNavigationModel.sidebarEntries().stream()
+            .filter(e -> "Preferences".equals(e.group)).map(e -> e.page).toList();
+        assertEquals(List.of(SettingsScreen.Page.GENERAL, SettingsScreen.Page.KEYBINDS,
+            SettingsScreen.Page.NOTIFICATIONS, SettingsScreen.Page.SHARING,
+            SettingsScreen.Page.HOPLITE, SettingsScreen.Page.HOPLITE_EXTRAS), preferences);
+        for (var page : preferences) {
+            assertTrue(SettingsSearchScope.GENERAL.includes(new SettingsSearchEntry(page, "", "", "", 0)), page.name());
+        }
+        assertTrue(SettingsNavigationModel.sidebarEntries().stream()
+            .filter(e -> "Integrations".equals(e.group)).allMatch(e -> e.extension != null));
+    }
+
+    @Test void builtInDestinationsUseNativeSizeIcons() throws Exception {
+        for (var entry : SettingsNavigationModel.sidebarEntries()) {
+            if (entry.extension != null) continue;
+            var icon = SettingsNavigationModel.sidebarIconFor(entry.page, entry.subTab);
+            String fileName = icon.toString().substring("wwaypoints:".length());
+            var image = javax.imageio.ImageIO.read(java.nio.file.Path.of("src/client/resources/assets/wwaypoints", fileName).toFile());
+            assertEquals(16, image.getWidth());
+            assertEquals(16, image.getHeight());
+            assertTrue(image.getColorModel().hasAlpha());
+        }
+    }
+
+    @Test void navigationRetiresLegacyEditorCustomizationAndUsesSharedIcons() {
+        var entries = SettingsNavigationModel.sidebarEntries();
+        assertFalse(entries.stream().anyMatch(e -> "Waypoint editor".equals(e.title)));
+        assertFalse(entries.stream().anyMatch(e -> "Interface".equals(e.title)));
+        assertEquals("wwaypoints:textures/gui/icons/settings_presets.png",
+            SettingsNavigationModel.sidebarIconFor(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST).toString());
+        assertEquals("wwaypoints:textures/gui/icons/nav_controls.png",
+            SettingsNavigationModel.sidebarIconFor(SettingsScreen.Page.KEYBINDS).toString());
+        assertEquals("wwaypoints:textures/gui/icons/sharing_sent.png",
+            SettingsNavigationModel.sidebarIconFor(SettingsScreen.Page.SHARING).toString());
+    }
+
+    @Test void dataSearchChoosesTheOwningDestination() {
+        assertEquals(0, SettingsSearchCoordinator.importSubTabForSection("Waypoints"));
+        assertEquals(1, SettingsSearchCoordinator.importSubTabForSection("Settings"));
+        assertEquals(1, SettingsSearchCoordinator.importSubTabForSection("Reset"));
+
+    }
+
+    @Test void notificationsBelongToPreferencesAndItsSearchScope() {
+        var entry = SettingsNavigationModel.sidebarEntries().stream()
+            .filter(e -> e.page == SettingsScreen.Page.NOTIFICATIONS).findFirst().orElseThrow();
+        assertEquals("Preferences", entry.group);
+        assertEquals("Notifications", SettingsNavigationModel.sidebarLabelFor(entry.page));
+        assertEquals("wwaypoints:textures/gui/icons/settings_notifications.png",
+            SettingsNavigationModel.sidebarIconFor(entry.page).toString());
+        assertTrue(SettingsSearchScope.GENERAL.includes(new SettingsSearchEntry(entry.page,
+            "Show notifications", "wBackend", "Connection notifications", 0)));
+    }
+
+    @Test void settingsStayCenteredAndInsetAtSupportedMenuSizes() {
+        for (int[] size : new int[][]{{640, 360}, {800, 450}, {1280, 720}}) {
+            var frame = SettingsFrameLayout.frame(size[0], size[1], 8);
+            assertTrue(frame.frameLeft() > 0);
+            assertTrue(frame.frameTop() > 0);
+            assertTrue(Math.abs(frame.frameLeft() - (size[0] - frame.frameRight())) <= 1);
+            assertTrue(Math.abs(frame.frameTop() - (size[1] - frame.frameBottom())) <= 1);
+            assertTrue(frame.sidebarRight() < frame.panelLeft());
+        }
+    }
+
+    @Test void popupLabelEditorsUseACompactFrameAndFillItWithoutASidebar() {
+        for (int[] size : new int[][]{{640, 360}, {800, 450}, {1280, 720}}) {
+            var popup = SettingsFrameLayout.labelEditorFrame(size[0], size[1], 8);
+            var settings = SettingsFrameLayout.frame(size[0], size[1], 8);
+            assertTrue(popup.frameRight() - popup.frameLeft() < settings.frameRight() - settings.frameLeft());
+            assertTrue(popup.frameBottom() - popup.frameTop() < settings.frameBottom() - settings.frameTop());
+            assertEquals(0, popup.sidebarWidth());
+            assertEquals(popup.frameLeft() + 8, popup.panelLeft());
+            assertEquals(popup.frameRight() - 8, popup.panelRight());
+            assertTrue(Math.abs(popup.frameLeft() - (size[0] - popup.frameRight())) <= 1);
+            assertTrue(Math.abs(popup.frameTop() - (size[1] - popup.frameBottom())) <= 1);
+            var panels = SettingsComposerPanelGeometry.composerPanels(popup.panelLeft() + 10,
+                popup.panelWidth() - 20, popup.panelTop() + 40, 160, 12, 20);
+            assertTrue(panels.propsX() + panels.propsW() <= popup.panelRight() - 10);
+        }
+    }
+
+    @Test void rowColumnsDoNotOverlapAtSmallAndLargePanelWidths() {
+        for (int width : new int[]{360, 480, 680}) {
+            int controls = SettingsContentLayout.controlWidthForRows(width);
+            var row = SettingsContentLayout.rowLayout(false, 0, width, width, controls, true);
+            assertTrue(row.controlX() + row.controlW() <= width - row.pad());
+            if (!row.stackControl()) assertTrue(row.innerX() + row.labelW() + row.gap() <= row.controlX());
+        }
+    }
+
+    @Test void pairedSwitchesShareTheFarRightEdgeWithStandaloneSwitches() {
+        for (int controlW : new int[]{160, 192, 224}) {
+            var row = SettingsContentLayout.toggleActions(340, controlW, 42);
+            assertEquals(340 + controlW, row.toggleX() + 42);
+            assertEquals(row.toggleX() - 8, row.buttonX() + row.buttonW());
+            assertTrue(row.buttonX() >= 340);
+        }
+    }
+
+    @Test void categoryGapsAreNotClickable() {
+        var rows = new ArrayList<SettingsSidebarRow>();
+        SettingsNavigationModel.buildSidebarRows(rows, 0, 0, 180, 28, 4, 1, false);
+        for (int i = 1; i < rows.size(); i++) {
+            var row = rows.get(i);
+            var previous = rows.get(i - 1);
+            if (!row.group.equals(previous.group)) {
+                assertEquals(-1, SettingsNavigationModel.sidebarIndexAt(rows, 20, row.y - 10));
+            }
+        }
+    }
+}

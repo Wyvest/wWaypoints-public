@@ -48,46 +48,6 @@ final class SettingsAnimationRenderer {
 		return true;
 	}
 
-	record ModePose(boolean pushed, boolean active) {
-	}
-
-	static ModePose pushModePose(
-		GuiGraphics guiGraphics,
-		boolean modeAnimActive,
-		long modeAnimStartMs,
-		int frameLeft,
-		int frameTop,
-		int frameRight,
-		int frameBottom,
-		int animFromLeft,
-		int animFromTop,
-		int animFromRight,
-		int animFromBottom
-	) {
-		if (modeAnimActive && UiAnimations.enabled()) {
-			long elapsed = System.currentTimeMillis() - modeAnimStartMs;
-			float animT = Math.max(0.0F, Math.min(1.0F, (float)elapsed / 280.0F));
-			float e = animT < 0.5F
-				? 4.0F * animT * animT * animT
-				: 1.0F - (float)Math.pow(-2.0F * animT + 2.0F, 3.0) / 2.0F;
-			int fW = Math.max(1, frameRight - frameLeft);
-			int fH = Math.max(1, frameBottom - frameTop);
-			int oW = Math.max(1, animFromRight - animFromLeft);
-			int oH = Math.max(1, animFromBottom - animFromTop);
-			float iLeft = animFromLeft + (frameLeft - animFromLeft) * e;
-			float iTop = animFromTop + (frameTop - animFromTop) * e;
-			float iW = oW + (fW - oW) * e;
-			float iH = oH + (fH - oH) * e;
-			float sx = iW / fW;
-			float sy = iH / fH;
-			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
-			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(iLeft - frameLeft * sx, iTop - frameTop * sy);
-			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(sx, sy);
-			return new ModePose(true, animT < 1.0F);
-		}
-		return new ModePose(false, false);
-	}
-
 	static void pushStylistOpenPose(
 		GuiGraphics guiGraphics,
 		float t,
@@ -164,26 +124,22 @@ final class SettingsAnimationRenderer {
 	static boolean renderJumpHighlight(
 		GuiGraphics guiGraphics,
 		long untilMs,
-		int baseX,
-		int baseY,
-		int width,
-		int height,
+		SettingsSearchHighlight.Bounds bounds,
 		int contentScroll,
 		int contentTop,
 		int contentBottom
 	) {
-		if (untilMs <= 0L || baseX < 0 || baseY < 0) {
+		if (untilMs <= 0L || bounds.x() < 0 || bounds.y() < 0) {
 			return false;
 		}
 		long remaining = untilMs - System.currentTimeMillis();
 		if (remaining <= 0L) {
 			return true;
 		}
-		int y = baseY - contentScroll;
-		if (y + height >= contentTop && y <= contentBottom) {
-			float t = Mth.clamp((float)remaining / 1000.0F, 0.0F, 1.0F);
-			int alpha = Mth.clamp(Math.round(255.0F * t), 0, 255);
-			UiRenderUtil.renderThickOutline(guiGraphics, baseX, y, width, height, alpha << 24 | 16777215, 2);
+		int y = bounds.y() - contentScroll;
+		if (y + bounds.height() >= contentTop && y <= contentBottom) {
+			SettingsSearchHighlight.render(bounds.x(), y, bounds.width(), bounds.height(), bounds.roundTop(), bounds.roundBottom(),
+				remaining, UiAnimations.enabled(), guiGraphics::fill);
 		}
 		return false;
 	}

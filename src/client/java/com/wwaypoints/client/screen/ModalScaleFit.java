@@ -1,8 +1,8 @@
 package com.wwaypoints.client.screen;
 
 /** Caps modal scale to its minimum layout while retaining whole framebuffer pixels when possible. */
-final class ModalScaleFit {
-	static float fit(float requested, double guiScale, int width, int height, int minimumWidth, int minimumHeight) {
+public final class ModalScaleFit {
+	public static float fit(float requested, double guiScale, int width, int height, int minimumWidth, int minimumHeight) {
 		float limit = requested;
 		if (minimumWidth > 0) limit = Math.min(limit, (float) width / minimumWidth);
 		if (minimumHeight > 0) limit = Math.min(limit, (float) height / minimumHeight);

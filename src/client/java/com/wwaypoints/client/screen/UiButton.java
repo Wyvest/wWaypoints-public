@@ -53,6 +53,15 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 	}
 
 	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (UiKeyActivation.canActivate(this, event)) {
+			if (onPress != null) onPress.run();
+			return true;
+		}
+		return super.keyPressed(event);
+	}
+
+	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
 		if (event != null && event.button() == 0) {
 			pressedVisual = false;
@@ -75,7 +84,7 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 		} else if (pressedVisual && isHovered) {
 			bg = styleBgPressed();
 			border = styleBorderHover();
-		} else if (isHovered) {
+		} else if (isHovered || isFocused()) {
 			bg = styleBgHover();
 			border = styleBorderHover();
 		} else {

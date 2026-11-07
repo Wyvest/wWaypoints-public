@@ -21,7 +21,6 @@ final class SettingsScaleAnimation {
 		int actualH = actualGuiHeight(screen);
 		UiDropdown.closeAnyMenu();
 		cancelActiveDrags(screen);
-		screen.modeAnimActive = false;
 		cfg.ignoreMinecraftGuiScale = true;
 		cfg.waypointMenuGuiScale = UiScale.normalizeMenuReferenceScale(selectedScale);
 		WaypointsClient.saveConfig();
@@ -99,7 +98,7 @@ final class SettingsScaleAnimation {
 		return mouseY / screen.screenScale;
 	}
 
-	private static void cancelActiveDrags(SettingsScreen screen) {
+	static void cancelActiveDrags(SettingsScreen screen) {
 		screen.composerPanActive = false;
 		screen.composerDragActive = false;
 		screen.composerResizeActive = false;

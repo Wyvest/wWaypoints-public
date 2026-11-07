@@ -36,6 +36,15 @@ public final class UiIconButton extends com.wwaypoints.client.compat.CompatAbstr
 	}
 
 	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (UiKeyActivation.canActivate(this, event)) {
+			if (onPress != null) onPress.run();
+			return true;
+		}
+		return super.keyPressed(event);
+	}
+
+	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
 		if (event != null && event.button() == 0) {
 			pressedVisual = false;
@@ -55,12 +64,12 @@ public final class UiIconButton extends com.wwaypoints.client.compat.CompatAbstr
 			bg = UiTheme.CONTROL_BG_DISABLED;
 		} else if (pressedVisual && isHovered) {
 			bg = 0x60202020;
-		} else if (isHovered) {
+		} else if (isHovered || isFocused()) {
 			bg = UiTheme.CONTROL_BG_HOVER;
 		} else {
 			bg = UiTheme.CONTROL_BG;
 		}
-		int border = isHovered && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
+		int border = (isHovered || isFocused()) && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
 		guiGraphics.fill(x, y, x + w, y + h, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, border);
 		guiGraphics.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);

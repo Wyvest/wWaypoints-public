@@ -70,8 +70,8 @@ final class SettingsSearchVocabulary {
 		if (hasAny(label, "open waypoint menu")) {
 			add(keywords, "waypoint menu waypoint list open waypoints open list waypoint screen menu key hotkey shortcut show waypoints");
 		}
-		if (hasAny(label, "clear unlocked")) {
-			add(keywords, "delete unlocked remove unlocked clear waypoints purge unlocked unlocked waypoints");
+		if (hasAny(label, "delete all unlocked")) {
+			add(keywords, "clear unlocked delete unlocked remove unlocked clear waypoints purge unlocked unlocked waypoints");
 		}
 		if (hasAny(section, "hide waypoints") || hasAny(label, "cycle options")) {
 			add(keywords, "hide show visibility visible invisible waypoint visibility visibility mode visibility modes labels blocks cycle order");

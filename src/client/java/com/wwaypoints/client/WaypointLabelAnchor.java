@@ -20,22 +20,7 @@ public final class WaypointLabelAnchor {
 		if (globals != null && Float.isFinite(globals.labelEyeOffset)) {
 			return globals.labelEyeOffset;
 		}
-		float base = cfg.labelEyeOffset;
-		if (wp == null) {
-			return base;
-		}
-		ModConfig.TypeDefaults d;
-		if (wp.getType() == Waypoint.Type.CLUMP) {
-			d = cfg.clumpDefaults;
-		} else if (wp.getType() == Waypoint.Type.NORMAL) {
-			d = cfg.singleWaypointDefaults;
-		} else {
-			return base;
-		}
-		if (d != null && d.overrideLabelStylist && d.labelEyeOffset != null && Float.isFinite(d.labelEyeOffset)) {
-			return d.labelEyeOffset;
-		}
-		return base;
+		return cfg.labelEyeOffset;
 	}
 
 

@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.ExtraFeatures;
 import com.wwaypoints.client.ServerFeaturePolicy;
 import com.wwaypoints.client.ToggleSneakService;
 import com.wwaypoints.protocol.WaypointsFeature;
@@ -20,7 +21,7 @@ final class SettingsToggleSneakSection {
             "Changes the key used to toggle sneak on or off. Press Esc while rebinding to clear it.",
             WaypointsClient.getToggleSneakKey());
         UiButton keybind = screen.keybindButtons.get(WaypointsClient.getToggleSneakKey());
-        if (keybind != null) SettingsContentRows.bindContentWidgetActive(screen, keybind, ServerFeaturePolicy::allowsMod);
+        if (keybind != null) SettingsContentRows.bindContentWidgetActive(screen, keybind, () -> ExtraFeatures.enabled(cfg) && ServerFeaturePolicy.allowsMod());
 
         // Index every option without changing the disclosure; search results reveal their owner on navigation.
         if (!screen.searchIndexingMode && !screen.searchFilterMode) {
@@ -48,7 +49,7 @@ final class SettingsToggleSneakSection {
     }
 
     private static void buildAdvanced(SettingsScreen screen, ModConfig cfg, int y, int rowH, int gap) {
-        BooleanSupplier allowed = new SettingsServerRestriction(WaypointsFeature.SNEAK_MODIFICATIONS);
+        BooleanSupplier allowed = new SettingsServerRestriction(WaypointsFeature.SNEAK_MODIFICATIONS, true);
         y = SettingsContentRows.addToggleRow(screen, y, rowH, gap, "Stay Sneaked in Containers",
             "Keeps Toggle Sneak active while inventory and container screens are open.",
             SettingsDefaults.toggle(() -> ToggleSneakService.staySneakedInContainersEnabled(cfg), () -> cfg.toggleSneakStaySneakedInContainers, SettingsDefaults.CONFIG.toggleSneakStaySneakedInContainers), value -> {
@@ -79,7 +80,7 @@ final class SettingsToggleSneakSection {
         indicator.withDefault(SettingsDefaults.CONFIG.toggleSneakIndicatorMode);
         y = SettingsContentRows.addSettingRow(screen, y, rowH, gap, "Toggle Sneak Indicator",
             "Show a persistent Toggle Sneak Enabled indicator above the hotbar.", indicator);
-        SettingsContentRows.bindContentWidgetActive(screen, indicator, ServerFeaturePolicy::allowsMod);
+        SettingsContentRows.bindContentWidgetActive(screen, indicator, () -> ExtraFeatures.enabled(cfg) && ServerFeaturePolicy.allowsMod());
     }
 
     private static String indicatorLabel(ModConfig.ToggleSneakIndicatorMode mode) {

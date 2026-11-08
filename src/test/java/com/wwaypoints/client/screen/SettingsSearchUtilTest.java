@@ -229,7 +229,7 @@ class SettingsSearchUtilTest {
 	void searchMetaUsesNavigationContextForTabbedPages() {
 		assertEquals("Preferences / Hoplite", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.HOPLITE, "Hoplite"));
 		assertEquals("Preferences / Keybinds / Extras", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.KEYBINDS, "Extras"));
-		assertEquals("Preferences / Gameplay utilities", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.HOPLITE_EXTRAS, "Gameplay utilities"));
+		assertEquals("Preferences / Extras", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.HOPLITE_EXTRAS, "Extras"));
 		assertEquals("Data / Waypoints", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.IMPORT, "Waypoints"));
 	}
 

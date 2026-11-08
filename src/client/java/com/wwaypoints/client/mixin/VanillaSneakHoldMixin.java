@@ -15,6 +15,7 @@ public abstract class VanillaSneakHoldMixin {
     private boolean wwaypoints$useHoldForSneak(BooleanSupplier original) {
         Minecraft client = Minecraft.getInstance();
         if (client != null && client.options != null && (Object)this == client.options.keyShift
+            && com.wwaypoints.client.ExtraFeatures.enabled(com.wwaypoints.WaypointsClient.getConfig())
             && ServerFeaturePolicy.allowsMod()) return false;
         return original.getAsBoolean();
     }

@@ -47,4 +47,28 @@ final class SneakKeybindMigrationTest {
         assertTrue(ConfigStorage.fromJson("{}").sneakKeybindsMigrated);
         assertFalse(new com.google.gson.Gson().fromJson("{}", ModConfig.class).sneakKeybindsMigrated);
     }
+    @Test void disablingExtrasRestoresMissingVanillaKeyAndPreservesExplicitKeys() {
+        for (String toggle : java.util.List.of("key.keyboard.c:SHIFT", "key.mouse.4", "scancode.42")) {
+            assertEquals(new SneakKeybindMigration.Bindings(toggle, toggle),
+                SneakKeybindMigration.planHoldRestore(UNBOUND + ":NONE", toggle));
+            assertEquals(new SneakKeybindMigration.Bindings("key.keyboard.left.shift", toggle),
+                SneakKeybindMigration.planHoldRestore("key.keyboard.left.shift", toggle));
+        }
+        assertEquals(new SneakKeybindMigration.Bindings(UNBOUND, UNBOUND),
+            SneakKeybindMigration.planHoldRestore(UNBOUND, UNBOUND));
+    }
+
+    @Test void disablingExtrasOnlyMergesTheVanillaKeyAndKeepsNativeModeAndModBinding() {
+        String original = "toggleCrouch:true\nsoundCategory_master:0.37\nkey_key.sneak:" + UNBOUND + "\n"
+            + "key_key.wwaypoints.toggle_sneak:key.keyboard.c:SHIFT\n";
+        var next = SneakKeybindMigration.planHoldRestore(UNBOUND, "key.keyboard.c:SHIFT");
+        var binding = java.util.Map.of("key.sneak", next.hold());
+        String merged = BackupKeybindings.merge(original, binding, binding.keySet());
+        assertTrue(merged.contains("toggleCrouch:true\n"));
+        assertTrue(merged.contains("soundCategory_master:0.37\n"));
+        assertTrue(merged.contains("key_key.sneak:key.keyboard.c:SHIFT\n"));
+        assertTrue(merged.contains("key_key.wwaypoints.toggle_sneak:key.keyboard.c:SHIFT\n"));
+        assertEquals(merged, BackupKeybindings.merge(merged, binding, binding.keySet()));
+    }
+
 }

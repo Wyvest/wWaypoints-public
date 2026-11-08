@@ -52,7 +52,7 @@ public final class ServerFeaturePolicy {
 	}
 
 	public static boolean suppressesSignEditor(ModConfig config) {
-		return allows(WaypointsFeature.SIGN_MODIFICATIONS) && config != null && !config.signGuiPopup;
+		return allows(WaypointsFeature.SIGN_MODIFICATIONS) && ExtraFeatures.enabled(config) && !config.signGuiPopup;
 	}
 
 	public static int disabledMask() {

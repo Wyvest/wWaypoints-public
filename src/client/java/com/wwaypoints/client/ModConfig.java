@@ -373,6 +373,9 @@ public class ModConfig {
 	 */
 	public java.util.ArrayList<String> deathWaypointsAutoHiddenIds = new java.util.ArrayList<>();
 
+	/** Master opt-in for features unrelated to waypoints; null awaits legacy keybind detection. */
+	public Boolean extrasEnabled = false;
+
 	/** When ON (default), placing a sign opens the sign editor GUI. */
 	public boolean signGuiPopup = true;
 

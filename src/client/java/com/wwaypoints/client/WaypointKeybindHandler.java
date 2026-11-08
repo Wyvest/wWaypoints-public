@@ -116,7 +116,7 @@ public final class WaypointKeybindHandler {
 		while (KeybindModifierGuard.consumeClick(context.keybindings().signGuiPopupToggle())) {
 			if (!ServerFeaturePolicy.allows(WaypointsFeature.SIGN_MODIFICATIONS)) continue;
 			ModConfig config = context.config();
-			if (config == null) {
+			if (!ExtraFeatures.enabled(config)) {
 				continue;
 			}
 			config.signGuiPopup = !config.signGuiPopup;

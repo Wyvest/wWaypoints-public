@@ -102,6 +102,7 @@ tasks.named<ProcessResources>("processResources") {
 			"GuiHiddenPotionEffectsMixin",
 			"KeyMappingClickModifierMixin",
 			"KeyMappingCompareToMixin",
+			"KeyBindsListExtrasMixin",
 			"KeyboardInputToggleSneakMixin",
 			"MinecraftToggleSneakUseItemMixin",
 			"OptionsKeyMappingsAccessor",

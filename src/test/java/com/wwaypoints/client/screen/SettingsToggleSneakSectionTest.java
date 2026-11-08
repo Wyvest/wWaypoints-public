@@ -33,7 +33,7 @@ final class SettingsToggleSneakSectionTest {
         for (String label : java.util.List.of("Stay Sneaked in Containers", "Better Sneak Interactions",
             "Sneak Keybind Overrides", "Toggle Sneak Indicator")) {
             assertTrue(SettingsToggleSneakSection.isAdvancedResult("Toggle Sneak", label));
-            assertFalse(SettingsToggleSneakSection.isAdvancedResult("Gameplay utilities", label));
+            assertFalse(SettingsToggleSneakSection.isAdvancedResult("Extras", label));
         }
         for (String label : java.util.List.of("Hold Sneak Keybind", "Toggle Sneak Keybind")) {
             assertFalse(SettingsToggleSneakSection.isAdvancedResult("Toggle Sneak", label));

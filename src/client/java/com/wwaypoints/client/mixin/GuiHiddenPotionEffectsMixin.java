@@ -23,7 +23,9 @@ public class GuiHiddenPotionEffectsMixin {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/effect/MobEffectInstance;showIcon()Z")
 	)
 	private boolean wwaypoints$showHiddenEffectsOnHud(MobEffectInstance instance) {
-		if (WaypointsClient.getConfig().showHiddenPotionEffectsOnHud) {
+		var config = WaypointsClient.getConfig();
+		if (com.wwaypoints.client.ExtraFeatures.enabled(config)
+			&& com.wwaypoints.client.ServerFeaturePolicy.allowsMod() && config.showHiddenPotionEffectsOnHud) {
 			return true;
 		}
 		return instance.showIcon();

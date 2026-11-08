@@ -20,26 +20,26 @@ public final class ToggleSneakService {
 	}
 
 	public static boolean isEnabled() {
-		return enabled && ServerFeaturePolicy.allowsMod();
+		return enabled && ExtraFeatures.enabled(com.wwaypoints.WaypointsClient.getConfig()) && ServerFeaturePolicy.allowsMod();
 	}
 
 	public static boolean staySneakedInContainersEnabled(ModConfig config) {
 		return ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)
-			&& config != null && Boolean.TRUE.equals(config.toggleSneakStaySneakedInContainers);
+			&& ExtraFeatures.enabled(config) && Boolean.TRUE.equals(config.toggleSneakStaySneakedInContainers);
 	}
 
 	public static boolean betterInteractionsEnabled(ModConfig config) {
 		return ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)
-			&& config != null && Boolean.TRUE.equals(config.toggleSneakBetterInteractions);
+			&& ExtraFeatures.enabled(config) && Boolean.TRUE.equals(config.toggleSneakBetterInteractions);
 	}
 
 	public static boolean keybindOverridesEnabled(ModConfig config) {
 		return ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)
-			&& config != null && config.sneakKeybindOverrides;
+			&& ExtraFeatures.enabled(config) && config.sneakKeybindOverrides;
 	}
 
 	public static void toggle(Minecraft client) {
-		if (!ServerFeaturePolicy.allowsMod()) {
+		if (!ServerFeaturePolicy.allowsMod() || !ExtraFeatures.enabled(com.wwaypoints.WaypointsClient.getConfig())) {
 			forceDisable(client);
 			return;
 		}
@@ -56,12 +56,12 @@ public final class ToggleSneakService {
 	}
 
 	public static boolean canToggle(boolean screenOpen) {
-		return ServerFeaturePolicy.allowsMod()
+		return ExtraFeatures.enabled(com.wwaypoints.WaypointsClient.getConfig()) && ServerFeaturePolicy.allowsMod()
 			&& (!screenOpen || ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS));
 	}
 
 	public static void tickKeybindOverrides(Minecraft client, ModConfig config) {
-		if (!ServerFeaturePolicy.allowsMod()) {
+		if (!ServerFeaturePolicy.allowsMod() || !ExtraFeatures.enabled(config)) {
 			forceDisable(client);
 			return;
 		}

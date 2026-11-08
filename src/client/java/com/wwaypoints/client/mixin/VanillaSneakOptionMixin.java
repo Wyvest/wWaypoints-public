@@ -21,7 +21,9 @@ public abstract class VanillaSneakOptionMixin {
         at = @At("HEAD"), cancellable = true)
     private void wwaypoints$openSneakSettings(Options options, int x, int y, int width, Consumer<?> onChange,
         CallbackInfoReturnable<AbstractWidget> callback) {
-        if ((Object)this != options.toggleCrouch()) return;
+        if ((Object)this != options.toggleCrouch()
+            || !com.wwaypoints.client.ExtraFeatures.enabled(com.wwaypoints.WaypointsClient.getConfig())
+            || !com.wwaypoints.client.ServerFeaturePolicy.allowsMod()) return;
         callback.setReturnValue(Button.builder(Component.translatable("options.generic_value",
             Component.translatable("key.sneak"), Component.literal("wWaypoints")), button -> {
                 Minecraft client = Minecraft.getInstance();

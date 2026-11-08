@@ -22,6 +22,29 @@ public final class SneakKeybindMigration {
         return new Bindings(UNBOUND, hold);
     }
 
+    static Bindings planHoldRestore(String hold, String toggle) {
+        return new Bindings(isUnbound(hold) && !isUnbound(toggle) ? toggle : hold, toggle);
+    }
+
+    /** Reconnect vanilla sneak before disabling extras; retain the mod key for later opt-in. */
+    public static void restoreHoldIfNeeded(Minecraft client, KeyMapping toggle) {
+        if (client == null || client.options == null || client.options.keyShift == null || toggle == null
+            || !client.options.keyShift.isUnbound() || toggle.isUnbound()) return;
+        try {
+            var source = ModPaths.gameDir().resolve("options.txt");
+            String original = Files.exists(source) ? Files.readString(source) : "";
+            Bindings current = new Bindings(savedBinding(original, client.options.keyShift), savedBinding(original, toggle));
+            Bindings next = planHoldRestore(current.hold(), current.toggle());
+            if (current.equals(next)) return;
+            var recovery = ModPaths.gameDir().resolve("wwaypoints-backups/options-before-extras-disabled-"
+                + java.util.UUID.randomUUID() + ".txt");
+            Map<String, String> binding = Map.of(client.options.keyShift.getName(), next.hold());
+            BackupKeybindings.applyBindings(client, binding, binding.keySet(), recovery);
+        } catch (IOException | RuntimeException failure) {
+            throw new IllegalStateException("Could not restore vanilla sneak before disabling extra features.", failure);
+        }
+    }
+
     private static boolean isUnbound(String key) {
         return key == null || key.isBlank() || UNBOUND.equals(key.split(":", 2)[0]);
     }

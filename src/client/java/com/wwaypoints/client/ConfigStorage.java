@@ -145,6 +145,8 @@ public class ConfigStorage {
 		cfg.sneakKeybindsMigrated = true;
 		captureSaveMigrationInputs(cfgElement, cfg);
 		ConfigLegacyMigration.apply(cfgElement, cfg);
+		// Imports preserve their feature choices without adopting this profile's native keybinds.
+		if (cfg.extrasEnabled == null) cfg.extrasEnabled = false;
 		migrateLabelDefaults(cfg);
 		applyUiScaleDefaultsFromSystem(cfgElement, cfg);
 		markSaveMigrationApplied(cfg);

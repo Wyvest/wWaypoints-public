@@ -5,16 +5,19 @@ import com.wwaypoints.protocol.WaypointsFeature;
 import java.util.function.BooleanSupplier;
 
 /** Distinguishes server policy from ordinary dependent/disabled settings. */
-record SettingsServerRestriction(WaypointsFeature feature) implements BooleanSupplier {
+record SettingsServerRestriction(WaypointsFeature feature, boolean requiresExtras) implements BooleanSupplier {
     static final String LABEL = "Restricted by server";
+
+    SettingsServerRestriction(WaypointsFeature feature) { this(feature, false); }
 
     @Override
     public boolean getAsBoolean() {
-        return ServerFeaturePolicy.allows(feature);
+        return ServerFeaturePolicy.allows(feature) && (!requiresExtras
+            || com.wwaypoints.client.ExtraFeatures.enabled(com.wwaypoints.WaypointsClient.getConfig()));
     }
 
     static boolean restricted(BooleanSupplier enabled) {
-        return enabled instanceof SettingsServerRestriction && !enabled.getAsBoolean();
+        return enabled instanceof SettingsServerRestriction policy && !ServerFeaturePolicy.allows(policy.feature());
     }
 
     static void addLock(SettingsScreen screen, net.minecraft.client.gui.components.AbstractWidget owner, String label) {

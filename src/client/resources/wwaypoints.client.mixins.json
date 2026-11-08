@@ -44,6 +44,7 @@
     "ToastOverlayMixin",
     "KeyMappingClickModifierMixin",
     "KeyMappingCompareToMixin",
+    "KeyBindsListExtrasMixin",
     //? if <1.21.5 {
     //"LegacyRenderStateShardAccessor",
     //"LegacyRenderTypeInvoker",

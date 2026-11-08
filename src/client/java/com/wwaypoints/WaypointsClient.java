@@ -251,7 +251,7 @@ public class WaypointsClient
 		if (cfg == null) {
 			return;
 		}
-		config = cfg;
+		config = com.wwaypoints.client.ExtraFeatures.prepareReplacement(config, cfg, keybindings.toggleSneak());
 		com.wwaypoints.client.NotificationPreferences.bind(config);
 		keybindHandler.resetHideCycle();
 		saveConfig();
@@ -301,7 +301,7 @@ public class WaypointsClient
 	public static void tickClient(Minecraft client) {
 		if (com.wwaypoints.client.BackupKeybindings.needsRestore())
 			com.wwaypoints.client.BackupKeybindings.restorePending(client, keybindings.allMappings());
-		com.wwaypoints.client.SneakKeybindMigration.tick(client, config, keybindings.toggleSneak());
+		com.wwaypoints.client.ExtraFeatures.tick(client, config, keybindings.toggleSneak(), keybindings.signGuiPopupToggle());
 		// Runs before the policy gate: most of the warmup happens on the title screen, where no
 		// server has had the chance to send a policy yet.
 		com.wwaypoints.client.GuiWarmup.tick(client);
@@ -829,7 +829,7 @@ public class WaypointsClient
 	}
 
 	public static void resetConfigToDefaults() {
-		config = ConfigStorage.createDefaultConfig();
+		config = com.wwaypoints.client.ExtraFeatures.prepareReplacement(config, ConfigStorage.createDefaultConfig(), keybindings.toggleSneak());
 		com.wwaypoints.client.NotificationPreferences.bind(config);
 		keybindHandler.resetHideCycle();
 		resetModKeyMappingsToDefaults();

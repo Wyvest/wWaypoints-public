@@ -10,9 +10,17 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WUtilityCommandRegistrarTest {
+	private ModConfig previousConfig;
+	private boolean configReplaced;
 	private final String previous = System.getProperty(DeveloperPreviewState.ENABLE_PROPERTY);
 
-	@AfterEach void restore() {
+	@AfterEach void restore() throws Exception {
+		ToggleSneakService.forceDisable(null);
+		if (configReplaced) {
+			var field = com.wwaypoints.WaypointsClient.class.getDeclaredField("config");
+			field.setAccessible(true);
+			field.set(null, previousConfig);
+		}
 		ServerFeaturePolicy.reset();
 		if (previous == null) System.clearProperty(DeveloperPreviewState.ENABLE_PROPERTY);
 		else System.setProperty(DeveloperPreviewState.ENABLE_PROPERTY, previous);
@@ -80,9 +88,11 @@ class WUtilityCommandRegistrarTest {
 		assertFalse(ServerPolicyFeedback.rejectIfDisabled(null));
 	}
 
-	@Test void restrictionKeepsBasicSneakAndSuppressesExtrasWithoutChangingPreferences() {
+	@Test void restrictionKeepsBasicSneakAndSuppressesExtrasWithoutChangingPreferences() throws Exception {
 		System.setProperty(DeveloperPreviewState.ENABLE_PROPERTY, "true");
 		ModConfig config = new ModConfig();
+		config.extrasEnabled = true;
+		useConfig(config);
 		config.toggleSneakStaySneakedInContainers = true;
 		config.toggleSneakBetterInteractions = true;
 		config.sneakKeybindOverrides = true;
@@ -117,4 +127,38 @@ class WUtilityCommandRegistrarTest {
 		assertFalse(ToggleSneakService.isEnabled());
 		assertFalse(ToggleSneakService.canToggle(false));
 	}
+	@Test void extrasMasterSwitchRestoresVanillaAndClearsActiveSneak() throws Exception {
+		ModConfig config = new ModConfig();
+		config.extrasEnabled = true;
+		config.signGuiPopup = false;
+		config.toggleSneakStaySneakedInContainers = true;
+		config.toggleSneakBetterInteractions = true;
+		config.sneakKeybindOverrides = true;
+		useConfig(config);
+		ToggleSneakService.toggle(null);
+		assertTrue(ToggleSneakService.isEnabled());
+		config.extrasEnabled = false;
+		assertFalse(ToggleSneakService.isEnabled());
+		assertFalse(ToggleSneakService.canToggle(false));
+		assertFalse(ServerFeaturePolicy.suppressesSignEditor(config));
+		assertFalse(ToggleSneakService.staySneakedInContainersEnabled(config));
+		assertFalse(ToggleSneakService.betterInteractionsEnabled(config));
+		assertFalse(ToggleSneakService.keybindOverridesEnabled(config));
+		ToggleSneakService.tickKeybindOverrides(null, config);
+		config.extrasEnabled = true;
+		assertFalse(ToggleSneakService.isEnabled(), "Re-enabling extras must not reactivate stale sneak state.");
+		assertFalse(config.signGuiPopup);
+		assertTrue(config.toggleSneakStaySneakedInContainers);
+		assertTrue(config.toggleSneakBetterInteractions);
+		assertTrue(config.sneakKeybindOverrides);
+	}
+
+	private void useConfig(ModConfig config) throws Exception {
+		var field = com.wwaypoints.WaypointsClient.class.getDeclaredField("config");
+		field.setAccessible(true);
+		previousConfig = (ModConfig) field.get(null);
+		field.set(null, config);
+		configReplaced = true;
+	}
+
 }

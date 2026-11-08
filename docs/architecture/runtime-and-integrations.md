@@ -59,17 +59,26 @@ and cleanup are distinct from `hoplite/` Party membership reconciliation.
 
 ## Input and toggle sneak
 
+`ExtraFeatures` owns the `extrasEnabled` opt-in, default off for new configurations.
+Legacy active settings or restored sign/Toggle Sneak bindings enable it once; explicit
+opt-outs survive reload/import. Default-on advanced sneak options alone are insufficient.
+The master gates sign suppression, toggle sneak, Nick Hider and hidden potion HUD icons
+without erasing individual preferences. Vanilla sneak controls remain native while off.
+`ExtraKeybindVisibility` and `KeyBindsListExtrasMixin` filter disabled extra rows before
+vanilla builds keybind category headers; mappings stay registered and saved.
+
 `KeybindModifierGuard` records input-time modifier/capture metadata, consumes
 accepted clicks and drains rejected ones. Shift remains usable for sneak-create.
 Toggle Sneak accepts held modifiers but still requires eligible fresh presses and
 honors text capture. Raw held-key paths use blocking/capture guards.
 Release/reset paths clear metadata so old presses cannot replay later.
 
-`VanillaSneakOptionMixin` replaces Minecraft's sneak-mode selector with a Gameplay utilities link.
-`VanillaSneakHoldMixin` makes the native sneak mapping use Hold while the mod is permitted,
+`VanillaSneakOptionMixin` replaces Minecraft's sneak-mode selector with a wWaypoints link to Extras while enabled.
+`VanillaSneakHoldMixin` makes the native sneak mapping use Hold while Extras and the mod are permitted,
 without changing the saved vanilla mode. `SneakKeybindMigration` runs once after registration:
 old vanilla Toggle moves its key to the mod binding and clears Hold unless a custom mod key
-already exists. Fresh configs skip migration; settings imports never remap native keys.
+already exists. Fresh configs and settings imports skip that conversion. Turning Extras off
+restores a missing native sneak binding from the mod binding, preserving the saved native mode.
 
 `compat/FlashbackInputCompat` optionally reads Flashback ImGui keyboard capture
 through reflection, including the relocated package. Its editor may capture typing
@@ -94,7 +103,7 @@ Focused regressions: `KeybindModifierGuardTest`,
 ## Local account appearance
 
 `NickHider` supplies a private, texture-only `PlayerInfo` from the signed-in account
-profile, resolved off the render thread. Gameplay utilities exposes `nickHider`,
+profile, resolved off the render thread. Extras exposes `nickHider`,
 default off; ordinary config serialization, settings import/export and reset retain it.
 `NickHiderPlayerInfoMixin` substitutes only the local player's skin/model/cape/elytra
 lookups. `skin/PlayerSkinPreview` can supply a cached MCHeads body while vanilla loads;

@@ -19,7 +19,7 @@ public final class NickHider {
 
 	public static boolean enabled() {
 		ModConfig config = WaypointsClient.getConfig();
-		return config != null && config.nickHider && ServerFeaturePolicy.allowsMod();
+		return ExtraFeatures.enabled(config) && config.nickHider && ServerFeaturePolicy.allowsMod();
 	}
 
 	public static boolean isLocal(UUID id) {

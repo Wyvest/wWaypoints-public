@@ -2,8 +2,6 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
-import com.wwaypoints.client.ServerFeaturePolicy;
-import com.wwaypoints.protocol.WaypointsFeature;
 
 final class SettingsHoplitePage {
 	private SettingsHoplitePage() {
@@ -61,47 +59,6 @@ final class SettingsHoplitePage {
 	}
 
 	static void buildExtras(SettingsScreen screen, int startY, int btnH, int rowGap) {
-		int y = SettingsContentRows.addHeader(screen, startY, "Gameplay utilities");
-		ModConfig cfg = WaypointsClient.getConfig();
-		if (cfg != null) {
-			y = SettingsContentRows.addToggleRowWithKeybindButton(screen,
-				y, btnH, rowGap, "Disable Sign GUI popup", "When ON, placing signs will not open the sign editor. A server can turn this feature off.",
-				// ON means the mod is suppressing the sign editor, which is exactly suppressesSignEditor: so a server
-				// that blocks sign modifications reads OFF and the row is locked, off both visually and technically,
-				// while "everything off" stays vanilla. The saved preference is preserved for allowing servers.
-				SettingsDefaults.toggle(() -> ServerFeaturePolicy.suppressesSignEditor(cfg), () -> !cfg.signGuiPopup, !SettingsDefaults.CONFIG.signGuiPopup), v -> {
-					cfg.signGuiPopup = !v;
-					WaypointsClient.saveConfig();
-				}, new SettingsServerRestriction(WaypointsFeature.SIGN_MODIFICATIONS), WaypointsClient.getSignGuiPopupToggleKey()
-			);
-			y = SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, "Nick Hider",
-				"Show your real Minecraft account name, skin and cape locally instead of a server nick. Other players still see the server's identity.",
-				SettingsDefaults.toggle(() -> cfg.nickHider, SettingsDefaults.CONFIG.nickHider), v -> {
-					cfg.nickHider = v;
-					WaypointsClient.saveConfig();
-				}, true);
-			y = SettingsContentRows.addToggleRow(screen,
-				y,
-				btnH,
-				rowGap,
-				"Show hidden potion effects (HUD)",
-				"When ON, effects with hideParticles=true still show on the HUD.",
-				SettingsDefaults.toggle(() -> cfg.showHiddenPotionEffectsOnHud, SettingsDefaults.CONFIG.showHiddenPotionEffectsOnHud),
-				v -> {
-					cfg.showHiddenPotionEffectsOnHud = v;
-					WaypointsClient.saveConfig();
-				},
-				true
-			);
-			y = SettingsContentRows.addSectionSpacer(screen, y, 10);
-			SettingsToggleSneakSection.build(screen, cfg, y, btnH, rowGap);
-		}
-	}
+        SettingsExtrasPage.build(screen, startY, btnH, rowGap);
+    }
 }
-
-
-
-
-
-
-

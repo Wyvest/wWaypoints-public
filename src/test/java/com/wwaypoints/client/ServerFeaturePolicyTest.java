@@ -42,6 +42,7 @@ final class ServerFeaturePolicyTest {
 	@Test
 	void signSuppressionHonorsPolicyWithoutChangingSavedPreference() {
 		ModConfig config = new ModConfig();
+		config.extrasEnabled = true;
 		config.signGuiPopup = false;
 		assertTrue(ServerFeaturePolicy.suppressesSignEditor(config));
 		ServerFeaturePolicy.apply(new WaypointsPolicyPayload(0x3a));

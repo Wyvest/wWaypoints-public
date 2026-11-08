@@ -14,6 +14,7 @@ final class ConfigLegacyMigration {
 		}
 		JsonObject obj = root.getAsJsonObject();
 		boolean shouldSave = applyLegacyGeneralDefaults(obj, cfg);
+		shouldSave |= ExtraFeatures.migrate(obj, cfg);
 		shouldSave |= applyLegacyEditorPreferences(obj, cfg);
 		shouldSave |= applyLegacyHideWaypointCycle(obj, cfg);
 		shouldSave |= ConfigStorage.sanitizeColorRules(cfg);

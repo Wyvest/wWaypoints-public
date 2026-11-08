@@ -70,6 +70,65 @@ class SharingLivePresenceTest {
 		assertEquals(2_500L, SharingRetryBackoff.retryAfterMillis(failure), "the presence schedule backs off by the delay it was given");
 	}
 
+	@Test void initialPresenceWaitsForAWatchWriteInsteadOfFallingBackToRest() throws Exception {
+		Fixture f = new Fixture();
+		f.socket.text("{\"type\":\"ready\",\"features\":[\"presence\",\"watch\",\"roster\"],\"roster\":{\"rev\":0,\"players\":[]}}");
+		var writing = new CompletableFuture<WebSocket>();
+		f.socket.nextWrite = writing;
+		f.connection.watch("account", List.of("Bob"));
+		var answer = f.connection.sendPresence("account", CONTEXT);
+		assertNotNull(answer, "a busy socket must not divert presence to REST");
+		assertEquals(1, f.socket.sent.size(), "presence waits for the watch write");
+		writing.complete(f.socket);
+		assertEquals(2, f.socket.sent.size());
+		var frame = JsonParser.parseString(f.socket.sent.get(1)).getAsJsonObject();
+		assertEquals("presence", frame.get("type").getAsString());
+		f.socket.text("{\"type\":\"presence_ack\",\"seq\":" + frame.get("seq").getAsLong() + ",\"roster_rev\":1}");
+		assertTrue(answer.get(2, TimeUnit.SECONDS));
+		assertTrue(f.connection.rosterPlayers("account").isEmpty(), "the pre-report empty snapshot is withheld");
+		f.socket.text("{\"type\":\"roster\",\"rev\":1,\"added\":[{\"u\":2,\"n\":\"Bob\",\"id\":\"b\"}]}");
+		assertEquals("Bob", f.connection.rosterPlayers("account").orElseThrow().get(0).username());
+	}
+
+	@Test void aQueuedPresenceCannotWriteAfterResetOrTimeout() throws Exception {
+		for (boolean reset : new boolean[] {true, false}) {
+			Fixture f = new Fixture();
+			f.socket.text("{\"type\":\"ready\",\"features\":[\"presence\",\"watch\"]}");
+			var writing = new CompletableFuture<WebSocket>();
+			f.socket.nextWrite = writing;
+			f.connection.watch("account", List.of("Bob"));
+			var answer = f.connection.sendPresence("account", CONTEXT);
+			assertNotNull(answer);
+			if (reset) f.connection.reset();
+			else { f.now.addAndGet(11_000); f.connection.tick("account"); }
+			assertThrows(ExecutionException.class, () -> answer.get(2, TimeUnit.SECONDS));
+			writing.complete(f.socket);
+			assertEquals(1, f.socket.sent.size(), "obsolete queued presence never reaches the socket");
+		}
+	}
+
+	@Test void aNewConnectionDoesNotWaitForAnOldSocketsUnfinishedWrite() throws Exception {
+		Fixture f = new Fixture();
+		String ready = "{\"type\":\"ready\",\"features\":[\"presence\",\"watch\"]}";
+		f.socket.text(ready);
+		var oldWrite = new CompletableFuture<WebSocket>();
+		f.socket.nextWrite = oldWrite;
+		f.connection.watch("account", List.of("Bob"));
+		var oldAnswer = f.connection.sendPresence("account", CONTEXT);
+		f.connection.reset();
+		assertThrows(ExecutionException.class, () -> oldAnswer.get(2, TimeUnit.SECONDS));
+		f.connection.tick("account");
+		var listener = f.listeners.get(1);
+		listener.onOpen(f.socket);
+		listener.onText(f.socket, ready, true);
+		int writesBeforePresence = f.socket.sent.size();
+		assertNotNull(f.connection.sendPresence("account", CONTEXT));
+		assertEquals(writesBeforePresence + 1, f.socket.sent.size(), "new presence is sent before the old write completes");
+		assertEquals("presence", JsonParser.parseString(f.socket.sent.get(writesBeforePresence)).getAsJsonObject().get("type").getAsString());
+		oldWrite.complete(f.socket);
+		assertEquals(writesBeforePresence + 1, f.socket.sent.size(), "old queued presence remains cancelled");
+	}
+
 	@Test void aReportStillWaitingWhenTheSocketDropsFailsSoItCanBeRetriedOverRest() {
 		Fixture f = new Fixture();
 		f.socket.text("{\"type\":\"ready\",\"features\":[\"presence\"]}");
@@ -158,9 +217,15 @@ class SharingLivePresenceTest {
 	private static final class Socket implements WebSocket {
 		final Listener listener;
 		final List<String> sent = new ArrayList<>();
+		CompletableFuture<WebSocket> nextWrite;
 		Socket(Listener listener) { this.listener = listener; }
 		void text(String value) { listener.onText(this, value, true); }
-		@Override public CompletableFuture<WebSocket> sendText(CharSequence data, boolean last) { sent.add(data.toString()); return CompletableFuture.completedFuture(this); }
+		@Override public CompletableFuture<WebSocket> sendText(CharSequence data, boolean last) {
+			sent.add(data.toString());
+			var result = nextWrite;
+			nextWrite = null;
+			return result != null ? result : CompletableFuture.completedFuture(this);
+		}
 		@Override public CompletableFuture<WebSocket> sendBinary(ByteBuffer data, boolean last) { return CompletableFuture.completedFuture(this); }
 		@Override public CompletableFuture<WebSocket> sendPing(ByteBuffer message) { return CompletableFuture.completedFuture(this); }
 		@Override public CompletableFuture<WebSocket> sendPong(ByteBuffer message) { return CompletableFuture.completedFuture(this); }

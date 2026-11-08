@@ -59,6 +59,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    final Screen parent;
    SettingsScreen.Page page = SettingsScreen.Page.GENERAL;
    SettingsDevPage developerPage;
+   int presetInvitationCount;
    final SettingsSharingPage.SnapshotObserver sharingAccount = new SettingsSharingPage.SnapshotObserver();
    Component statusMessage;
    long statusMessageUntilMs;
@@ -131,6 +132,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    boolean searchFilterMode;
    boolean searchRowTextAllowed;
    boolean searchIndexingMode;
+   final SettingsToggleSneakDisclosure toggleSneakDisclosure = new SettingsToggleSneakDisclosure();
    SettingsScreen.Page searchIndexPage;
    String searchIndexSection;
    SettingsScreen.Page searchBuildPage;
@@ -387,6 +389,12 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       this.screenOpenAnimStartMs = animateOpen ? System.currentTimeMillis() : 0L;
    }
 
+   public static SettingsScreen gameplayUtilities(Screen parent) {
+      SettingsScreen screen = new SettingsScreen(parent);
+      screen.page = Page.HOPLITE_EXTRAS;
+      return screen;
+   }
+
    public static SettingsScreen labelPresetStylist(Screen parent, String presetId) {
       return SettingsScreenLifecycle.labelPresetStylist(parent, presetId);
    }
@@ -468,6 +476,8 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    public void tick() {
       super.tick();
       SettingsSharingPage.tick(this);
+      SettingsPresetInvitation.tick(this);
+      if (SettingsPageRouter.showingEmbeddedPresetLibrary(this) && embeddedPresetLibrary != null) embeddedPresetLibrary.tick();
    }
 
    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
@@ -736,7 +746,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    }
 
    void confirmResetAllSettings() {
-      SettingsConfigActions.resetAllSettings(this.minecraft, this.parent, this.page);
+      this.factoryResetPopup.openSettings();
    }
 
    void updatePointerCursor(int mouseX, int mouseY) {

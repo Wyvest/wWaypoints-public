@@ -17,6 +17,8 @@ public record SharingReceivePolicy(String mode, List<Player> players) {
 
 	public boolean whitelist() { return "whitelist".equals(mode); }
 
+	public boolean allowsEveryone() { return !whitelist() && players.isEmpty(); }
+
 	public SharingReceivePolicy withMode(boolean whitelist) {
 		return new SharingReceivePolicy(whitelist ? "whitelist" : "blacklist", players);
 	}

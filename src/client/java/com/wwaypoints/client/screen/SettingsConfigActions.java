@@ -9,7 +9,6 @@ import java.util.function.BiConsumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.client.gui.screens.Screen;
 
 final class SettingsConfigActions {
 	private SettingsConfigActions() {
@@ -113,27 +112,6 @@ final class SettingsConfigActions {
 					});
 				}
 			}, "wwaypoints-settings-import-dialog").start();
-		}
-	}
-
-	static void resetAllSettings(Minecraft minecraft, Screen parent, SettingsScreen.Page page) {
-		if (minecraft != null) {
-			Screen host = com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) instanceof SettingsScreen ? com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) : parent;
-			StyledConfirmPopupScreen confirm = new StyledConfirmPopupScreen(host,
-				Component.literal("Reset all settings to default?"),
-				Component.literal("This cannot be undone."),
-				confirmed -> {
-				if (!confirmed) {
-					// Let the popup restore the existing page and its navigation/animation state.
-					return;
-				}
-				WaypointsClient.resetConfigToDefaults();
-
-				SettingsScreen next = new SettingsScreen(parent);
-				next.page = page;
-				minecraft.setScreen(next);
-			});
-			ScreenPopupHost.open(host, confirm);
 		}
 	}
 

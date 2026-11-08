@@ -301,6 +301,7 @@ public class WaypointsClient
 	public static void tickClient(Minecraft client) {
 		if (com.wwaypoints.client.BackupKeybindings.needsRestore())
 			com.wwaypoints.client.BackupKeybindings.restorePending(client, keybindings.allMappings());
+		com.wwaypoints.client.SneakKeybindMigration.tick(client, config, keybindings.toggleSneak());
 		// Runs before the policy gate: most of the warmup happens on the title screen, where no
 		// server has had the chance to send a policy yet.
 		com.wwaypoints.client.GuiWarmup.tick(client);

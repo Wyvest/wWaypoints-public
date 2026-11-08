@@ -20,18 +20,12 @@ final class WaypointListInitLayout {
 		int contextPad = UiScale.s(WaypointListScreen.CONTEXT_PAD, uiScale, 2);
 		int contextHpad = UiScale.s(WaypointListScreen.CONTEXT_HPAD, uiScale, 4);
 
-		int minDim = Math.min(width, height);
-		int windowMargin = Math.max(8, Math.min(24, minDim / 18));
-		int windowWidth = Math.min(width - windowMargin * 2, 920);
-		int windowHeight = Math.min(height - windowMargin * 2, 560);
-		boolean largeCompact = largeUiScale && (windowWidth < 760 || windowHeight < 430);
-		if (largeCompact) {
-			windowMargin = Math.max(6, Math.min(10, minDim / 36));
-			windowWidth = Math.min(width - windowMargin * 2, 920);
-			windowHeight = Math.min(height - windowMargin * 2, 560);
-		}
-		int windowLeft = (width - windowWidth) / 2;
-		int windowTop = (height - windowHeight) / 2;
+		UiMenuFrameLayout.Bounds bounds = UiMenuFrameLayout.bounds(width, height, largeUiScale);
+		int windowWidth = bounds.width();
+		int windowHeight = bounds.height();
+		int windowLeft = bounds.left();
+		int windowTop = bounds.top();
+		boolean largeCompact = bounds.largeCompact();
 
 		boolean compact = largeCompact || windowHeight < 420 || windowWidth < 720;
 		int panelPadding = largeCompact ? UiScale.s(8, uiScale, 6) : UiScale.s(compact ? 12 : 16, uiScale, 8);

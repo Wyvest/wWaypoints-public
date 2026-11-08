@@ -141,6 +141,8 @@ public class ConfigStorage {
 		if (cfg == null) {
 			return null;
 		}
+		// Settings import does not own the current profile's native key bindings.
+		cfg.sneakKeybindsMigrated = true;
 		captureSaveMigrationInputs(cfgElement, cfg);
 		ConfigLegacyMigration.apply(cfgElement, cfg);
 		migrateLabelDefaults(cfg);
@@ -156,6 +158,7 @@ public class ConfigStorage {
 
 	public static ModConfig createDefaultConfig() {
 		ModConfig cfg = new ModConfig();
+		cfg.sneakKeybindsMigrated = true;
 		cfg.saveMigrationVersion = SaveMigration.CURRENT_SAVE_MIGRATION_VERSION;
 		cfg.legacyColorLabelsForPresetMigration = false;
 		migrateLabelDefaults(cfg);

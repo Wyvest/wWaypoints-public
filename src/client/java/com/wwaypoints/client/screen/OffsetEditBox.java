@@ -20,6 +20,7 @@ class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox implement
 	private int chromePadRight = 4;
 	private Identifier leadingIcon;
 	private int leadingIconSize = 16;
+	private boolean renderingTextBounds;
 
 	OffsetEditBox(Font font, int x, int y, int width, int height, Component message, int textYOffset) {
 		super(font, x, y, width, height, message);
@@ -59,7 +60,7 @@ class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox implement
 	}
 
 	@Override public int getInnerWidth() {
-		return Math.max(1, super.getInnerWidth() - (glassyChrome && compactChrome ? chromePadLeft + chromePadRight : 0));
+		return Math.max(1, super.getInnerWidth() - (glassyChrome && compactChrome && !renderingTextBounds ? chromePadLeft + chromePadRight : 0));
 	}
 
 	OffsetEditBox withClearButton() {
@@ -92,8 +93,10 @@ class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox implement
 			int y = this.compactChrome ? this.getY() : this.getY() - 2;
 			int w = this.compactChrome ? this.getWidth() : this.getWidth() + this.chromePadLeft + this.chromePadRight;
 			int h = this.compactChrome ? this.getHeight() : this.getHeight() + 4;
-			guiGraphics.fill(x, y, x + w, y + h, this.isFocused() ? UiTheme.INPUT_BG_FOCUSED : UiTheme.INPUT_BG);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, (this.isFocused() || this.isMouseOver(mouseX, mouseY)) ? UiTheme.CONTROL_BORDER_STRONG_HOVER : UiTheme.CONTROL_BORDER);
+			boolean searchChrome = this.leadingIcon != null;
+			guiGraphics.fill(x, y, x + w, y + h, this.isFocused() && !searchChrome ? UiTheme.INPUT_BG_FOCUSED : UiTheme.INPUT_BG);
+			int activeBorder = searchChrome ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER_STRONG_HOVER;
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, (this.isFocused() || this.isMouseOver(mouseX, mouseY)) ? activeBorder : UiTheme.CONTROL_BORDER);
 			if (this.leadingIcon != null) {
 				int iconX = x + Math.max(5, (this.chromePadLeft - this.leadingIconSize) / 2);
 				int iconY = y + Math.max(0, (h - this.leadingIconSize) / 2);
@@ -102,7 +105,26 @@ class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox implement
 		}
 		int yOffset = this.compactChrome ? Math.max(0, (this.getHeight() - Minecraft.getInstance().font.lineHeight) / 2) + 1 : this.textYOffset;
 		int xOffset = this.compactChrome ? this.chromePadLeft : 0;
-		if (guiGraphics != null && (xOffset != 0 || yOffset != 0)) {
+		if (guiGraphics != null && this.glassyChrome && this.compactChrome) {
+			// Vanilla clips text/selection against widget bounds. Move those bounds rather
+			// than only the pose, which leaves its clipping and cursor origin behind.
+			int x = getX();
+			int y = getY();
+			int width = getWidth();
+			int innerWidth = getInnerWidth();
+			renderingTextBounds = true;
+			try {
+				setWidth(innerWidth);
+				setX(x + xOffset);
+				setY(y + yOffset);
+				super.renderWidget(guiGraphics, mouseX, mouseY, delta);
+			} finally {
+				renderingTextBounds = false;
+				setWidth(width);
+				setX(x);
+				setY(y);
+			}
+		} else if (guiGraphics != null && (xOffset != 0 || yOffset != 0)) {
 			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
 			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(xOffset, yOffset);
 			super.renderWidget(guiGraphics, mouseX, mouseY, delta);
@@ -124,6 +146,11 @@ class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox implement
 			this.setValue("");
 			this.setFocused(true);
 			return true;
+		}
+		if (event != null && this.glassyChrome && this.compactChrome && isMouseOver(event.x(), event.y())) {
+			// Preserve the full chrome hit target while mapping clicks to the text origin.
+			event = new net.minecraft.client.input.MouseButtonEvent(
+				Math.max(getX(), event.x() - chromePadLeft), event.y(), event.buttonInfo());
 		}
 		return super.mouseClicked(event, doubleClick);
 	}

@@ -85,4 +85,11 @@ final class SettingsScreenLifecycle {
 		}
 	}
 
+	static void closeFromHeader(SettingsScreen screen) {
+		screen.closeScreen();
+		if (screen.parent instanceof WaypointListScreen menu) {
+			menu.closeScreen();
+		}
+	}
+
 }

@@ -10,6 +10,15 @@ import static org.junit.jupiter.api.Assertions.*;
 class BackupKeybindingsTest {
     @TempDir Path root;
 
+    @Test void holdSneakRestoreLeavesOtherNativeControlsAndModeAlone() {
+        String original = "toggleCrouch:true\nkey_key.sneak:key.keyboard.c\nkey_key.forward:key.keyboard.w\n";
+        String restored = BackupKeybindings.merge(original, Map.of("key.sneak", "key.keyboard.unknown"), Set.of("key.sneak"));
+        assertTrue(restored.contains("key_key.sneak:key.keyboard.unknown\n"));
+        assertTrue(restored.contains("toggleCrouch:true\n"));
+        assertTrue(restored.contains("key_key.forward:key.keyboard.w\n"));
+        assertEquals(original, BackupKeybindings.merge(original, Map.of(), Set.of("key.sneak")));
+    }
+
     @Test void capturesOwnedAndDuplicatePresetBindingsWithoutOtherMinecraftOptions() throws Exception {
         Path data = root.resolve("wwaypoints");
         Files.createDirectories(data.resolve("config"));
@@ -20,6 +29,7 @@ class BackupKeybindingsTest {
             soundCategory_master:0.37
             guiScale:3
             key_key.forward:key.keyboard.w
+            key_key.sneak:key.keyboard.left.shift
             key_key.wwaypoints.open_menu:key.keyboard.l
             key_key.wwaypoints.hide_waypoints:scancode.42
             key_Small Waypoint (one):key.mouse.left
@@ -27,7 +37,7 @@ class BackupKeybindingsTest {
             key_Unrelated action:key.keyboard.f
             """);
         JsonObject captured = JsonParser.parseString(new String(BackupKeybindings.capture(data, true), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
-        assertEquals(Set.of("key.wwaypoints.open_menu", "key.wwaypoints.hide_waypoints", "Small Waypoint (one)", "Small Waypoint (two)"), captured.keySet());
+        assertEquals(Set.of("key.sneak", "key.wwaypoints.open_menu", "key.wwaypoints.hide_waypoints", "Small Waypoint (one)", "Small Waypoint (two)"), captured.keySet());
         assertEquals("scancode.42", captured.get("key.wwaypoints.hide_waypoints").getAsString());
         assertEquals("key.mouse.left", captured.get("Small Waypoint (one)").getAsString());
         assertFalse(Files.exists(data.resolve(BackupKeybindings.FILE)), "Export must not create a pending restore in live data.");

@@ -16,14 +16,14 @@ final class PresetLibraryImportExport {
     }
     static void browseImportPreset(PresetLibraryScreen screen) { openRequests(screen); }
     static void openRequests(PresetLibraryScreen screen) {
-        Screen parent = popupParent(screen);
-        ScreenPopupHost.open(parent, new PresetRequestsScreen(parent));
+        screen.closeImportModal();
+        screen.setStatus("Incoming invitations appear above My presets for two minutes.", UiTheme.TEXT_MUTED);
     }
     private static Screen popupParent(PresetLibraryScreen screen) {
         // Embedded rows use the settings screen's transform and cannot render on their own.
         return screen.embeddedMode ? screen.parent : screen;
     }
     static void onFilesDrop(PresetLibraryScreen screen, List<Path> paths) {
-        screen.setStatus("Preset files are no longer imported. Use Sharing requests or restore a complete backup in Data.", UiTheme.TEXT_MUTED);
+        screen.setStatus("Preset files are no longer imported. Ask the sender to share a preset to your Minecraft account, or restore a complete backup in Data.", UiTheme.TEXT_MUTED);
     }
 }

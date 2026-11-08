@@ -14,6 +14,7 @@ final class WaypointListWindowControls {
 
     static void addCloseButton(WaypointListScreen screen) {
         screen.windowCloseButton = null;
+        screen.windowSettingsButton = null;
         // The embedded map list has no independent title bar or screen lifecycle.
         if (screen instanceof WaypointMapListPanel) return;
         UiTextureButton close = new UiTextureButton(
@@ -22,6 +23,29 @@ final class WaypointListWindowControls {
         ).withStrongChrome();
         screen.windowCloseButton = close;
         screen.addWaypointWidget(close);
+        if (screen.mapEditorOnly) return;
+        UiTextureButton settings = new UiTextureButton(
+            close.getX() - 24, close.getY(), 18, 18,
+            Component.literal("Settings"), () -> SettingsNavigationModel.sidebarIconFor(SettingsScreen.Page.GENERAL),
+            16, 0, () -> {
+                WaypointListTickController.flushPendingConfig(screen);
+                screen.client().setScreen(new SettingsScreen(screen));
+            }
+        ).withStrongChrome();
+        screen.windowSettingsButton = settings;
+        screen.addWaypointWidget(settings);
+    }
+
+    static void renderBadge(WaypointListScreen screen, GuiGraphics graphics) {
+        var settings = screen.windowSettingsButton;
+        int count = com.wwaypoints.client.sharing.PresetInvitations.get().count();
+        if (settings == null || !settings.visible || count == 0) return;
+        String label = Integer.toString(count);
+        int w = Math.max(10, screen.screenFont().width(label) + 4);
+        int x = settings.getX() - w + 3;
+        int y = settings.getY() - 1;
+        graphics.fill(x, y, x + w, y + 11, 0xFFC43D48);
+        graphics.drawCenteredString(screen.screenFont(), label, x + w / 2, y + 1, 0xFFFFFFFF);
     }
 
     static void renderTooltip(WaypointListScreen screen, GuiGraphics graphics,
@@ -30,6 +54,10 @@ final class WaypointListWindowControls {
         if (close != null && close.visible && close.isMouseOver(logicalMouseX, logicalMouseY)) {
             // Vanilla positions deferred hover text in screen coordinates after the menu pose is restored.
             GuiCompat.tooltip(graphics, Component.literal("Close wWaypoints"), screenMouseX, screenMouseY);
+        }
+        UiTextureButton settings = screen.windowSettingsButton;
+        if (settings != null && settings.visible && settings.isMouseOver(logicalMouseX, logicalMouseY)) {
+            GuiCompat.tooltip(graphics, Component.literal("Settings"), screenMouseX, screenMouseY);
         }
     }
 }

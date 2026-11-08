@@ -22,6 +22,7 @@ final class SettingsScreenChromeRenderer {
             && !(widget instanceof AbstractSliderButton)
             && !(widget instanceof UiRangeSlider)
             && !(widget instanceof SettingsRevertButton)
+            && !(widget instanceof SettingsAdvancedDisclosure)
             && !(widget instanceof SettingsRestrictionLock);
     }
 

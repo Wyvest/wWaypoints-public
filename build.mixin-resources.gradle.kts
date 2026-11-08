@@ -93,6 +93,9 @@ tasks.named<ProcessResources>("processResources") {
 			"ClientPacketListenerSignGuiMixin",
 			"SignTextPrivacyMixin",
 			"AnvilTextPrivacyMixin",
+			"NickHiderPlayerInfoMixin",
+			"NickHiderPlayerNameMixin",
+			"NickHiderTabNameMixin",
 			"EditBoxAccessor",
 			"FontSetAccessor",
 			"GameRendererAccessor",
@@ -102,6 +105,8 @@ tasks.named<ProcessResources>("processResources") {
 			"KeyboardInputToggleSneakMixin",
 			"MinecraftToggleSneakUseItemMixin",
 			"OptionsKeyMappingsAccessor",
+			"VanillaSneakOptionMixin",
+			"VanillaSneakHoldMixin",
 			"ToastOverlayMixin",
 			"PlayerToggleSneakSecondaryUseMixin"
 		)

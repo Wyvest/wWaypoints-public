@@ -34,7 +34,10 @@ public final class LabelPresetColorService {
 
 	public static boolean differsFromColorOrigin(LabelPreset preset) {
 		return preset != null && (normalizedRule(preset) != preset.originColorRule
-			|| preset.originFixedColorRgb == null || (preset.fixedColorRgb & 0xFFFFFF) != preset.originFixedColorRgb);
+			// Random assignment does not use the remembered fixed color.
+			|| normalizedRule(preset) == ModConfig.DefaultColorRule.FIXED
+				&& (preset.originFixedColorRgb == null
+					|| (preset.fixedColorRgb & 0xFFFFFF) != (preset.originFixedColorRgb & 0xFFFFFF)));
 	}
 
 	public static int previewRgb(LabelPreset preset) {

@@ -36,11 +36,11 @@ final class CloudFoldersScreen extends ScaledModalScreen {
 		if (folders.size() > rowsPerPage) {
 			UiButton previous = new UiButton(panelX + panelWidth - 150, footer, 64, buttonHeight,
 				Component.literal("Previous"), () -> { page--; rebuild(); });
-			previous.active = !busy && page > 0;
+			previous.active = page > 0;
 			addModalWidget(previous);
 			UiButton next = new UiButton(panelX + panelWidth - 80, footer, 70, buttonHeight,
 				Component.literal("Next"), () -> { page++; rebuild(); });
-			next.active = !busy && (page + 1) * rowsPerPage < folders.size();
+			next.active = (page + 1) * rowsPerPage < folders.size();
 			addModalWidget(next);
 		}
 		for (int index = page * rowsPerPage; index < Math.min(folders.size(), (page + 1) * rowsPerPage); index++) {

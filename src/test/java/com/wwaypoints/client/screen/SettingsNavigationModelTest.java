@@ -16,7 +16,7 @@ class SettingsNavigationModelTest {
             assertTrue(SettingsSearchCoordinator.searchablePages().contains(page), page.name());
             assertTrue(SettingsNavigationModel.tabsFor(page).isEmpty());
         }
-        assertEquals(List.of(0, 1), entries.stream().filter(e -> e.page == SettingsScreen.Page.IMPORT).map(e -> e.subTab).toList());
+        assertEquals(List.of(0), entries.stream().filter(e -> e.page == SettingsScreen.Page.IMPORT).map(e -> e.subTab).toList());
     }
 
     @Test void preferencesFollowTheSidebarOrderAndShareTheirSearchScope() {
@@ -58,8 +58,8 @@ class SettingsNavigationModelTest {
 
     @Test void dataSearchChoosesTheOwningDestination() {
         assertEquals(0, SettingsSearchCoordinator.importSubTabForSection("Waypoints"));
-        assertEquals(1, SettingsSearchCoordinator.importSubTabForSection("Settings"));
-        assertEquals(1, SettingsSearchCoordinator.importSubTabForSection("Reset"));
+        assertEquals(0, SettingsSearchCoordinator.importSubTabForSection("Settings"));
+        assertEquals(0, SettingsSearchCoordinator.importSubTabForSection("Reset"));
 
     }
 
@@ -82,6 +82,19 @@ class SettingsNavigationModelTest {
             assertTrue(Math.abs(frame.frameLeft() - (size[0] - frame.frameRight())) <= 1);
             assertTrue(Math.abs(frame.frameTop() - (size[1] - frame.frameBottom())) <= 1);
             assertTrue(frame.sidebarRight() < frame.panelLeft());
+        }
+    }
+
+    @Test void settingsAndWaypointMenuShareBoundsAcrossSizesAndScaleLayouts() {
+        for (int[] size : new int[][]{{426, 240}, {640, 360}, {760, 420}, {853, 480}, {980, 620}, {1280, 720}}) {
+            for (boolean large : new boolean[]{false, true}) {
+                var settings = SettingsFrameLayout.frame(size[0], size[1], 8, large);
+                var waypoints = WaypointListInitLayout.frame(size[0], size[1], 1.0F, large);
+                assertEquals(waypoints.windowLeft(), settings.frameLeft());
+                assertEquals(waypoints.windowTop(), settings.frameTop());
+                assertEquals(waypoints.windowWidth(), settings.frameRight() - settings.frameLeft());
+                assertEquals(waypoints.windowHeight(), settings.frameBottom() - settings.frameTop());
+            }
         }
     }
 

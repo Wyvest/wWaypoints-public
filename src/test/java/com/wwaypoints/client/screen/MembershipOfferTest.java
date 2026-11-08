@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MembershipOfferTest {
 	@Test void exhaustedOfferKeepsTheSendingLayoutAndPersonalizesOnlyTheCopy() {
 		assertEquals("You've used all your credits", MembershipOffer.ONE_TIME_EXHAUSTED.title);
-		assertTrue(MembershipOffer.ONE_TIME_EXHAUSTED.rule.contains("unlimited sharing"));
+		assertTrue(MembershipOffer.ONE_TIME_EXHAUSTED.rule.contains("send waypoints to friends"));
 		assertTrue(MembershipOffer.ONE_TIME_EXHAUSTED.oneTime());
 		assertEquals(MembershipOffer.ONE_TIME.accent(), MembershipOffer.ONE_TIME_EXHAUSTED.accent());
 		assertEquals(MembershipOffer.ONE_TIME.action(), MembershipOffer.ONE_TIME_EXHAUSTED.action());
@@ -27,7 +27,8 @@ class MembershipOfferTest {
 	@Test void eachFlowExplainsItsActualRuleAndKeepsAnExit() {
 		assertEquals("You and some selected recipients don’t have a paid Patreon membership. "
 			+ "Subscribe to Patreon to send waypoints to anyone.", MembershipOffer.ONE_TIME.rule);
-		assertTrue(MembershipOffer.LIVE_FOLDER.rule.contains("Free accounts can own 1"));
+		assertTrue(MembershipOffer.LIVE_FOLDER.rule.contains("even while you're offline"));
+        assertFalse(MembershipOffer.LIVE_FOLDER.rule.contains("Free accounts"));
 		assertTrue(MembershipOffer.PARTY.rule.contains("One paid member"));
 		for (MembershipOffer offer : MembershipOffer.values()) assertTrue(offer.returnLabel.startsWith("Back"));
 	}
@@ -45,12 +46,17 @@ class MembershipOfferTest {
 		assertNotEquals(MembershipOffer.ONE_TIME.accent(), MembershipOffer.LIVE_FOLDER.accent());
 	}
 
-	@Test void sendingOfferListsAllSharingBenefitsAndKeepsSameWorldLimitExplicit() {
+	@Test void sendingOfferDescribesPerksWithoutPromotionalQuotaComparisons() {
 		assertEquals("Unlock sharing ($3/mo)", MembershipOffer.ONE_TIME.action());
 		assertEquals(4, SendMembershipBenefits.BENEFITS.size());
-		assertEquals("Unlimited sends when you or the recipient has membership; free during the sharing trial", SendMembershipBenefits.BENEFITS.get(0).description());
+		assertTrue(SendMembershipBenefits.BENEFITS.get(0).description().contains("Send locations to friends"));
+        for (var benefit : SendMembershipBenefits.BENEFITS) {
+            assertFalse(benefit.description().contains("Unlimited"));
+            assertFalse(benefit.description().contains("free accounts"));
+            assertFalse(benefit.description().contains("1 free"));
+        }
 		assertEquals(SendMembershipBenefits.BENEFITS.get(0).description(), GeneralMembershipBenefits.BENEFITS.get(0).description());
-		assertTrue(SendMembershipBenefits.BENEFITS.get(2).description().contains("Hoplite"));
+		assertTrue(SendMembershipBenefits.BENEFITS.get(2).description().contains("owner is offline"));
 		assertEquals("Benefits vary by membership tier", SendMembershipBenefits.TIER_NOTE);
 		assertEquals("See all tiers on Patreon", SendMembershipBenefits.TIERS_LINK);
 	}

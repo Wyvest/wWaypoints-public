@@ -37,6 +37,11 @@ final class SettingsTopControlsFactory {
             SettingsTopControlsFactory::closeIcon, TOP_ICON_SIZE, 0, onClose).withStrongChrome();
     }
 
+    static UiButton backButton(int frameRight, int frameTop, Runnable onBack) {
+        return new UiButton(frameRight - TOP_BUTTON_SIZE - 30, frameTop + 5,
+            TOP_BUTTON_SIZE, TOP_BUTTON_SIZE, Component.literal("\u2190"), onBack, true);
+    }
+
 	private static Identifier icon(String fileName) {
 		return com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/" + fileName);
 	}

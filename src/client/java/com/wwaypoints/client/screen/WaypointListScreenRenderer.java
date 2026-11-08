@@ -99,6 +99,7 @@ final class WaypointListScreenRenderer {
 		int renderMy = screen.draggingActive ? -99999 : my;
 		WaypointListColorPickerController.hideColorHexFieldFromWidgetPass(screen);
 		superRender.render(guiGraphics, renderMx, renderMy, delta);
+		WaypointListWindowControls.renderBadge(screen, guiGraphics);
 		for (AbstractWidget widget : screen.detailsScrollState.widgets()) {
 			Boolean v = prevDetailsVisible.get(widget);
 			widget.visible = v != null ? v : widget.visible;

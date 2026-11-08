@@ -127,6 +127,10 @@ final class SettingsSearchCoordinator {
 
 	static void openResult(SettingsScreen screen, SettingsSearchEntry entry) {
 		if (entry != null && entry.page() != null) {
+			if (entry.page() == SettingsScreen.Page.HOPLITE_EXTRAS
+				&& SettingsToggleSneakSection.isAdvancedResult(entry.section(), entry.label())) {
+				screen.toggleSneakDisclosure.reveal();
+			}
 			if (entry.page() == SettingsScreen.Page.IMPORT) {
 				screen.importSubTab = importSubTabForSection(entry.section());
 			}
@@ -148,7 +152,6 @@ final class SettingsSearchCoordinator {
 	}
 
 	static int importSubTabForSection(String section) {
-		if ("Settings".equals(section) || "Reset".equals(section)) return 1;
 		return 0;
 	}
 
@@ -162,7 +165,7 @@ final class SettingsSearchCoordinator {
 		screen.page = SettingsScreen.Page.HOPLITE_EXTRAS;
 		screen.jumpHighlightPage = screen.page;
 		screen.jumpHighlightSection = "Toggle Sneak";
-		screen.jumpHighlightLabel = "Stay Sneaked in Containers";
+		screen.jumpHighlightLabel = "Toggle Sneak Keybind";
 		screen.jumpHighlightUntilMs = System.currentTimeMillis() + 1000L;
 		screen.init();
 	}

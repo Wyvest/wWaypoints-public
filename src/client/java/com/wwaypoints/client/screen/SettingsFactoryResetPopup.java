@@ -15,7 +15,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.List;
 
 final class SettingsFactoryResetPopup {
-	private static final long HOLD_MS = 10_000L;
+
 	private static final int POPUP_SHADOW = 0x30000000;
 	private static final int POPUP_PANEL_BG = 0xFF101010;
 	private static final int POPUP_HEADER_BG = 0xFF202020;
@@ -25,9 +25,8 @@ final class SettingsFactoryResetPopup {
 	private static final int CANCEL_BG = 0xFF141414;
 	private static final int CANCEL_BG_HOVER = 0xFF202020;
 	private boolean open;
-	private boolean holding;
-	private boolean completed;
-	private long holdStartedMs;
+	private final SettingsResetHold hold = new SettingsResetHold();
+	private boolean settingsOnly;
 	private int panelX;
 	private int panelY;
 	private int panelW;
@@ -47,14 +46,18 @@ final class SettingsFactoryResetPopup {
 
 	void open() {
 		open = true;
-		holding = false;
-		completed = false;
+		settingsOnly = false;
+		hold.cancel();
+	}
+
+	void openSettings() {
+		open();
+		settingsOnly = true;
 	}
 
 	void close() {
 		open = false;
-		holding = false;
-		completed = false;
+		hold.cancel();
 	}
 
 	boolean keyPressed(KeyEvent event) {
@@ -76,9 +79,7 @@ final class SettingsFactoryResetPopup {
 			return true;
 		}
 		if (contains(holdX, holdY, holdW, holdH, scaled.x(), scaled.y())) {
-			holding = true;
-			completed = false;
-			holdStartedMs = System.currentTimeMillis();
+			hold.start(now());
 			return true;
 		}
 		if (contains(cancelX, cancelY, cancelW, cancelH, scaled.x(), scaled.y())) {
@@ -93,7 +94,7 @@ final class SettingsFactoryResetPopup {
 			return false;
 		}
 		if (event != null && event.button() == 0) {
-			holding = false;
+			hold.cancel();
 		}
 		return true;
 	}
@@ -107,13 +108,12 @@ final class SettingsFactoryResetPopup {
 			return;
 		}
 		layout(screen);
-		if (holding && !contains(holdX, holdY, holdW, holdH, mouseX, mouseY)) {
-			holding = false;
+		if (hold.isHolding() && (!net.minecraft.client.Minecraft.getInstance().isWindowActive()
+			|| !contains(holdX, holdY, holdW, holdH, mouseX, mouseY))) {
+			hold.cancel();
 		}
-		float holdProgress = progress();
-		if (holding && holdProgress >= 1.0F && !completed) {
-			completed = true;
-			holding = false;
+		float holdProgress = hold.progress(now());
+		if (hold.complete(now())) {
 			confirm(screen);
 			return;
 		}
@@ -124,16 +124,16 @@ final class SettingsFactoryResetPopup {
 		graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, POPUP_PANEL_BG);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
 		graphics.fill(panelX, panelY, panelX + panelW, panelY + 24, POPUP_HEADER_BG);
-		graphics.drawCenteredString(screen.screenFont(), Component.literal("Factory Reset wWaypoints"), panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
+		graphics.drawCenteredString(screen.screenFont(), Component.literal(settingsOnly ? "Reset All Settings" : "Factory Reset wWaypoints"), panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
 
 		int textX = panelX + 10;
 		int textW = panelW - 20;
 		int y = panelY + 34;
 		graphics.drawString(screen.screenFont(), Component.literal("This cannot be undone.").withStyle(ChatFormatting.RED), textX, y, 0xFFFF7A7A, false);
 		y += 16;
-		y = drawWrapped(screen, graphics, "All wWaypoints save data, settings, presets, templates, pinned icons, custom icons, backups, and legacy wWaypoints files will be deleted.", textX, y, textW, UiTheme.TEXT_MUTED);
+		y = drawWrapped(screen, graphics, settingsOnly ? SettingsResetDescription.SETTINGS + " " + SettingsResetDescription.PRESERVED : "All wWaypoints save data, settings, presets, templates, pinned icons, custom icons, backups, and legacy wWaypoints files will be deleted.", textX, y, textW, UiTheme.TEXT_MUTED);
 		y += 8;
-		drawWrapped(screen, graphics, "Hold the red button for 10 seconds to confirm the factory reset.", textX, y, textW, UiTheme.TEXT_SUBTLE);
+		drawWrapped(screen, graphics, "Hold the red button for 3 seconds to confirm. Releasing early cancels the countdown.", textX, y, textW, UiTheme.TEXT_SUBTLE);
 		renderHoldProgress(graphics, holdProgress);
 		renderHoldButton(screen, graphics, mouseX, mouseY, holdProgress);
 		renderCancelButton(screen, graphics, mouseX, mouseY);
@@ -141,7 +141,7 @@ final class SettingsFactoryResetPopup {
 
 	private void layout(SettingsScreen screen) {
 		panelW = Math.min(360, Math.max(260, screen.width - 24));
-		panelH = 202;
+		panelH = 234;
 		panelX = (screen.width - panelW) / 2;
 		panelY = (screen.height - panelH) / 2;
 		holdW = Math.min(250, panelW - 20);
@@ -164,7 +164,7 @@ final class SettingsFactoryResetPopup {
 	}
 
 	private void renderHoldProgress(GuiGraphics graphics, float progress) {
-		if (!holding) {
+		if (!hold.isHolding()) {
 			return;
 		}
 		graphics.fill(holdX, holdY - 8, holdX + holdW, holdY - 5, HOLD_PROGRESS_BG);
@@ -174,13 +174,13 @@ final class SettingsFactoryResetPopup {
 	private void renderHoldButton(SettingsScreen screen, GuiGraphics graphics, int mouseX, int mouseY, float progress) {
 		boolean hover = contains(holdX, holdY, holdW, holdH, mouseX, mouseY);
 		graphics.fill(holdX, holdY, holdX + holdW, holdY + holdH, HOLD_BG);
-		if (holding) {
+		if (hold.isHolding()) {
 			graphics.fill(holdX + 1, holdY + 1, holdX + 1 + Math.round((holdW - 2) * progress), holdY + holdH - 1, HOLD_PROGRESS_FILL);
 		}
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, holdX, holdY, holdW, holdH, holding || hover ? 0xFFFF7A7A : 0x80FF6B6B);
-		String label = holding
-			? String.format(java.util.Locale.ROOT, "Keep holding %.1fs", Math.max(0.0F, (HOLD_MS - (System.currentTimeMillis() - holdStartedMs)) / 1000.0F))
-			: "Hold 10s to Factory Reset";
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, holdX, holdY, holdW, holdH, hold.isHolding() || hover ? 0xFFFF7A7A : 0x80FF6B6B);
+		String label = hold.isHolding()
+			? String.format(java.util.Locale.ROOT, "Keep holding %.1fs", Math.max(0.0F, hold.remainingMs(now()) / 1000.0F))
+			: settingsOnly ? "Hold 3s to Reset Settings" : "Hold 3s to Factory Reset";
 		graphics.drawCenteredString(screen.screenFont(), Component.literal(label), holdX + holdW / 2, holdY + 6, 0xFFFFE0E0);
 	}
 
@@ -191,14 +191,18 @@ final class SettingsFactoryResetPopup {
 		graphics.drawCenteredString(screen.screenFont(), Component.literal("Cancel"), cancelX + cancelW / 2, cancelY + 6, UiTheme.TEXT);
 	}
 
-	private float progress() {
-		if (!holding) {
-			return 0.0F;
-		}
-		return Math.min(1.0F, (System.currentTimeMillis() - holdStartedMs) / (float)HOLD_MS);
+	private static long now() {
+		return System.nanoTime() / 1_000_000L;
 	}
 
 	private void confirm(SettingsScreen screen) {
+		if (settingsOnly) {
+			WaypointsClient.resetConfigToDefaults();
+			close();
+			screen.init();
+			screen.showStatus(Component.literal("Settings reset to defaults. Saved data kept."), ChatFormatting.GREEN);
+			return;
+		}
 		FactoryResetService.Result result = FactoryResetService.deleteAllPersistentData();
 		if (result.success()) {
 			WaypointsClient.waypointManager.clearAll();
@@ -208,7 +212,7 @@ final class SettingsFactoryResetPopup {
 			FactoryResetService.restoreShippingLabelDefaults(WaypointsClient.getConfig());
 			close();
 			screen.page = SettingsScreen.Page.IMPORT;
-			screen.importSubTab = 1;
+			screen.importSubTab = 0;
 			screen.init();
 			screen.showStatus(Component.literal("Factory reset complete."), ChatFormatting.GREEN);
 			WaypointsClient.toast("Factory reset complete.");

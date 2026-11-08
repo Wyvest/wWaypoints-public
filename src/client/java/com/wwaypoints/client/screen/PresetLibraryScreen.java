@@ -19,6 +19,7 @@ import java.util.List;
 
 public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	final PresetLibraryRenderer renderer = new PresetLibraryRenderer(this);
+	final PresetLibraryInvitations invitations = new PresetLibraryInvitations(this);
 	public PresetLibraryScreen(Screen parent) {
 		this(parent, false);
 	}
@@ -79,14 +80,25 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		LabelPresetStore.ensureLoaded();
 
 		initLayout();
+		invitations.refresh();
 		rebuildRows();
 		myPresetsScroll = UiListViewport.clampPixelScroll(myPresetsScroll, myPresetMaxScroll());
 		if (activeView == View.MY_PRESETS) {
 			initMyPresetRows();
+			invitations.init();
 		}
 		initFooterButtons();
 		initModalWidgets();
 	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		invitations.tick();
+	}
+
+	@Override
+	int myPresetRowsTop() { return super.myPresetRowsTop() + invitations.height(); }
 
 	private void initMyPresetRows() {
 		PresetLibraryMyPresetRows.init(this);
@@ -104,7 +116,8 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		renameBox.setValue(renameValue);
 		renameBox.setCursorPosition(renameBox.getValue().length());
 		renameBox.setHighlightPos(renameBox.getCursorPosition());
-		addRenderableWidget(renameBox);
+		registerMyPresetRowWidget(preset, renameBox);
+		addLibraryWidget(renameBox);
 		this.setFocused(renameBox);
 		renameBox.setFocused(true);
 	}
@@ -151,7 +164,14 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 
 	void addLibraryWidget(AbstractWidget widget) {
 		if (widget != null) {
-			addRenderableWidget(widget);
+			boolean rowWidget = myPresetRowWidgets.values().stream().anyMatch(widgets -> widgets.contains(widget));
+			if (rowWidget) {
+				addWidget(widget);
+				addRenderableOnly(new RenderCallbackWidget(0, 0, 0, 0, (graphics, mouseX, mouseY, delta) ->
+					PresetLibraryMyPresetRows.renderWidget(this, widget, graphics, mouseX, mouseY, delta)));
+			} else {
+				addRenderableWidget(widget);
+			}
 		}
 	}
 
@@ -229,12 +249,8 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 			int y = panelY + panelH - PAD - MY_PRESET_FOOTER_BUTTON_H;
 			int doneX = panelX + PAD;
 			int doneW = 76;
-			int importW = 88;
 			int createW = 104;
-			int gap = 7;
 			int createX = panelX + panelW - PAD - createW;
-			int importX = createX - gap - importW;
-			addRenderableWidget(new PresetActionButton(importX, y, importW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Requests"), SHARE_ICON, () -> PresetLibraryImportExport.openRequests(this), false));
 			addRenderableWidget(new UiButton(createX, y, createW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Create New"), this::openCreateFrom, true, UiButton.Style.PRIMARY));
 			addRenderableWidget(new UiButton(doneX, y, doneW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Done"), this::closeToParent, true));
 		}

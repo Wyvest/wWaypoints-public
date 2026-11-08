@@ -74,6 +74,12 @@ final class SettingsHoplitePage {
 					WaypointsClient.saveConfig();
 				}, new SettingsServerRestriction(WaypointsFeature.SIGN_MODIFICATIONS), WaypointsClient.getSignGuiPopupToggleKey()
 			);
+			y = SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, "Nick Hider",
+				"Show your real Minecraft account name, skin and cape locally instead of a server nick. Other players still see the server's identity.",
+				SettingsDefaults.toggle(() -> cfg.nickHider, SettingsDefaults.CONFIG.nickHider), v -> {
+					cfg.nickHider = v;
+					WaypointsClient.saveConfig();
+				}, true);
 			y = SettingsContentRows.addToggleRow(screen,
 				y,
 				btnH,

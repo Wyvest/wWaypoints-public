@@ -72,9 +72,6 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 			}
 		}
 
-		addModalWidget(new UiButton(panelX + padding, footerY, 130, 20, Component.literal("Preset requests"),
-            () -> ScreenPopupHost.open(this, new PresetRequestsScreen(this))));
-
 		addModalWidget(new UiButton(panelX + panelWidth - padding - 76, footerY, 76, 20,
 			Component.literal("Close"), this::closeToParent));
 	}

@@ -101,7 +101,7 @@ class MembershipOfferLayoutTest {
 	}
 
 	@Test void sharedFolderOfferIncludesFullGridAndMeasuredFeedback() {
-		assertTrue(MembershipOffer.LIVE_FOLDER.rule.contains("$3/month"));
+		assertTrue(MembershipOffer.LIVE_FOLDER.rule.contains("Share waypoints in real time"));
 		assertTrue(MembershipOffer.LIVE_FOLDER.action().contains("$3/mo"));
 		var layout = MembershipOfferLayout.measure(MembershipOffer.LIVE_FOLDER, 9, NORMAL_FONT, 3);
 		assertEquals(GeneralMembershipBenefits.gridHeight(9, NORMAL_FONT) + MembershipOfferLayout.GAP,

@@ -19,7 +19,7 @@ final class NotificationPreview {
 			case BACKEND -> UiToast.Icon.CONNECTION;
 			case PARTY -> UiToast.Icon.PARTY;
 			case WAYPOINT_RECEIVED -> UiToast.Icon.WAYPOINT;
-			case INVITATIONS -> UiToast.Icon.INVITATION;
+			case INVITATIONS, PRESET_INVITATIONS -> UiToast.Icon.INVITATION;
 			case SHARED_FOLDER_SYNC -> UiToast.Icon.FOLDER;
 			case SERVER_RESTRICTIONS -> UiToast.Icon.RESTRICTION;
 		};
@@ -53,6 +53,9 @@ final class NotificationPreview {
 			case INVITATIONS -> List.of(
 				good("Alex sent you waypoints."), good("Sam invited you to a shared folder."),
 				good("Steve invited you to a Waypoints party."), good("3 requests are waiting in Waypoints."));
+			case PRESET_INVITATIONS -> List.of(
+				good("Alex sent you a preset. Open Settings to review it within 2 minutes."),
+				good("Sam sent you a preset. Open Settings to review it within 2 minutes."));
 			case SHARED_FOLDER_SYNC -> List.of(
 				warn("Shared folder not synced: the folder exceeds the item limit."),
 				warn("Local edits were kept. Export a copy before rejoining this folder."));

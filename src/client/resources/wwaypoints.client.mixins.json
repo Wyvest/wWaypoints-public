@@ -13,6 +13,9 @@
     "ClientPacketListenerSignGuiMixin",
     "SignTextPrivacyMixin",
     "AnvilTextPrivacyMixin",
+    "NickHiderPlayerInfoMixin",
+    "NickHiderPlayerNameMixin",
+    "NickHiderTabNameMixin",
     //? if >=1.21.2
     //? if >=1.20.5
     "FontManagerAccessor",
@@ -52,6 +55,8 @@
     "MinecraftFontManagerAccessor",
     "MinecraftToggleSneakUseItemMixin",
     "OptionsKeyMappingsAccessor",
+    "VanillaSneakOptionMixin",
+    "VanillaSneakHoldMixin",
     "PlayerToggleSneakSecondaryUseMixin",
     //? if >=26.2
     "RealmsMainScreenMixin",

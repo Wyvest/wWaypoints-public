@@ -33,8 +33,7 @@ final class SettingsNavigationModel {
 			entry.group = "Integrations";
 			entries.add(entry);
 		}
-		entries.add(entry(SettingsScreen.Page.IMPORT, "Data", "Import & saves", 0));
-		entries.add(entry(SettingsScreen.Page.IMPORT, "Data", "Settings", 1));
+		entries.add(entry(SettingsScreen.Page.IMPORT, "Data", "Data", 0));
 		if (developerMenu && com.wwaypoints.client.dev.DeveloperPreviewState.enabled()) {
 			entries.add(entry(SettingsScreen.Page.DEV, "Developer", null, 0));
 		}
@@ -160,7 +159,7 @@ final class SettingsNavigationModel {
 			case WAYPOINTS_LABEL_STYLIST -> "Waypoint Presets";
 			default -> page.label;
 			case HOPLITE -> "Hoplite";
-			case IMPORT -> "Import / Export";
+			case IMPORT -> "Data";
 		};
 	}
 
@@ -179,7 +178,7 @@ final class SettingsNavigationModel {
 			case WAYPOINTS_LABEL_STYLIST -> "settings_presets";
 			case TEMPLATES -> "block_render";
 			case HOPLITE -> "settings_hoplite";
-			case IMPORT -> subTab == 1 ? "settings_data" : "import";
+			case IMPORT -> "settings_data";
 		});
 	}
 

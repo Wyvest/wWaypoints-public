@@ -19,16 +19,17 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 	private static final Identifier PLUS_ICON = icon("invite_plus.png");
 	private static final Identifier INFO_ICON = icon("invite_info.png");
 	private static final Identifier TRASH_ICON = icon("trash16.png");
-	private static final int MODE_TOP = 68;
+	private static final int MODE_TOP = 112;
 	private static final int MODE_HEIGHT = 48;
-	private static final int INFO_TOP = 124;
+	private static final int INFO_TOP = 168;
 	private static final int INFO_HEIGHT = 56;
-	private static final int LIST_TOP = 188;
+	private static final int LIST_TOP = 232;
 	private static final int ROW_HEIGHT = 36;
 	private static final int ROW_STRIDE = 40;
 
-	private final SharingReceivePolicyService service = new SharingReceivePolicyService();
 	private SharingReceivePolicy policy;
+	private com.wwaypoints.client.sharing.SharingReceivePolicyEditor editor;
+	private long editorVersion = -1;
 	private boolean started;
 	private boolean busy;
 	private boolean dirty;
@@ -54,11 +55,15 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 	}
 
 	@Override protected int minimumLayoutWidth() { return 500; }
-	@Override protected int minimumLayoutHeight() { return 424; }
+	@Override protected int minimumLayoutHeight() { return 468; }
 	@Override protected int modalHeaderBackground() { return modalPanelBackground(); }
 
 	@Override
 	protected void initModal() {
+		syncEditor();
+		search = null;
+		add = null;
+		draggingScrollbar = false;
 		removeButtons.clear();
 		addModalWidget(new UiTextureButton(panelX + panelWidth - 22, panelY + 4, 16, 16,
 			Component.literal("Close"), () -> CLOSE_ICON, 10, 3, this::closeToParent)
@@ -70,6 +75,15 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 		listPanelHeight = Math.max(92, statusY - 9 - listPanelY);
 
 		if (policy != null) {
+			UiToggle everyone = new UiToggle(x + width - 44, panelY + 70, 44, 20, editor::allowsEveryone,
+				value -> { editor.allowEveryone(value); syncEditor(); refreshIfOpen(); });
+			everyone.setMessage(Component.literal("Allow sharing from everyone"));
+			addModalWidget(everyone);
+			if (dirty && !editor.saving()) {
+				addModalWidget(new UiButton(panelX + panelWidth - padding - 88, panelY + panelHeight - 31,
+					88, 20, Component.literal("Retry save"), this::retrySave, true, UiButton.Style.PRIMARY));
+			}
+			if (editor.allowsEveryone()) return;
 			int gap = 7;
 			int modeWidth = (width - gap) / 2;
 			addMode(x, panelY + MODE_TOP, modeWidth, false);
@@ -107,15 +121,10 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 				UiTextureIconButton remove = new UiTextureIconButton(listX + listWidth - 36, rowY + 4,
 					30, 28, Component.literal("Remove " + player.username()), () -> remove(player),
 					TRASH_ICON, 0xFFFF5964, UiButton.Style.DANGER);
-				remove.active = !busy;
 				addModalWidget(remove);
 				removeButtons.add(remove);
 			}
-			if (dirty && !busy) {
-				addModalWidget(new UiButton(panelX + panelWidth - padding - 88, panelY + panelHeight - 31,
-					88, 20, Component.literal("Retry save"), this::retrySave, true, UiButton.Style.PRIMARY));
-			}
-		} else if (!busy && started) {
+		} else if (!editor.loading() && started) {
 			addModalWidget(new UiButton(panelX + panelWidth / 2 - 42, panelY + panelHeight / 2,
 				84, 22, Component.literal("Retry load"), this::load, true, UiButton.Style.PRIMARY));
 		}
@@ -129,31 +138,35 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 	private void addMode(int x, int y, int width, boolean whitelist) {
 		boolean selected = policy.whitelist() == whitelist;
 		SharingPolicyModeButton button = new SharingPolicyModeButton(x, y, width, MODE_HEIGHT,
-			Component.literal(whitelist ? "Whitelist" : "Blacklist"),
+			Component.literal(whitelist ? "Whitelist" : "Block list"),
 			Component.literal(whitelist ? "Only allow specific players" : "Block specific players"),
 			whitelist ? CHECK_ICON : BLACKLIST_ICON, selected,
 			() -> {
 				if (!selected) persist(policy.withMode(whitelist));
 			});
-		button.active = !busy;
 		addModalWidget(button);
 	}
 
+	@Override public void tick() {
+		super.tick();
+		if (syncEditor()) refreshIfOpen();
+	}
+
+	private boolean syncEditor() {
+		var next = SharingReceivePolicyService.editor();
+		if (editor == next && editorVersion == next.version()) return false;
+		editor = next;
+		editorVersion = editor.version();
+		policy = editor.policy();
+		dirty = editor.dirty();
+		if (!busy) status = editor.status();
+		return true;
+	}
+
 	private void load() {
-		busy = true;
-		status = "Loading invite settings…";
-		init();
-		service.load().whenComplete((value, error) -> Minecraft.getInstance().execute(() -> {
-			busy = false;
-			if (error != null) {
-				status = SharingReceivePolicyService.errorMessage(error);
-			} else {
-				policy = value;
-				dirty = false;
-				status = "Changes are saved automatically";
-			}
-			refreshIfOpen();
-		}));
+		editor.load();
+		syncEditor();
+		refreshIfOpen();
 	}
 
 	private void lookupAndAdd() {
@@ -162,14 +175,18 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 		busy = true;
 		status = "Finding " + requestedName + "…";
 		init();
-		service.lookup(requestedName).whenComplete((player, error) -> Minecraft.getInstance().execute(() -> {
+		var lookupEditor = editor;
+		long preventionGeneration = editor.preventionGeneration();
+		new SharingReceivePolicyService().lookup(requestedName).whenComplete((player, error) -> Minecraft.getInstance().execute(() -> {
+			if (lookupEditor != SharingReceivePolicyService.editor()) { busy = false; syncEditor(); refreshIfOpen(); return; }
+			if (preventionGeneration != editor.preventionGeneration()) { busy = false; status = editor.status(); refreshIfOpen(); return; }
 			if (error != null) {
 				busy = false;
 				status = SharingReceivePolicyService.errorMessage(error);
 				refreshIfOpen();
 				return;
 			}
-			SharingReceivePolicy updated = policy.add(player);
+			SharingReceivePolicy updated = editor.policy().add(player);
 			if (updated == policy) {
 				busy = false;
 				status = player.username() + " is already on the list.";
@@ -178,6 +195,7 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 			}
 			query = "";
 			busy = false;
+			if (editor.allowsEveryone()) { status = editor.status(); refreshIfOpen(); return; }
 			persist(updated);
 		}));
 	}
@@ -187,31 +205,19 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 	}
 
 	private void retrySave() {
-		persist(policy);
+		editor.retry();
+		syncEditor();
+		refreshIfOpen();
 	}
 
 	private void persist(SharingReceivePolicy updated) {
-		policy = updated;
-		dirty = true;
-		busy = true;
-		status = "Saving changes…";
-		init();
-		service.save(updated).whenComplete((saved, error) -> Minecraft.getInstance().execute(() -> {
-			busy = false;
-			if (error != null) {
-				status = SharingReceivePolicyService.errorMessage(error);
-			} else {
-				policy = saved;
-				dirty = false;
-				status = "Changes are saved automatically";
-				com.wwaypoints.client.sharing.WaypointSharingService.get().requestSync();
-			}
-			refreshIfOpen();
-		}));
+		editor.edit(updated);
+		syncEditor();
+		refreshIfOpen();
 	}
 
 	private boolean canAdd() {
-		return policy != null && !busy && !query.trim().isEmpty()
+		return policy != null && !editor.allowsEveryone() && !busy && !query.trim().isEmpty()
 			&& policy.players().size() < SharingReceivePolicy.MAX_PLAYERS;
 	}
 
@@ -229,7 +235,7 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 		com.wwaypoints.client.compat.GuiCompat.blit(graphics, GROUP_ICON, iconX, iconY,
 			0.0F, 0.0F, 16, 16, 16, 16, 0xFFF2F5FA);
 		graphics.drawString(font, title, iconX + 27, panelY + 12, UiTheme.TEXT, false);
-		graphics.drawString(font, Component.literal("Control who can send you and your party invites."),
+		graphics.drawString(font, Component.literal("Control who can share waypoints, presets and folders with you."),
 			iconX + 27, panelY + 29, UiTheme.TEXT_MUTED, false);
 	}
 
@@ -243,6 +249,16 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 
 		int x = panelX + padding;
 		int width = panelWidth - padding * 2;
+		graphics.drawString(font, Component.literal("Allow sharing from everyone"), x, panelY + 70, UiTheme.TEXT, false);
+		graphics.drawString(font, Component.literal("Turn off to choose a whitelist or block list."), x, panelY + 88, UiTheme.TEXT_MUTED, false);
+		if (editor.allowsEveryone()) {
+			graphics.drawString(font, Component.literal("Anyone can send you waypoints, presets and folder invitations."),
+				x, panelY + 125, UiTheme.TEXT_MUTED, false);
+			graphics.drawString(font, Component.literal("Your prevention list is kept on this device for when you turn this off."),
+				x, panelY + 143, UiTheme.TEXT_MUTED, false);
+			renderStatus(graphics);
+			return;
+		}
 		drawCard(graphics, x, panelY + INFO_TOP, width, INFO_HEIGHT, 0x401A2026, 0x40586673);
 		com.wwaypoints.client.compat.GuiCompat.blit(graphics, INFO_ICON, x + 13, panelY + INFO_TOP + 12,
 			0.0F, 0.0F, 16, 16, 16, 16, 0xFF69B0FF);
@@ -282,7 +298,7 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 		Identifier icon = busy || dirty ? INFO_ICON : CHECK_ICON;
 		com.wwaypoints.client.compat.GuiCompat.blit(graphics, icon, panelX + padding, y,
 			0.0F, 0.0F, 16, 16, 16, 16, color);
-		int maxWidth = panelWidth - padding * 2 - (dirty && !busy ? 112 : 24);
+		int maxWidth = panelWidth - padding * 2 - (dirty && !editor.saving() ? 112 : 24);
 		graphics.drawString(font, Component.literal(fit(status, maxWidth)), panelX + padding + 23, y + 4, color, false);
 	}
 
@@ -314,7 +330,7 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 		//double deltaX = 0.0;
 		double x = mouseX / screenScale;
 		double y = mouseY / screenScale;
-		if (policy != null && UiListViewport.contains(x, y, listX, listY, listWidth, listHeight)) {
+		if (policy != null && !editor.allowsEveryone() && UiListViewport.contains(x, y, listX, listY, listWidth, listHeight)) {
 			int next = UiListViewport.scrollRowByWheel(scrollRow, deltaY, policy.players().size(), visibleRows);
 			if (next != scrollRow) {
 				scrollRow = next;
@@ -355,7 +371,7 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 	}
 
 	private boolean handleScrollbarClick(double mouseX, double mouseY) {
-		if (policy == null || policy.players().size() <= visibleRows) return false;
+		if (policy == null || editor.allowsEveryone() || policy.players().size() <= visibleRows) return false;
 		int trackX = listX + listWidth - 3;
 		if (!UiListViewport.scrollbarTrackContains(mouseX, mouseY, trackX, listY, listHeight, 5)) return false;
 		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(

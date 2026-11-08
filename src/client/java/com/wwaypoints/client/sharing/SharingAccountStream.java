@@ -52,7 +52,9 @@ final class SharingAccountStream {
 	 */
 	int tick(String token) {
 		live.tick(token);
-		return route(live.takeRefresh());
+		int refresh = route(live.takeRefresh());
+		PresetInvitations.get().tick(token);
+		return refresh;
 	}
 
 	/**
@@ -66,6 +68,7 @@ final class SharingAccountStream {
 		if (client == null || client.level != null) return 0;
 		String token = auth.sessionToken();
 		if (token.isBlank()) {
+			PresetInvitations.get().tick(token);
 			live.reset();
 			return 0;
 		}
@@ -73,7 +76,7 @@ final class SharingAccountStream {
 	}
 
 	private int route(int refresh) {
-        if ((refresh & SharingLiveConnection.ALL) != 0) PresetSharingService.invalidate();
+        if ((refresh & SharingLiveConnection.INBOX) != 0) PresetSharingService.invalidate();
 		if ((refresh & SharingLiveConnection.CLIENT) != 0) {
 			auth.requestRevalidation();
 			SharingOfferService.get().invalidate();

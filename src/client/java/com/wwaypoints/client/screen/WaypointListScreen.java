@@ -107,26 +107,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 	public static WaypointListScreen mapEditEditor(String waypointId) { return new WaypointListScreen(waypointId, null, null, true); }
 
 	static float computeMenuScreenScale(Minecraft mc, ModConfig cfg, int actualW, int actualH) {
-		float baseScale = UiScale.menuScaleFactor(mc, cfg);
-		if (actualW <= 0 || actualH <= 0 || mc == null || mc.getWindow() == null) {
-			return baseScale;
-		}
-
-		float desiredGuiScale = Mth.clamp(UiScale.menuTargetGuiScale(mc, cfg), 0.25f, 5.0f);
-
-		float comfortableFit = Math.min(actualW / 980.0f, actualH / 620.0f);
-		float minimumLayoutFit = desiredGuiScale >= 3.0f
-			? Math.min(actualW / 640.0f, actualH / 360.0f)
-			: Math.min(actualW / 760.0f, actualH / 420.0f);
-		float fitScale = comfortableFit;
-		if (desiredGuiScale > 2.0f) {
-			float t = desiredGuiScale >= 3.0f ? 1.0f : Mth.clamp(desiredGuiScale - 2.0f, 0.0f, 1.0f);
-			fitScale = Mth.lerp(t, comfortableFit, Math.max(comfortableFit, minimumLayoutFit));
-		}
-
-		float allowedMax = Math.min(baseScale, fitScale);
-		float scale = Mth.clamp(allowedMax, 0.25f, baseScale);
-		return UiScale.snapMenuScaleFactor(mc, scale, allowedMax);
+		return UiMenuFrameLayout.scale(mc, cfg, actualW, actualH);
 	}
 
 	@Override

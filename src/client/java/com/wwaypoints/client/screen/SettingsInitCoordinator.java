@@ -40,6 +40,7 @@ final class SettingsInitCoordinator {
 			}
 		}
 		screen.clearSettingsWidgets();
+		screen.toggleSneakDisclosure.clearLayout();
 		screen.tooltips.clear();
 		screen.headers.clear();
 		screen.rowTexts.clear();
@@ -86,7 +87,7 @@ final class SettingsInitCoordinator {
 		}
 		screen.lastActualGuiWidth = actualW;
 		screen.lastActualGuiHeight = actualH;
-		SettingsFrameLayout.Scale layout = SettingsFrameLayout.scale(screen.minecraftClient());
+		SettingsFrameLayout.Scale layout = SettingsFrameLayout.scale(screen.minecraftClient(), screen.popupLabelEditor);
 		screen.screenScale = layout.screenScale();
 		screen.width = layout.width();
 		screen.height = layout.height();
@@ -102,7 +103,8 @@ final class SettingsInitCoordinator {
 	static void computeFrameLayout(SettingsScreen screen, int margin) {
 		SettingsFrameLayout.Frame layout = screen.popupLabelEditor
 			? SettingsFrameLayout.labelEditorFrame(screen.width, screen.height, margin)
-			: SettingsFrameLayout.frame(screen.width, screen.height, margin);
+			: SettingsFrameLayout.frame(screen.width, screen.height, margin,
+				com.wwaypoints.client.UiScale.usesLargeMenuLayout(screen.minecraftClient(), com.wwaypoints.WaypointsClient.getConfig()));
 		screen.frameLeft = layout.frameLeft();
 		screen.frameTop = layout.frameTop();
 		screen.frameRight = layout.frameRight();
@@ -165,6 +167,7 @@ final class SettingsInitCoordinator {
 				screen.panelRight
 			);
 		}
+		SettingsPresetInvitation.add(screen);
 		SettingsPageRouter.buildContent(screen, screen.contentTop, btnH, rowGap);
 		SettingsShellRenderer.buildCards(
 			screen.contentCards,
@@ -210,10 +213,17 @@ final class SettingsInitCoordinator {
 	}
 
     static void addTopButtons(SettingsScreen screen) {
-        UiTextureButton close = SettingsTopControlsFactory.closeButton(screen.frameRight, screen.frameTop, screen::closeScreen);
+        UiTextureButton close = SettingsTopControlsFactory.closeButton(screen.frameRight, screen.frameTop,
+            () -> SettingsScreenLifecycle.closeFromHeader(screen));
         screen.addSettingsWidget(close);
         screen.putTip(close, "Close settings");
         screen.fixedWidgets.add(close);
+        if (screen.parent instanceof WaypointListScreen) {
+            UiButton back = SettingsTopControlsFactory.backButton(screen.frameRight, screen.frameTop, screen::closeScreen);
+            screen.addSettingsWidget(back);
+            screen.putTip(back, "Back to wWaypoints");
+            screen.fixedWidgets.add(back);
+        }
     }
 
 	static void finalizeInitScroll(SettingsScreen screen) {
@@ -229,6 +239,7 @@ final class SettingsInitCoordinator {
 		}
 
 		SettingsContentRows.applyContentScroll(screen);
+		screen.toggleSneakDisclosure.update(screen);
 	}
 }
 

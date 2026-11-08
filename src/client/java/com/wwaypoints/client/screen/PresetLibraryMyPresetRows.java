@@ -9,6 +9,18 @@ final class PresetLibraryMyPresetRows {
 	private PresetLibraryMyPresetRows() {
 	}
 
+	static void renderWidget(PresetLibraryScreen screen, net.minecraft.client.gui.components.AbstractWidget widget,
+		net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		// Controls and inline rename fields must use the same clip as their cards.
+		graphics.enableScissor(screen.panelX, screen.myPresetRowsTop(),
+			screen.panelX + screen.panelW, screen.myPresetRowsBottom());
+		try {
+			com.wwaypoints.client.compat.GuiCompat.render(widget, graphics, mouseX, mouseY, delta);
+		} finally {
+			graphics.disableScissor();
+		}
+	}
+
 	static void init(PresetLibraryScreen screen) {
 		WaypointsClient.syncPresetCreateKeybindings();
 		int totalPresets = screen.myRows.size();

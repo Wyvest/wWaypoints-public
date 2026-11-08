@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 
-/** Transfers only this mod's bindings, never a replacement Minecraft options file. */
+/** Transfers mod bindings and its hold-sneak control, never a replacement Minecraft options file. */
 public final class BackupKeybindings {
     static final String FILE = "config/backup-keybindings.json";
     private static final Gson JSON = new Gson();
@@ -56,7 +56,7 @@ public final class BackupKeybindings {
                 int split = inputSeparator(line);
                 if (!line.startsWith("key_") || split < 4) continue;
                 String name = line.substring(4, split);
-                if (name.startsWith("key.wwaypoints.") || presetNames.contains(name))
+                if (name.equals("key.sneak") || name.startsWith("key.wwaypoints.") || presetNames.contains(name))
                     bindings.addProperty(name, line.substring(split + 1));
             }
         }
@@ -118,6 +118,7 @@ public final class BackupKeybindings {
             if (pending == null || client == null || client.options == null) return;
             Set<String> owned = new HashSet<>(), registered = new HashSet<>();
             for (KeyMapping mapping : mappings) owned.add(mapping.getName());
+            owned.add(client.options.keyShift.getName());
             for (KeyMapping mapping : client.options.keyMappings) registered.add(mapping.getName());
             if (owned.isEmpty() || !registered.containsAll(owned)) return;
             if (pending.keySet().stream().noneMatch(owned::contains)) {
@@ -125,25 +126,30 @@ public final class BackupKeybindings {
                 pending = null;
                 return;
             }
-            Path options = ModPaths.gameDir().resolve("options.txt");
-            if (Files.isSymbolicLink(options)) throw new IOException("Linked Minecraft options are not supported for restore.");
-            String original = Files.exists(options) ? Files.readString(options) : "";
-            String merged = merge(original, pending, owned);
             Path recovery = ModPaths.gameDir().resolve("wwaypoints-backups/options-before-keybindings-" + UUID.randomUUID() + ".txt");
-            Files.createDirectories(recovery.getParent());
-            Files.writeString(recovery, original, StandardOpenOption.CREATE_NEW);
-            Path temporary = Files.createTempFile(options.getParent(), ".wwaypoints-options-", ".tmp");
-            try {
-                Files.writeString(temporary, merged);
-                try { Files.move(temporary, options, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
-                catch (AtomicMoveNotSupportedException unsupported) { Files.move(temporary, options, StandardCopyOption.REPLACE_EXISTING); }
-            } finally { Files.deleteIfExists(temporary); }
-            client.options.load();
-            KeyMapping.resetMapping();
+            applyBindings(client, pending, owned, recovery);
             Files.delete(file);
             pending = null;
         } catch (IOException | RuntimeException failure) {
             throw new IllegalStateException("wWaypoints key bindings could not be restored. Existing options have a recovery copy in wwaypoints-backups.", failure);
         }
+    }
+
+    /** Let Minecraft parse loader-specific key/modifier encodings after a narrow, recoverable file merge. */
+    static void applyBindings(Minecraft client, Map<String, String> bindings, Set<String> owned, Path recovery) throws IOException {
+        Path options = ModPaths.gameDir().resolve("options.txt");
+        if (Files.isSymbolicLink(options)) throw new IOException("Linked Minecraft options are not supported for restore.");
+        String original = Files.exists(options) ? Files.readString(options) : "";
+        String merged = merge(original, bindings, owned);
+        Files.createDirectories(recovery.getParent());
+        if (!Files.exists(recovery)) Files.writeString(recovery, original, StandardOpenOption.CREATE_NEW);
+        Path temporary = Files.createTempFile(options.getParent(), ".wwaypoints-options-", ".tmp");
+        try {
+            Files.writeString(temporary, merged);
+            try { Files.move(temporary, options, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
+            catch (AtomicMoveNotSupportedException unsupported) { Files.move(temporary, options, StandardCopyOption.REPLACE_EXISTING); }
+        } finally { Files.deleteIfExists(temporary); }
+        client.options.load();
+        KeyMapping.resetMapping();
     }
 }

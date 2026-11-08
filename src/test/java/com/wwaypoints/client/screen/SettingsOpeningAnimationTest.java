@@ -24,4 +24,18 @@ class SettingsOpeningAnimationTest {
 	void openingWithoutAnimationUsesCompletedProgress() {
 		assertEquals(1.0F, UiAnimations.progress(0L, 220L));
 	}
+
+	@Test
+	void waypointMenuShortcutAnimatesAndRetainsReturnDestination() throws Exception {
+		Path screens = Path.of("src/client/java/com/wwaypoints/client/screen");
+		String window = Files.readString(screens.resolve("WaypointListWindowControls.java"));
+		String controls = Files.readString(screens.resolve("SettingsInitCoordinator.java"));
+		String lifecycle = Files.readString(screens.resolve("SettingsScreenLifecycle.java"));
+		assertTrue(window.contains("new SettingsScreen(screen)"));
+		assertTrue(controls.contains("screen.parent instanceof WaypointListScreen"));
+		assertTrue(controls.contains("backButton(screen.frameRight, screen.frameTop, screen::closeScreen)"));
+		assertTrue(controls.contains("SettingsScreenLifecycle.closeFromHeader(screen)"));
+		assertTrue(lifecycle.contains("setScreen(screen.parent)"));
+		assertTrue(lifecycle.contains("menu.closeScreen();"));
+	}
 }

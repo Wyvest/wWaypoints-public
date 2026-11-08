@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.google.gson.JsonObject;
+import com.wwaypoints.client.compat.GuiCompat;
 import com.wwaypoints.client.label.preset.*;
 import com.wwaypoints.client.sharing.*;
 import net.minecraft.client.Minecraft;
@@ -20,57 +21,115 @@ final class PresetSendScreen extends ScaledModalScreen {
     private final JsonObject snapshot;
     private String target = "";
     private String frozenTarget;
-    private String status = "Send an independent preset copy to an exact Minecraft account.";
+    private String status = "";
     private boolean busy;
     private boolean sent;
+    private boolean failed;
     private EditBox recipient;
+    private UiButton sendButton;
+    private long editedAt;
+    private String skinName = "";
     private final Waypoint preview = new Waypoint("preset-share-preview", BlockPos.ZERO, "wWaypoint", 0xFFFFFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
 
     PresetSendScreen(Screen parent, LabelPreset preset) {
-        super(parent, Component.literal("Share preset"), 480, 270, 250);
+        super(parent, Component.literal("Send preset"), 420, 318, 318);
         this.preset = preset;
+        padding = 16;
         JsonObject captured = null;
         try { captured = SharedPresetSnapshot.capture(preset); }
-        catch (Exception error) { status = error.getMessage(); }
+        catch (Exception error) { status = PresetSharingService.errorMessage(error); failed = true; }
         snapshot = captured;
     }
+
+    @Override protected int modalPanelBackground() { return UiTheme.POPUP_PANEL_BG; }
+    @Override protected int modalHeaderBackground() { return UiTheme.POPUP_HEADER_BG; }
+
+    @Override protected int minimumLayoutWidth() { return 444; }
+    @Override protected int minimumLayoutHeight() { return 342; }
+
     @Override protected void initModal() {
-        recipient = new OffsetEditBox(font, panelX + padding, panelY + 138, panelWidth - padding * 2, 22,
-            Component.literal("Exact Minecraft username"), 2).withUiChrome();
+        recipient = new OffsetEditBox(font, panelX + padding + 44, panelY + 160,
+            panelWidth - padding * 2 - 44, 32, Component.literal("Minecraft username"), 0)
+            .withUiChrome(10, 10).withCompactChrome();
         recipient.setMaxLength(16);
         recipient.setValue(frozenTarget == null ? target : frozenTarget);
-        recipient.setResponder(value -> target = value);
+        recipient.setSuggestion(target.isEmpty() ? "Minecraft username" : null);
+        recipient.setResponder(value -> {
+            target = value;
+            recipient.setSuggestion(value.isEmpty() ? "Minecraft username" : null);
+            editedAt = System.nanoTime();
+            skinName = "";
+            if (snapshot != null) { status = ""; failed = false; }
+            updateSendButton();
+        });
         recipient.setEditable(!busy && !sent && frozenTarget == null);
         addModalWidget(recipient);
-        UiButton send = new UiButton(panelX + panelWidth - padding - 170, panelY + panelHeight - 30, 88, 20,
-            Component.literal(busy ? "Sending…" : sent ? "Sent" : frozenTarget == null ? "Send preset" : "Retry send"), this::send, true, UiButton.Style.PRIMARY);
-        send.active = !busy && !sent && snapshot != null;
-        addModalWidget(send);
-        addModalWidget(new UiButton(panelX + panelWidth - padding - 76, panelY + panelHeight - 30, 76, 20, Component.literal("Close"), this::closeToParent));
+        sendButton = addModalWidget(new UiButton(panelX + panelWidth - padding - 108, panelY + panelHeight - 36, 108, 22,
+            Component.literal(busy ? "Sending…" : sent ? "Sent" : frozenTarget == null ? "Send preset" : "Retry send"),
+            this::send, true, UiButton.Style.PRIMARY));
+        updateSendButton();
+        addModalWidget(new UiButton(panelX + padding, panelY + panelHeight - 36, 76, 22,
+            Component.literal(sent ? "Done" : "Cancel"), this::closeToParent));
+        if (!busy && !sent && frozenTarget == null) setInitialFocus(recipient);
     }
+
+    private boolean validTarget() { return target.matches("[A-Za-z0-9_]{3,16}"); }
+
+    private void updateSendButton() {
+        if (sendButton != null) sendButton.active = !busy && !sent && snapshot != null && validTarget() && service.currentAccount();
+    }
+
     private void send() {
-        if (!service.currentAccount()) { status = "Verify Minecraft in Sharing settings first."; return; }
-        if (!target.matches("[A-Za-z0-9_]{3,16}")) { status = "Enter an exact Minecraft username."; return; }
+        if (busy || sent || snapshot == null || !validTarget()) return;
+        if (!service.currentAccount()) { status = "Verify Minecraft in Sharing settings, then reopen this menu."; failed = true; return; }
         if (frozenTarget == null) frozenTarget = target;
         busy = true;
-        status = "Sending…";
+        failed = false;
+        status = "Sending preset to " + frozenTarget + "…";
         init();
         service.send(requestId, frozenTarget, snapshot.get("name").getAsString(), snapshot).whenComplete((message, error) -> Minecraft.getInstance().execute(() -> {
             busy = false;
             sent = error == null;
+            failed = error != null;
             status = error == null ? message : PresetSharingService.errorMessage(error);
-            init();
+            if (ScreenPopupHost.isActive(this)) init();
         }));
     }
+
+    @Override protected boolean submitOnEnter() { return recipient != null && recipient.isFocused(); }
+    @Override protected void submitModal() { if (sendButton != null && sendButton.active) send(); }
+
+    @Override protected void renderModalHeaderTitle(GuiGraphics graphics) {
+        graphics.drawString(font, title, panelX + padding, panelY + 8, UiTheme.TEXT, false);
+    }
+
     @Override protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        graphics.drawString(font, font.plainSubstrByWidth(preset.name, panelWidth - 24), panelX + padding, panelY + 34, UiTheme.TEXT, false);
-        LabelPresetPreviewRenderer.render(graphics, preset.composition, preset.globals, preset, preview,
-            panelX + padding, panelY + 50, panelWidth - padding * 2, 60, 120);
-        graphics.drawString(font, "Exact Minecraft username", panelX + padding, panelY + 122, UiTheme.TEXT_MUTED, false);
-        int y = panelY + 170;
-        for (var line : font.split(Component.literal(status), panelWidth - padding * 2)) {
-            graphics.drawString(font, line, panelX + padding, y, UiTheme.TEXT_MUTED, false);
-            y += font.lineHeight + 2;
+        int x = panelX + padding;
+        int w = panelWidth - padding * 2;
+        graphics.fill(x, panelY + 38, x + w, panelY + 130, UiTheme.COMMAND_BG);
+        GuiCompat.renderOutline(graphics, x, panelY + 38, w, 92, UiTheme.PANEL_BORDER);
+        graphics.drawString(font, font.plainSubstrByWidth(preset.name, w - 24), x + 12, panelY + 48, UiTheme.TEXT, false);
+        LabelPresetPreviewRenderer.renderDetail(graphics, preset.composition, preset.globals, preset, preview,
+            x + 12, panelY + 66, w - 24, 54, 120);
+        graphics.drawString(font, "Minecraft username", x, panelY + 144, UiTheme.TEXT, false);
+        graphics.fill(x, panelY + 160, x + 32, panelY + 192, UiTheme.INPUT_BG);
+        if (validTarget() && (SharePlayerFace.cached(target) || System.nanoTime() - editedAt >= 200_000_000L)) skinName = target;
+        if (!skinName.isEmpty()) {
+            SharePlayerFace.render(graphics, skinName, x, panelY + 160, 32);
+        } else {
+            graphics.drawCenteredString(font, "?", x + 16, panelY + 172, UiTheme.TEXT_SUBTLE);
         }
+        String hint = target.isEmpty() ? "Their player skin appears here as you type."
+            : !validTarget() ? "Use 3–16 letters, numbers or underscores."
+            : "Skin preview only; check the exact username.";
+        graphics.drawString(font, hint, x, panelY + 202, UiTheme.TEXT_SUBTLE, false);
+        String message = status;
+        if (message.isEmpty()) message = !service.currentAccount()
+            ? "Verify Minecraft in Sharing settings, then reopen this menu."
+            : "They receive an invitation to save their own copy. Your preset stays unchanged.";
+        ImportUiChrome.paragraph(graphics, font, message, x, panelY + 226, w,
+            failed ? 0xFFE8AD9F : sent ? 0xFF9ED4B3 : UiTheme.TEXT_MUTED);
+        graphics.hLine(x, x + w - 1, panelY + panelHeight - 48, UiTheme.PANEL_BORDER);
+        updateSendButton();
     }
 }

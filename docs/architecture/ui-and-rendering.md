@@ -67,13 +67,12 @@ local sample, including while muted, without changing preferences or sharing sta
 
 `SettingsNavigationModel` defines direct destinations grouped into Preferences, Waypoints,
 Integrations and Data. Hoplite belongs to Preferences; Integrations contains only extension-provided pages. General includes the Interface section; Sharing includes Shared folders. The retired editor-customization page is absent from navigation/search; existing
-non-Stylist waypoint editing retains its legacy saved preference. The remaining data destinations
-retain the existing import subtab state without horizontal navigation. `SettingsSidebarViewport`
+non-Stylist waypoint editing retains its legacy saved preference. Data has one combined destination for backups, imports, saves and resets. `SettingsSidebarViewport`
 scrolls independently, clips navigation input and rendering, and reveals newly selected pages.
 The preset library and primary Label Stylist keep their specialized content layouts. Popup
 label editors (preset, per-waypoint and special labels) use a compact centered frame with
 full-width composer content and no settings sidebar; detached data editing retains its own lifecycle.
-Search routes data results to their owning import destination; Waypoint Presets and its editor properties are excluded from indexing and search scopes.
+Search routes all data results to the combined Data page; Waypoint Presets and its editor properties are excluded from indexing and search scopes.
 Settings use a centered, permanently windowed frame with sidebar search, a fixed breadcrumb,
 one pane divider, and accent section titles close to their row cards. Option labels are bold
 with separately spaced, subdued descriptions; measurement and rendering share the same text gap. Sidebar icons reuse the
@@ -92,13 +91,13 @@ Row labels reserve space for an adjacent `SettingsRevertButton`, visible only wh
 handler; restricted toggles compare saved preferences separately from effective display.
 The native reset icon gains a padded hover background without shifting labels or controls.
 `SettingsComposerDefaults` resolves preset origins, source presets and special-label defaults
-for row resets in each Stylist mode. The header contains only Close; all-settings reset remains in Data.
+for row resets in each Stylist mode. The waypoint menu and main settings share scale and frame bounds through `UiMenuFrameLayout`. The Settings shortcut respects opening-animation preferences; Back (or Escape) returns to that menu, while Close exits to gameplay. All-settings reset remains in Data, preserving saved data and using the same three-second hold countdown as factory reset.
 
 Sections are always expanded; stored `ModConfig.collapsedSettingsSections` keys are inert
 compatibility data. `SettingsShellRenderer` owns section card geometry. Standalone and paired switches share the
 far-right edge, with compact pencil menu buttons immediately to their left. Gameplay utilities
-contains the inline Toggle Sneak section; Keybinds links and search results navigate to those
-controls rather than opening a separate popup. Search presents all
+contains Hold Sneak and Toggle Sneak bindings, then a card-integrated Advanced row; `SettingsToggleSneakDisclosure` owns its animated reveal, scroll bounds and hidden-input gating.
+Search indexes hidden options and expands Advanced on navigation; Keybinds links open the inline controls. Search presents all
 ranked matches as standard clickable rows grouped by destination, with compact arrow actions
 and a scope filter. Short queries match word prefixes rather than description substrings. Enter
 opens the best match while the search field has focus; Escape clears the query. Search deduplicates menu shortcuts and navigates to the owning control rather than building
@@ -116,7 +115,7 @@ use `TemplateGroupPresetPicker` for immediate group-preset selection in both lis
 Its dropdown options show fitted live compositions through `LabelPresetPreviewRenderer`, shared
 with preset library cards; each option uses the actual group name, color and icon while
 library cards retain their generic samples. Preset names remain separate from samples.
-`PresetLibraryBlockPreviewRenderer` reads effective block opacity/color and converts world outline pixel widths through GUI/menu scale for its unobstructed cube preview.
+`PresetLibraryBlockPreviewRenderer` reads effective block opacity/color and caches bounded antialiased cube thumbnails from `PresetLibraryBlockPreviewRaster` at the current GUI/menu display scale, scaling the configured outline weight with the cube so resizing preserves its proportions without enlarged logical-pixel scanlines.
 `UiActionContent` centers native icons and text for action buttons/dropdown headers.
 `TemplateStructureLabels` projects up to four cached member label styles over the expanded
 structure, including block-only members without changing saved visibility. The group label

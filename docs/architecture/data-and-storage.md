@@ -108,6 +108,9 @@ the local migration baseline or persist a recipient's display preferences.
 `ModConfig` holds client-wide settings and explicit migration fields.
 [`ConfigStorage`](../../src/client/java/com/wwaypoints/client/ConfigStorage.java) owns defaults,
 sanitization, legacy migration, settings JSON, and backup recovery.
+`sneakKeybindsMigrated` marks the one-time native binding conversion; fresh/default and imported
+settings skip it. `SneakKeybindMigration` merges only the two sneak bindings through the backup
+keybind writer, preserving loader modifiers, the saved vanilla mode and an original-options recovery copy.
 `WaypointCreationService` initializes ordinary creation from the preset library fallback;
 keybound creation uses its bound preset through `PresetQuickWaypointService`.
 `WaypointCreationStyle` is an unsaved editor draft, initialized from preset block properties;
@@ -139,7 +142,7 @@ settings, built-in preset modifications, templates, palettes, save labels and or
 custom icons. Explicit path/content rules exclude authentication and transport state.
 The envelope allows at most 10,000 files, 64 MiB per file and 512 MiB total expanded data;
 checksums, portable paths and staging validation are independent of embedded save formats.
-`BackupKeybindings` adds only mod-owned and preset binding entries from Minecraft's
+`BackupKeybindings` adds mod-owned, hold-sneak and preset binding entries from Minecraft's
 options, using the same `PresetKeyNames` rules as registration. After native mappings
 register, restored entries merge into the destination's complete options file and
 Minecraft reloads it; other controls and audio/video preferences are kept. The pending

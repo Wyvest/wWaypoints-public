@@ -207,7 +207,7 @@ public final class SharingAuthService {
 		validationRequested = false;
 		patreonTransition = PatreonTransition.DISCONNECT;
 		clearBrowserWait();
-		snapshot = accountSnapshot(Status.STARTING, "Unlinking Patreon…");
+		snapshot = accountSnapshot(Status.STARTING, "Signing out of Patreon…");
 		notifyChanged(onChanged);
 		HttpRequest request = backendRequest(UNLINK_URI)
 			.header("Content-Type", "application/json")
@@ -217,7 +217,7 @@ public final class SharingAuthService {
 		httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenComplete((response, error) -> {
 			if (!isCurrent(generation)) return;
 			if (error != null || response == null || response.statusCode() != 200) {
-				fail(generation, "Could not unlink Patreon. Your Minecraft session is kept; refresh access before retrying.", onChanged);
+				fail(generation, "Could not sign out of Patreon. Your Minecraft session is kept; refresh access before retrying.", onChanged);
 				return;
 			}
 			try {
@@ -225,7 +225,7 @@ public final class SharingAuthService {
 				if (booleanValue(payload, "patreon_connected")) throw new IllegalArgumentException("Patreon still connected");
 				applySession(payload, generation, onChanged);
 			} catch (Exception ignored) {
-				fail(generation, "Could not confirm unlinking. Refresh access to check your account.", onChanged);
+				fail(generation, "Could not confirm sign-out. Refresh access to check your account.", onChanged);
 			}
 		});
 	}
@@ -532,7 +532,7 @@ public final class SharingAuthService {
 
 	private String browserWaitMessage() {
 		long seconds = Math.max(0L, (browserWaitUntil - System.currentTimeMillis() + 999L) / 1000L);
-		return (patreonTransition == PatreonTransition.DISCONNECT ? "Confirm unlinking" : "Finish connecting Patreon")
+		return (patreonTransition == PatreonTransition.DISCONNECT ? "Confirm sign-out" : "Finish connecting Patreon")
 			+ " in your browser. If it sends you back here, choose Restart connection. Waiting for its update for " + seconds + " more seconds.";
 	}
 

@@ -37,10 +37,42 @@ class PresetLibraryBlockPreviewRendererTest {
         assertEquals(10F, PresetLibraryBlockPreviewRenderer.style(preset, config).thickness());
     }
 
-    @Test void preservesNativePixelWidthsAcrossMenuScales() {
-        assertEquals(2F, PresetLibraryBlockPreviewRenderer.logicalLineWidth(2F, 1F));
-        assertEquals(1F, PresetLibraryBlockPreviewRenderer.logicalLineWidth(2F, 2F));
-        assertEquals(0.5F, PresetLibraryBlockPreviewRenderer.logicalLineWidth(2F, 4F));
-        assertEquals(0F, PresetLibraryBlockPreviewRenderer.logicalLineWidth(0F, 3F));
+    @Test void outlineKeepsItsProportionalWeightAcrossResizeScales() {
+        for (int size : new int[] {24, 32, 43, 64, 85, 100, 128, 171, 240}) {
+            for (float thickness : new float[] {.5F, 2F, 4.5F, 10F}) {
+                var style = new PresetLibraryBlockPreviewRenderer.PreviewStyle(0, 0xFF3399FF, thickness);
+                var image = PresetLibraryBlockPreviewRaster.draw(size, size, style);
+                var points = PresetLibraryBlockPreviewRaster.points(size, size);
+                double leftEdge = points[4][0];
+                int y = (int) ((points[4][1] + points[7][1]) / 2);
+                double expectedWidth = thickness * size / 100.0;
+                double coverage = 0;
+                for (int x = (int) Math.floor(leftEdge - expectedWidth / 2 - 1); x <= (int) Math.ceil(leftEdge + expectedWidth / 2 + 1); x++) {
+                    if (x >= 0 && x < size) coverage += (image.getRGB(x, y) >>> 24) / 255.0;
+                }
+                assertEquals(expectedWidth, coverage, .15, "size=" + size + ", thickness=" + thickness);
+            }
+        }
+    }
+
+    @Test void cubeGeometryScalesWithoutFixedPixelMargins() {
+        var reference = PresetLibraryBlockPreviewRaster.points(100, 80);
+        for (int factor : new int[] {2, 3, 4}) {
+            var scaled = PresetLibraryBlockPreviewRaster.points(100 * factor, 80 * factor);
+            for (int i = 0; i < reference.length; i++) {
+                assertEquals(reference[i][0] * factor, scaled[i][0], .0001);
+                assertEquals(reference[i][1] * factor, scaled[i][1], .0001);
+            }
+        }
+    }
+
+    @Test void disabledOutlineAndFillLeaveThePreviewTransparent() {
+        for (int size : new int[] {32, 64, 85}) {
+            var image = PresetLibraryBlockPreviewRaster.draw(size, size,
+                new PresetLibraryBlockPreviewRenderer.PreviewStyle(0, 0xFF3399FF, 0));
+            for (int y = 0; y < size; y++) {
+                for (int x = 0; x < size; x++) assertEquals(0, image.getRGB(x, y) >>> 24);
+            }
+        }
     }
 }

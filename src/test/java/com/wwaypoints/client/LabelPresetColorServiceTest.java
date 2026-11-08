@@ -6,6 +6,8 @@ import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LabelPresetColorServiceTest {
 	@Test
@@ -76,6 +78,47 @@ class LabelPresetColorServiceTest {
 		LabelPresetColorService.applyToExistingWaypoint(waypoint, preset);
 
 		assertEquals(0x2468AC, waypoint.getColor());
+	}
+
+	@Test
+	void randomOriginIgnoresRememberedFixedColorAfterSwitchingBackToRandom() {
+		LabelPreset preset = preset();
+		preset.colorRule = ModConfig.DefaultColorRule.RANDOM;
+		LabelPresetColorService.ensureColorOrigin(preset);
+		preset.colorRule = ModConfig.DefaultColorRule.FIXED;
+		preset.fixedColorRgb = 0x123456;
+		assertTrue(LabelPresetColorService.differsFromColorOrigin(preset));
+
+		preset.colorRule = ModConfig.DefaultColorRule.RANDOM;
+		assertFalse(LabelPresetColorService.differsFromColorOrigin(preset));
+		assertEquals(0x123456, preset.fixedColorRgb);
+	}
+
+	@Test
+	void fixedOriginDetectsColorChangesAndClearsWhenRestored() {
+		LabelPreset preset = preset();
+		preset.colorRule = ModConfig.DefaultColorRule.FIXED;
+		preset.fixedColorRgb = 0x123456;
+		LabelPresetColorService.ensureColorOrigin(preset);
+		assertFalse(LabelPresetColorService.differsFromColorOrigin(preset));
+
+		preset.fixedColorRgb = 0x654321;
+		assertTrue(LabelPresetColorService.differsFromColorOrigin(preset));
+		preset.fixedColorRgb = preset.originFixedColorRgb;
+		assertFalse(LabelPresetColorService.differsFromColorOrigin(preset));
+
+		preset.colorRule = ModConfig.DefaultColorRule.RANDOM;
+		assertTrue(LabelPresetColorService.differsFromColorOrigin(preset));
+	}
+
+	@Test
+	void colorOriginComparisonUsesRgbWithoutAlpha() {
+		LabelPreset preset = preset();
+		preset.colorRule = ModConfig.DefaultColorRule.FIXED;
+		preset.originColorRule = ModConfig.DefaultColorRule.FIXED;
+		preset.fixedColorRgb = 0xAB123456;
+		preset.originFixedColorRgb = 0xCD123456;
+		assertFalse(LabelPresetColorService.differsFromColorOrigin(preset));
 	}
 
 	@Test

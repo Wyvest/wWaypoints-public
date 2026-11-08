@@ -4,20 +4,23 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class SettingsResetCancelTest {
-	@Test
-	void cancelLeavesScreenRestorationToThePopupWithoutResettingOrReopeningSettings() throws Exception {
-		Path screens = Path.of("src/client/java/com/wwaypoints/client/screen");
-		String actions = Files.readString(screens.resolve("SettingsConfigActions.java"));
-		String reset = actions.substring(actions.indexOf("static void resetAllSettings("),
-			actions.indexOf("static boolean copyStylistDefaults("));
-		assertTrue(reset.matches("(?s).*confirmed -> \\{\\s*if \\(!confirmed\\) \\{\\s*"
-			+ "(?://[^\\n]*\\n\\s*)?return;\\s*\\}\\s*WaypointsClient\\.resetConfigToDefaults\\(\\);.*"),
-			"Cancel must exit before resetting config or constructing a replacement settings screen");
-		String popup = Files.readString(screens.resolve("StyledConfirmPopupScreen.java")).replace("\r\n", "\n");
-		assertTrue(popup.contains("() -> finish(false)"));
-		assertTrue(popup.contains("ClientScreenCompat.screen(minecraft) == before) {\n\t\t\tcloseToParent();"));
-	}
+    @Test
+    void cancelClosesTheHoldPopupWithoutResettingOrReopeningSettings() throws Exception {
+        var popup = new SettingsFactoryResetPopup();
+        popup.openSettings();
+        assertTrue(popup.isOpen());
+        popup.close();
+        assertFalse(popup.isOpen());
+
+        String source = Files.readString(Path.of(
+            "src/client/java/com/wwaypoints/client/screen/SettingsFactoryResetPopup.java"));
+        String close = source.substring(source.indexOf("void close()"), source.indexOf("boolean keyPressed("));
+        assertTrue(close.contains("hold.cancel()"));
+        assertFalse(close.contains("resetConfigToDefaults"));
+        assertFalse(close.contains("setScreen"));
+        assertFalse(close.contains("init()"));
+    }
 }

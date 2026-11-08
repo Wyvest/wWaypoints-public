@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.mojang.authlib.GameProfile;
 import com.wwaypoints.client.sharing.SharingPlayerIdentities;
+import com.wwaypoints.client.skin.PlayerSkinPreview;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -34,7 +35,26 @@ final class SharePlayerFace {
 	/** Warm only a small first page, not the entire network roster. */
 	static void preload(java.util.List<String> usernames) {
 		usernames.stream().filter(java.util.Objects::nonNull).limit(8)
-			.forEach(username -> resolve(username, SharingPlayerIdentities.uuid(username)));
+			.forEach(username -> {
+				resolve(username, SharingPlayerIdentities.uuid(username), false);
+				if (!nativeCached(username, SharingPlayerIdentities.uuid(username))) PlayerSkinPreview.preload(username, previewUuid(username, SharingPlayerIdentities.uuid(username)));
+			});
+	}
+
+	static boolean cached(String username) {
+		return nativeCached(username, SharingPlayerIdentities.uuid(username)) || PlayerSkinPreview.cached(username, previewUuid(username, SharingPlayerIdentities.uuid(username)));
+	}
+
+	private static boolean nativeCached(String username, String uuid) {
+		UUID local = WaypointPlayerSkinUtil.resolveLocalUuid(Minecraft.getInstance());
+		boolean account = local != null && (local.equals(WaypointPlayerSkinUtil.parseUuidOrNull(uuid))
+			|| username.equalsIgnoreCase(Minecraft.getInstance().getUser().getName()));
+		return CACHED_SKINS.containsKey(SharingSkinProfiles.skinCacheKey(username, account ? local : null));
+	}
+
+	private static UUID previewUuid(String username, String uuid) {
+		return username != null && username.equalsIgnoreCase(Minecraft.getInstance().getUser().getName())
+			? WaypointPlayerSkinUtil.resolveLocalUuid(Minecraft.getInstance()) : WaypointPlayerSkinUtil.parseUuidOrNull(uuid);
 	}
 
 	static void render(GuiGraphics graphics, String username, int x, int y, int size) {
@@ -42,8 +62,13 @@ final class SharePlayerFace {
 	}
 
 	static void render(GuiGraphics graphics, String username, String uuid, int x, int y, int size) {
-		var skin = resolve(username, uuid);
 		try {
+			var skin = resolve(username, uuid, false);
+			if (username != null && !nativeCached(username, uuid)) {
+				UUID previewUuid = previewUuid(username, uuid);
+				if (PlayerSkinPreview.renderFace(graphics, username, previewUuid, x, y, size)) return;
+				if (PlayerSkinPreview.fallbackReady(username, previewUuid)) skin = resolve(username, uuid, true);
+			}
 			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
 		} catch (RuntimeException | LinkageError failure) {
 			reportFailure(failure);
@@ -52,9 +77,9 @@ final class SharePlayerFace {
 	}
 
 	//? if >=1.20.2 {
-	private static PlayerSkin resolve(String username, String uuid) {
+	private static PlayerSkin resolve(String username, String uuid, boolean allowRemote) {
 	//?} else {
-	/*private static net.minecraft.resources.Identifier resolve(String username, String uuid) {
+	/*private static net.minecraft.resources.Identifier resolve(String username, String uuid, boolean allowRemote) {
 	*///?}
 		Minecraft minecraft = Minecraft.getInstance();
 		String safeName = username == null ? "Player" : username;
@@ -111,9 +136,9 @@ final class SharePlayerFace {
 				loadKnownSkin(minecraft, knownProfile, cacheKey);
 				PlayerSkin loaded = CACHED_SKINS.get(cacheKey);
 				if (loaded != null) skin = loaded;
-			} else if (placeholder && !(local && SharingSkinProfiles.localPending(localUuid))) {
+			} else if (placeholder && allowRemote && !(local && SharingSkinProfiles.localPending(localUuid))) {
 			//?}
-				if (skinUuid == null) {
+				if (allowRemote && skinUuid == null) {
 					skinUuid = MinecraftProfileLookup.resolve(safeName);
 					if (skinUuid != null) {
 						SharingPlayerIdentities.remember(safeName, skinUuid.toString());
@@ -135,7 +160,7 @@ final class SharePlayerFace {
 				if (SharingSkinProfiles.hasTextures(knownProfile)) {
 					skin = minecraft.getSkinManager().getInsecureSkinLocation(knownProfile);
 					CACHED_SKINS.put(cacheKey, skin);
-				} else if (!local) {
+				} else if (!local && allowRemote) {
 					skin = minecraft.getSkinManager().getInsecureSkinLocation(new GameProfile(fallbackUuid, safeName));
 				}
 			}

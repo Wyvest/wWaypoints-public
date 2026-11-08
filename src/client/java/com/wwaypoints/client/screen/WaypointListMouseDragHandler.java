@@ -142,6 +142,10 @@ final class WaypointListMouseDragHandler {
 		}
 		if (WaypointListRules.isBlankListClickRelease(screen.pendingListBlankClick, event.button())) {
 			screen.pendingListBlankClick = false;
+			screen.clearMultiSelection();
+			if (screen.selected != null) {
+				screen.enterCreateMode(false);
+			}
 			return true;
 		}
 		if (screen.marqueeActive && event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {

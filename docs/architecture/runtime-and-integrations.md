@@ -65,6 +65,12 @@ Toggle Sneak accepts held modifiers but still requires eligible fresh presses an
 honors text capture. Raw held-key paths use blocking/capture guards.
 Release/reset paths clear metadata so old presses cannot replay later.
 
+`VanillaSneakOptionMixin` replaces Minecraft's sneak-mode selector with a Gameplay utilities link.
+`VanillaSneakHoldMixin` makes the native sneak mapping use Hold while the mod is permitted,
+without changing the saved vanilla mode. `SneakKeybindMigration` runs once after registration:
+old vanilla Toggle moves its key to the mod binding and clears Hold unless a custom mod key
+already exists. Fresh configs skip migration; settings imports never remap native keys.
+
 `compat/FlashbackInputCompat` optionally reads Flashback ImGui keyboard capture
 through reflection, including the relocated package. Its editor may capture typing
 without opening a Minecraft screen. Captured held actions stay blocked until release;
@@ -84,6 +90,23 @@ Focused regressions: `KeybindModifierGuardTest`,
 `StandingWaypointSupportTest`, `DeathWaypointServiceTest`,
 `DeathWaypointPlacementTest`, `ChatCoordinateServiceTest` and
 `ChatSystemMessageCompatibilityTest`.
+
+## Local account appearance
+
+`NickHider` supplies a private, texture-only `PlayerInfo` from the signed-in account
+profile, resolved off the render thread. Gameplay utilities exposes `nickHider`,
+default off; ordinary config serialization, settings import/export and reset retain it.
+`NickHiderPlayerInfoMixin` substitutes only the local player's skin/model/cape/elytra
+lookups. `skin/PlayerSkinPreview` can supply a cached MCHeads body while vanilla loads;
+arm model metadata comes from the account profile, and capes/elytra remain native.
+Resolved native skins take priority; missing metadata or legacy bodies retain vanilla.
+The private entry bypasses the
+hook to avoid recursion. Nameplate and tab-name mixins show the account name without
+rewriting server profiles, UUIDs, teams, signed chat or other players. Server-authored
+chat text and custom overlays are outside these native display hooks. Entire-mod
+policy disables the presentation override without changing the saved preference.
+`NickHiderTest` covers defaults, settings round trips, local identity selection and
+native hook contracts; nicked-server appearance still requires hands-on verification.
 
 ## Server feature policy
 

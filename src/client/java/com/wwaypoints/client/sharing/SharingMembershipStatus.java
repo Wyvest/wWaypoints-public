@@ -13,7 +13,7 @@ public final class SharingMembershipStatus {
 		if (membershipTier != null && membershipTier.strip().equalsIgnoreCase("Early Access")) {
 			return "Ineligible plan for waypoint sharing: Early Access. Upgrade to a tier with wWaypoint Sharing.";
 		}
-		return "Sharing membership inactive. Free accounts own 1 shared folder and can send to members. Choose a Sharing tier for unlimited sends and 10 folders.";
+		return "Sharing membership inactive. Choose a Sharing tier for waypoint sending and shared-folder access.";
 	}
 
 	private static String tier(String value) {

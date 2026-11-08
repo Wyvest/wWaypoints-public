@@ -28,6 +28,14 @@ public final class TextureCompat {
 		*///?}
 	}
 
+	public static int getPixelArgb(NativeImage image, int x, int y) {
+		//? if >=1.21.2 {
+		return image.getPixel(x, y);
+		//?} else {
+		/*return abgrToArgb(image.getPixelRGBA(x, y));
+		*///?}
+	}
+
 	private static int abgrToArgb(int abgr) {
 		return (abgr & 0xFF00FF00) | ((abgr & 0x000000FF) << 16) | ((abgr >>> 16) & 0xFF);
 	}

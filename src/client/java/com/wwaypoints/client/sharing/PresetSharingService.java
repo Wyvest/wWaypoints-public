@@ -50,7 +50,7 @@ public final class PresetSharingService {
         body.addProperty("target_username", target);
         body.addProperty("preset_name", name);
         body.add("payload", snapshot.deepCopy());
-        return request("presets", "POST", body).thenApply(value -> "Preset sent. They can accept it in Sharing requests, even from the main menu.");
+        return request("presets", "POST", body).thenApply(value -> "Preset sent. They have 2 minutes to accept the invitation in Settings.");
     }
 
     public CompletableFuture<String> respond(Request item, boolean accept) {
@@ -61,7 +61,7 @@ public final class PresetSharingService {
             CompletableFuture<String> installed = new CompletableFuture<>();
             net.minecraft.client.Minecraft.getInstance().execute(() -> {
                 try {
-                    if (!currentAccount()) throw new IllegalStateException("Client data changed. Reopen requests.");
+                    if (!currentAccount()) throw new IllegalStateException("Client data changed. Reopen the invitation.");
                     var preset = SharedPresetSnapshot.install(value.getAsJsonObject("payload"), account, item.id());
                     request(route + "/ack", "POST", new JsonObject()).whenComplete((ignored, error) -> {
                         if (error != null) installed.completeExceptionally(error);

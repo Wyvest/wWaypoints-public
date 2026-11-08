@@ -376,10 +376,16 @@ public class ModConfig {
 	/** When ON (default), placing a sign opens the sign editor GUI. */
 	public boolean signGuiPopup = true;
 
+	/** Render the local account identity instead of a server-provided nick. */
+	public boolean nickHider = false;
+
 	/**
 	 * Legacy toggle-sneak improvements flag. New configs use the focused toggle-sneak option fields below.
 	 */
 	public transient boolean toggleSneakImprovements = true;
+
+	/** One-time conversion from vanilla sneak mode to separate hold/toggle bindings. */
+	public boolean sneakKeybindsMigrated = false;
 
 	/** When ON, toggle sneak stays active while inventory/container screens are open. */
 	public Boolean toggleSneakStaySneakedInContainers = null;

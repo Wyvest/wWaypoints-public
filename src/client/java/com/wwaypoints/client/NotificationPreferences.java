@@ -10,6 +10,7 @@ public final class NotificationPreferences {
         PARTY("Party notifications", "Party disbanding and members unable to join your Party Folder."),
         WAYPOINT_RECEIVED("Received waypoints", "Waypoints delivered by another player."),
         INVITATIONS("Sharing invitations", "Waypoint, shared-folder, and party invitations, including request summaries."),
+        PRESET_INVITATIONS("Preset invitations", "A sound and popup when someone sends a preset. Invitations stay in Settings for two minutes."),
         SHARED_FOLDER_SYNC("Shared folder sync", "Folder size limits and synchronization paused to preserve local edits."),
         SERVER_RESTRICTIONS("Server restrictions", "Features restricted or disabled by the server.");
 
@@ -58,6 +59,7 @@ public final class NotificationPreferences {
             case "party" -> Category.PARTY;
             case "delivery" -> Category.WAYPOINT_RECEIVED;
             case "invitations" -> Category.INVITATIONS;
+            case "preset-invitations" -> Category.PRESET_INVITATIONS;
             case "folder-sync" -> Category.SHARED_FOLDER_SYNC;
             case "restrictions" -> Category.SERVER_RESTRICTIONS;
             default -> null;

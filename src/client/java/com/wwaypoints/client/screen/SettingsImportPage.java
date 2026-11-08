@@ -7,57 +7,43 @@ final class SettingsImportPage {
 	private SettingsImportPage() {
 	}
 
-	static void build(SettingsScreen screen, int startY, int btnH, int rowGap, boolean searchIndexingMode, int importSubTab) {
+	static void build(SettingsScreen screen, int startY, int btnH, int rowGap) {
 		int y = startY;
-		boolean showWaypoints = searchIndexingMode || importSubTab == 0;
-		boolean showSettings = searchIndexingMode || importSubTab == 1;
-		if (showWaypoints) {
-            y = SettingsContentRows.addHeader(screen, y, "Complete backup");
-            UiButton backup = new UiButton(0, 0, 10, btnH, Component.literal("Back up"), () -> SettingsBackupActions.backup(screen));
-            y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Back up all wWaypoints data", "Back up your worlds, settings, presets, templates and icons to move between your own devices. Use Sharing to receive someone else's waypoints.", backup);
-            UiButton restore = new UiButton(0, 0, 10, btnH, Component.literal("Restore"), () -> SettingsBackupActions.restore(screen));
-            y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Restore backup", "Restore your wWaypoints data and settings from a backup. Applies immediately and saves a recovery copy first.", restore);
-            y = SettingsContentRows.addHeader(screen, y, "Import waypoints");
-			UiButton otherWorld = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new ImportFromWorldScreen(screen)));
-			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import From Another World", "Import from any recognized waypoint save, including previous LAN sessions and legacy saves.", otherWorld);
-			UiButton xaeroImport = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new XaeroImportScreen(screen)));
-			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import from Xaero's Minimap", "Imports Xaero minimap waypoints (xaero/minimap or mods/XaeroWaypoints).", xaeroImport);
-			screen.putTip(xaeroImport, "Read-only: does not modify Xaero files.");
-			y = SettingsContentRows.addSectionSpacer(screen, y, 10);
-			y = SettingsContentRows.addHeader(screen, y, "Saves");
-			UiButton manageSaves = new UiButton(0, 0, 10, btnH, Component.literal("Manage"),
-				() -> ScreenPopupHost.open(screen, ImportFromWorldScreen.manageSaves(screen)));
-			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Manage Saves",
-				"Browse, import, rename labels, or delete waypoint saves for Singleplayer, Servers, and Realms.", manageSaves);
-		}
 
-		if (showSettings) {
-			if (showWaypoints) {
-				y = SettingsContentRows.addSectionSpacer(screen, y, 10);
-			}
+		y = SettingsContentRows.addHeader(screen, y, "Complete backup");
+		UiButton backup = new UiButton(0, 0, 10, btnH, Component.literal("Back up"), () -> SettingsBackupActions.backup(screen));
+		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Back up all wWaypoints data", "Back up your worlds, settings, presets, templates and icons to move between your own devices. Use Sharing to receive someone else's waypoints.", backup);
+		UiButton restore = new UiButton(0, 0, 10, btnH, Component.literal("Restore"), () -> SettingsBackupActions.restore(screen));
+		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Restore backup", "Restore your wWaypoints data and settings from a backup. Applies immediately and saves a recovery copy first.", restore);
+		y = SettingsContentRows.addSectionSpacer(screen, y, 10);
+		y = SettingsContentRows.addHeader(screen, y, "Import waypoints");
+		UiButton otherWorld = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new ImportFromWorldScreen(screen)));
+		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import From Another World", "Import from any recognized waypoint save, including previous LAN sessions and legacy saves.", otherWorld);
+		UiButton xaeroImport = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new XaeroImportScreen(screen)));
+		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import from Xaero's Minimap", "Imports Xaero minimap waypoints (xaero/minimap or mods/XaeroWaypoints).", xaeroImport);
+		screen.putTip(xaeroImport, "Read-only: does not modify Xaero files.");
+		y = SettingsContentRows.addSectionSpacer(screen, y, 10);
+		y = SettingsContentRows.addHeader(screen, y, "Saves");
+		UiButton manageSaves = new UiButton(0, 0, 10, btnH, Component.literal("Manage"),
+			() -> ScreenPopupHost.open(screen, ImportFromWorldScreen.manageSaves(screen)));
+		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Manage Saves",
+			"Browse, import, rename labels, or delete waypoint saves for Singleplayer, Servers, and Realms.", manageSaves);
+		y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 
-			y = SettingsContentRows.addHeader(screen, y, "Reset");
-			UiButton resetAllBtn = new UiButton(0, 0, 10, btnH, Component.literal("Reset All"), screen::confirmResetAllSettings);
-			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Reset All Settings", "Resets all wWaypoints settings to defaults.", resetAllBtn);
-			screen.putTip(resetAllBtn, "Resets all wWaypoints settings to defaults.");
-			UiButton factoryResetBtn = new UiButton(0, 0, 10, btnH, Component.literal("Factory Reset wWaypoints"), screen::confirmFactoryResetAllData, true, UiButton.Style.DANGER);
-			y = SettingsContentRows.addSettingRow(
-				screen,
-				y,
-				btnH,
-				rowGap,
-				"Factory Reset wWaypoints",
-				"Deletes all wWaypoints save data, settings, presets, templates, custom icons, and backups.",
-				factoryResetBtn
-			);
-			screen.putTip(factoryResetBtn, "Requires holding the confirmation button for 10 seconds.", "Cannot be undone.");
-		}
+		y = SettingsContentRows.addHeader(screen, y, "Reset");
+		UiButton resetAllBtn = new UiButton(0, 0, 10, btnH, Component.literal("Reset settings"), screen::confirmResetAllSettings);
+		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Reset All Settings", SettingsResetDescription.SETTINGS, resetAllBtn);
+		screen.putTip(resetAllBtn, SettingsResetDescription.PRESERVED, "Hold the confirmation button for 3 seconds.");
+		UiButton factoryResetBtn = new UiButton(0, 0, 10, btnH, Component.literal("Factory Reset wWaypoints"), screen::confirmFactoryResetAllData, true, UiButton.Style.DANGER);
+		y = SettingsContentRows.addSettingRow(
+			screen,
+			y,
+			btnH,
+			rowGap,
+			"Factory Reset wWaypoints",
+			"Deletes all wWaypoints save data, settings, presets, templates, custom icons, and backups.",
+			factoryResetBtn
+		);
+		screen.putTip(factoryResetBtn, "Requires holding the confirmation button for 3 seconds.", "Cannot be undone.");
 	}
 }
-
-
-
-
-
-
-

@@ -9,11 +9,15 @@ final class SettingsFrameLayout {
 	private SettingsFrameLayout() {
 	}
 
-	static Scale scale(Minecraft screenMinecraft) {
+	static Scale scale(Minecraft screenMinecraft, boolean popupLabelEditor) {
 		Minecraft mc = screenMinecraft != null ? screenMinecraft : Minecraft.getInstance();
 		float baseScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
+		if (!popupLabelEditor) {
+			float screenScale = UiMenuFrameLayout.scale(mc, WaypointsClient.getConfig(), actualW, actualH);
+			return new Scale(screenScale, Math.max(1, Math.round(actualW / screenScale)), Math.max(1, Math.round(actualH / screenScale)));
+		}
 		float desiredGuiScale = Mth.clamp(UiScale.menuTargetGuiScale(mc, WaypointsClient.getConfig()), 1.0F, 5.0F);
 		float targetW;
 		float targetH;
@@ -36,18 +40,15 @@ final class SettingsFrameLayout {
 	}
 
 	static Frame frame(int width, int height, int margin) {
-		int frameLeft;
-		int frameTop;
-		int frameRight;
-		int frameBottom;
-		int minDim = Math.min(width, height);
-		int windowMargin = Math.max(12, Math.min(28, minDim / 15));
-		int wWin = Math.min(width - windowMargin * 2, 900);
-		int hWin = Math.min(height - windowMargin * 2, 540);
-		frameLeft = (width - wWin) / 2;
-		frameTop = (height - hWin) / 2;
-		frameRight = frameLeft + wWin;
-		frameBottom = frameTop + hWin;
+		return frame(width, height, margin, false);
+	}
+
+	static Frame frame(int width, int height, int margin, boolean largeUiScale) {
+		UiMenuFrameLayout.Bounds bounds = UiMenuFrameLayout.bounds(width, height, largeUiScale);
+		int frameLeft = bounds.left();
+		int frameTop = bounds.top();
+		int frameRight = frameLeft + bounds.width();
+		int frameBottom = frameTop + bounds.height();
 		int panelTop = frameTop + 6;
 		int panelBottom = frameBottom - 6;
 		int frameW = Math.max(1, frameRight - frameLeft);

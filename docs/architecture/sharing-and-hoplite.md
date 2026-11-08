@@ -79,16 +79,16 @@ dispatch after lifecycle resets. `PartyLocalPresence` applies the same cadence t
 `screen/ShareRecipientDiscovery` and `ShareRecipientRefresh` retain newer pending revisions, discard
 superseded results, and preserve input on identical results. Tab lists provide visibility, never proof
 of mod availability; exact manual usernames also require backend validation.
-`screen/SharePlayerFace` shares cached faces across sharing screens. `SharingSkinProfiles`
-uses login textures for the local UUID, isolated from server nick skins; peer tab profiles remain reusable.
-Local profile waits stay off the render thread; account faces are UUID-keyed. Pickers
-preload at most eight suggestions; UUID-deduplicated remote lookups remain the fallback.
+`SharePlayerFace` shares native-first faces across party, invitation, preset and sharing UI.
+`skin/PlayerSkinPreview` also serves Nick Hider, with bounded MCHeads caching and official fallback.
+CDN textures never prove identity. Cache eviction releases textures; failures back off.
+`SharingSkinProfiles` keeps UUID-keyed login textures separate from nick skins and waits off-thread.
 Individual sends/durable invitations use world/mutual visibility, even on Hoplite;
 only Party invitations use network discovery. Deliveries are dimension-scoped,
 durable invitations world-scoped, and Party membership network-scoped. Self is
 rejected. `SharingReceivePolicyService`/`SharingReceivePolicyScreen` edit backend
-UUID-bound whitelist/blacklist account state, separate from existing accepted
-membership and local visual settings.
+UUID-bound whitelist/blacklist account state separately from accepted membership and visual settings. Both editors hide prevention controls when unrestricted (empty blacklist); existing restrictions start OFF.
+`SharingReceivePolicyMemory` atomically keeps suspended lists by Minecraft UUID in `config/wwaypoints-sharing-prevention.json` with backup recovery. OFF restores the list, defaulting to an empty block list. Backend wire format is unchanged.
 
 ## One-time delivery and consent
 
@@ -115,8 +115,9 @@ accepted deliveries become independent local copies after acknowledgement.
 `PresetSharingService` sends immutable snapshots to exact accounts independently of worlds.
 Sending requires sender OR recipient membership, or the backend trial; free recipients can accept.
 Recipient receive policy and explicit acceptance remain authoritative.
-Sharing settings (also from the title menu), library and world Requests open `PresetRequestsScreen`.
-Socket `all` revisions invalidate open inboxes; unopened inboxes perform no reads.
+`PresetInvitations` refreshes the account inbox on socket revisions/account baselines with bounded retries.
+Two-minute invitation deadlines persist per UUID in `config/wwaypoints-preset-invitations.json`; Settings badges/banners lead to inline library consent.
+Notification duration/category are independent of invitation expiry. Sharing embeds an offer for unconnected accounts and a compact Minecraft identity header for connected accounts; its browser-return action uses existing membership authentication. Invitation policy editors share an account/restore-scoped `SharingReceivePolicyEditor`: local drafts update immediately, one PUT runs at a time, and intervening edits coalesce into the next complete snapshot. Pending drafts survive screen changes for the session; failed writes retain the draft with explicit retry. Stale acknowledgements cannot replace newer edits, and account/restore changes retire queued work. Username resolution remains asynchronous and does not lock mode or removal controls.
 `SharedPresetSnapshot` preserves composition, globals, block appearance and reset origins.
 `SharedPresetImages` validates referenced originals within 40 KiB/image and 64 KiB/preset,
 then installs content-addressed files without overwrite. Remote IDs never replace local identities.
@@ -131,7 +132,7 @@ snapshots remain declineable. Preset file exchange is retired; templates retain 
 dimension, revision/hash in `<gameDir>/config/wwaypoints-sharing-state.json`, with
 `.bak` recovery. Legacy links require an authoritative matching ID before adoption.
 
-Free accounts can own one durable folder; paid accounts can own ten. Client create,
+The current promotional allowance permits one free durable folder; sharing membership permits ten. Do not market the free allowance as permanent. Client create,
 convert and owner invite/edit controls defer allowance enforcement to backend writes.
 Durable folders materialize the same world-specific tree across local dimensions.
 Transitions import authority before change detection; stale copies cannot overwrite
@@ -243,7 +244,6 @@ requires explicit consent and a valid backend date; trial availability only chan
 the membership action. Returning from an offer never resubmits a send or mutation.
 
 ## Focused verification
-
 Focused tests live in [sharing](../../src/test/java/com/wwaypoints/client/sharing/),
 [Hoplite](../../src/test/java/com/wwaypoints/client/hoplite/), and
 [screens](../../src/test/java/com/wwaypoints/client/screen/). Start with

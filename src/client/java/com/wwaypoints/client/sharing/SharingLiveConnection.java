@@ -212,25 +212,31 @@ final class SharingLiveConnection {
 	 * Reports presence down the open socket instead of as a request of its own.
 	 *
 	 * Returns null whenever the socket cannot take it: not connected, a backend that
-	 * has not said it accepts presence frames, another send still in flight, or a
+	 * has not said it accepts presence frames, or a
 	 * different account. The caller then uses REST, so a missing feature costs
 	 * efficiency and never presence. The answer arrives as a frame; a refusal carries
 	 * the same status and delay a REST response would, so the caller's existing
 	 * back-off applies unchanged.
 	 */
 	synchronized CompletableFuture<Boolean> sendPresence(String forToken, SharingWorldContext context) {
-		if (!ready || !presenceFrames || socket == null || !token.equals(forToken) || !lastSend.isDone()) return null;
+		if (!ready || !presenceFrames || socket == null || !token.equals(forToken)) return null;
 		long seq = ++presenceSeq;
 		com.google.gson.JsonObject frame = SharingApiClient.contextJson(context);
 		frame.addProperty("type", "presence");
 		frame.addProperty("seq", seq);
 		CompletableFuture<Boolean> answer = new CompletableFuture<>();
-		try {
-			lastSend = socket.sendText(frame.toString(), true);
-		} catch (RuntimeException error) {
-			return null;
-		}
 		awaitedPresence.put(seq, new AwaitedPresence(answer, clock.getAsLong()));
+		WebSocket destination = socket;
+		long attempt = generation;
+		// A watch write can still be in flight when initial presence is due. Keep
+		// presence on this socket: REST cannot establish its realtime roster.
+		lastSend = lastSend.handle((ignored, error) -> null).thenCompose(ignored -> {
+			synchronized (SharingLiveConnection.this) {
+				if (generation != attempt || socket != destination || !ready || !awaitedPresence.containsKey(seq))
+					return CompletableFuture.failedFuture(new java.io.IOException("Presence connection changed or timed out."));
+				return destination.sendText(frame.toString(), true);
+			}
+		});
 		long sent = seq;
 		lastSend.whenComplete((ignored, error) -> {
 			if (error != null) synchronized (SharingLiveConnection.this) {
@@ -315,6 +321,7 @@ final class SharingLiveConnection {
 		presenceFrames = false;
 		for (AwaitedPresence awaited : awaitedPresence.values()) settle(awaited.future(), error);
 		awaitedPresence.clear();
+		lastSend = CompletableFuture.completedFuture(null);
 	}
 
 	/**

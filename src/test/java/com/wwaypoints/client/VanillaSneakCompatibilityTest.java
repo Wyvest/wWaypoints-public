@@ -1,0 +1,54 @@
+package com.wwaypoints.client;
+
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import static org.junit.jupiter.api.Assertions.*;
+
+final class VanillaSneakCompatibilityTest {
+    @Test void nativeOptionFactoryAndToggleSupplierMatchTheHooks() throws Exception {
+        var option = read("net/minecraft/client/OptionInstance");
+        assertTrue(option.methods.stream().anyMatch(method -> method.name.equals("createButton")
+            && method.desc.equals("(Lnet/minecraft/client/Options;IIILjava/util/function/Consumer;)Lnet/minecraft/client/gui/components/AbstractWidget;")));
+        var mapping = read("net/minecraft/client/ToggleKeyMapping");
+        var setDown = mapping.methods.stream().filter(method -> method.name.equals("setDown") && method.desc.equals("(Z)V"))
+            .findFirst().orElseThrow();
+        boolean supplierRead = false;
+        for (var instruction : setDown.instructions) {
+            if (instruction instanceof MethodInsnNode call && call.owner.equals("java/util/function/BooleanSupplier")
+                && call.name.equals("getAsBoolean")) supplierRead = true;
+        }
+        assertTrue(supplierRead, "Hold behavior must replace the native mode decision, not a saved option.");
+    }
+
+    @Test void nativeModeHooksAreRegisteredAndDoNotWritePlayerPreferences() throws Exception {
+        String resource = Files.readString(Path.of("src/client/resources/wwaypoints.client.mixins.json"));
+        String generator = Files.readString(Path.of("build.mixin-resources.gradle.kts"));
+        for (String name : java.util.List.of("VanillaSneakOptionMixin", "VanillaSneakHoldMixin")) {
+            assertTrue(resource.contains('"' + name + '"'));
+            assertTrue(generator.contains('"' + name + '"'));
+            for (var method : read("com/wwaypoints/client/mixin/" + name).methods) {
+                for (var instruction : method.instructions) {
+                    if (instruction instanceof MethodInsnNode call) {
+                        assertFalse(call.owner.equals("net/minecraft/client/Options") && call.name.equals("save"));
+                        assertFalse(call.owner.equals("net/minecraft/client/OptionInstance") && call.name.equals("set"));
+                    }
+                }
+            }
+        }
+    }
+
+    private ClassNode read(String name) throws Exception {
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream(name + ".class")) {
+            assertNotNull(input, name);
+            ClassNode result = new ClassNode(Opcodes.ASM9);
+            new ClassReader(input).accept(result, 0);
+            return result;
+        }
+    }
+}

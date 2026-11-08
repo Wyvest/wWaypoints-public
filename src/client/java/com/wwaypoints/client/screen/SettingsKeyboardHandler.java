@@ -44,6 +44,7 @@ final class SettingsKeyboardHandler {
 		if (handleConfigUndoRedoKey(screen, event)) {
 			return true;
 		}
+		if (screen.sharingAccount.invitePolicy.handleEnter(screen, event)) return true;
 		return fallback.apply(event);
 	}
 

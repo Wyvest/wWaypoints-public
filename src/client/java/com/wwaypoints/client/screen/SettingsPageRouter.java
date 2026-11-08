@@ -73,7 +73,7 @@ final class SettingsPageRouter {
 				SettingsHoplitePage.buildExtras(screen, startY, btnH, rowGap);
 				break;
 			case IMPORT:
-				SettingsImportPage.build(screen, startY, btnH, rowGap, screen.searchIndexingMode, screen.importSubTab);
+				SettingsImportPage.build(screen, startY, btnH, rowGap);
 				break;
 		}
 	}

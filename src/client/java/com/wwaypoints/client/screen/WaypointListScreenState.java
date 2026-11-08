@@ -165,6 +165,7 @@ LabelGlobals createDraftGlobals;
 	AbstractWidget stopSharingButton;
 	AbstractWidget closeButton;
 	UiTextureButton windowCloseButton;
+	UiTextureButton windowSettingsButton;
 	AbstractWidget copyCoordsButton;
 	AbstractWidget clearUnlockedButton;
 	AbstractWidget colorEyedropperButton;

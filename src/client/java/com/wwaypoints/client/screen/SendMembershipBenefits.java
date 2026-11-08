@@ -11,9 +11,9 @@ final class SendMembershipBenefits {
 	static final int PRICE_HEIGHT = 40;
 	static final int ICON_SPACE = 24;
 	static final List<Benefit> BENEFITS = List.of(
-		new Benefit("Waypoint and preset sharing", "Unlimited sends when you or the recipient has membership; free during the sharing trial", "sharing_sent"),
-		new Benefit("Shared folders", "Own 10 synced folders with membership; free accounts own 1", "folder_open"),
-		new Benefit("Party folders", "Hoplite-managed folders that sync automatically with your party", "folder_closed"),
+		new Benefit("Waypoint sharing", "Send locations to friends. Preset sharing is included too", "sharing_sent"),
+		new Benefit("Shared folders", "Build shared waypoint collections and keep changes in sync", "folder_open"),
+		new Benefit("Offline access", "Shared folders stay available when their owner is offline", "folder_closed"),
 		new Benefit(EarlyAccessPerk.TITLE, "Get new mods and releases first", "nav_integrations"));
 
 	private SendMembershipBenefits() { }

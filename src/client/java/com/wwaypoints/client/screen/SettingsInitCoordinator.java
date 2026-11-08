@@ -169,14 +169,6 @@ final class SettingsInitCoordinator {
 		}
 		SettingsPresetInvitation.add(screen);
 		SettingsPageRouter.buildContent(screen, screen.contentTop, btnH, rowGap);
-		SettingsShellRenderer.buildCards(
-			screen.contentCards,
-			SettingsShellRenderer.pageUsesCards(screen.page, screen.isSearchActive()),
-			screen.headers,
-			screen.contentBaseY,
-			screen.rowTexts,
-			screen.contentTop
-		);
 		addTopButtons(screen);
 		if (screen.isSearchActive() && screen.settingsSearchBox != null) {
 			screen.settingsSearchBox.setFocused(true);
@@ -228,6 +220,15 @@ final class SettingsInitCoordinator {
 
 	static void finalizeInitScroll(SettingsScreen screen) {
 		SettingsContentRows.captureContentBaseY(screen);
+		// Cards must include current widget bounds, including editors below their row text.
+		SettingsShellRenderer.buildCards(
+			screen.contentCards,
+			SettingsShellRenderer.pageUsesCards(screen.page, screen.isSearchActive()),
+			screen.headers,
+			screen.contentBaseY,
+			screen.rowTexts,
+			screen.contentTop
+		);
 		SettingsContentRows.recomputeContentScrollBounds(screen);
 		if (!screen.isSearchActive() && screen.jumpHighlightUntilMs > System.currentTimeMillis() && screen.jumpHighlightBaseY >= 0) {
 			screen.contentScroll = UiListViewport.clampPixelScroll(screen.jumpHighlightBaseY - screen.contentTop - 12, screen.contentMaxScroll);

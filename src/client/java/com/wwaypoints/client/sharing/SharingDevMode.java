@@ -29,13 +29,13 @@ final class SharingDevMode {
 	static boolean active() { return !sessionToken().isEmpty(); }
 
 	private static boolean development() {
-		//? if fabric
+		//? if fabric {
 		try {
 			return net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment();
 		} catch (RuntimeException | LinkageError unavailable) {
 			return false;
 		}
-		//? if !fabric
+		//?} else
 		//return false;
 	}
 }

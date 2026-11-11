@@ -62,6 +62,11 @@ val contractFixtures = rootProject.fileTree(rootProject.projectDir) {
     include("src/main/resources/assets/wwaypoints/lang/*.json")
     include("src/client/resources/assets/wwaypoints/textures/gui/icons/*.png")
     include("build.mixin-resources.gradle.kts")
+    // The mixin manifest, which the tests that check a hook is registered read
+    // beside the generator above. Without it they throw NoSuchFileException
+    // here and nowhere else, because this is the only working directory that is
+    // not the repository root.
+    include("src/client/resources/wwaypoints.client.mixins.json")
 }
 val prepareNeoForgeUnitTestDirectory = tasks.register<Sync>("prepareNeoForgeUnitTestDirectory") {
     from(contractFixtures)

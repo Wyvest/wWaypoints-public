@@ -15,7 +15,7 @@ class SettingsSearchUtilTest {
 		assertFalse(entries.stream().anyMatch(e -> e.page() == SettingsScreen.Page.HOPLITE_EXTRAS));
 		SettingsSearchIndex.recordEntry(entries, SettingsScreen.Page.HOPLITE_EXTRAS, "Toggle Sneak",
 			"Stay Sneaked in Containers", "Keeps Toggle Sneak active while inventory and container screens are open.");
-		var match = entries.getLast();
+		var match = entries.get(entries.size() - 1);
 		assertEquals(SettingsSearchAction.JUMP, match.action());
 		assertEquals("Toggle Sneak", match.section());
 		assertEquals(SettingsScreen.Page.HOPLITE_EXTRAS, match.page());
@@ -75,8 +75,8 @@ class SettingsSearchUtilTest {
 			productionEntry(SettingsScreen.Page.SHARING, "Show notifications", "Invitations", "Shared content.", 4));
 		var labels = SettingsSearchIndex.results(entries, "s").stream().map(r -> r.entry().label()).toList();
 		assertEquals(List.of("Sort order", "UI Scale"), labels);
-		assertEquals("UI Scale", SettingsSearchIndex.results(entries, "sc").getFirst().entry().label());
-		assertEquals("Animations", SettingsSearchIndex.results(entries, "motion").getFirst().entry().label());
+		assertEquals("UI Scale", SettingsSearchIndex.results(entries, "sc").get(0).entry().label());
+		assertEquals("Animations", SettingsSearchIndex.results(entries, "motion").get(0).entry().label());
 	}
 
 	@Test
@@ -245,8 +245,8 @@ class SettingsSearchUtilTest {
 			"Waypoints", "Load waypoints", "", 22, SettingsSearchAction.OPEN_IMPORT_EXPORT, ""), 1));
 		var visible = SettingsSearchIndex.presentationResults(results);
 		assertEquals(21, visible.size());
-		assertEquals("Setting 0", visible.getFirst().entry().label());
-		assertEquals("Open Data", visible.getLast().entry().label());
+		assertEquals("Setting 0", visible.get(0).entry().label());
+		assertEquals("Open Data", visible.get(visible.size() - 1).entry().label());
 	}
 
 	@Test
@@ -259,7 +259,7 @@ class SettingsSearchUtilTest {
 		assertTrue(entries.stream().noneMatch(e -> e.page() == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST));
 		assertTrue(SettingsSearchIndex.results(entries, "hide when near").isEmpty());
 		SettingsSearchIndex.recordEntry(entries, SettingsScreen.Page.GENERAL, "Interface", "UI Scale", "Change menu scale.");
-		assertEquals("UI Scale", SettingsSearchIndex.results(entries, "ui scale").getFirst().entry().label());
+		assertEquals("UI Scale", SettingsSearchIndex.results(entries, "ui scale").get(0).entry().label());
 		assertTrue(SettingsSearchScope.valuesList().stream().noneMatch(scope -> scope.label().equals("Waypoint Presets")));
 	}
 

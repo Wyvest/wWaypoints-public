@@ -10,11 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class UiSliderInlinePointerTest {
     private static MouseButtonEvent click(double x, double y) {
-        //? if >=1.21.9 {
-        return new MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(0, 0));
-        //?} else {
-        /*return new MouseButtonEvent(x, y, com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(0));
-        *///?}
+        return com.wwaypoints.client.TestMouseEvents.leftClick(x, y);
     }
 
     private List<CompatSliderButton> sliders(AtomicReference<Float> saved) {

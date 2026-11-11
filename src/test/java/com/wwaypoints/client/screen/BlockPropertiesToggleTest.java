@@ -9,13 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class BlockPropertiesToggleTest {
 	private static MouseButtonEvent click(double x, double y, int button) {
-		//? if >=26.3 {
-		/*return com.wwaypoints.client.compat.SdlInputCompat.mouseEvent(x, y, button);
-		*///?} else if >=1.21.9 {
-		return new MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(button, 0));
-		//?} else {
-		/*return new MouseButtonEvent(x, y, com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(button));
-		*///?}
+		return com.wwaypoints.client.TestMouseEvents.at(x, y, button);
 	}
 
 	@Test void labelDescriptionAndIndicatorEachToggleExactlyOnce() {

@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import com.mojang.blaze3d.platform.InputConstants;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.glfw.GLFW;
@@ -20,13 +19,7 @@ class UiDropdownPointerTest {
         return dropdown;
     }
     private MouseButtonEvent click(int button) {
-        //? if >=26.3 {
-        /*return com.wwaypoints.client.compat.SdlInputCompat.mouseEvent(10, 10, button);
-        *///?} else if >=1.21.9 {
-        return new MouseButtonEvent(10, 10, new net.minecraft.client.input.MouseButtonInfo(button, 0));
-        //?} else {
-        /*return new MouseButtonEvent(10, 10, InputConstants.Type.MOUSE.getOrCreate(button));
-        *///?}
+        return com.wwaypoints.client.TestMouseEvents.at(10, 10, button);
     }
     @Test void menuOwnsPointerWithoutLosingItsLogicalCoordinatesAtDifferentScales() {
         open();

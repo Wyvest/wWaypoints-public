@@ -1,5 +1,7 @@
 package com.wwaypoints.client.sharing;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * A development-only shortcut that lets a test client present a backend session token directly,
  * instead of signing in through the Minecraft challenge handshake.
@@ -20,13 +22,23 @@ final class SharingDevMode {
 	private SharingDevMode() { }
 
 	/** The operator-provided dev session token, or "" when not in a development launch. */
-	static String sessionToken() {
-		if (!development()) return "";
+	static String sessionToken() { return sessionToken(SharingDevMode::development); }
+
+	/**
+	 * The gate is taken as an argument so a test can state what a shipped jar is -- an environment
+	 * that reports false -- rather than relying on the test JVM happening to be one. It does not:
+	 * Loom reports a development environment on some targets and not others, which is why the
+	 * guarantee has to be pinned explicitly instead of observed.
+	 */
+	static String sessionToken(BooleanSupplier environment) {
+		if (!environment.getAsBoolean()) return "";
 		String token = System.getProperty(TOKEN_PROPERTY, "");
 		return token == null ? "" : token.trim();
 	}
 
 	static boolean active() { return !sessionToken().isEmpty(); }
+
+	static boolean active(BooleanSupplier environment) { return !sessionToken(environment).isEmpty(); }
 
 	private static boolean development() {
 		//? if fabric {

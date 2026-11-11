@@ -12,9 +12,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 final class VanillaSneakCompatibilityTest {
     @Test void nativeOptionFactoryAndToggleSupplierMatchTheHooks() throws Exception {
+        // Vanilla changed this parameter in 26.2; VanillaSneakOptionMixin names the descriptor as a
+        // string, so if this stops matching the injection fails when Mixin applies, at launch.
+        //? if <26.2
+        String onChange = "Ljava/util/function/Consumer;";
+        //? if >=26.2
+        //String onChange = "Lnet/minecraft/client/OptionInstance$ValueUpdateListener;";
         var option = read("net/minecraft/client/OptionInstance");
         assertTrue(option.methods.stream().anyMatch(method -> method.name.equals("createButton")
-            && method.desc.equals("(Lnet/minecraft/client/Options;IIILjava/util/function/Consumer;)Lnet/minecraft/client/gui/components/AbstractWidget;")));
+            && method.desc.equals("(Lnet/minecraft/client/Options;III" + onChange
+                + ")Lnet/minecraft/client/gui/components/AbstractWidget;")),
+            "VanillaSneakOptionMixin's createButton target must exist on this version");
         var mapping = read("net/minecraft/client/ToggleKeyMapping");
         var setDown = mapping.methods.stream().filter(method -> method.name.equals("setDown") && method.desc.equals("(Z)V"))
             .findFirst().orElseThrow();

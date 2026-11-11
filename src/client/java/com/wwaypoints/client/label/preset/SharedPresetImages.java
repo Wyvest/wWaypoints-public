@@ -43,7 +43,7 @@ final class SharedPresetImages {
                 icon.addProperty("customIconFile", name);
             } catch (Exception error) { throw new IllegalArgumentException("Cannot share custom image: " + error.getMessage(), error); }
         }
-        if (!images.isEmpty()) preset.add("customIcons", images);
+        if (!images.entrySet().isEmpty()) preset.add("customIcons", images);
     }
 
     static Map<String, byte[]> validate(JsonObject preset) {

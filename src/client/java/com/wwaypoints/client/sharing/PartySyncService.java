@@ -520,6 +520,7 @@ public final class PartySyncService {
 
 	private void invite(String username, boolean inviteToHoplite,
 		Consumer<WaypointSharingService.Result<String>> callback) {
+		if (PartySharingAvailability.reject(callback)) return;
 		Minecraft client = Minecraft.getInstance();
 		SharingWorldContext context = SharingContextResolver.resolve(client);
 		Info current = info;
@@ -540,7 +541,7 @@ public final class PartySyncService {
 		}
 		long expectedLifecycle = lifecycleGeneration;
 		api.inviteParty(auth.sessionToken(), context, current.partyId(), username).whenComplete((ignored, error) -> client.execute(() -> {
-			if (expectedLifecycle != lifecycleGeneration) return;
+			if (SharingAvailability.blocked() || expectedLifecycle != lifecycleGeneration) return;
 			if (error == null) {
 				nextSyncAt = 0L;
 				if (inviteToHoplite)
@@ -553,7 +554,7 @@ public final class PartySyncService {
 	}
 
 	public void removeMember(String username, Consumer<WaypointSharingService.Result<String>> callback) {
-		if (com.wwaypoints.client.hoplite.HoplitePartyIntegration.removeLinkedMember(username, callback)) return;
+		if (PartySharingAvailability.reject(callback) || com.wwaypoints.client.hoplite.HoplitePartyIntegration.removeLinkedMember(username, callback)) return;
 		removeMemberFromFolder(username, callback);
 	}
 
@@ -575,12 +576,12 @@ public final class PartySyncService {
 	}
 
 	public void leave(Consumer<WaypointSharingService.Result<String>> callback) {
-		if (com.wwaypoints.client.hoplite.HoplitePartyIntegration.leaveLinkedParty(callback)) return;
+		if (PartySharingAvailability.reject(callback) || com.wwaypoints.client.hoplite.HoplitePartyIntegration.leaveLinkedParty(callback)) return;
 		leaveFolderOnly(callback);
 	}
 
 	public void transferOwnership(String username, Consumer<WaypointSharingService.Result<String>> callback) {
-		if (com.wwaypoints.client.hoplite.HoplitePartyIntegration.transferLinkedOwnership(username, callback)) return;
+		if (PartySharingAvailability.reject(callback) || com.wwaypoints.client.hoplite.HoplitePartyIntegration.transferLinkedOwnership(username, callback)) return;
 		complete(Minecraft.getInstance(), callback, WaypointSharingService.Result.failure(
 			"Party ownership can only be transferred through Hoplite Party Management."));
 	}
@@ -610,7 +611,7 @@ public final class PartySyncService {
 	}
 
 	public void disband(Consumer<WaypointSharingService.Result<String>> callback) {
-		if (com.wwaypoints.client.hoplite.HoplitePartyIntegration.disbandLinkedParty(callback)) return;
+		if (PartySharingAvailability.reject(callback) || com.wwaypoints.client.hoplite.HoplitePartyIntegration.disbandLinkedParty(callback)) return;
 		disbandFolderOnly(callback);
 	}
 

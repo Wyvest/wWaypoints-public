@@ -90,7 +90,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	}
 
 	@Override protected int minimumLayoutWidth() { return MembershipOfferLayout.WIDTH + 24; }
-	@Override protected int minimumLayoutHeight() { return measure().height() + 24; }
+	@Override protected int minimumLayoutHeight() { return SharingUnavailableUi.minimumHeight(measure().height() + 24); }
 
 	@Override protected int modalPanelBackground() {
 		return (offer.oneTime() || offer.showsBenefitGrid()) ? 0xFF11141C : super.modalPanelBackground();
@@ -120,6 +120,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 
 	@Override
 	protected void initModal() {
+		if (SharingUnavailableUi.buildIfBlocked(this, null, "Membership cannot restore sharing access for a blocked version.")) return;
 		if (!previewing() && !offerRequested) {
 			offerRequested = true;
 			offers.reload();
@@ -187,6 +188,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	@Override
 	public void tick() {
 		super.tick();
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 		if (previewing()) {
 			if (!displayAccount().equals(renderedAccount)) rebuild();
 			return;
@@ -298,6 +300,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	 * path does, and report a failure rather than waiting in silence.
 	 */
 	private void activateLocalPartyIfNeeded() {
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 		PartySyncService service = PartySyncService.get();
 		var party = service.snapshot();
 		if (activatingParty || !party.present() || !party.localOnly() || !service.onCurrentNetwork()) return;
@@ -328,6 +331,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	}
 
 	private void powerForFree() {
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 		if (previewing()) return;
 		if (powering) return;
 		if (!offers.snapshot().partyAvailable()) {
@@ -368,6 +372,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		if (SharingUnavailableUi.renderIfBlocked(this, graphics)) return;
 		earlyAccessPerk.beginFrame(mouseX, mouseY);
 		MembershipOfferRenderer.render(graphics, font, offer, layout, panelX, panelY,
 			statusText(), creditPreview == null && renderedAccount.status() == SharingAuthService.Status.SIGNED_IN
@@ -376,6 +381,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderScreenOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 		earlyAccessPerk.renderTooltip(graphics, mouseX, mouseY);
 	}
 

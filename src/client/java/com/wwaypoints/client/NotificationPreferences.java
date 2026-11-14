@@ -6,7 +6,7 @@ import java.util.Set;
 /** Player-owned notification visibility and timing; never controls transport or acknowledgements. */
 public final class NotificationPreferences {
     public enum Category {
-        BACKEND("wBackend", "Connection loss, reconnection, retry exhaustion, and outdated client notices."),
+        BACKEND("wBackend", "Connection loss, reconnection, and retry exhaustion."),
         PARTY("Party notifications", "Party disbanding and members unable to join your Party Folder."),
         WAYPOINT_RECEIVED("Received waypoints", "Waypoints delivered by another player."),
         INVITATIONS("Sharing invitations", "Waypoint, shared-folder, and party invitations, including request summaries."),

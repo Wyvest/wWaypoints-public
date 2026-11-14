@@ -55,11 +55,12 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 	}
 
 	@Override protected int minimumLayoutWidth() { return 500; }
-	@Override protected int minimumLayoutHeight() { return 468; }
+	@Override protected int minimumLayoutHeight() { return SharingUnavailableUi.minimumHeight(468); }
 	@Override protected int modalHeaderBackground() { return modalPanelBackground(); }
 
 	@Override
 	protected void initModal() {
+        if (SharingUnavailableUi.buildIfBlocked(this, null, "Invitation preferences cannot be changed while sharing is disabled.")) return;
 		syncEditor();
 		search = null;
 		add = null;
@@ -149,6 +150,7 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 
 	@Override public void tick() {
 		super.tick();
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		if (syncEditor()) refreshIfOpen();
 	}
 
@@ -241,6 +243,7 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        if (SharingUnavailableUi.renderIfBlocked(this, graphics)) return;
 		if (policy == null) {
 			graphics.drawCenteredString(font, Component.literal(status), panelX + panelWidth / 2,
 				panelY + panelHeight / 2 - 18, UiTheme.TEXT_MUTED);
@@ -304,6 +307,7 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderScreenOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		for (UiTextureIconButton remove : removeButtons) {
 			if (remove.visible && remove.isHovered()) {
 				com.wwaypoints.client.compat.GuiCompat.tooltip(graphics, remove.getMessage(), mouseX, mouseY);
@@ -347,6 +351,7 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return super.mouseClicked(event, doubleClick);
 		if (event != null && event.button() == 0
 			&& handleScrollbarClick(event.x() / screenScale, event.y() / screenScale)) return true;
 		return super.mouseClicked(event, doubleClick);

@@ -42,6 +42,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 
 	@Override
 	protected void initModal() {
+        if (SharingUnavailableUi.buildIfBlocked(this, null, "Sharing requests cannot be accepted, declined or cancelled while sharing is disabled.")) return;
 		items = sharing.invitations(dimensionKey).stream()
 			.sorted(Comparator.comparing(WaypointSharingService.Invitation::incoming).reversed())
 			.toList();
@@ -78,6 +79,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        if (SharingUnavailableUi.renderIfBlocked(this, graphics)) return;
 		renderCountBadge(graphics);
 		String subtitle = status.isBlank() ? "Incoming invitations and outgoing requests" : status;
 		graphics.drawString(font, Component.literal(fit(subtitle, panelWidth - padding * 2)),
@@ -102,6 +104,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 	@Override
 	public void tick() {
 		super.tick();
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		long now = System.currentTimeMillis();
 		if (items.stream().anyMatch(invitation -> invitation.expired(now))) init();
 	}
@@ -189,6 +192,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return super.mouseClicked(event, doubleClick);
 		if (event != null && event.button() == 0
 			&& handleScrollbarClick(event.x() / screenScale, event.y() / screenScale)) {
 			return true;
@@ -243,6 +247,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 	}
 
 	private void respond(WaypointSharingService.Invitation invitation, boolean accept) {
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 		status = accept ? "Accepting..." : "Declining...";
 		sharing.respondToInvitation(invitation, accept, result -> {
 			status = result.successful() ? result.value() : result.error();
@@ -251,6 +256,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 	}
 
 	private void cancel(WaypointSharingService.Invitation invitation) {
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 		status = "Cancelling...";
 		sharing.cancelInvitation(invitation, result -> {
 			status = result.successful() ? result.value() : result.error();

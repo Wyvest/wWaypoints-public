@@ -15,7 +15,7 @@ public final class PresetSharingService {
     private final String account = SharingAuthService.get().snapshot().minecraftUsername();
     public static void invalidate() { REVISION.incrementAndGet(); }
     public static long revision() { return REVISION.get(); }
-    public boolean currentAccount() { return restoreGeneration == com.wwaypoints.client.LiveBackupRestore.generation() && !token.isBlank() && token.equals(SharingAuthService.get().sessionToken()); }
+    public boolean currentAccount() { return !SharingAvailability.blocked() && restoreGeneration == com.wwaypoints.client.LiveBackupRestore.generation() && !token.isBlank() && token.equals(SharingAuthService.get().sessionToken()); }
 
     static void validateDeliveryId(String id) {
         if (id == null || !id.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("Invalid preset request identity.");

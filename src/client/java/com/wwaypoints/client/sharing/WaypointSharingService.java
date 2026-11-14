@@ -133,7 +133,7 @@ public final class WaypointSharingService {
 	public void tick(Minecraft client) {
 		// Nothing below talks to the backend until the launch check has said this
 		// release is served, and a deprecated one never does.
-		if (!SharingLaunchGate.SHARED.open()) return;
+		if (!SharingLaunchGate.SHARED.open()) { stream.reset(); return; }
 		ClientActivityReporter.get().tick(client, auth);
 		if (client == null || client.player == null || client.level == null) return;
 		SharingWorldContext context = context(client);
@@ -176,7 +176,7 @@ public final class WaypointSharingService {
 
 	/** Keep the account socket alive in menus; see SharingAccountStream. */
 	void tickMenuStream(Minecraft client) {
-		if (!SharingLaunchGate.SHARED.open()) return;
+		if (!SharingLaunchGate.SHARED.open()) { stream.reset(); return; }
 		if (client != null && client.level == null && !auth.sessionToken().isBlank()) auth.ensureValidated(null);
 		acceptStreamRefresh(stream.tickMenu(client));
 	}
@@ -482,6 +482,7 @@ public final class WaypointSharingService {
 	public record CloudFolderListing(List<CloudFolder> folders, int limit) { }
 
 	public List<Invitation> invitations() {
+		if (SharingAvailability.outdated()) return List.of();
 		long now = System.currentTimeMillis();
 		return invitations.stream().filter(invitation -> !invitation.expired(now)).toList();
 	}
@@ -492,6 +493,7 @@ public final class WaypointSharingService {
 	}
 
 	public List<Invitation> invitations(String dimensionKey) {
+		if (SharingAvailability.outdated()) return List.of();
 		if (dimensionKey == null || dimensionKey.isBlank()) return List.of();
 		long now = System.currentTimeMillis();
 		return invitations.stream()

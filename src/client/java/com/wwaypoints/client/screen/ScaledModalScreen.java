@@ -28,6 +28,11 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 	protected int buttonHeight = DEFAULT_BUTTON_HEIGHT;
 	protected float screenScale = 1.0f;
 	private final UiTooltips resetTooltips = new UiTooltips();
+	private boolean sharingBlockedAtInit;
+	private boolean sharingUpdateAtInit;
+	boolean sharingUnavailable;
+	String sharingUnavailableContext;
+	boolean watchSharingAvailability;
 
 	protected ScaledModalScreen(
 		Screen parent,
@@ -45,6 +50,9 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 
 	@Override
 	protected final void init() {
+		sharingBlockedAtInit = com.wwaypoints.client.sharing.SharingAvailability.outdated();
+		sharingUpdateAtInit = com.wwaypoints.client.sharing.SharingAvailability.updateAvailable();
+		sharingUnavailable = false;
 		clearWidgets();
 		resetTooltips.clear();
 		Minecraft minecraft = Minecraft.getInstance();
@@ -110,7 +118,7 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-		if (event != null && submitOnEnter()
+		if (event != null && !sharingUnavailable && submitOnEnter()
 			&& (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)) {
 			submitModal();
 			return true;
@@ -151,6 +159,8 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 
 	@Override
 	public final void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		if (watchSharingAvailability && (sharingBlockedAtInit != com.wwaypoints.client.sharing.SharingAvailability.outdated()
+			|| sharingUpdateAtInit != com.wwaypoints.client.sharing.SharingAvailability.updateAvailable())) init();
 		int scaledMouseX = (int)Math.round(mouseX / screenScale);
 		int scaledMouseY = (int)Math.round(mouseY / screenScale);
         var pointer = UiDropdownPointer.capture(scaledMouseX, scaledMouseY);
@@ -174,7 +184,8 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 		MembershipCelebrationOverlay.render(this, graphics);
 		renderScreenOverlay(graphics, mouseX, mouseY);
-		resetTooltips.renderRegistered(graphics, font, pointer.x(), pointer.y(), mouseX, mouseY);
+		if (!SharingUnavailableUi.renderButtonHint(children(), graphics, pointer.x(), pointer.y(), mouseX, mouseY))
+			resetTooltips.renderRegistered(graphics, font, pointer.x(), pointer.y(), mouseX, mouseY);
 	}
 
 	@Override

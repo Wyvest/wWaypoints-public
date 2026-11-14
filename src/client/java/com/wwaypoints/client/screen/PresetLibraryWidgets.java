@@ -38,6 +38,7 @@ final class PresetActionButton extends com.wwaypoints.client.compat.CompatAbstra
 	private final boolean iconOnly;
 	private final boolean primary;
 	private boolean pressedVisual;
+	private boolean sharingAction;
 	private int clipTop = Integer.MIN_VALUE;
 	private int clipBottom = Integer.MAX_VALUE;
 
@@ -63,6 +64,11 @@ final class PresetActionButton extends com.wwaypoints.client.compat.CompatAbstra
 		this.clipBottom = bottom;
 	}
 
+	PresetActionButton withSharingGate() { sharingAction = true; return this; }
+	boolean sharingBlocked() {
+		return sharingAction && com.wwaypoints.client.sharing.SharingAvailability.outdated();
+	}
+
 	void clearVerticalClip() {
 		this.clipTop = Integer.MIN_VALUE;
 		this.clipBottom = Integer.MAX_VALUE;
@@ -70,6 +76,7 @@ final class PresetActionButton extends com.wwaypoints.client.compat.CompatAbstra
 
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+		if (sharingBlocked()) { active = false; return false; }
 		if (event != null && this.active && this.visible && event.button() == 0
 			&& this.isMouseOver(event.x(), event.y()) && event.y() >= this.clipTop && event.y() <= this.clipBottom) {
 			this.pressedVisual = true;
@@ -95,6 +102,7 @@ final class PresetActionButton extends com.wwaypoints.client.compat.CompatAbstra
 
 	@Override
 	public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		if (sharingBlocked()) active = false;
 		int x = getX();
 		int y = getY();
 		int width = getWidth();

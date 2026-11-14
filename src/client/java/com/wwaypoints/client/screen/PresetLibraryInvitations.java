@@ -33,6 +33,15 @@ final class PresetLibraryInvitations {
     int height() { return items.isEmpty() ? 0 : 88; }
 
     void tick() {
+        if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) {
+            boolean hadItems = !items.isEmpty();
+            for (var action : actions) { action.active = false; action.visible = false; }
+            items = List.of();
+            validIds.clear();
+            if (hadItems && screen != null && !screen.hasOpenModal()
+                && screen.editingPresetId == null && screen.draggingPresetId == null) screen.init();
+            return;
+        }
         if (!items.isEmpty() && PresetInvitations.get().remainingSeconds(items.get(index).id()) == 0) {
             // Avoid resetting another editor's draft just to remove an expired invitation.
             for (var action : actions) { action.active = false; action.visible = false; }
@@ -51,11 +60,11 @@ final class PresetLibraryInvitations {
             (graphics, mouseX, mouseY, delta) -> render(graphics, item, x, y, width)));
         int right = x + width - 8;
         UiButton accept = new UiButton(right - 80, y + 53, 80, 22, Component.literal("Add preset"),
-            () -> respond(item, true), true, UiButton.Style.PRIMARY);
+            () -> respond(item, true), true, UiButton.Style.PRIMARY).withSharingGate();
         accept.active = !busy && validIds.contains(item.id());
         actions.add(accept);
         screen.addLibraryWidget(accept);
-        UiButton decline = new UiButton(right - 150, y + 53, 64, 22, Component.literal("Decline"), () -> respond(item, false));
+        UiButton decline = new UiButton(right - 150, y + 53, 64, 22, Component.literal("Decline"), () -> respond(item, false)).withSharingGate();
         decline.active = !busy;
         actions.add(decline);
         screen.addLibraryWidget(decline);
@@ -71,6 +80,7 @@ final class PresetLibraryInvitations {
     }
 
     private void render(GuiGraphics graphics, PresetSharingService.Request item, int x, int y, int width) {
+        if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
         if (PresetInvitations.get().remainingSeconds(item.id()) == 0) return;
         graphics.fill(x, y, x + width, y + 81, 0xFF192B35);
         com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, 81, 0xFF426F85);
@@ -90,6 +100,7 @@ final class PresetLibraryInvitations {
     }
 
     private void respond(PresetSharingService.Request item, boolean accept) {
+        if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
         if (busy) return;
         busy = true;
         screen.init();

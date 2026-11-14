@@ -1,10 +1,7 @@
 package com.wwaypoints.client.sharing;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,12 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ClientDeprecationSignalTest {
 	private static final String KEY = "https://backend.example/\u0000token";
-	private final List<String> notices = new ArrayList<>();
-
-	@AfterEach void restore() { SharingRetryBackoff.deprecationSink = null; }
 
 	private SharingRetryBackoff backoff(AtomicLong clock) {
-		SharingRetryBackoff.deprecationSink = notices::add;
 		return new SharingRetryBackoff(clock::get, () -> 0L, () -> 0.0);
 	}
 
@@ -55,15 +48,6 @@ class ClientDeprecationSignalTest {
 		assertEquals(SharingFailureMessages.OUTDATED, SharingFailureMessages.message(error));
 	}
 
-	@Test void thePlayerIsToldOnceRatherThanLeftGuessing() {
-		var clock = new AtomicLong(1_000L);
-		var backoff = backoff(clock);
-		var ticket = backoff.begin(KEY);
-		assertThrows(RuntimeException.class,
-			() -> backoff.response(ticket, SharingRetryBackoff.DEPRECATED, "3600"));
-		assertEquals(List.of(SharingFailureMessages.OUTDATED), notices);
-	}
-
 	@Test void anOrdinaryThrottleIsNotADeprecation() {
 		var clock = new AtomicLong(1_000L);
 		var backoff = backoff(clock);
@@ -71,7 +55,6 @@ class ClientDeprecationSignalTest {
 		var error = assertThrows(SharingApiClient.SharingApiException.class,
 			() -> backoff.response(ticket, 429, "5"));
 		assertFalse(SharingRetryBackoff.isDeprecated(error));
-		assertTrue(notices.isEmpty(), "a passing throttle must not claim the client is outdated");
 		assertTrue(SharingFailureMessages.message(error).startsWith("Sharing is busy"));
 	}
 

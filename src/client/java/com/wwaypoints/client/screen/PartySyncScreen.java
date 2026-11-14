@@ -59,6 +59,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	@Override
 	protected void initModal() {
+        if (SharingUnavailableUi.buildIfBlocked(this, "Invite", "You cannot join or manage Party Folders while sharing is disabled.")) return;
 		warpAction = null;
 		UiDropdown.closeAnyMenu();
 		PartySyncService.Info current = party.snapshot();
@@ -256,8 +257,8 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	@Override
 	protected int minimumLayoutHeight() {
-		return (PartyMembershipPrompt.visible() ? 538 : 414)
-			+ (availablePlayersExpanded ? availableInvites.preferredHeight() + 4 : 0);
+		return SharingUnavailableUi.minimumHeight((PartyMembershipPrompt.visible() ? 538 : 414)
+			+ (availablePlayersExpanded ? availableInvites.preferredHeight() + 4 : 0));
 	}
 
 	private boolean canInvite(SharingAuthService.Snapshot account) {
@@ -270,6 +271,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	}
 
 	private void inviteUsername(String username) {
+		if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		if (loading || displayedParty == null || !canInvite(auth.snapshot())
 			|| username == null || !username.trim().matches("[A-Za-z0-9_]{3,16}")) return;
 		String target = username.trim();
@@ -444,6 +446,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	@Override
 	public void tick() {
 		super.tick();
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		recipientRefresh.tick(this, auth.snapshot().status() == SharingAuthService.Status.SIGNED_IN
 			&& (mode == Mode.CREATE || availablePlayersExpanded && canInvite(auth.snapshot())), loading || discovering, () -> {
 				discovering = true;
@@ -477,6 +480,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        if (SharingUnavailableUi.renderIfBlocked(this, graphics)) return;
 		int x = mode == Mode.MANAGE ? panelX + 14 : panelX + padding;
 		int width = mode == Mode.MANAGE ? panelWidth - 28 : panelWidth - padding * 2;
 		SharingAuthService.Snapshot account = auth.snapshot();
@@ -579,12 +583,14 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	@Override
 	protected void submitModal() {
+		if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		if (mode == Mode.MANAGE) inviteUsername();
 		else recipients.addUsername();
 	}
 
 	@Override
 	protected void renderModalOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		UiDropdown.renderGlobalMenu(graphics, mouseX, mouseY);
         if (UiDropdown.capturesPointer()) return;
 		if (warpAction != null && warpAction.renderTooltip(graphics, mouseX, mouseY, mouseX, mouseY)) return;
@@ -641,6 +647,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return super.mouseClicked(event, doubleClick);
 		if (event != null) {
 			net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(
 				event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
@@ -656,6 +663,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return super.keyPressed(event);
 		if (event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && UiDropdown.isAnyMenuOpen()) {
 			UiDropdown.closeAnyMenu();
 			return true;

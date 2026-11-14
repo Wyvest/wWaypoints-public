@@ -40,6 +40,13 @@ final class SettingsSharingInvitePolicy {
         addButton = null;
         y = SettingsContentRows.addSectionSpacer(screen, y, 6);
         y = SettingsContentRows.addHeader(screen, y, "Who can invite me");
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated() && !screen.searchIndexingMode) {
+            UiButton unavailable = new UiButton(0, 0, 10, buttonH, Component.literal("Unavailable"), () -> {}).withSharingGate();
+            unavailable.active = false;
+            screen.putTip(unavailable, com.wwaypoints.client.sharing.SharingAvailability.hint());
+            return SettingsContentRows.addSettingRow(screen, y, buttonH, gap, "Invitation settings",
+                com.wwaypoints.client.sharing.SharingAvailability.hint(), unavailable);
+        }
         if (screen.searchIndexingMode || screen.searchFilterMode) {
             return SettingsContentRows.addToggleRow(screen, y, buttonH, gap, "Allow sharing from everyone",
                 "Turn off to choose a whitelist or block list as your prevention method.", () -> true, value -> {}, false);

@@ -29,6 +29,7 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		picker.directUsernameSubmit(this::sendUsername).partyFilters(SharedFolderModeService.mode(folder) == SharedFolderModeService.Mode.PARTY);
 	}
 	@Override protected void initModal() {
+        if (SharingUnavailableUi.buildIfBlocked(this, "Send Invite", "You cannot invite players to shared or Party Folders while sharing is disabled.")) return;
 		inviteAllowed = canInvite();
 		int x = panelX + padding, width = panelWidth - padding * 2;
 		int footer = panelY + panelHeight - padding - 24;
@@ -63,6 +64,7 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		});
 	}
 	private void send() {
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 		if (busy || !canInvite() || picker.selected().isEmpty()) return;
 		busy = true;
 		notice = "";
@@ -84,6 +86,7 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		refresh();
 	}
 	private void sendUsername(String username) {
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 		if (busy || !canInvite()) return;
 		busy = true;
 		notice = "";
@@ -96,6 +99,7 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		refresh();
 	}
 	private void invite(String username, java.util.function.Consumer<WaypointSharingService.Result<String>> done) {
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 		if (SharedFolderModeService.mode(folder) == SharedFolderModeService.Mode.PARTY)
 			PartySyncService.get().invite(username, done);
 		else WaypointSharingService.get().invite(WaypointSharingService.get().sharedFolderFor(folder), username, done);
@@ -116,10 +120,12 @@ final class FolderInviteScreen extends ScaledModalScreen {
 	}
 	@Override public void tick() {
 		super.tick();
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		recipientRefresh.tick(this, canInvite(), busy || discovering, this::load);
 		if (inviteAllowed != canInvite()) refresh();
 	}
 	@Override protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        if (SharingUnavailableUi.renderIfBlocked(this, graphics)) return;
 		if (SharedFolderModeService.mode(folder) != SharedFolderModeService.Mode.PARTY)
 			graphics.drawString(font, com.wwaypoints.client.sharing.SharedFolderItemLimits.SUMMARY,
 				panelX + padding, panelY + 38, UiTheme.TEXT_MUTED, false);
@@ -133,6 +139,7 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		if (!displayedNotice.isBlank()) graphics.drawString(font, displayedNotice, panelX + padding, panelY + panelHeight - 60, UiTheme.TEXT_MUTED, false);
 	}
 	@Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return super.mouseClicked(event, doubleClick);
 		if (event != null && event.button() == 0 && picker.click(event.x() / screenScale, event.y() / screenScale)) return true;
 		return super.mouseClicked(event, doubleClick);
 	}

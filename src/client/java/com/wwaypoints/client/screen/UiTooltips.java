@@ -65,8 +65,12 @@ final class UiTooltips {
                          java.util.function.Predicate<AbstractWidget> hoverAllowed) {
       for (Map.Entry<AbstractWidget, List<Component>> entry : this.tooltips.entrySet()) {
          AbstractWidget widget = entry.getKey();
-         if (widget != null && widget.visible && hoverAllowed.test(widget) && widget.isMouseOver(hoverMouseX, hoverMouseY)) {
-            com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, font, entry.getValue(), tooltipMouseX, tooltipMouseY);
+         if (widget != null && widget.visible && hoverAllowed.test(widget)
+             && (SharingUnavailableUi.sharingBlocked(widget) ? SharingUnavailableUi.contains(widget, hoverMouseX, hoverMouseY)
+                 : widget.isMouseOver(hoverMouseX, hoverMouseY))) {
+            List<Component> text = SharingUnavailableUi.sharingBlocked(widget)
+               ? List.of(Component.literal(com.wwaypoints.client.sharing.SharingAvailability.hint())) : entry.getValue();
+            com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, font, text, tooltipMouseX, tooltipMouseY);
             return;
          }
       }

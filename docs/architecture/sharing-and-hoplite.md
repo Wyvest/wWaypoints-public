@@ -37,11 +37,13 @@ data and permissions: the socket carries no waypoint uploads and cannot authoriz
 `SharingLaunchGate` asks `/api/v3/client/status` once per launch (memory only) whether this release is
 served; every request waits for it, a deprecated release stays closed and a failed check backs off, never
 permits. `SharingStreamPace` holds the backend pace (clamped): tab-list-only presence and reads wait, moves never.
-The socket can operate in menus when a token already exists. It is account-owned,
-but not uninterrupted: world join/disconnect explicitly reset it, and menu ticks
-can reconnect afterward. An invalid sharing context, including unpublished vanilla
-singleplayer, closes it and skips world sharing requests. LAN publication or an
-Essential-hosted session supplies an eligible context on subsequent ticks.
+`SharingAvailability` exposes cutoff without requests; the [availability protocol](../client-availability.md) distinguishes
+`update_required` from `service_unavailable`. Only the former offers an update; both block sharing actions
+and suppress/clear backend notices and operator messages, including late callbacks. Ordinary 429/503 stays retryable.
+Local data/preferences stay usable; restart rechecks the release. No cutoff flag or player override is persisted.
+The account socket can operate in menus with an existing token; join/disconnect resets it.
+Invalid contexts, including unpublished vanilla singleplayer, close it and skip sharing;
+LAN publication or an Essential-hosted session supplies an eligible context on later ticks.
 Ready frames establish revisions; later signals coalesce on the game thread. Already-held revisions
 cause no read. `presence` hashes compare equality, not order; network/world scopes distinguish
 discovery-only changes from roster invalidation.
@@ -55,10 +57,8 @@ do not add duplicate Pong writes. Initial connection success is silent; recovery
 disconnect and exhausted retries use topic-scoped `UiToast` cards. `SharingToastService`
 uses those same styled cards for received waypoints, invitations, folder-sync warnings
 and Party disbands, with existing UI icons. Notices do not take focus.
-`ClientMessageService` queues full pushed messages for the title-screen prompt;
-local dismissal precedes acknowledgement. `ClientActivityReporter` registers
-verified runtime version/loader once per account/process without authenticating
-or maintaining presence.
+`ClientMessageService` queues full messages for between-session menus; dismissal precedes acknowledgement.
+`ClientActivityReporter` registers verified runtime version/loader once per account/process without presence or authentication.
 
 ## Context, presence and discovery
 `SharingContextResolver` constructs server, world, viewed dimension (including menu overrides), instance and

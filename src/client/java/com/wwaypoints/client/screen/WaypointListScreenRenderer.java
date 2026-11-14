@@ -146,6 +146,7 @@ final class WaypointListScreenRenderer {
 		}
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 		if (!overlayOpen && !scaleTransitionActive) {
+			if (SharingUnavailableUi.renderButtonHint(screen.children(), guiGraphics, mx, my, tooltipMouseX, tooltipMouseY)) return;
 			WaypointListWindowControls.renderTooltip(screen, guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
 		}
 	}

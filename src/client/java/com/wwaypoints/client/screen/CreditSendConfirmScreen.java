@@ -36,28 +36,32 @@ final class CreditSendConfirmScreen extends ScaledModalScreen {
 
 	@Override public void tick() {
 		super.tick();
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		com.wwaypoints.client.sharing.SharingOfferService.get().refresh();
 		if (!com.wwaypoints.client.sharing.SharingCreditPolicy.enabled()) closeToParent();
 	}
 
 	@Override protected void initModal() {
+        if (SharingUnavailableUi.buildIfBlocked(this, "Send", "This confirmation cannot start a send while sharing is disabled.")) return;
 		panelHeight = 104 + contentHeight(panelWidth - padding * 2);
 		panelY = (height - panelHeight) / 2;
 		int y = panelY + panelHeight - padding - 24;
 		addModalWidget(new UiButton(panelX + padding, y, 90, 24, Component.literal("Cancel"), this::closeToParent));
 		UiButton confirm = new UiButton(panelX + panelWidth - padding - 170, y, 170, 24,
 			Component.literal(plan.retrying() ? "Retry Saved Send" : "Spend " + plan.cost() + " credits & send"), () -> {
+				if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 				closeToParent();
 				send.run();
-			}, true, UiButton.Style.DEFAULT);
+			}, true, UiButton.Style.DEFAULT).withSharingGate();
 		confirm.active = plan.blockedReason().isEmpty();
 		addModalWidget(confirm);
 	}
 
 	@Override protected int minimumLayoutWidth() { return 384; }
-	@Override protected int minimumLayoutHeight() { return 128 + contentHeight(340); }
+	@Override protected int minimumLayoutHeight() { return SharingUnavailableUi.minimumHeight(128 + contentHeight(340)); }
 
 	@Override protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        if (SharingUnavailableUi.renderIfBlocked(this, graphics)) return;
 		int x = panelX + padding;
 		int y = panelY + 38;
 		graphics.drawString(font, (plan.retrying() ? "Up to " : "Total cost: ") + plan.cost() + " credits",

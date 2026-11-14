@@ -31,6 +31,7 @@ public final class PresetInvitations {
     private PresetInvitations() {}
     public static PresetInvitations get() { return INSTANCE; }
     public List<PresetSharingService.Request> snapshot() {
+        if (SharingAvailability.outdated()) return List.of();
         if (!token.equals(SharingAuthService.get().sessionToken())) return List.of();
         prune(); return state.snapshot();
     }
@@ -39,6 +40,7 @@ public final class PresetInvitations {
     public int remainingSeconds(String id) { return state.remainingSeconds(id, System.currentTimeMillis()); }
 
     void tick(String currentToken) {
+        if (SharingAvailability.outdated()) return;
         long generation = LiveBackupRestore.generation();
         if (!token.equals(currentToken) || restoreGeneration != generation) {
             version += state.revision() + 1;
@@ -69,7 +71,7 @@ public final class PresetInvitations {
         long requestedGeneration = restoreGeneration;
         PresetSharingService service = new PresetSharingService();
         service.inbox().whenComplete((items, error) -> Minecraft.getInstance().execute(() -> {
-            if (requestedState != state || !requestedToken.equals(token) || requestedGeneration != restoreGeneration || !service.currentAccount()) return;
+            if (SharingAvailability.outdated() || requestedState != state || !requestedToken.equals(token) || requestedGeneration != restoreGeneration || !service.currentAccount()) return;
             loading = false;
             if (error != null) {
                 failures++;
@@ -86,6 +88,7 @@ public final class PresetInvitations {
     }
 
     private void prune() {
+        if (SharingAvailability.outdated()) return;
         if (!token.equals(SharingAuthService.get().sessionToken())) return;
         for (var expired : state.expire(System.currentTimeMillis())) {
             // Expiry also retires the backend delivery so it cannot return on the next launch.
@@ -117,7 +120,7 @@ public final class PresetInvitations {
     }
 
     private static void notifyReceived(List<PresetSharingService.Request> added) {
-        if (added.isEmpty() || !NotificationPreferences.current().enabled(NotificationPreferences.Category.PRESET_INVITATIONS)) return;
+        if (SharingAvailability.outdated() || added.isEmpty() || !NotificationPreferences.current().enabled(NotificationPreferences.Category.PRESET_INVITATIONS)) return;
         String text = added.size() == 1 ? added.get(0).sender() + " sent you a preset."
             : added.size() + " preset invitations arrived.";
         UiToast.post("preset-invitations", "Preset invitation", text + " Open Settings to review within 2 minutes.",

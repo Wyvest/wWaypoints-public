@@ -315,7 +315,7 @@ final class WaypointListInitControlsCoordinator {
 			screen::openSharing,
 			true,
 			UiButton.Style.PRIMARY
-		).withLeadingIcon(SharingInvitationButton.OUTGOING_ICON);
+		).withLeadingIcon(SharingInvitationButton.OUTGOING_ICON).withSharingGate();
 		screen.addWaypointWidget(shareButton);
 		screen.shareButton = shareButton;
 

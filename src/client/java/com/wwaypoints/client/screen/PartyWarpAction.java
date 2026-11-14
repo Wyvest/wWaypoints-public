@@ -17,12 +17,14 @@ final class PartyWarpAction {
 	PartyWarpAction(int x, int y, int width, int height, Consumer<String> feedback) {
 		this.feedback = feedback;
 		button = new UiButton(x, y, width, height, Component.literal("Warp"), this::request, true)
-			.withLeadingIcon(PartyPowerActionVisuals.BOLT);
+			.withLeadingIcon(PartyPowerActionVisuals.BOLT).withSharingGate();
 		update();
 	}
 
 	void update() {
-		disabledReason = pending ? "Requesting party warp…" : PartyWarpService.get().disabledReason();
+		disabledReason = com.wwaypoints.client.sharing.SharingAvailability.blocked()
+			? com.wwaypoints.client.sharing.SharingAvailability.hint()
+			: pending ? "Requesting party warp…" : PartyWarpService.get().disabledReason();
 		button.active = disabledReason.isEmpty();
 	}
 

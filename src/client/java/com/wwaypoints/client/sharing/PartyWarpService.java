@@ -64,6 +64,7 @@ public final class PartyWarpService {
 	}
 
 	public String disabledReason() {
+		if (SharingAvailability.blocked()) return SharingAvailability.hint();
 		if (!ServerFeaturePolicy.allowsMod()) return "This server has disabled wWaypoints.";
 		var info = PartySyncService.get().snapshot();
 		if (info.owned()) return state.disabledReason(powered(info),
@@ -168,7 +169,7 @@ public final class PartyWarpService {
 	}
 
 	private static boolean integrationAvailable() {
-		return ServerFeaturePolicy.allowsMod() && HoplitePartyIntegration.managesLinkedParty();
+		return !SharingAvailability.blocked() && ServerFeaturePolicy.allowsMod() && HoplitePartyIntegration.managesLinkedParty();
 	}
 
 	private void reset(Session next, Object nextConnection) {

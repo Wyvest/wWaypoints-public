@@ -23,6 +23,7 @@ final class SharingInvitationButton extends com.wwaypoints.client.compat.CompatA
 
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+		if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return false;
 		if (event != null && visible && active && event.button() == 0 && isMouseOver(event.x(), event.y())) {
 			pressedVisual = true;
 			if (onPress != null) onPress.run();
@@ -39,6 +40,7 @@ final class SharingInvitationButton extends com.wwaypoints.client.compat.CompatA
 
 	@Override
 	public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) { active = false; return; }
 		int x = getX(), y = getY(), w = getWidth(), h = getHeight();
 		int background = pressedVisual && isHovered ? 0xA03A3A3A : isHovered ? 0x8A404040 : 0x70303030;
 		int border = isHovered ? 0x70FFFFFF : 0x45FFFFFF;

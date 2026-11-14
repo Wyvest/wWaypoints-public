@@ -9,13 +9,16 @@ final class SharingFailureMessages {
 	private SharingFailureMessages() { }
 
 	static String message(Throwable error) {
+		Throwable cause = error;
+		while (cause instanceof CompletionException && cause.getCause() != null) cause = cause.getCause();
+		if (cause instanceof SharingApiClient.SharingApiException api && "client_blocked".equals(api.errorCode()))
+			return SharingAvailability.UNAVAILABLE_DETAIL;
 		// Checked before the throttle wording. A deprecated client is not busy and
 		// will not succeed by waiting, so promising it a retry in N seconds would
 		// be a lie the player acts on.
 		if (SharingRetryBackoff.isDeprecated(error)) return OUTDATED;
 		if (SharingRetryBackoff.isThrottled(error)) return "Sharing is busy. Try again in "
 			+ ((SharingRetryBackoff.retryAfterMillis(error) + 999) / 1_000) + " seconds.";
-		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
 		if (cause instanceof IllegalArgumentException && cause.getMessage() != null) return cause.getMessage();
 		if (cause instanceof SharingApiClient.SharingApiException apiError) {
 			return switch (apiError.errorCode()) {

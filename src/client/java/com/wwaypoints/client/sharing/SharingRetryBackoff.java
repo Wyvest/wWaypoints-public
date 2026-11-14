@@ -14,7 +14,7 @@ import java.util.function.LongSupplier;
 final class SharingRetryBackoff {
 	static final SharingRetryBackoff SHARED = new SharingRetryBackoff(
 		() -> System.nanoTime() / 1_000_000L, System::currentTimeMillis, () -> ThreadLocalRandom.current().nextDouble(),
-		() -> SharingLaunchGate.SHARED.latchDeprecated());
+		(java.util.function.Consumer<SharingBlockReason>) SharingLaunchGate.SHARED::markBlocked);
 	private static final long MAX_SERVER_DELAY_MS = 86_400_000L;
 	private final LongSupplier clock;
 	private final LongSupplier wallClock;
@@ -23,13 +23,18 @@ final class SharingRetryBackoff {
 	private long generation;
 
 	/** Told when a response proves the release is no longer served; the running mod's closes the launch gate. */
-	private final Runnable onDeprecated;
+	private final java.util.function.Consumer<SharingBlockReason> onDeprecated;
 
 	SharingRetryBackoff(LongSupplier clock, LongSupplier wallClock, DoubleSupplier jitter) {
 		this(clock, wallClock, jitter, () -> { });
 	}
 
 	SharingRetryBackoff(LongSupplier clock, LongSupplier wallClock, DoubleSupplier jitter, Runnable onDeprecated) {
+		this(clock, wallClock, jitter, reason -> onDeprecated.run());
+	}
+
+	SharingRetryBackoff(LongSupplier clock, LongSupplier wallClock, DoubleSupplier jitter,
+		java.util.function.Consumer<SharingBlockReason> onDeprecated) {
 		this.clock = clock; this.wallClock = wallClock; this.jitter = jitter; this.onDeprecated = onDeprecated;
 	}
 
@@ -82,6 +87,10 @@ final class SharingRetryBackoff {
 	synchronized void invalidateRequests() { generation++; }
 
 	synchronized void response(Ticket ticket, int status, String retryAfter) {
+		response(ticket, status, retryAfter, "");
+	}
+
+	synchronized void response(Ticket ticket, int status, String retryAfter, String body) {
 		validate(ticket);
 		Pause previous = pauses.get(ticket.key());
 		if (status == 429 || status == DEPRECATED || transientStatus(status)) {
@@ -91,24 +100,14 @@ final class SharingRetryBackoff {
 			long delay = Math.max(fallback, parseRetryAfter(retryAfter, wallClock.getAsLong()));
 			delay += (long) (Math.max(0, Math.min(1, jitter.getAsDouble())) * Math.min(1_000, delay / 5));
 			long until = Math.max(previous == null ? now : previous.until(), now + delay);
-			boolean switchedOff = status == 429 && parseRetryAfter(retryAfter, wallClock.getAsLong()) >= SWITCHED_OFF_MS;
-			String code = status == DEPRECATED || switchedOff ? "client_outdated"
+			SharingBlockReason reason = status == DEPRECATED ? SharingBlockReason.parse(body) : null;
+			String code = status == DEPRECATED ? (reason == SharingBlockReason.UPDATE_REQUIRED ? "client_outdated" : "client_blocked")
 				: status == 429 ? "sharing_rate_limited"
 				: status == 503 && retryAfter != null && !retryAfter.isBlank() ? "sharing_limits_unavailable" : "sharing_service_unavailable";
 			pauses.put(ticket.key(), new Pause(until, failures, status, code));
 			while (pauses.size() > 16) pauses.remove(pauses.keySet().iterator().next());
-			// A deprecation the player never sees is useless: sharing would simply
-			// stop working with no explanation anywhere. Every other pause here is
-			// transient and not worth interrupting for.
-			if (status == DEPRECATED) { onDeprecated.run(); announceDeprecated(); }
-			// The backend refuses a release it has switched off with a 429 and a
-			// Retry-After of an hour, which is the one refusal older clients back off
-			// from. No genuine rate limit asks for that long, so it is read the same
-			// way as a 426: this release is done, and nothing more is sent.
-			else if (switchedOff) {
-				onDeprecated.run();
-				announceDeprecated();
-			}
+			// Retirement is persistent UI state, not another notification after cutoff.
+			if (status == DEPRECATED) onDeprecated.accept(reason);
 			throw new SharingApiClient.SharingApiException(status, code, until - now);
 		}
 		// A success already in flight before a 429 cannot erase that newer cooldown.
@@ -144,20 +143,6 @@ final class SharingRetryBackoff {
 	 * problem.
 	 */
 	static final int DEPRECATED = 426;
-	/** A 429 asking for at least this long is the backend retiring a release, not throttling it. */
-	static final long SWITCHED_OFF_MS = 3_600_000L;
-
-	/** Test seam, so the deprecation notice can be observed without a game. */
-	static java.util.function.Consumer<String> deprecationSink =
-		text -> com.wwaypoints.client.screen.UiToast.post(
-			"backend", "wBackend", text, com.wwaypoints.client.screen.UiToast.Level.BAD,
-			com.wwaypoints.client.screen.UiToast.Icon.CONNECTION, System.currentTimeMillis());
-
-	private static void announceDeprecated() {
-		var sink = deprecationSink;
-		if (sink != null) sink.accept(SharingFailureMessages.OUTDATED);
-	}
-
 	private static boolean transientStatus(int status) {
 		// 408 and 425 are the server or a proxy declining to handle this request now; like a 5xx
 		// they say nothing about the request being wrong, so the client waits and tries again.

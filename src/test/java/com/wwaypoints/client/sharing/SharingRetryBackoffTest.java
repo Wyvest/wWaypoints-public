@@ -106,14 +106,14 @@ class SharingRetryBackoffTest {
 		assertDoesNotThrow(() -> backoff.begin("new-account"));
 	}
 
-	@Test void aLongTooManyRequestsIsTheBackendRetiringTheReleaseNotThrottlingIt() {
+	@Test void aLongTooManyRequestsRemainsARetryableThrottle() {
 		int[] latched = {0};
 		var backoff = new SharingRetryBackoff(() -> 0L, () -> 0L, () -> 0.0, () -> latched[0]++);
 		var ticket = backoff.begin("account");
 		var error = assertThrows(SharingApiClient.SharingApiException.class, () -> backoff.response(ticket, 429, "3600"));
-		assertEquals("client_outdated", error.errorCode());
-		assertTrue(SharingRetryBackoff.isDeprecated(error));
-		assertEquals(1, latched[0], "the launch gate was not closed");
+		assertEquals("sharing_rate_limited", error.errorCode());
+		assertFalse(SharingRetryBackoff.isDeprecated(error));
+		assertEquals(0, latched[0], "a long cooldown must not permanently block the release");
 	}
 
 	@Test void anOrdinaryRateLimitDoesNotLatchAnything() {

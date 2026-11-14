@@ -37,11 +37,13 @@ final class WaypointPartyFolderActions {
 		var shared = WaypointSharingService.get().sharedFolderFor(screen.selected);
 		boolean sharedFolder = !screen.isBulkEditActive() && shared != null;
 		boolean partyFolder = !screen.isBulkEditActive() && isPartyFolder(screen.selected, party);
+		button.withSharingGate(sharedFolder || partyFolder);
 		String label = sharedActionLabel(sharedFolder ? shared : null);
 		button.setMessage(Component.literal(partyFolder ? actionLabel(screen.selected, party) : label));
 		button.withLeadingIcon((partyFolder || sharedFolder) ? DISBAND_ICON : PresetLibraryScreen.DELETE_ICON);
 		if (sharedFolder) button.active = !shared.remoteId().equals(pendingSharedFolderId);
 		if (partyFolder) button.active = !party.partyId().equals(pendingPartyId);
+		if ((sharedFolder || partyFolder) && com.wwaypoints.client.sharing.SharingAvailability.blocked()) button.active = false;
 		if (sharedFolder && shared.owned() && screen.stopSharingButton != null) {
 			screen.stopSharingButton.visible = false;
 			screen.stopSharingButton.active = false;
@@ -54,6 +56,10 @@ final class WaypointPartyFolderActions {
 		if (!party.present() || selection == null || selection.isEmpty()) return false;
 		var expanded = WaypointListDeleteActions.expandSelectionForDeletion(selection);
 		if (expanded.stream().noneMatch(folder -> isPartyFolder(folder, party))) return false;
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) {
+			screen.showStatusToast(com.wwaypoints.client.sharing.SharingAvailability.hint());
+			return true;
+		}
 		if (selection.size() != 1 || !isPartyFolder(selection.get(0), party)) {
 			screen.showStatusToast("Select the party folder by itself to " + (party.owned() ? "disband" : "leave") + " it.");
 			return true;
@@ -66,7 +72,7 @@ final class WaypointPartyFolderActions {
 				? "This removes the party and its temporary waypoints for everyone. Members will be notified."
 				: "You will leave the party and lose its temporary waypoints."),
 			confirmed -> {
-				if (!confirmed) return;
+				if (!confirmed || com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 				var service = PartySyncService.get();
 				if (!party.partyId().equals(service.snapshot().partyId())) {
 					screen.showStatusToast("The party changed. Reopen its folder to try again.");
@@ -95,6 +101,10 @@ final class WaypointPartyFolderActions {
 			.filter(java.util.Objects::nonNull)
 			.findFirst().orElse(null);
 		if (sharedFolder == null) return false;
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) {
+			screen.showStatusToast(com.wwaypoints.client.sharing.SharingAvailability.hint());
+			return true;
+		}
 		if (sharedFolder.remoteId().equals(pendingSharedFolderId)) return true;
 		String action = sharedFolder.owned() ? "stop sharing" : "leave it";
 		if (selection.size() != 1 || !selection.get(0).getId().equals(sharedFolder.localFolderId())) {
@@ -111,7 +121,7 @@ final class WaypointPartyFolderActions {
 		}
 		ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen, Component.literal("Leave Shared Folder?"),
 			Component.literal("You will stop receiving updates. Your current copy will become a local folder."), confirmed -> {
-				if (!confirmed) return;
+				if (!confirmed || com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 				pendingSharedFolderId = sharedFolder.remoteId();
 				screen.updateActionButtons();
 				sharing.leaveFolder(sharedFolder, result -> {

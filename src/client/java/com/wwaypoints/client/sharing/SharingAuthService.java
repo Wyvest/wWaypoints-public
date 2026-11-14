@@ -100,7 +100,7 @@ public final class SharingAuthService {
 	 */
 	private static String gateMessage() {
 		if (SharingLaunchGate.SHARED.open()) return null;
-		return SharingLaunchGate.SHARED.deprecated() ? SharingFailureMessages.OUTDATED
+		return SharingLaunchGate.SHARED.deprecated() ? SharingAvailability.detail()
 			: "Still checking the backend. Try again in a moment.";
 	}
 
@@ -191,7 +191,7 @@ public final class SharingAuthService {
 			.header("Authorization", "Bearer " + sessionToken)
 			.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body)))
 			.build();
-		httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+		exchange(request, HttpResponse.BodyHandlers.ofString())
 			.whenComplete((response, error) -> handlePatreonLaunch(response, error, generation, onChanged));
 	}
 
@@ -214,7 +214,7 @@ public final class SharingAuthService {
 			.header("Authorization", "Bearer " + sessionToken)
 			.POST(HttpRequest.BodyPublishers.ofString("{\"confirmed\":true}"))
 			.build();
-		httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenComplete((response, error) -> {
+		exchange(request, HttpResponse.BodyHandlers.ofString()).whenComplete((response, error) -> {
 			if (!isCurrent(generation)) return;
 			if (error != null || response == null || response.statusCode() != 200) {
 				fail(generation, "Could not sign out of Patreon. Your Minecraft session is kept; refresh access before retrying.", onChanged);
@@ -259,7 +259,7 @@ public final class SharingAuthService {
 		if (!sessionToken.isEmpty()) {
 			builder.header("Authorization", "Bearer " + sessionToken);
 		}
-		httpClient.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofString())
+		exchange(builder.build(), HttpResponse.BodyHandlers.ofString())
 			.whenComplete((response, error) -> handleMinecraftChallenge(
 				response, error, accessToken, profileId, generation, onChanged));
 	}
@@ -295,7 +295,7 @@ public final class SharingAuthService {
 				.header("Content-Type", "application/json")
 				.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(join)))
 				.build();
-			httpClient.sendAsync(request, HttpResponse.BodyHandlers.discarding())
+			exchange(request, HttpResponse.BodyHandlers.discarding())
 				.whenComplete((joinResponse, joinError) -> handleMinecraftJoin(
 					joinResponse, joinError, claimToken, generation, onChanged));
 		} catch (Exception ignored) {
@@ -323,7 +323,7 @@ public final class SharingAuthService {
 			.header("Content-Type", "application/json")
 			.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body)))
 			.build();
-		httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+		exchange(request, HttpResponse.BodyHandlers.ofString())
 			.whenComplete((completeResponse, completeError) -> handleMinecraftComplete(
 				completeResponse, completeError, generation, onChanged));
 	}
@@ -381,7 +381,7 @@ public final class SharingAuthService {
 			.header("Authorization", "Bearer " + token)
 			.GET()
 			.build();
-		httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+		exchange(request, HttpResponse.BodyHandlers.ofString())
 			.whenComplete((response, error) -> handleStatus(response, error, token, generation, onChanged, restoring));
 	}
 
@@ -516,7 +516,21 @@ public final class SharingAuthService {
 	}
 
 	private synchronized boolean isCurrent(long generation) {
-		return generation == flowGeneration;
+		return generation == flowGeneration && !SharingAvailability.outdated();
+	}
+
+	private <T> CompletableFuture<HttpResponse<T>> exchange(HttpRequest request, HttpResponse.BodyHandler<T> handler) {
+		if (!SharingLaunchGate.SHARED.open())
+			return CompletableFuture.failedFuture(SharingLaunchGate.SHARED.closedError());
+		return httpClient.sendAsync(request, handler).thenApply(response -> {
+			// Mojang ownership proof is a separate service, not a release-policy authority.
+			if (!request.uri().equals(MINECRAFT_JOIN_URI)) {
+				if (response.statusCode() == SharingRetryBackoff.DEPRECATED)
+					SharingLaunchGate.SHARED.markBlocked(SharingBlockReason.fromResponse(response));
+			}
+			if (SharingAvailability.outdated()) throw SharingLaunchGate.SHARED.closedError();
+			return response;
+		});
 	}
 
 	private synchronized void beginBrowserWait(URI uri, long generation, Runnable onChanged) {

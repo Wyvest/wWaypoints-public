@@ -96,7 +96,8 @@ final class PresetLibraryMyPresetRows {
 				false,
 				true
 			);
-			share.active = !blockOnly && captured != null && captured.id != null;
+			share.withSharingGate();
+			share.active = !com.wwaypoints.client.sharing.SharingAvailability.outdated() && !blockOnly && captured != null && captured.id != null;
 			screen.myPresetTooltips.put(share, "Share Preset");
 			screen.registerMyPresetRowWidget(captured, share);
 			screen.addLibraryWidget(share);

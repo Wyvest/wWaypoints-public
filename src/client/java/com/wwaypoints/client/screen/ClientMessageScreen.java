@@ -37,10 +37,10 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 	private static final int TRACK_HIT_PADDING = 4;
 	private static final int MIN_THUMB_HEIGHT = 14;
 
-	private static final Component UPDATE_TITLE = Component.literal("wWaypoints has been updated");
+	private static final Component UPDATE_TITLE = Component.literal("wWaypoints update available");
 	private static final Component UPDATE_BODY = Component.literal(
-		"Your copy of wWaypoints was out of date. The latest version has been "
-			+ "downloaded for you and will apply the next time you launch the game.");
+		"A newer version of wWaypoints is available. Download the update from Modrinth, "
+			+ "then restart Minecraft to use it.");
 
 	private final ClientMessage message;
 	private final Runnable onDismissed;
@@ -76,6 +76,7 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 	@Override
 	protected void initModal() {
 		int buttonWidth = Math.min(140, panelWidth - padding * 2);
+		if (message.kind() == ClientMessage.Kind.UPDATE) buttonWidth = Math.min(buttonWidth, (panelWidth - padding * 2 - 8) / 2);
 		int buttonTop = panelY + panelHeight - padding - buttonHeight;
 		// Reserve the text column for the track so wrapping does not change when
 		// a message turns out to be long enough to scroll.
@@ -93,6 +94,8 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 			false,
 			UiButton.Style.PRIMARY
 		));
+		if (message.kind() == ClientMessage.Kind.UPDATE) addModalWidget(new UiButton(
+			panelX + padding, buttonTop, Math.min(116, buttonWidth), buttonHeight, Component.literal("Get update"), SharingUnavailableUi::openUpdate));
 	}
 
 	@Override

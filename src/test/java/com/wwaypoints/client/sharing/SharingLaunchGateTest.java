@@ -1,13 +1,10 @@
 package com.wwaypoints.client.sharing;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -15,8 +12,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class SharingLaunchGateTest {
 	private final AtomicLong now = new AtomicLong(1_000_000L);
 	private final List<CompletableFuture<SharingLaunchGate.Verdict>> probes = new ArrayList<>();
-	private final AtomicInteger notices = new AtomicInteger();
-	private java.util.function.Consumer<String> previousSink;
 
 	private SharingLaunchGate gate() {
 		return new SharingLaunchGate(() -> {
@@ -25,13 +20,6 @@ class SharingLaunchGateTest {
 			return probe;
 		}, now::get, () -> 0.0);
 	}
-
-	@BeforeEach void captureNotices() {
-		previousSink = SharingLaunchGate.deprecationSink;
-		SharingLaunchGate.deprecationSink = text -> notices.incrementAndGet();
-	}
-
-	@AfterEach void restoreNotices() { SharingLaunchGate.deprecationSink = previousSink; }
 
 	@Test void everythingStaysClosedUntilTheBackendHasAnswered() {
 		var gate = gate();
@@ -44,10 +32,9 @@ class SharingLaunchGateTest {
 		probes.get(0).complete(new SharingLaunchGate.Verdict(false, 0));
 		assertTrue(gate.open());
 		assertEquals(1, probes.size(), "an answered gate must not ask again this launch");
-		assertEquals(0, notices.get());
 	}
 
-	@Test void aDeprecatedReleaseNeverOpensAndSaysSoOnce() {
+	@Test void aDeprecatedReleaseNeverOpens() {
 		var gate = gate();
 		gate.open();
 		probes.get(0).complete(new SharingLaunchGate.Verdict(true, 0));
@@ -57,7 +44,6 @@ class SharingLaunchGateTest {
 		}
 		assertTrue(gate.deprecated());
 		assertEquals(1, probes.size(), "a deprecated release must not keep asking");
-		assertEquals(1, notices.get(), "the player is told once, not on every tick");
 		var error = assertThrows(SharingApiClient.SharingApiException.class, gate::require);
 		assertTrue(SharingRetryBackoff.isDeprecated(error));
 	}
@@ -111,9 +97,28 @@ class SharingLaunchGateTest {
 		gate.markDeprecated();
 		assertFalse(gate.open());
 		assertTrue(gate.deprecated());
-		assertEquals(1, notices.get());
 		gate.markDeprecated();
-		assertEquals(1, notices.get());
+	}
+
+	@Test void anEarlierProbeCannotReopenARetiredRelease() {
+		var gate = gate();
+		gate.open();
+		gate.markDeprecated();
+		probes.get(0).complete(new SharingLaunchGate.Verdict(false, 0));
+		assertTrue(gate.deprecated());
+		assertFalse(gate.open());
+		assertEquals(1, probes.size());
+	}
+
+	@Test void anEarlierProbeFailureCannotScheduleARetiredReleaseAgain() {
+		var gate = gate();
+		gate.open();
+		gate.latchDeprecated();
+		probes.get(0).completeExceptionally(new SharingLaunchGate.ProbeFailure("late failure", 0));
+		now.addAndGet(600_000L);
+		assertTrue(gate.deprecated());
+		assertFalse(gate.open());
+		assertEquals(1, probes.size());
 	}
 
 	@Test void nothingIsPersistedSoTheNextLaunchAsksAgain() {

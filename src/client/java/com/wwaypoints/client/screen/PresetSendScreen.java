@@ -66,7 +66,7 @@ final class PresetSendScreen extends ScaledModalScreen {
         addModalWidget(recipient);
         sendButton = addModalWidget(new UiButton(panelX + panelWidth - padding - 108, panelY + panelHeight - 36, 108, 22,
             Component.literal(busy ? "Sending…" : sent ? "Sent" : frozenTarget == null ? "Send preset" : "Retry send"),
-            this::send, true, UiButton.Style.PRIMARY));
+            this::send, true, UiButton.Style.PRIMARY).withSharingGate());
         updateSendButton();
         addModalWidget(new UiButton(panelX + padding, panelY + panelHeight - 36, 76, 22,
             Component.literal(sent ? "Done" : "Cancel"), this::closeToParent));
@@ -75,11 +75,14 @@ final class PresetSendScreen extends ScaledModalScreen {
 
     private boolean validTarget() { return target.matches("[A-Za-z0-9_]{3,16}"); }
 
+    static String blockedStatus() { return SharingAvailability.detail() + " Your local preset is unchanged."; }
+
     private void updateSendButton() {
-        if (sendButton != null) sendButton.active = !busy && !sent && snapshot != null && validTarget() && service.currentAccount();
+        if (sendButton != null) sendButton.active = !SharingAvailability.outdated() && !busy && !sent && snapshot != null && validTarget() && service.currentAccount();
     }
 
     private void send() {
+        if (SharingAvailability.outdated()) return;
         if (busy || sent || snapshot == null || !validTarget()) return;
         if (!service.currentAccount()) { status = "Verify Minecraft in Sharing settings, then reopen this menu."; failed = true; return; }
         if (frozenTarget == null) frozenTarget = target;
@@ -123,12 +126,12 @@ final class PresetSendScreen extends ScaledModalScreen {
             : !validTarget() ? "Use 3–16 letters, numbers or underscores."
             : "Skin preview only; check the exact username.";
         graphics.drawString(font, hint, x, panelY + 202, UiTheme.TEXT_SUBTLE, false);
-        String message = status;
+        String message = SharingAvailability.outdated() ? blockedStatus() : status;
         if (message.isEmpty()) message = !service.currentAccount()
             ? "Verify Minecraft in Sharing settings, then reopen this menu."
             : "They receive an invitation to save their own copy. Your preset stays unchanged.";
         ImportUiChrome.paragraph(graphics, font, message, x, panelY + 226, w,
-            failed ? 0xFFE8AD9F : sent ? 0xFF9ED4B3 : UiTheme.TEXT_MUTED);
+            SharingAvailability.outdated() || failed ? 0xFFE8AD9F : sent ? 0xFF9ED4B3 : UiTheme.TEXT_MUTED);
         graphics.hLine(x, x + w - 1, panelY + panelHeight - 48, UiTheme.PANEL_BORDER);
         updateSendButton();
     }

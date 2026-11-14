@@ -74,6 +74,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	@Override
 	protected void initModal() {
+        if (SharingUnavailableUi.buildIfBlocked(this, "Send", "Sending waypoints and shared-folder changes is disabled.")) return;
 		if (mode == Mode.MANAGE) resizeManagePanel();
 		SharingAuthService.Snapshot account = auth.snapshot();
 		auth.ensureValidated(this::refresh);
@@ -98,6 +99,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	@Override
 	public void tick() {
 		super.tick();
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		com.wwaypoints.client.sharing.SharingOfferService.get().refresh();
 		if (!com.wwaypoints.client.sharing.SharingCreditPolicy.enabled() && notice.toLowerCase(java.util.Locale.ROOT).contains("credit")) {
 			notice = "";
@@ -217,6 +219,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	}
 
 	private void sendRecipients() {
+		if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		switch (mode) {
 			case CREATE_FOLDER -> createFolder();
 			case INVITE -> inviteSelected();
@@ -334,6 +337,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	}
 
 	private void inviteUsername(String username) {
+		if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		if (loading || sharedFolder == null || !sharedFolder.owned() || username == null
 			|| !username.trim().matches("[A-Za-z0-9_]{3,16}")) return;
 		String target = username.trim();
@@ -463,7 +467,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			Component.literal("Stop Sharing"),
 			Component.literal("Everyone keeps a local copy, but this folder will stop syncing and will be removed from the backend."),
 			confirmed -> {
-				if (!confirmed) return;
+				if (!confirmed || com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 				loading = true;
 				sharing.stopSharing(sharedFolder, result -> {
 					finishAction(result, Mode.HOME);
@@ -556,7 +560,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			Component.literal("Remove " + username + "?"),
 			Component.literal("They will keep a local copy, but will no longer receive shared-folder updates."),
 			confirmed -> {
-				if (!confirmed) return;
+				if (!confirmed || com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 				loading = true;
 				notice = "Removing " + username + "…";
 				refresh();
@@ -584,7 +588,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			Component.literal("Stop Sharing"),
 			Component.literal("Everyone keeps a local copy, but this folder will stop syncing and will be removed from the backend."),
 			confirmed -> {
-				if (!confirmed) return;
+				if (!confirmed || com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 				sharing.stopSharing(folder, result -> {
 					WaypointsClient.toast(result.successful() ? result.value() : result.error());
 					if (result.successful() && onSuccess != null) onSuccess.run();
@@ -635,6 +639,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	@Override
 	protected void submitModal() {
+		if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		if (mode == Mode.MANAGE) inviteUsername();
 		else if (recipients.enteringUsername()) recipients.addUsername();
 		else sendRecipients();
@@ -680,6 +685,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        if (SharingUnavailableUi.renderIfBlocked(this, graphics)) return;
 		SharingAuthService.Snapshot account = auth.snapshot();
 		int x = mode == Mode.MANAGE ? panelX + 14 : panelX + padding;
 		int width = mode == Mode.MANAGE ? panelWidth - 28 : panelWidth - padding * 2;
@@ -858,6 +864,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		UiDropdown.renderGlobalMenu(graphics, mouseX, mouseY);
 	}
 
@@ -889,6 +896,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return super.mouseClicked(event, doubleClick);
 		if (event != null) {
 			net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(
 				event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
@@ -904,6 +912,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return super.keyPressed(event);
 		if (event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && UiDropdown.isAnyMenuOpen()) {
 			UiDropdown.closeAnyMenu();
 			return true;

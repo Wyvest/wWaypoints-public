@@ -45,8 +45,8 @@ final class FolderMemberControls {
 			UiDropdown<String> role = new UiDropdown<>(0, 0, 82, 22, List.of("Viewer", "Editor"), "Editor",
 				value -> value, value -> changeRole(index, value))
 				.withTextureIcons(SharingPeopleRow::permissionIcon, SharingPeopleRow::permissionIconSize);
-			UiButton transfer = new UiButton(0, 0, 62, 22, Component.literal("Transfer"), () -> transfer(index));
-			UiButton remove = new UiButton(0, 0, 55, 22, Component.literal("Remove"), () -> remove(index), false, UiButton.Style.DANGER);
+			UiButton transfer = new UiButton(0, 0, 62, 22, Component.literal("Transfer"), () -> transfer(index)).withSharingGate();
+			UiButton remove = new UiButton(0, 0, 55, 22, Component.literal("Remove"), () -> remove(index), false, UiButton.Style.DANGER).withSharingGate();
 			for (AbstractWidget widget : List.of(role, transfer, remove)) {
 				widget.visible = false;
 				widget.active = false;
@@ -69,7 +69,7 @@ final class FolderMemberControls {
 			if (show) c.remove.setMessage(Component.literal(rows.get(index).pending() ? "Cancel" : "Remove"));
 			c.remove.active = c.remove.visible && !busy;
 			c.transfer.active = c.transfer.visible && !busy;
-			c.role.active = editableRole && !busy;
+			c.role.active = editableRole && !busy && !com.wwaypoints.client.sharing.SharingAvailability.blocked();
 			if (editableRole) {
 				String key = rows.get(index).username().toLowerCase(Locale.ROOT);
 				c.role.setValue(pendingRoles.getOrDefault(key, rows.get(index).role()));
@@ -96,6 +96,7 @@ final class FolderMemberControls {
 	}
 
 	private void changeRole(int index, String role) {
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 		if (busy || index >= people.size() || !(role.equals("Viewer") || role.equals("Editor"))) return;
 		var shared = WaypointSharingService.get().sharedFolderFor(folder);
 		if (!roleEditable(SharedFolderModeService.mode(folder) == SharedFolderModeService.Mode.PARTY,
@@ -122,6 +123,7 @@ final class FolderMemberControls {
 	}
 
 	private void transfer(int index) {
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 		if (busy || index >= people.size()) return;
 		FolderPeoplePreview.Row person = people.get(index);
 		if (person.owner() || person.pending()
@@ -140,6 +142,7 @@ final class FolderMemberControls {
 	}
 
 	private void remove(int index) {
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
 		if (busy || index >= people.size()) return;
 		FolderPeoplePreview.Row person = people.get(index);
 		String username = person.username();
@@ -156,7 +159,7 @@ final class FolderMemberControls {
 		ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen, Component.literal(verb + username + "?"),
 			Component.literal(person.pending() ? "This invitation will no longer be usable."
 				: "This player will lose access to the shared waypoints."), confirmed -> {
-				if (!confirmed || !selectionUnchanged(capturedId,
+				if (!confirmed || com.wwaypoints.client.sharing.SharingAvailability.blocked() || !selectionUnchanged(capturedId,
 					screen.selected == null ? null : screen.selected.getId())) return;
 				busy = true;
 				if (person.pending() && person.invitation() != null)

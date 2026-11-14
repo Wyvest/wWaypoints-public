@@ -4,6 +4,7 @@ import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.sharing.ReceivedLabelAppearance;
 import com.wwaypoints.client.sharing.SharingAuthService;
+import com.wwaypoints.client.sharing.SharingAvailability;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -32,7 +33,8 @@ final class SettingsSharingPage {
 			com.wwaypoints.client.sharing.SharingOfferService.get().refresh();
 		}
 		screen.sharingAccount.shown(state, com.wwaypoints.client.sharing.SharingCreditPolicy.trialDescription());
-		y = addMembershipRow(screen, y, btnH, rowGap, state);
+		y = SharingAvailability.outdated() ? SharingUnavailableUi.settings(screen, y, btnH, rowGap)
+			: addMembershipRow(screen, y, btnH, rowGap, state);
 		y = addReceivedAppearanceRow(screen, y, btnH, rowGap);
 		y = addReceivePolicyRow(screen, y, btnH, rowGap);
 		addSharedFolders(screen, y, btnH, rowGap);
@@ -42,10 +44,12 @@ final class SettingsSharingPage {
 		y = SettingsContentRows.addSectionSpacer(screen, y, 6);
 		y = SettingsContentRows.addHeader(screen, y, "Shared folders");
 		UiButton manage = new UiButton(0, 0, 10, btnH, Component.literal("Manage"),
-			() -> ScreenPopupHost.open(screen, new CloudFoldersScreen(screen)));
+			() -> ScreenPopupHost.open(screen, new CloudFoldersScreen(screen))).withSharingGate();
+		manage.active = !SharingAvailability.outdated();
 		SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Shared folders",
 			"Manage your shared folders and invited members.", manage);
-		screen.putTip(manage, "Stop sharing unused folders to free a slot.", "Existing local copies are kept.");
+		screen.putTip(manage, SharingAvailability.outdated() ? SharingAvailability.hint()
+			: "Stop sharing unused folders to free a slot.", "Existing local copies are kept.");
 	}
 
 	private static int addMembershipRow(SettingsScreen screen, int y, int btnH, int rowGap, SharingAuthService.Snapshot state) {
@@ -62,6 +66,7 @@ final class SettingsSharingPage {
 	}
 
 	private static void connect(SettingsScreen screen) {
+		if (SharingAvailability.outdated()) return;
 		if (com.wwaypoints.client.dev.DeveloperPreviewState.membershipPreviewActive()) return;
 		SharingAuthService service = SharingAuthService.get();
 		if (service.snapshot().status() == SharingAuthService.Status.WAITING) {
@@ -86,7 +91,9 @@ final class SettingsSharingPage {
 
 	/** Watches the local account snapshot updated by backend events; sends no requests. */
 	static void tick(SettingsScreen screen) {
-        screen.sharingAccount.invitePolicy.tick(screen);
+		if (screen.sharingAccount.renderedOutdated != SharingAvailability.outdated()
+			|| screen.sharingAccount.renderedUpdate != SharingAvailability.updateAvailable()) refreshIfVisible(screen);
+        if (!SharingAvailability.outdated()) screen.sharingAccount.invitePolicy.tick(screen);
 		if (screen.page != SettingsScreen.Page.GENERAL && screen.page != SettingsScreen.Page.SHARING && !screen.isSearchActive()) return;
 		var state = com.wwaypoints.client.dev.DeveloperPreviewState.membershipPreview(SharingAuthService.get().snapshot());
 		if (screen.sharingAccount.changed(state, com.wwaypoints.client.sharing.SharingCreditPolicy.trialDescription())) refreshIfVisible(screen);
@@ -96,9 +103,14 @@ final class SettingsSharingPage {
         final SettingsSharingInvitePolicy invitePolicy = new SettingsSharingInvitePolicy();
 		private SharingAuthService.Snapshot rendered;
 		private String renderedTrial = "";
+		private boolean renderedOutdated;
+		private boolean renderedUpdate;
         boolean checkoutOpened;
 		void shown(SharingAuthService.Snapshot state) { shown(state, ""); }
-		void shown(SharingAuthService.Snapshot state, String trial) { rendered = state; renderedTrial = trial; }
+		void shown(SharingAuthService.Snapshot state, String trial) {
+			rendered = state; renderedTrial = trial; renderedOutdated = SharingAvailability.outdated();
+			renderedUpdate = SharingAvailability.updateAvailable();
+		}
 		boolean changed(SharingAuthService.Snapshot state) { return changed(state, ""); }
 		boolean changed(SharingAuthService.Snapshot state, String trial) {
 			return rendered != null && (!rendered.equals(state) || !renderedTrial.equals(trial));

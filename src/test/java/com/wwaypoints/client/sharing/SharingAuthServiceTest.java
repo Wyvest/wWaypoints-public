@@ -35,6 +35,47 @@ class SharingAuthServiceTest {
 	// These tests drive the auth flows directly; the launch check has its own tests.
 	@BeforeEach void launchCheckHasPassed() { SharingLaunchGate.SHARED.assumeSupported(); }
 
+	@Test void anAuthenticationRefusalRetiresTheReleaseAndStopsFurtherRequests() {
+		RecordingHttpClient http = new RecordingHttpClient();
+		SharingAuthService service = signedInService(http);
+		try {
+			http.enqueue(CompletableFuture.completedFuture(response(426, "{\"error\":\"client_outdated\"}")));
+			service.refreshMembership(null);
+			assertTrue(SharingAvailability.outdated());
+			int calls = http.requests().size();
+			service.requestRevalidation();
+			service.ensureValidated(null);
+			service.retryMinecraftAuthentication(null);
+			assertEquals(calls, http.requests().size());
+		} finally { SharingLaunchGate.SHARED.assumeSupported(); }
+	}
+
+	@Test void anOldAccountResponseCannotChangeStateAfterCutoff() {
+		RecordingHttpClient http = new RecordingHttpClient();
+		SharingAuthService service = signedInService(http);
+		var pending = new CompletableFuture<HttpResponse<String>>();
+		http.enqueue(pending);
+		service.refreshMembership(null);
+		var previous = service.snapshot();
+		try {
+			SharingLaunchGate.SHARED.markDeprecated();
+			pending.complete(response(200, session(true, "wSupporter+")));
+			assertSame(previous, service.snapshot());
+		} finally { SharingLaunchGate.SHARED.assumeSupported(); }
+	}
+
+	@Test void anAuthenticationServiceBlockDoesNotClaimAnUpdateExists() {
+		RecordingHttpClient http = new RecordingHttpClient();
+		SharingAuthService service = signedInService(http);
+		try {
+			http.enqueue(CompletableFuture.completedFuture(response(426,
+				"{\"blocked\":true,\"update_available\":false,\"reason\":\"service_unavailable\"}")));
+			service.refreshMembership(null);
+			assertTrue(SharingAvailability.blocked());
+			assertFalse(SharingAvailability.updateAvailable());
+		} finally { SharingLaunchGate.SHARED.assumeSupported(); }
+	}
+
 	@Test void disconnectedPatreonCannotRetainPaidEntitlement() {
 		RecordingHttpClient http = new RecordingHttpClient();
 		SharingAuthService service = signedInService(http);

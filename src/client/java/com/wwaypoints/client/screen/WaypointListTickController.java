@@ -29,8 +29,9 @@ final class WaypointListTickController {
 
 	private static void refreshInvitationButton(WaypointListScreen screen) {
 		if (screen.invitationButton == null) return;
-		int count = screen.currentInvitationCount();
-		int incomingCount = screen.currentIncomingInvitationCount();
+		boolean outdated = com.wwaypoints.client.sharing.SharingAvailability.outdated();
+		int count = outdated ? 0 : screen.currentInvitationCount();
+		int incomingCount = outdated ? 0 : screen.currentIncomingInvitationCount();
 		if (count == screen.renderedInvitationCount && incomingCount == screen.renderedIncomingInvitationCount) return;
 		screen.renderedInvitationCount = count;
 		screen.renderedIncomingInvitationCount = incomingCount;

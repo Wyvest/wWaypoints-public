@@ -42,6 +42,8 @@ public record UiToast(String title, String text, Level level, Icon icon, long po
 	private static void post(String topic, String title, String text, Level level, Icon icon, long nowMs, boolean preview) {
 		if (topic == null || topic.isBlank() || text == null || text.isBlank()) return;
 		prune(nowMs);
+		if (com.wwaypoints.client.sharing.SharingAvailability.outdated()
+			&& com.wwaypoints.client.sharing.SharingAvailability.backendNotice(topic)) return;
 		if (!preview && !NotificationPreferences.current().enabled(NotificationPreferences.categoryForTopic(topic))) {
 			NOTICES.remove(topic);
 			return;
@@ -70,6 +72,8 @@ public record UiToast(String title, String text, Level level, Icon icon, long po
 
 	private static void prune(long nowMs) {
 		NOTICES.entrySet().removeIf(entry -> entry.getValue().expired(nowMs)
+			|| com.wwaypoints.client.sharing.SharingAvailability.outdated()
+				&& com.wwaypoints.client.sharing.SharingAvailability.backendNotice(entry.getKey())
 			|| !entry.getKey().equals("preview") && !NotificationPreferences.current().enabled(NotificationPreferences.categoryForTopic(entry.getKey())));
 	}
 

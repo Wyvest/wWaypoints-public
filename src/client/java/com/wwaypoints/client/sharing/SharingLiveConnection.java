@@ -98,9 +98,20 @@ final class SharingLiveConnection {
 	private long revAll, revParty, revFolders, revClient, revPresence;
 	private final SharingPresenceHints presenceHints = new SharingPresenceHints();
 	/** What happens when the backend says this release is retired. A seam so tests do not latch the shared gate. */
-	private Runnable retire = SharingLaunchGate.SHARED::markDeprecated;
+	private java.util.function.Consumer<SharingBlockReason> retire = SharingLaunchGate.SHARED::markBlocked;
+	private boolean retired;
 
-	void onRetired(Runnable hook) { retire = hook == null ? SharingLaunchGate.SHARED::markDeprecated : hook; }
+	private boolean permitted() { return !retired && gate.getAsBoolean(); }
+
+	private void retireRelease(SharingBlockReason reason) {
+		if (retired) return;
+		retired = true;
+		retire.accept(reason);
+		reset();
+	}
+
+	void onRetired(Runnable hook) { retire = hook == null ? SharingLaunchGate.SHARED::markBlocked : reason -> hook.run(); }
+	void onBlocked(java.util.function.Consumer<SharingBlockReason> hook) { retire = hook == null ? SharingLaunchGate.SHARED::markBlocked : hook; }
 	/** Longest a presence report may wait for the backend's answer before it counts as failed. */
 	private static final long PRESENCE_ANSWER_MS = 10_000L;
 	/** Set from the ready frame: only a backend that says it takes presence frames is sent any. */
@@ -158,7 +169,10 @@ final class SharingLiveConnection {
 		if (token.isBlank()) return;
 		// Nothing is opened, retried or counted until the launch check has cleared
 		// this release; a deprecated one never connects at all.
-		if (!gate.getAsBoolean()) return;
+		if (!permitted()) {
+			if (socket != null || connecting || refresh != 0) reset();
+			return;
+		}
 		long now = clock.getAsLong();
 		expirePresence(now);
 		watch.expire(now);
@@ -170,7 +184,7 @@ final class SharingLiveConnection {
 		try {
 			connector.connect(token, new Listener(attempt)).whenComplete((opened, error) -> {
 				synchronized (SharingLiveConnection.this) {
-					if (attempt != generation) {
+					if (attempt != generation || !permitted()) {
 						if (opened != null) opened.abort();
 					} else if (error != null) {
 						Throwable cause = error instanceof java.util.concurrent.CompletionException ? error.getCause() : error;
@@ -183,7 +197,7 @@ final class SharingLiveConnection {
 							// backend into a connection storm.
 							served = SharingRetryBackoff.parseRetryAfter(
 								rejected.getResponse().headers().firstValue("Retry-After").orElse(""), System.currentTimeMillis());
-							if (status == SharingRetryBackoff.DEPRECATED) retire.run();
+							if (status == SharingRetryBackoff.DEPRECATED) retireRelease(SharingBlockReason.fromResponse(rejected.getResponse()));
 						}
 						fail(attempt, served);
 					}
@@ -196,7 +210,7 @@ final class SharingLiveConnection {
 	}
 
 	synchronized boolean connected() {
-		return ready;
+		return ready && permitted();
 	}
 
 	private static boolean advertises(com.google.gson.JsonObject event, String feature) {
@@ -219,7 +233,7 @@ final class SharingLiveConnection {
 	 * back-off applies unchanged.
 	 */
 	synchronized CompletableFuture<Boolean> sendPresence(String forToken, SharingWorldContext context) {
-		if (!ready || !presenceFrames || socket == null || !token.equals(forToken)) return null;
+		if (!permitted() || !ready || !presenceFrames || socket == null || !token.equals(forToken)) return null;
 		long seq = ++presenceSeq;
 		com.google.gson.JsonObject frame = SharingApiClient.contextJson(context);
 		frame.addProperty("type", "presence");
@@ -232,7 +246,7 @@ final class SharingLiveConnection {
 		// presence on this socket: REST cannot establish its realtime roster.
 		lastSend = lastSend.handle((ignored, error) -> null).thenCompose(ignored -> {
 			synchronized (SharingLiveConnection.this) {
-				if (generation != attempt || socket != destination || !ready || !awaitedPresence.containsKey(seq))
+				if (!permitted() || generation != attempt || socket != destination || !ready || !awaitedPresence.containsKey(seq))
 					return CompletableFuture.failedFuture(new java.io.IOException("Presence connection changed or timed out."));
 				return destination.sendText(frame.toString(), true);
 			}
@@ -252,7 +266,7 @@ final class SharingLiveConnection {
 	 * the list is behind this client's last report, or the answer would not be exact.
 	 */
 	synchronized java.util.Optional<java.util.List<SharingApiClient.Player>> rosterPlayers(String forToken) {
-		if (!ready || !token.equals(forToken)) return java.util.Optional.empty();
+		if (!permitted() || !ready || !token.equals(forToken)) return java.util.Optional.empty();
 		return roster.players();
 	}
 
@@ -262,13 +276,13 @@ final class SharingLiveConnection {
 	 * it changes; a backend that does not take a watch never sees it.
 	 */
 	synchronized void watch(String forToken, java.util.List<String> names) {
-		if (!token.equals(forToken)) return;
+		if (!permitted() || !token.equals(forToken)) return;
 		watch.want(names);
 		pumpWatch(clock.getAsLong());
 	}
 
 	private void pumpWatch(long now) {
-		if (!ready || socket == null || !lastSend.isDone()) return;
+		if (!permitted() || !ready || socket == null || !lastSend.isDone()) return;
 		String frame = watch.next(now);
 		if (frame == null) return;
 		try {
@@ -301,7 +315,7 @@ final class SharingLiveConnection {
 		int status = (int) revisionOf(event, "status");
 		long retryMs = revisionOf(event, "retry_ms");
 		// The same verdict a 426 on any request carries: this release is retired.
-		if (status == SharingRetryBackoff.DEPRECATED) retire.run();
+		if (status == SharingRetryBackoff.DEPRECATED) retireRelease(SharingBlockReason.parse(event));
 		var code = event.get("error");
 		settle(awaited.future(), new SharingApiClient.SharingApiException(status == 0 ? 400 : status,
 			code != null && code.isJsonPrimitive() ? code.getAsString() : "presence_refused", retryMs));
@@ -337,6 +351,7 @@ final class SharingLiveConnection {
 
 	/** Drained on the game thread; several rapid events cause one refresh. */
 	synchronized int takeRefresh() {
+		if (!permitted()) { refresh = 0; return 0; }
 		int result = refresh;
 		refresh = 0;
 		return result;
@@ -371,6 +386,7 @@ final class SharingLiveConnection {
 
 	private void fail(long attempt, long servedDelayMs) {
 		if (attempt != generation) return;
+		if (!permitted()) { reset(); return; }
 		generation++;
 		WebSocket previous = socket;
 		socket = null;
@@ -558,7 +574,7 @@ final class SharingLiveConnection {
 		@Override
 		public void onOpen(WebSocket opened) {
 			synchronized (SharingLiveConnection.this) {
-				if (attempt != generation) {
+				if (attempt != generation || !permitted()) {
 					opened.abort();
 					return;
 				}
@@ -573,6 +589,7 @@ final class SharingLiveConnection {
 		public CompletionStage<?> onText(WebSocket opened, CharSequence data, boolean last) {
 			synchronized (SharingLiveConnection.this) {
 				if (attempt != generation) return null;
+				if (!permitted()) { reset(); return null; }
 				if (message.length() + data.length() > MAX_MESSAGE_CHARS) {
 					fail(attempt);
 					return null;
@@ -622,8 +639,7 @@ final class SharingLiveConnection {
 						} else if ("deprecated".equals(type)) {
 							// The backend retired this release while the socket was open. Nothing more
 							// is sent, and no reconnect follows: the launch gate stays closed.
-							retire.run();
-							fail(attempt, 3_600_000L);
+							retireRelease(SharingBlockReason.parse(event));
 							return null;
 						} else if ("retry".equals(type)) {
 							// The backend asks this client to come back later. Honoured as a
@@ -659,6 +675,7 @@ final class SharingLiveConnection {
 		public CompletionStage<?> onPing(WebSocket opened, ByteBuffer data) {
 			synchronized (SharingLiveConnection.this) {
 				if (attempt != generation) return null;
+				if (!permitted()) { reset(); return null; }
 				lastMessageAt = clock.getAsLong();
 				opened.request(1);
 				// java.net.http already replies to Ping with one protocol Pong.
@@ -676,7 +693,7 @@ final class SharingLiveConnection {
 		public CompletionStage<?> onClose(WebSocket opened, int status, String reason) {
 			synchronized (SharingLiveConnection.this) {
 				if (attempt == generation && (status == 4426 || reason != null && reason.contains("client_outdated"))) {
-					retire.run();
+					retireRelease(SharingBlockReason.parse(reason));
 				}
 				if (attempt == generation && status == 1008) refresh |= CLIENT;
 				fail(attempt);

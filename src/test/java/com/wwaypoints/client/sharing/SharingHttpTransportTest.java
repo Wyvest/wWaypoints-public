@@ -15,6 +15,22 @@ import java.util.concurrent.CompletionException;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SharingHttpTransportTest {
+	@Test void aResponseFinishingAfterCutoffCannotReturnBackendData() throws Exception {
+		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		var allowed = new java.util.concurrent.atomic.AtomicBoolean(true);
+		server.createContext("/sharing/party", exchange -> {
+			allowed.set(false);
+			byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
+			exchange.sendResponseHeaders(200, body.length);
+			try (var output = exchange.getResponseBody()) { output.write(body); }
+		});
+		server.start();
+		try {
+			var transport = new SharingHttpTransport(base(server), new SharingRetryBackoff(() -> 0, () -> 0, () -> 0), allowed::get);
+			assertThrows(CompletionException.class, () -> transport.request("account", "party", "GET", null).join());
+		} finally { server.stop(0); }
+	}
+
 	@Test void transientWriteFailurePausesOtherRoutesAndNeverReplaysMutation() throws Exception {
 		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		var calls = new java.util.concurrent.atomic.AtomicInteger();

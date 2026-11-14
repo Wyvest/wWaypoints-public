@@ -83,7 +83,7 @@ public final class SharingReceivePolicyService {
 	}
 
 	public static String errorMessage(Throwable error) {
-		if (SharingRetryBackoff.isThrottled(error)) return SharingFailureMessages.message(error);
+		if (SharingRetryBackoff.isDeprecated(error) || SharingRetryBackoff.isThrottled(error)) return SharingFailureMessages.message(error);
 		while (error instanceof CompletionException && error.getCause() != null) error = error.getCause();
 		return error instanceof IllegalArgumentException || error instanceof IllegalStateException
 			? error.getMessage() : "Could not reach sharing services. Please try again.";

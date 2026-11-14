@@ -24,6 +24,7 @@ final class CloudFoldersScreen extends ScaledModalScreen {
 
 	@Override
 	protected void initModal() {
+        if (SharingUnavailableUi.buildIfBlocked(this, null, "Cloud folders cannot be refreshed or managed. Existing local copies are kept.")) return;
 		rowsPerPage = Math.max(1, (panelHeight - 110) / 46);
 		page = Math.max(0, Math.min(page, (Math.max(1, folders.size()) - 1) / rowsPerPage));
 		int footer = panelY + panelHeight - padding - buttonHeight;
@@ -91,6 +92,7 @@ final class CloudFoldersScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        if (SharingUnavailableUi.renderIfBlocked(this, graphics)) return;
 		int x = panelX + padding;
 		graphics.drawString(font, folders.size() + " / " + folderLimit + " owned folders · All worlds", x, panelY + 32, UiTheme.TEXT, false);
 		graphics.drawString(font, font.plainSubstrByWidth(notice, panelWidth - padding * 2), x, panelY + 47, UiTheme.TEXT_MUTED, false);

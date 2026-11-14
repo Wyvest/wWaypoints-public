@@ -60,6 +60,7 @@ public final class ClientMessageService {
 	 * retrying anything.
 	 */
 	synchronized void deliver(ClientMessage message) {
+		if (SharingAvailability.outdated()) { waiting.clear(); return; }
 		if (message == null || !message.valid()
 			|| dismissed.contains(message.id()) || deferred.contains(message.id())) return;
 		for (ClientMessage existing : waiting) {
@@ -97,9 +98,12 @@ public final class ClientMessageService {
 	}
 
 	/** The message to show now, or null when there is nothing waiting. */
-	public synchronized ClientMessage next() { return waiting.peekFirst(); }
+	public synchronized ClientMessage next() {
+		if (SharingAvailability.outdated()) waiting.clear();
+		return waiting.peekFirst();
+	}
 
-	public synchronized boolean hasWaiting() { return !waiting.isEmpty(); }
+	public synchronized boolean hasWaiting() { return next() != null; }
 
 	/**
 	 * Record that the player dismissed a message.
@@ -110,6 +114,7 @@ public final class ClientMessageService {
 	 * behind a popup they already answered.
 	 */
 	public void acknowledge(ClientMessage message, String token) {
+		if (SharingAvailability.outdated()) { synchronized (this) { waiting.clear(); } return; }
 		if (message == null) return;
 		synchronized (this) {
 			dismissed.add(message.id());

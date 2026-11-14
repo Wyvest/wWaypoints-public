@@ -44,10 +44,16 @@ public final class ClientMessagePrompt {
 
 	public static void tick(Minecraft client) {
 		if (client == null) return;
-		// The stream is how the backend reaches a client in a menu; without this
-		// the socket would only exist while playing and nothing would arrive.
 		ClientMessageService service = ClientMessageService.get();
 		service.tickMenuStream(client);
+		if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) {
+			Screen current = com.wwaypoints.client.compat.ClientScreenCompat.screen(client);
+			if (openedHost != null && current == openedHost) current.onClose();
+			openedHost = null;
+			return;
+		}
+		// The stream is how the backend reaches a client in a menu; without this
+		// the socket would only exist while playing and nothing would arrive.
 		if (client.level != null) {
 			openedHost = null;
 			return;

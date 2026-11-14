@@ -43,7 +43,9 @@ final class SharingLaunchGate {
 		CompletableFuture<Verdict> check();
 	}
 
-	record Verdict(boolean deprecated, long retryAfterMillis) { }
+	record Verdict(boolean deprecated, long retryAfterMillis, SharingBlockReason reason) {
+		Verdict(boolean deprecated, long retryAfterMillis) { this(deprecated, retryAfterMillis, SharingBlockReason.UPDATE_REQUIRED); }
+	}
 
 	/** Why a check failed, and how long the backend asked us to wait. */
 	static final class ProbeFailure extends RuntimeException {
@@ -61,9 +63,9 @@ final class SharingLaunchGate {
 	private final LongSupplier clock;
 	private final java.util.function.DoubleSupplier random;
 	private State state = State.UNCHECKED;
+	private SharingBlockReason blockReason = SharingBlockReason.UPDATE_REQUIRED;
 	private long nextAttemptAt;
 	private int failures;
-	private boolean announced;
 
 	SharingLaunchGate(Probe probe, LongSupplier clock, java.util.function.DoubleSupplier random) {
 		this.probe = probe;
@@ -94,24 +96,28 @@ final class SharingLaunchGate {
 	}
 
 	synchronized boolean deprecated() { return state == State.DEPRECATED; }
+	synchronized SharingBlockReason blockReason() { return blockReason; }
 
-	/**
-	 * As {@link #markDeprecated}, without the notice, for callers that announce it
-	 * themselves. Closes the gate so nothing further is sent this launch.
-	 */
+	/** Explicit metadata may refine a block, but it never reopens this process. */
+	synchronized void markBlocked(SharingBlockReason reason) {
+		blockReason = java.util.Objects.requireNonNull(reason);
+		state = State.DEPRECATED;
+	}
+
+	/** Closes the gate so nothing further is sent this launch. */
 	void latchDeprecated() {
 		synchronized (this) { state = State.DEPRECATED; }
 	}
 
 	/** Test seam: behave as if the launch check had passed. */
-	synchronized void assumeSupported() { state = State.SUPPORTED; }
+	synchronized void assumeSupported() { state = State.SUPPORTED; blockReason = SharingBlockReason.UPDATE_REQUIRED; }
 
 	/** Test seam: forget everything, as at a fresh launch. */
 	synchronized void forget() {
 		state = State.UNCHECKED;
+		blockReason = SharingBlockReason.UPDATE_REQUIRED;
 		nextAttemptAt = 0L;
 		failures = 0;
-		announced = false;
 	}
 
 	/** Milliseconds until a check may next be tried; zero while open or in flight. */
@@ -129,7 +135,6 @@ final class SharingLaunchGate {
 			if (state == State.DEPRECATED) return;
 			state = State.DEPRECATED;
 		}
-		announce();
 	}
 
 	/** Throws what a caller that cannot proceed should surface. */
@@ -143,18 +148,21 @@ final class SharingLaunchGate {
 	 */
 	SharingApiClient.SharingApiException closedError() {
 		if (deprecated()) {
-			return new SharingApiClient.SharingApiException(SharingRetryBackoff.DEPRECATED, "client_outdated", 3_600_000L);
+			return new SharingApiClient.SharingApiException(SharingRetryBackoff.DEPRECATED,
+				blockReason() == SharingBlockReason.UPDATE_REQUIRED ? "client_outdated" : "client_blocked", 3_600_000L);
 		}
 		return new SharingApiClient.SharingApiException(503, "sharing_service_unavailable", Math.max(1_000L, waitMillis()), true);
 	}
 
 	private void finished(Verdict verdict, Throwable error) {
-		boolean nowDeprecated = false;
 		synchronized (this) {
+			// An in-flight launch answer cannot undo a retirement received from
+			// another request or the event stream in the meantime.
+			if (state == State.DEPRECATED) return;
 			if (error == null && verdict != null) {
 				failures = 0;
 				state = verdict.deprecated() ? State.DEPRECATED : State.SUPPORTED;
-				nowDeprecated = verdict.deprecated();
+				if (verdict.deprecated()) blockReason = verdict.reason();
 			} else {
 				Throwable cause = error instanceof java.util.concurrent.CompletionException && error.getCause() != null
 					? error.getCause() : error;
@@ -170,23 +178,7 @@ final class SharingLaunchGate {
 				state = State.UNCHECKED;
 			}
 		}
-		if (nowDeprecated) announce();
 	}
-
-	private void announce() {
-		synchronized (this) {
-			if (announced) return;
-			announced = true;
-		}
-		var sink = deprecationSink;
-		if (sink != null) sink.accept(SharingFailureMessages.OUTDATED);
-	}
-
-	/** Test seam, so the notice can be observed without a game. */
-	static java.util.function.Consumer<String> deprecationSink =
-		text -> com.wwaypoints.client.screen.UiToast.post(
-			"backend", "wBackend", text, com.wwaypoints.client.screen.UiToast.Level.BAD,
-			com.wwaypoints.client.screen.UiToast.Icon.CONNECTION, System.currentTimeMillis());
 
 	private static CompletableFuture<Verdict> httpProbe() {
 		HttpRequest request = HttpRequest.newBuilder(statusUri()).timeout(Duration.ofSeconds(8))
@@ -203,14 +195,15 @@ final class SharingLaunchGate {
 	static Verdict verdict(int status, String retryAfter, String body) {
 		long served = SharingRetryBackoff.parseRetryAfter(retryAfter, System.currentTimeMillis());
 		if (status == 404) return new Verdict(false, 0L); // A backend that predates the check.
-		if (status == SharingRetryBackoff.DEPRECATED) return new Verdict(true, served);
+		if (status == SharingRetryBackoff.DEPRECATED) return new Verdict(true, served, SharingBlockReason.parse(body));
 		if (status == 429 || status >= 500 || status != 200) {
 			throw new ProbeFailure("status " + status, served);
 		}
 		try {
 			var json = JsonParser.parseString(body).getAsJsonObject();
-			boolean deprecated = json.has("deprecated") && json.get("deprecated").getAsBoolean();
-			return new Verdict(deprecated, served);
+			boolean blocked = json.has("blocked") && json.get("blocked").getAsBoolean()
+				|| json.has("deprecated") && json.get("deprecated").getAsBoolean();
+			return new Verdict(blocked, served, SharingBlockReason.parse(json));
 		} catch (RuntimeException malformed) {
 			throw new ProbeFailure("unreadable status", 0L);
 		}

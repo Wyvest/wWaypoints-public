@@ -143,12 +143,18 @@ final class SharingHttpTransport {
 			}
 			return request.build();
 		}).thenCompose(request -> {
+			if (!gate.getAsBoolean()) return CompletableFuture.failedFuture(SharingLaunchGate.SHARED.closedError());
 			backoff.validate(ticket);
 			if (respectCooldown) backoff.check(ticket.key());
 			return CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream());
 		})
 			.thenCompose(response -> CompletableFuture.supplyAsync(() -> {
 				try (InputStream body = response.body()) {
+					if (!gate.getAsBoolean()) throw SharingLaunchGate.SHARED.closedError();
+					if (response.statusCode() == SharingRetryBackoff.DEPRECATED) {
+						String refusal = decode(body, response.headers().firstValue("Content-Encoding").orElse(""), MAX_RESPONSE_BYTES);
+						backoff.response(ticket, response.statusCode(), response.headers().firstValue("Retry-After").orElse(""), refusal);
+					}
 					backoff.response(ticket, response.statusCode(), response.headers().firstValue("Retry-After").orElse(""));
 					if (response.statusCode() == 304) {
 						synchronized (this) {
@@ -158,6 +164,7 @@ final class SharingHttpTransport {
 					}
 					String encoding = response.headers().firstValue("Content-Encoding").orElse("");
 					String decoded = decode(body, encoding, MAX_RESPONSE_BYTES);
+					if (!gate.getAsBoolean()) throw SharingLaunchGate.SHARED.closedError();
 					String etag = response.headers().firstValue("ETag").orElse("");
 					if ("GET".equals(method) && response.statusCode() == 200) {
 						remember(path, etag, decoded, requestGeneration);

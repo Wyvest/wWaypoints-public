@@ -14,6 +14,7 @@ final class PartyMembershipPrompt {
 	private PartyMembershipPrompt() { }
 
 	static boolean visible() {
+		if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return false;
 		PartySyncService service = PartySyncService.get();
 		var party = service.snapshot();
 		return eligible(party.present(), service.onCurrentNetwork(), party.localOnly(), party.status());
@@ -33,7 +34,8 @@ final class PartyMembershipPrompt {
 	}
 
 	static MembershipOfferButton button(int x, int y, int width, Runnable action) {
-		return new MembershipOfferButton(x, y, width, 24, actionLabel(), MembershipOffer.PARTY.accent(), false, action)
+		return new MembershipOfferButton(x, y, width, 24, actionLabel(), MembershipOffer.PARTY.accent(), false,
+			() -> { if (!com.wwaypoints.client.sharing.SharingAvailability.blocked()) action.run(); })
 			.withPowerEffect(true);
 	}
 

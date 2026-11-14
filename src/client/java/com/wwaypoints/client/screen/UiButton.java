@@ -20,6 +20,7 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 	private final Style style;
 	private Identifier leadingIcon;
 	private boolean pressedVisual;
+	private boolean sharingAction;
 
 	public UiButton(int x, int y, int w, int h, Component message, Runnable onPress) {
 		this(x, y, w, h, message, onPress, false);
@@ -41,8 +42,17 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 		return this;
 	}
 
+	/** Sharing actions must also reject input between a cutoff and the next frame. */
+	public UiButton withSharingGate() { sharingAction = true; return this; }
+	UiButton withSharingGate(boolean guarded) { sharingAction = guarded; return this; }
+
+	boolean sharingBlocked() {
+		return sharingAction && com.wwaypoints.client.sharing.SharingAvailability.outdated();
+	}
+
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+		if (sharingBlocked()) { active = false; return false; }
 		if (event != null && active && visible && event.button() == 0 && isMouseOver(event.x(), event.y())) {
 			pressedVisual = true;
 			if (onPress != null) {
@@ -55,6 +65,7 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (sharingBlocked()) { active = false; return false; }
 		if (UiKeyActivation.canActivate(this, event)) {
 			if (onPress != null) onPress.run();
 			return true;
@@ -72,6 +83,7 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 
 	@Override
 	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+		if (sharingBlocked()) active = false;
 		int x = getX();
 		int y = getY();
 		int w = getWidth();

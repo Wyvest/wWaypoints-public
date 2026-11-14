@@ -9,7 +9,7 @@ import java.util.WeakHashMap;
 /** Session-only arrival feedback, independent of selection and saved waypoint appearance. */
 public final class ReceivedWaypointHighlights {
 	static final long PENDING_MILLIS = 5 * 60_000L;
-	static final long ANIMATION_MILLIS = 4_000L;
+	static final long ANIMATION_MILLIS = 1_200L;
 	private static final Map<WaypointManager, Map<String, Arrival>> ARRIVALS = new WeakHashMap<>();
 
 	private ReceivedWaypointHighlights() { }
@@ -21,10 +21,10 @@ public final class ReceivedWaypointHighlights {
 	static synchronized void mark(WaypointManager manager, Collection<String> ids, long now) {
 		if (manager == null || ids == null || ids.isEmpty()) return;
 		Map<String, Arrival> arrivals = ARRIVALS.computeIfAbsent(manager, ignored -> new HashMap<>());
-		arrivals.entrySet().removeIf(entry -> entry.getValue().expired(now));
+		arrivals.entrySet().removeIf(entry -> !entry.getValue().references(manager.getById(entry.getKey())));
 		for (String id : ids) {
 			Waypoint waypoint = id != null ? manager.getById(id) : null;
-			if (waypoint != null) arrivals.put(id, new Arrival(waypoint, now));
+			if (waypoint != null) arrivals.putIfAbsent(id, new Arrival(waypoint, now));
 		}
 	}
 
@@ -36,17 +36,16 @@ public final class ReceivedWaypointHighlights {
 		Map<String, Arrival> arrivals = ARRIVALS.get(manager);
 		Arrival arrival = arrivals != null ? arrivals.get(id) : null;
 		if (arrival == null) return 0;
-		if (arrival.expired(now) || arrival.waypoint.get() != manager.getById(id)) {
+		if (!arrival.references(manager.getById(id))) {
 			arrivals.remove(id);
 			return 0;
 		}
+		// Retain the receipt for this object's lifetime so another mark cannot replay it.
+		if (arrival.expired(now)) return 0;
 		// Start only once the row is drawn, including children in a newly expanded folder.
 		if (arrival.shownAt == Long.MIN_VALUE) arrival.shownAt = now;
 		long elapsed = Math.max(0, now - arrival.shownAt);
-		double fadeIn = Math.min(1.0, elapsed / 180.0);
-		double fadeOut = Math.min(1.0, (ANIMATION_MILLIS - elapsed) / 1_200.0);
-		double pulse = 0.78 + 0.22 * Math.cos(elapsed * Math.PI * 2 / 1_400.0);
-		return (float) (fadeIn * fadeOut * pulse);
+		return (float) (1.0 - elapsed / (double) ANIMATION_MILLIS);
 	}
 
 	private static long now() {
@@ -57,6 +56,7 @@ public final class ReceivedWaypointHighlights {
 		private final WeakReference<Waypoint> waypoint;
 		private final long receivedAt;
 		private long shownAt = Long.MIN_VALUE;
+		private boolean completed;
 
 		private Arrival(Waypoint waypoint, long receivedAt) {
 			this.waypoint = new WeakReference<>(waypoint);
@@ -64,8 +64,14 @@ public final class ReceivedWaypointHighlights {
 		}
 
 		private boolean expired(long now) {
-			return shownAt == Long.MIN_VALUE ? now - receivedAt >= PENDING_MILLIS
+			if (completed) return true;
+			completed = shownAt == Long.MIN_VALUE ? now - receivedAt >= PENDING_MILLIS
 				: now - shownAt >= ANIMATION_MILLIS;
+			return completed;
+		}
+
+		private boolean references(Waypoint current) {
+			return current != null && waypoint.get() == current;
 		}
 	}
 }

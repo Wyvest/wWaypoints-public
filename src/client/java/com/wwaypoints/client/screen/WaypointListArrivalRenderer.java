@@ -15,7 +15,5 @@ final class WaypointListArrivalRenderer {
 		// Inset from the existing row edges so selection and drag indicators stay readable.
 		GuiCompat.renderOutline(graphics, left + 1, top + 1, right - left - 2, height - 2,
 			(alpha << 24) | 0xFFFFFF);
-		GuiCompat.renderOutline(graphics, left + 2, top + 2, right - left - 4, height - 4,
-			(Math.round(alpha * 0.16f) << 24) | 0xFFFFFF);
 	}
 }

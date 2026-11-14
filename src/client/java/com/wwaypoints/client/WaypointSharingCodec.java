@@ -188,6 +188,8 @@ public final class WaypointSharingCodec {
 		}
 		preserveLocalFolderVisibility(manager, loaded);
 		merge(manager, loaded, removed, appearancePolicy(sharedPayload));
+		// A newly received tree gets one arrival indicator; later additions highlight their own rows.
+		if (receivedIds.contains(incomingFolderId)) receivedIds.retainAll(Set.of(incomingFolderId));
 		ReceivedWaypointHighlights.mark(manager, receivedIds);
 		manager.removeWaypointFromFolder(incomingFolderId);
 		WaypointDataRevision.markExternalChange();

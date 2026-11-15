@@ -56,23 +56,14 @@ final class SharingHttpTransport {
 
 	static HttpClient httpClient() { return CLIENT; }
 
-	static HttpRequest activityRequest(String token, String version, String minecraftVersion, String loader) {
-		return activityRequest(token, version, minecraftVersion, loader, false);
-	}
-
-	static HttpRequest activityRequest(String token, String version, String minecraftVersion, String loader, boolean development) {
+	static String activityJson(String token, String version, String minecraftVersion, String loader, boolean development) {
 		if (token == null || token.isBlank() || ClientReleaseVersion.validated(version).isEmpty())
 			throw new IllegalArgumentException("Verified session and packaged release are required");
 		if (ClientReleaseVersion.validated(minecraftVersion).isEmpty()
 			|| !("fabric".equals(loader) || "quilt".equals(loader) || "neoforge".equals(loader) || "forge".equals(loader)))
 			throw new IllegalArgumentException("Known runtime Minecraft version and loader are required");
-		String json = "{\"minecraft_version\":\"" + minecraftVersion + "\",\"loader\":\"" + loader + "\""
+		return "{\"minecraft_version\":\"" + minecraftVersion + "\",\"loader\":\"" + loader + "\""
 			+ (development ? ",\"development\":true" : "") + "}";
-		return HttpRequest.newBuilder(SharingBackend.endpoint("/api/v1/client/activity"))
-			.timeout(Duration.ofSeconds(12)).header("Authorization", "Bearer " + token)
-			.header("X-WSmoothie-Client", "wWaypoints").header("X-WWaypoints-Version", version)
-			.header("Content-Type", "application/json")
-			.POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8)).build();
 	}
 
 	static CompletableFuture<Integer> reportActivity(String token, String version, String minecraftVersion, String loader) {
@@ -80,11 +71,14 @@ final class SharingHttpTransport {
 	}
 
 	static CompletableFuture<Integer> reportActivity(String token, String version, String minecraftVersion, String loader, boolean development) {
-		if (!SharingLaunchGate.SHARED.open()) return CompletableFuture.failedFuture(SharingLaunchGate.SHARED.closedError());
-		var exchange = CLIENT.sendAsync(activityRequest(token, version, minecraftVersion, loader, development), HttpResponse.BodyHandlers.discarding());
-		var result = exchange.thenApply(HttpResponse::statusCode);
-		result.whenComplete((ignored, error) -> { if (result.isCancelled()) exchange.cancel(true); });
-		return result;
+		return production(SharingBackend.endpoint("/api/v1/sharing/"))
+			.registerActivity(token, version, minecraftVersion, loader, development);
+	}
+
+	CompletableFuture<Integer> registerActivity(String token, String version, String minecraftVersion, String loader, boolean development) {
+		// Use the sharing account's existing cooldown key, while the route is its sibling.
+		return request(token, "../client/activity", "POST", activityJson(token, version, minecraftVersion, loader, development), true)
+			.thenApply(Response::statusCode);
 	}
 
 	/**
@@ -105,8 +99,11 @@ final class SharingHttpTransport {
 	}
 
 	CompletableFuture<Response> request(String token, String path, String method, String json) {
+		return request(token, path, method, json, !userInitiated(path, method));
+	}
+
+	private CompletableFuture<Response> request(String token, String path, String method, String json, boolean respectCooldown) {
 		if (!gate.getAsBoolean()) return CompletableFuture.failedFuture(SharingLaunchGate.SHARED.closedError());
-		final boolean respectCooldown = !userInitiated(path, method);
 		final SharingRetryBackoff.Ticket ticket;
 		try { ticket = backoff.begin(base + "\u0000" + token, respectCooldown); }
 		catch (RuntimeException error) { return CompletableFuture.failedFuture(error); }

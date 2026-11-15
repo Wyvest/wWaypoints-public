@@ -41,8 +41,13 @@ final class ClientActivityReporter {
 			// The completion clock is read when the exchange finishes, not when it
 			// started, so a twelve-second timeout does not shorten the backoff it
 			// earns.
-			pending.whenComplete((status, error) -> cadence.complete(
-				ticket, error == null && status != null ? status : 0, System.currentTimeMillis()));
+			pending.whenComplete((status, error) -> {
+				Throwable cause = error;
+				while (cause instanceof java.util.concurrent.CompletionException && cause.getCause() != null) cause = cause.getCause();
+				int result = cause instanceof SharingApiClient.SharingApiException api ? api.statusCode()
+					: error == null && status != null ? status : 0;
+				cadence.complete(ticket, result, System.currentTimeMillis(), SharingRetryBackoff.retryAfterMillis(error));
+			});
 		} catch (RuntimeException ignored) {
 			cadence.complete(ticket, 0, now);
 		}

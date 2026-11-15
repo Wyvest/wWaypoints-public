@@ -19,9 +19,8 @@ import java.util.Map;
  *
  * Permanent answers are not retried. Repeating an unauthorised or forbidden result
  * cannot change it, and a client that is not allowed to register should stop asking.
- * This matters more here than elsewhere in the sharing client because reportActivity
- * sends directly rather than through SharingRetryBackoff, so this class is the only
- * thing standing between a failure and a request on every client tick.
+ * This cadence also keeps analytics retries much quieter than ordinary sharing
+ * recovery; the shared transport's backend cooldown remains an additional floor.
  */
 final class ClientActivityCadence {
 	// Thirty seconds is long enough that whatever refused the first attempt has
@@ -63,6 +62,10 @@ final class ClientActivityCadence {
 	}
 
 	synchronized void complete(Ticket ticket, int status, long now) {
+		complete(ticket, status, now, 0);
+	}
+
+	synchronized void complete(Ticket ticket, int status, long now, long retryAfterMillis) {
 		if (pending != ticket || ticket.generation != generation) return;
 		pending = null;
 		Account state = accounts.get(ticket.account);
@@ -77,7 +80,8 @@ final class ClientActivityCadence {
 			state.refusedPermanently = true;
 			return;
 		}
-		state.retryAfter = now + Math.min(MAX_RETRY_MS, FIRST_RETRY_MS << Math.min(state.failures, MAX_BACKOFF_DOUBLINGS));
+		state.retryAfter = now + Math.max(Math.max(0, retryAfterMillis),
+			Math.min(MAX_RETRY_MS, FIRST_RETRY_MS << Math.min(state.failures, MAX_BACKOFF_DOUBLINGS)));
 		state.failures++;
 	}
 

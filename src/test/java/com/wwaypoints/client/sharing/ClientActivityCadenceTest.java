@@ -86,4 +86,18 @@ class ClientActivityCadenceTest {
 		clock.complete(ticket, 503, 0);
 		assertNotNull(clock.begin("a", "token", MINUTE));
 	}
+
+	@Test void backendRetryFloorCanExceedTheLocalBackoffCeiling() {
+		var clock = new ClientActivityCadence();
+		clock.complete(clock.begin("a", "token", 0), 429, 100, 3_600_000);
+		assertNull(clock.begin("a", "token", 3_600_099));
+		assertNotNull(clock.begin("a", "token", 3_600_100));
+	}
+
+	@Test void shorterServerHintCannotReduceTheLocalBackoff() {
+		var clock = new ClientActivityCadence();
+		clock.complete(clock.begin("a", "token", 0), 503, 100, 1_000);
+		assertNull(clock.begin("a", "token", 30_099));
+		assertNotNull(clock.begin("a", "token", 30_100));
+	}
 }

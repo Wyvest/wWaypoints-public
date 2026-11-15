@@ -87,7 +87,9 @@ final class SettingsInitCoordinator {
 		}
 		screen.lastActualGuiWidth = actualW;
 		screen.lastActualGuiHeight = actualH;
-		SettingsFrameLayout.Scale layout = SettingsFrameLayout.scale(screen.minecraftClient(), screen.popupLabelEditor);
+		boolean composerPage = screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
+			&& !screen.isSearchActive() && !SettingsPageRouter.showingEmbeddedPresetLibrary(screen);
+		SettingsFrameLayout.Scale layout = SettingsFrameLayout.scale(screen.minecraftClient(), screen.popupLabelEditor, composerPage);
 		screen.screenScale = layout.screenScale();
 		screen.width = layout.width();
 		screen.height = layout.height();

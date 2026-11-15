@@ -9,13 +9,17 @@ final class SettingsFrameLayout {
 	private SettingsFrameLayout() {
 	}
 
-	static Scale scale(Minecraft screenMinecraft, boolean popupLabelEditor) {
+	static Scale scale(Minecraft screenMinecraft, boolean popupLabelEditor, boolean composerPage) {
 		Minecraft mc = screenMinecraft != null ? screenMinecraft : Minecraft.getInstance();
 		float baseScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		if (!popupLabelEditor) {
 			float screenScale = UiMenuFrameLayout.scale(mc, WaypointsClient.getConfig(), actualW, actualH);
+			if (composerPage) {
+				float fit = composerFitScale(screenScale, actualW, actualH);
+				screenScale = UiScale.snapMenuScaleFactor(mc, fit, fit);
+			}
 			return new Scale(screenScale, Math.max(1, Math.round(actualW / screenScale)), Math.max(1, Math.round(actualH / screenScale)));
 		}
 		float desiredGuiScale = Mth.clamp(UiScale.menuTargetGuiScale(mc, WaypointsClient.getConfig()), 1.0F, 5.0F);
@@ -37,6 +41,11 @@ final class SettingsFrameLayout {
 		int width = Math.max(1, Math.round(actualW / screenScale));
 		int height = Math.max(1, Math.round(actualH / screenScale));
 		return new Scale(screenScale, width, height);
+	}
+
+	static float composerFitScale(float scale, int actualW, int actualH) {
+		// The three composer columns need more room than ordinary Large settings rows.
+		return Math.min(scale, Math.min(actualW / 800.0F, actualH / 420.0F));
 	}
 
 	static Frame frame(int width, int height, int margin) {

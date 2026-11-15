@@ -115,6 +115,21 @@ class SettingsNavigationModelTest {
         }
     }
 
+    @Test void largeComposerFitsAllThreeColumnsAndItsFooterInsideSettings() {
+        for (int[] size : new int[][]{{640, 360}, {760, 420}, {960, 540}, {1280, 720}}) {
+            float scale = SettingsFrameLayout.composerFitScale(1.0F, size[0], size[1]);
+            int width = Math.round(size[0] / scale);
+            int height = Math.round(size[1] / scale);
+            var frame = SettingsFrameLayout.frame(width, height, 8, true);
+            var panels = SettingsComposerPanelGeometry.composerPanels(frame.panelLeft() + 10,
+                frame.panelWidth() - 20, frame.panelTop() + 40, 240, 12, 20);
+            assertTrue(panels.propsX() + panels.propsW() <= frame.panelRight() - 10);
+            assertTrue(panels.canvasW() >= 160);
+            assertTrue(height >= 420);
+        }
+        assertEquals(0.5F, SettingsFrameLayout.composerFitScale(0.5F, 640, 360));
+    }
+
     @Test void rowColumnsDoNotOverlapAtSmallAndLargePanelWidths() {
         for (int width : new int[]{360, 480, 680}) {
             int controls = SettingsContentLayout.controlWidthForRows(width);

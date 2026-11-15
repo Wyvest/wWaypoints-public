@@ -193,6 +193,9 @@ public final class WaypointSharingCodec {
 		ReceivedWaypointHighlights.mark(manager, receivedIds);
 		manager.removeWaypointFromFolder(incomingFolderId);
 		WaypointDataRevision.markExternalChange();
+		// Imported defaults and label references can normalize on read. Compare later
+		// edits with that local wire projection, not the pre-import representation.
+		SharingEditAttribution.accept(snapshotFolder(manager, incomingFolderId, appearancePolicy(sharedPayload)));
 		return incomingFolderId;
 	}
 

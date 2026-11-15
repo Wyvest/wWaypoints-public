@@ -13,6 +13,30 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class SharingEditAttributionTest {
+	@Test void normalizedIncomingLabelDoesNotBecomeARecipientEdit() {
+		var sender = new WaypointManager();
+		var folder = sender.createEmptyFolder("Party Folder", 0xB15AE9);
+		var point = sender.createWaypointWithId("attribution-normalized-label", BlockPos.ZERO,
+			"Remote point", 0x55AAFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		var composition = new com.wwaypoints.client.label.compose.LabelComposition();
+		composition.text = new com.wwaypoints.client.label.compose.TextElement();
+		folder.setLabelComposition(composition);
+		point.setLabelType(Waypoint.LabelType.STYLIST);
+		point.setLabelComposition(composition);
+		sender.addMemberToFolder(folder, point);
+		JsonObject wire = WaypointSharingCodec.snapshotFolder(sender, folder.getId());
+		SharingEditAttribution.annotateLocalChanges(wire, "RemotePlayer");
+		// A missing optional preset reference is normalized to explicit null by the local codec.
+		for (var element : wire.getAsJsonArray("items")) element.getAsJsonObject().getAsJsonObject("label").remove("preset");
+		var recipient = new WaypointManager();
+		WaypointSharingCodec.replaceSharedFolder(recipient, null, wire);
+		SharingEditAttribution.annotateLocalChanges(WaypointSharingCodec.snapshotFolder(recipient, folder.getId()), "LocalPlayer");
+		assertEquals("RemotePlayer", SharingEditAttribution.get(folder.getId()).editor());
+		assertEquals("RemotePlayer", SharingEditAttribution.get(point.getId()).editor());
+		recipient.getById(point.getId()).getLabelComposition().text.scale = 2.5f;
+		SharingEditAttribution.annotateLocalChanges(WaypointSharingCodec.snapshotFolder(recipient, folder.getId()), "LocalPlayer");
+		assertEquals(new SharingEditAttribution.Attribution("LocalPlayer", "Changed Appearance"), SharingEditAttribution.get(point.getId()));
+	}
 	@Test
 	void recordsCreationAndClassifiesLaterChanges() {
 		String id = "attribution-change-test";

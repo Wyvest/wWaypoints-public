@@ -59,13 +59,15 @@ the default Fabric client cannot verify a different loader or Minecraft version.
 
 The matrix currently declares 93 nodes: 24 Fabric, 24 Quilt, 23 NeoForge, and
 22 Forge. These are compile/runtime targets, not 93 public artifacts. The public
-collection tasks name 47 anchors: 13 combined Fabric/Quilt, 14 NeoForge, 20 Forge.
+collection tasks name 49 anchors: 14 combined Fabric/Quilt, 15 NeoForge, 20 Forge.
 Recalculate these counts from the scripts when the matrix changes.
 
 Fabric/Quilt and NeoForge use compatibility cohorts. The anchor is the oldest
 member; it advertises the cohort's Minecraft range and supplies the collected
 public artifact. Other members remain independent verification targets.
-NeoForge 1.20.3 and 1.20.4 use separate anchors because their networking APIs differ.
+Minecraft 1.21.4 uses a separate anchor because its native pose-aware scissor
+must not load the earlier clipping backport. NeoForge 1.20.3 and 1.20.4 also use
+separate anchors because their networking APIs differ.
 Quilt nodes do not emit an additional collected artifact. NeoForge 1.20 and
 Forge 1.20.5 and 1.21.2 have no published matching loader coordinate. Do not infer a target
 exists from a version number or add a loader coordinate without checking settings.

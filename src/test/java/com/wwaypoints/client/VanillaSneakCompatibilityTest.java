@@ -1,6 +1,8 @@
 package com.wwaypoints.client;
 
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
@@ -11,6 +13,22 @@ import org.objectweb.asm.tree.MethodInsnNode;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class VanillaSneakCompatibilityTest {
+    @Test void restoreHookMatchesTheNativeToggleStateContract() throws Exception {
+        var mapping = read("net/minecraft/client/ToggleKeyMapping");
+        boolean restoreState = mapping.fields.stream().anyMatch(field -> field.name.equals("releasedByScreenWhenDown"))
+            && mapping.fields.stream().anyMatch(field -> field.name.equals("shouldRestore"))
+            && mapping.methods.stream().anyMatch(method -> method.name.equals("shouldRestoreStateOnScreenClosed")
+                && method.desc.equals("()Z"));
+        try (var input = getClass().getClassLoader().getResourceAsStream("wwaypoints.client.mixins.json")) {
+            assertNotNull(input);
+            var descriptor = com.google.gson.JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8))
+                .getAsJsonObject();
+            boolean registered = java.util.stream.StreamSupport.stream(descriptor.getAsJsonArray("client").spliterator(), false)
+                .anyMatch(name -> name.getAsString().equals("ToggleKeyMappingMixin"));
+            assertEquals(restoreState, registered, "Register screen-close restoration wherever vanilla provides its state");
+        }
+    }
+
     @Test void nativeOptionFactoryAndToggleSupplierMatchTheHooks() throws Exception {
         // Vanilla changed this parameter in 26.2; VanillaSneakOptionMixin names the descriptor as a
         // string, so if this stops matching the injection fails when Mixin applies, at launch.

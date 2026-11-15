@@ -119,7 +119,7 @@ tasks.named<ProcessResources>("processResources") {
 		} else {
 			mixins += "LegacyFontAccessor"
 		}
-		if (compareVersion(generatedMixinMinecraftVersion, "1.21.10") >= 0) {
+		if (compareVersion(generatedMixinMinecraftVersion, "1.21.9") >= 0) {
 			mixins += "ToggleKeyMappingMixin"
 		}
 

@@ -20,6 +20,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 final class GuiGraphicsScissorMixinCompatibilityTest {
+	//? if fabric {
+	@Test
+	void legacyScissorArtifactDoesNotAdvertisePoseAware1214() throws Exception {
+		try (var input = getClass().getClassLoader().getResourceAsStream("wwaypoints.client.mixins.json")) {
+			assertNotNull(input);
+			var configured = JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8))
+				.getAsJsonObject().getAsJsonArray("client").asList().stream()
+				.map(element -> element.getAsString()).toList();
+			assumeTrue(configured.contains("GuiGraphicsScissorMixin"), "Only legacy clipping needs a restricted artifact range");
+		}
+		var descriptors = getClass().getClassLoader().getResources("fabric.mod.json");
+		while (descriptors.hasMoreElements()) {
+			try (var input = descriptors.nextElement().openStream()) {
+				var metadata = JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8)).getAsJsonObject();
+				if (!"wwaypoints".equals(metadata.get("id").getAsString())) continue;
+				assertFalse(metadata.getAsJsonObject("depends").get("minecraft").getAsString().contains("1.21.4"),
+					"1.21.4 transforms clipping natively and must use a separate artifact without the backport");
+				return;
+			}
+		}
+		throw new AssertionError("Missing processed wWaypoints metadata");
+	}
+	//?}
+
 	@Test
 	void legacyConstructorRedirectMatchesNativeScissorAllocation() throws Exception {
 		ClassNode hook = read("com/wwaypoints/client/mixin/GuiGraphicsScissorRedirectMixin");

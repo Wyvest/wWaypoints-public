@@ -57,6 +57,8 @@ public final class NativeRenderTestController {
 	private static long stopAt;
 	private static long titleStableAt;
 	private static int worldModeIndex;
+	private static boolean copiedWorldUpgradeConfirmed;
+	private static boolean copiedWorldJoinConfirmed;
 
 	private NativeRenderTestController() {
 	}
@@ -115,6 +117,28 @@ public final class NativeRenderTestController {
 	private static void waitForClient(Minecraft client) throws Exception {
 		Object currentScreen = client == null ? null : ClientScreenCompat.screen(client);
 		boolean world = hasScenario("world");
+		String copiedProfile = System.getProperty("wwaypoints.nativeParity.copiedWorldProfile", "");
+		if (world && !copiedWorldUpgradeConfirmed && !copiedProfile.isBlank()
+			&& currentScreen instanceof net.minecraft.client.gui.screens.BackupConfirmScreen backup) {
+			verifyCopiedWorldProfile(copiedProfile);
+			copiedWorldUpgradeConfirmed = true;
+			((net.minecraft.client.gui.screens.BackupConfirmScreen.Listener) NativeParityAccess.read(backup, "onProceed"))
+				.proceed(false, false);
+			check("world-copied-profile-upgrade", true, "isolated copied world", copiedProfile);
+			readyAt = ticks + 20;
+			return;
+		}
+		if (world && !copiedWorldJoinConfirmed && !copiedProfile.isBlank()
+			&& currentScreen instanceof net.minecraft.client.gui.screens.ConfirmScreen confirmation
+			&& confirmation.getTitle().getString().equals(
+				net.minecraft.network.chat.Component.translatable("upgradeWorld.done").getString())) {
+			verifyCopiedWorldProfile(copiedProfile);
+			copiedWorldJoinConfirmed = true;
+			((it.unimi.dsi.fastutil.booleans.BooleanConsumer) NativeParityAccess.read(confirmation, "callback")).accept(true);
+			check("world-copied-profile-join-after-upgrade", true, "join upgraded copy", copiedProfile);
+			readyAt = ticks + 20;
+			return;
+		}
 		boolean ready = client != null && client.font != null && (world
 			? client.level != null && client.player != null
 			: currentScreen != null && currentScreen.getClass().getName().equals("net.minecraft.client.gui.screens.TitleScreen"));
@@ -134,12 +158,21 @@ public final class NativeRenderTestController {
 			mergeScenario("snow", NativeSnowParityScenario.validateInitializedBlocks());
 			stage = Stage.COMPLETE;
 		} else if (hasScenario("gui")) {
+			JsonObject keys = NativeGuiScenario.keybindingEvidence();
+			check("initial-native-keybindings-unique", keys.getAsJsonArray("duplicates").isEmpty(), true, keys);
 			sentinel = NativeGuiScenario.preparePersistentSentinel();
 			writeState("running", "prepare-gui", null);
 			stage = Stage.OPEN_STYLIST;
 		} else {
 			writeState("running", "prepare-world", null);
 			stage = Stage.WAIT_FOR_WORLD;
+		}
+	}
+
+	private static void verifyCopiedWorldProfile(String copiedProfile) {
+		if (!Path.of(copiedProfile).toAbsolutePath().normalize().equals(
+			com.wwaypoints.client.ModPaths.gameDir().toAbsolutePath().normalize())) {
+			throw new IllegalStateException("World upgrade confirmation requires the explicitly copied profile");
 		}
 	}
 
@@ -306,6 +339,8 @@ public final class NativeRenderTestController {
 			evidence.get("blockOnlyLast"));
 		check("factory-reset-block-only-hidden", evidence.get("blockOnlyHidden").getAsBoolean(), true,
 			evidence.get("blockOnlyHidden"));
+		check("factory-reset-native-keybindings-unique",
+			evidence.getAsJsonObject("keybindings").getAsJsonArray("duplicates").isEmpty(), true, evidence.get("keybindings"));
 		screen = NativeGuiScenario.openPrimaryStylist(Minecraft.getInstance());
 		stage = Stage.CAPTURE_RESET_COMPLETE;
 		readyAt = ticks + 12;

@@ -117,12 +117,17 @@ public final class NativeGuiScenario {
 		Object popup = popup(screen);
 		boolean handled = press(screen, integer(popup, "holdX"), integer(popup, "holdY"),
 			integer(popup, "holdW"), integer(popup, "holdH"));
-		NativeParityAccess.write(popup, "holdStartedMs", System.currentTimeMillis() - 10_100L);
-		boolean holding = Boolean.TRUE.equals(NativeParityAccess.read(popup, "holding"));
-		if (handled && holding) {
+		Object hold = NativeParityAccess.read(popup, "hold");
+		boolean holding = Boolean.TRUE.equals(NativeParityAccess.invoke(hold, "isHolding", NO_PARAMETERS));
+		long now = System.nanoTime() / 1_000_000L;
+		long remaining = ((Number)NativeParityAccess.invoke(hold, "remainingMs", new Class<?>[] {long.class}, now)).longValue();
+		// Advance the helper's clock without claiming a physical mouse hold or waiting on desktop focus.
+		boolean completed = handled && holding && Boolean.TRUE.equals(NativeParityAccess.invoke(hold,
+			"complete", new Class<?>[] {long.class}, now + remaining));
+		if (completed) {
 			NativeParityAccess.invoke(popup, "confirm", new Class<?>[] {SettingsScreen.class}, screen);
 		}
-		return handled && holding;
+		return completed;
 	}
 
 	public static JsonObject resetEvidence(Path sentinel) {
@@ -147,6 +152,23 @@ public final class NativeGuiScenario {
 		result.addProperty("blockOnlyLast", blockOnly != null
 			&& LabelPresetStore.BLOCK_ONLY_PRESET_ID.equals(blockOnly.id));
 		result.addProperty("blockOnlyHidden", blockOnly != null && blockOnly.blockOnly && !blockOnly.visibleInLists);
+		WaypointsClient.syncPresetCreateKeybindings();
+		result.add("keybindings", keybindingEvidence());
+		return result;
+	}
+
+	public static JsonObject keybindingEvidence() {
+		JsonObject result = new JsonObject();
+		java.util.Set<String> names = new java.util.HashSet<>();
+		JsonArray duplicates = new JsonArray();
+		for (net.minecraft.client.KeyMapping mapping : Minecraft.getInstance().options.keyMappings) {
+			if (!names.add(mapping.getName())) duplicates.add(mapping.getName());
+		}
+		names.clear();
+		for (net.minecraft.client.KeyMapping mapping : WaypointsClient.getAllKeyMappings()) {
+			if (!names.add(mapping.getName())) duplicates.add("active: " + mapping.getName());
+		}
+		result.add("duplicates", duplicates);
 		return result;
 	}
 

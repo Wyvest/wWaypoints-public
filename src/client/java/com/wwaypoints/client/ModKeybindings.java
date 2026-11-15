@@ -36,6 +36,7 @@ public final class ModKeybindings {
 	private KeyMapping clearUnlocked;
 	private KeyMapping signGuiPopupToggle;
 	private final Map<String, KeyMapping> presetCreateKeys = new LinkedHashMap<>();
+	private boolean initialRegistrationComplete;
 	private InputConstants.Key legacyCreateWaypointDefaultKey = InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_N);
 
 	public void register(int vanillaSneakOrder) {
@@ -77,6 +78,7 @@ public final class ModKeybindings {
 			KEY_CATEGORY_EXTRAS
 		));
 		syncPresetCreateKeybindings();
+		initialRegistrationComplete = true;
 	}
 
 	public KeyMapping createWaypoint() {
@@ -122,25 +124,23 @@ public final class ModKeybindings {
 		String defaultPresetId = LabelPresetStore.defaultPresetId();
 		Map<String, Integer> nameCounts = presetNameCounts();
 		Set<String> usedDescriptions = new HashSet<>();
+		Set<String> activePresetIds = new HashSet<>();
 		for (LabelPreset preset : LabelPresetStore.myPresets()) {
 			if (preset == null || preset.id == null || preset.id.isBlank()) {
 				continue;
 			}
+			activePresetIds.add(preset.id);
 			if (presetCreateKeys.containsKey(preset.id)) {
 				continue;
 			}
 			String description = createPresetKeyDescription(preset, nameCounts, usedDescriptions);
 			InputConstants.Key defaultKey = defaultCreateKeyForPreset(preset, defaultPresetId, legacyCreatePresetKeyDescription(preset, nameCounts));
-			KeyMapping mapping = registerKeyBinding(new KeyMapping(
-				description,
-				defaultKey.getType(),
-				defaultKey.getValue(),
-				KEY_CATEGORY_CREATE
-			));
+			KeyMapping mapping = registerPresetKeyBinding(description, defaultKey);
 			if (mapping != null) {
 				presetCreateKeys.put(preset.id, mapping);
 			}
 		}
+		presetCreateKeys.keySet().retainAll(activePresetIds);
 	}
 
 	public KeyMapping presetCreateKey(String presetId) {
@@ -256,18 +256,21 @@ public final class ModKeybindings {
 		return -1;
 	}
 
-	private static KeyMapping registerKeyBinding(KeyMapping mapping) {
+	private KeyMapping registerPresetKeyBinding(String description, InputConstants.Key defaultKey) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc == null || mc.options == null) {
+		if (initialRegistrationComplete && mc != null && mc.options != null && mc.options.keyMappings != null) {
+			for (KeyMapping existing : mc.options.keyMappings) {
+				if (existing != null && existing.getName().equals(description)) return existing;
+			}
+		}
+		// Initial native mappings belong to RegisterKeyMappingsEvent, even when Options already exists.
+		// Construct only after checking for reuse: the constructor also replaces Minecraft's name index.
+		KeyMapping mapping = new KeyMapping(description, defaultKey.getType(), defaultKey.getValue(), KEY_CATEGORY_CREATE);
+		if (!initialRegistrationComplete || mc == null || mc.options == null) {
 			return registerLoader(mapping);
 		}
 		if (mc.options.keyMappings == null) {
 			return null;
-		}
-		for (KeyMapping existing : mc.options.keyMappings) {
-			if (existing == mapping || existing != null && existing.getName().equals(mapping.getName())) {
-				return existing;
-			}
 		}
 		KeyMapping[] previous = mc.options.keyMappings;
 		KeyMapping[] next = java.util.Arrays.copyOf(previous, previous.length + 1);

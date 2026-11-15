@@ -427,7 +427,9 @@ public final class HoplitePartyIntegration {
 				pending = false;
 				if (!BACKEND_ACTIONS.finished(staleAction, writeTicket, result.successful(), true, System.currentTimeMillis(), 1_000)) return;
 				nextAction = System.currentTimeMillis() + 1000;
-				Removal removal = removals.remove(name.toLowerCase(Locale.ROOT));
+				String removalKey = removals.entrySet().stream().filter(entry -> entry.getValue().account().equalsIgnoreCase(name))
+					.map(Map.Entry::getKey).findFirst().orElse(name.toLowerCase(Locale.ROOT));
+				Removal removal = removals.remove(removalKey);
 				if (removal != null) removal.callback.accept(result);
 			});
 			return;
@@ -437,7 +439,8 @@ public final class HoplitePartyIntegration {
 		if (unresolvedAliases) return;
 		Set<String> unavailableInvitees = new HashSet<>(BACKEND_ACTIONS.unavailableInvitees(now));
 		unavailableInvitees.addAll(OUTGOING_INVITATIONS.pendingRecipients());
-		var missingMember = HoplitePartyRosterSync.missingFolderMember(memberRoster, info.owner(), info.members(),
+		// The logical leader may still need an invitation when a paid member sponsors the folder.
+		var missingMember = HoplitePartyRosterSync.missingFolderMember(memberRoster, self(), info.members(),
 			Map.of(), now, 0L, unavailableInvitees);
 		if (missingMember.isPresent()) {
 			String name = missingMember.get();
@@ -665,15 +668,17 @@ public final class HoplitePartyIntegration {
 		if (!selfAliases().contains(STATE.leader())) {
 			callback.accept(WaypointSharingService.Result.failure("Only the confirmed Hoplite party leader can remove members.")); return true;
 		}
-		String name = username.toLowerCase(Locale.ROOT);
-		if (!STATE.members().contains(name)) return false;
-		if (!username.matches("[A-Za-z0-9_]{3,16}") || name.equals(self()) || removals.containsKey(name)) {
+		var party = PartySyncService.get();
+		String target = HoplitePartyRosterSync.nativeMember(username, STATE.members(), party::displayUsername).orElse("");
+		String name = target.toLowerCase(Locale.ROOT);
+		if (target.isEmpty() || selfAliases().contains(name) || removals.containsKey(name)) {
 			callback.accept(WaypointSharingService.Result.failure("That member cannot be removed right now.")); return true;
 		}
+		String account = party.displayUsername(target);
 		boolean backendMember = backendPartyCallsAvailable(info)
-			&& info.members().stream().anyMatch(member -> member.equalsIgnoreCase(username));
-		removals.put(name, new Removal(System.currentTimeMillis() + 10_000, backendMember, callback));
-		Minecraft.getInstance().getConnection().sendCommand("party kick " + username);
+			&& info.members().stream().anyMatch(member -> member.equalsIgnoreCase(account));
+		removals.put(name, new Removal(System.currentTimeMillis() + 10_000, backendMember, account, callback));
+		Minecraft.getInstance().getConnection().sendCommand("party kick " + target);
 		return true;
 	}
 	public static boolean transferLinkedOwnership(String username,
@@ -685,7 +690,7 @@ public final class HoplitePartyIntegration {
 				"Only the confirmed Hoplite party leader can transfer ownership."));
 			return true;
 		}
-		String target = username == null ? "" : username.trim();
+		String target = HoplitePartyRosterSync.nativeMember(username, STATE.members(), PartySyncService.get()::displayUsername).orElse("");
 		String key = target.toLowerCase(Locale.ROOT);
 		if (!target.matches("[A-Za-z0-9_]{3,16}") || selfAliases().contains(key)
 			|| !STATE.members().contains(key) || transferRequest != null || transferInFlight
@@ -925,6 +930,6 @@ public final class HoplitePartyIntegration {
 			this.callback = callback;
 		}
 	}
-	private record Removal(long deadline, boolean backendMember,
+	private record Removal(long deadline, boolean backendMember, String account,
 		Consumer<WaypointSharingService.Result<String>> callback) { }
 }

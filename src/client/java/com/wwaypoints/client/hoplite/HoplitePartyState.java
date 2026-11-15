@@ -26,7 +26,8 @@ public final class HoplitePartyState {
 		// Hoplite may send "leader!" as a separate system message for long names.
 		+ " has been promoted to the party(?: leader!)?$");
 	private static final Pattern DISBAND = Pattern.compile("^" + NAME + " has disbanded the party!$");
-	private static final Pattern DISCONNECT = Pattern.compile("^" + NAME + " has disconnected from the network!.*$");
+	// Long nicknames can make Hoplite send "network!" as a separate system message.
+	private static final Pattern DISCONNECT = Pattern.compile("^" + NAME + " has disconnected from the(?: network!.*)?$");
 	private static final Pattern RECONNECT = Pattern.compile("^" + NAME + " has (?:reconnected|rejoined) (?:to )?(?:the )?network!.*$");
 	private static final Pattern FRIEND_ONLINE = Pattern.compile("^Your friend " + NAME + " is now Online\\.$");
 	private static final Pattern ALL_INVITE_ON = Pattern.compile(

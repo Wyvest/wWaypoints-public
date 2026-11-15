@@ -10,6 +10,13 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HoplitePartyStateTest {
+	@Test void wrappedNativeDisconnectNoticeStillStartsTheOfflineCountdown() {
+		var state = new HoplitePartyState();
+		state.acceptSystemMessage("nicktwo has disconnected from the", "MemberOne", 1_000L);
+		state.acceptSystemMessage("network!", "MemberOne", 1_001L);
+		assertTrue(state.disconnectConfirmed("nicktwo"));
+		assertEquals(301_000L, state.offlineUntil("nicktwo"));
+	}
 	@Test
 	void onlyActiveSponsoredCoordinationEnablesBackendPartyCalls() {
 		var freeLocalLeader = new PartySyncService.Info(

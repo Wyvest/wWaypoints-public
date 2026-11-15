@@ -11,6 +11,22 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HoplitePartyRosterSyncTest {
+	@Test void canonicalAccountControlsResolveToTheConfirmedNativeNickname() {
+		Set<String> nativeMembers = Set.of("memberone", "nicktwo");
+		java.util.function.UnaryOperator<String> accountName = name -> name.equals("nicktwo") ? "wSmoothie" : name;
+		assertEquals("nicktwo", HoplitePartyRosterSync.nativeMember("wSmoothie", nativeMembers, accountName).orElseThrow());
+		assertEquals("nicktwo", HoplitePartyRosterSync.nativeMember("NickTwo", nativeMembers, accountName).orElseThrow());
+		assertTrue(HoplitePartyRosterSync.nativeMember("OtherAccount", nativeMembers, accountName).isEmpty());
+	}
+
+	@Test void ambiguousOrInvalidNativeTargetsFailClosed() {
+		Set<String> nativeMembers = Set.of("firstnick", "secondnick");
+		assertTrue(HoplitePartyRosterSync.nativeMember("wSmoothie", nativeMembers, name -> "wSmoothie").isEmpty());
+		assertTrue(HoplitePartyRosterSync.nativeMember("firstnick", nativeMembers, name -> "firstnick").isEmpty());
+		assertTrue(HoplitePartyRosterSync.nativeMember("bad target", nativeMembers, name -> name).isEmpty());
+		assertTrue(HoplitePartyRosterSync.nativeMember(null, nativeMembers, name -> name).isEmpty());
+	}
+
 	@Test void offlineNicknameWithoutPresenceCannotProveAcceptedAccountDeparted() {
 		Set<String> roster = Set.of("host", "servernick");
 		boolean unresolved = HoplitePartyRosterSync.hasUnresolvedAliases(roster, "Host", List.of("Guest"));
@@ -55,6 +71,23 @@ class HoplitePartyRosterSyncTest {
 		assertFalse(HoplitePartyRosterSync.canCreateParty("Unknown", Set.of("wsmoothie"), "wSmoothie", true));
 		assertFalse(HoplitePartyRosterSync.canCreateParty("wSmoothie", Set.of("wsmoothie"), "wSmoothie", false));
 		assertTrue(HoplitePartyRosterSync.canCreateParty("MemberOne", Set.of("memberone", "wsmoothie"), "wSmoothie", true));
+	}
+
+	@Test void paidCoordinatorInvitesTheFreeLogicalLeaderAfterManagedCreation() throws Exception {
+		String coordinator = "wSmoothie";
+		String leader = "MemberOne";
+		var roster = HoplitePartyRosterSync.canonicalRoster(Set.of("memberone", "nicktwo"),
+			Set.of("wsmoothie", "nicktwo"), coordinator);
+		assertTrue(HoplitePartyRosterSync.canCreateParty(leader, roster, coordinator, true));
+		// Managed creation initially accepts only the activating account, not the logical leader.
+		assertEquals("memberone", HoplitePartyRosterSync.missingFolderMember(roster, coordinator,
+			List.of(coordinator), Map.of(), 0, 0).orElseThrow());
+		assertTrue(HoplitePartyRosterSync.missingFolderMember(roster, coordinator,
+			List.of(coordinator, leader), Map.of(), 0, 0).isEmpty());
+		String integration = java.nio.file.Files.readString(java.nio.file.Path.of(
+			"src/client/java/com/wwaypoints/client/hoplite/HoplitePartyIntegration.java"));
+		assertTrue(integration.contains("missingFolderMember(memberRoster, self(), info.members()"),
+			"Invitation dispatch must exclude the authenticated coordinator, not the logical leader");
 	}
 
 	@Test

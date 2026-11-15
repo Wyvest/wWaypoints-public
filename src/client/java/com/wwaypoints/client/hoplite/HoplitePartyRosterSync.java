@@ -10,6 +10,16 @@ import java.util.Set;
 final class HoplitePartyRosterSync {
 	private HoplitePartyRosterSync() { }
 
+	/** Resolve account-facing controls back to one confirmed native command target. */
+	static Optional<String> nativeMember(String username, Set<String> nativeMembers,
+		java.util.function.UnaryOperator<String> accountName) {
+		String requested = username == null ? "" : username.trim();
+		if (!requested.matches("[A-Za-z0-9_]{3,16}")) return Optional.empty();
+		var matches = nativeMembers.stream().filter(name -> name.equalsIgnoreCase(requested)
+			|| requested.equalsIgnoreCase(accountName.apply(name))).toList();
+		return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
+	}
+
 	static String confirmedInvitationOwner(String leader, String acceptedInviter) {
 		return leader == null || leader.isBlank() ? acceptedInviter : leader;
 	}

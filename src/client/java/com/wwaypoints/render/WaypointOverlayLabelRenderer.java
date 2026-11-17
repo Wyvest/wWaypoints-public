@@ -108,6 +108,9 @@ public final class WaypointOverlayLabelRenderer {
 		ModConfig cfg
 	) {
 		if (!com.wwaypoints.client.ServerFeaturePolicy.allowsMod()) return;
+		// Every HUD draw of the labels passes through here, so this is where a
+		// HUD someone else is throttling becomes visible. See HudCacheDetector.
+		com.wwaypoints.client.HudCacheWatch.observe();
 		if (guiGraphics == null || waypointManager == null || cfg == null) {
 			return;
 		}

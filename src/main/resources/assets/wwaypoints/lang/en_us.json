@@ -1,4 +1,5 @@
 {
+	"wwaypoints.notice.hud_cached": "wWaypoints: your client is redrawing the HUD only a few times a second, so waypoint labels lag behind the camera. On Lunar Client, turn off \"HUD Caching\" under Performance. Shown once per launch.",
 	"key.wwaypoints.open_menu": "Open Waypoint Menu",
 	"key.wwaypoints.open_settings": "Open wWaypoints Settings",
 	"key.wwaypoints.toggle_sneak": "Toggle Sneak",

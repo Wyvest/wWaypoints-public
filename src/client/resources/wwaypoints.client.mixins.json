@@ -23,6 +23,7 @@
     //"LegacyFontAccessor",
     "FontSetAccessor",
     "GameRendererAccessor",
+    "MinecraftFpsAccessor",
     "GuiHiddenPotionEffectsMixin",
     //? if forge && >=26.2
     //"ForgeLevelRendererSubmitMixin",

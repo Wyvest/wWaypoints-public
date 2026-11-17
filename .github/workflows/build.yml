@@ -61,16 +61,22 @@ jobs:
           # A compile or test failure is never retried: it would double the time to
           # learn about a real break and hide a flaky test.
           set -o pipefail
+          resolution_failed() {
+            grep -qE 'Could not resolve|Could not get resource|ModuleVersionNotFoundException|ArtifactNotFoundException|Failed to setup Minecraft' "$1"
+          }
           log="$(mktemp)"
-          if ./gradlew --no-daemon --stacktrace --warning-mode all ":${STONECUTTER_CI_TARGET}:build" 2>&1 | tee "$log"; then
-            exit 0
-          fi
-          if grep -qE 'Could not resolve|Could not get resource|Failed to setup Minecraft|Could not resolve all (files|artifacts)' "$log"; then
-            echo '::warning::dependency resolution failed; retrying once'
-            ./gradlew --no-daemon --stacktrace --warning-mode all ":${STONECUTTER_CI_TARGET}:build"
-          else
-            exit 1
-          fi
+          # Wait before retrying. The first version of this retried instantly and
+          # both attempts landed inside the same half-minute outage, which taught us
+          # nothing; an unreachable repository needs time to come back.
+          for wait in 0 30 90; do
+            [ "$wait" -gt 0 ] && { echo "::warning::dependency resolution failed; retrying in ${wait}s"; sleep "$wait"; }
+            if ./gradlew --no-daemon --stacktrace --warning-mode all ":${STONECUTTER_CI_TARGET}:build" 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            resolution_failed "$log" || exit 1
+          done
+          echo '::error::dependency resolution still failing after three attempts'
+          exit 1
       - name: capture build artifacts
         uses: actions/upload-artifact@v4
         with:

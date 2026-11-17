@@ -25,7 +25,7 @@ final class SharingFailureMessages {
 				case "cannot_share_with_self" -> "You cannot share with yourself.";
 				case "recipient_restricted" -> "That player is not accepting sharing requests from you.";
 				case "paid_recipient_required" -> "Free accounts can only send to paid Patreon members.";
-				case "player_not_in_world", "member_not_in_world" -> "That player is no longer in this world.";
+				case "player_not_in_world", "member_not_in_world" -> "Player unavailable in this world. Refresh the player list and retry.";
 				case "paid_plan_required" -> "Your shared folder allowance is unavailable. Free accounts can own 1 folder; paid accounts can own 10.";
 				case "shared_folder_item_limit" -> SharedFolderItemLimits.ERROR;
 				case "shared_folder_limit" -> "Shared folder limit reached. Free accounts can own 1 folder; paid accounts can own 10. Open Settings > Sharing to manage folders.";

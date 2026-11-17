@@ -24,7 +24,7 @@ Folder-drop validity uses the manager's non-mutating `canAddMemberToFolder`, als
 Keep editor undo, selection, layout invalidation, and persistence in step with a mutation.
 
 `ImportUiChrome` shares regular-weight frames and inherits the visible parent's scale.
-Backup/restore replaces the setup on restart; templates retain file exchange and presets use account sharing.
+Backup restore applies the setup immediately through `LiveBackupRestore` with recovery/rollback; templates retain file exchange and presets use account sharing.
 `XaeroImportSession` owns usable-source selection, request generations and scan/import outcomes;
 zero-count sources expose no form. `XaeroImportScreen` coordinates the flow, while
 `XaeroImportAppearance` builds inline optional rows and `XaeroFormViewport` scrolls them

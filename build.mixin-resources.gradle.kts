@@ -99,6 +99,7 @@ tasks.named<ProcessResources>("processResources") {
 			"EditBoxAccessor",
 			"FontSetAccessor",
 			"GameRendererAccessor",
+			"MinecraftFpsAccessor",
 			"GuiHiddenPotionEffectsMixin",
 			"KeyMappingClickModifierMixin",
 			"KeyMappingCompareToMixin",

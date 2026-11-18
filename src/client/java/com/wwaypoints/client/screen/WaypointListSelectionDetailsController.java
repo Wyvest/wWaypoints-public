@@ -22,7 +22,9 @@ final class WaypointListSelectionDetailsController {
 		screen.clearCreateCoordHints();
 
 		screen.suppressFieldUpdates = true;
-		screen.nameField.setValue(waypoint.getName() == null ? "" : waypoint.getName());
+		String waypointName = waypoint.getName() == null ? "" : waypoint.getName();
+		screen.nameField.setMaxLength(WaypointListRules.nameFieldMaxLength(waypointName));
+		screen.nameField.setValue(waypointName);
 
 		if (waypoint.getType() == Waypoint.Type.GROUP) {
 			double[] avg = WaypointListFormat.groupAverage(waypoint.getId(), WaypointsClient.waypointManager);

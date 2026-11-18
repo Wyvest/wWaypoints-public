@@ -413,6 +413,7 @@ final class WaypointListInitControlsCoordinator {
 		screen.nameField = new EditBox(screen.waypointListFont(), layout.nameX(), layout.nameY(), layout.nameW(), fieldHeight, Component.literal("Name"));
 		screen.baseNameFieldX = layout.nameX();
 		screen.baseNameFieldW = layout.nameW();
+		screen.nameField.setMaxLength(WaypointListRules.NAME_FIELD_MAX_LENGTH);
 		screen.nameField.setHint(Component.empty());
 		screen.nameField.setSuggestion("");
 		com.wwaypoints.client.compat.EditBoxCompat.setCentered(screen.nameField, false);

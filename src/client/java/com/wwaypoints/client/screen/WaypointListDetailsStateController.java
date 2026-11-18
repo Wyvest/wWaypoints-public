@@ -62,6 +62,7 @@ final class WaypointListDetailsStateController {
 		String value = WaypointBulkNameModel.resolve(bulkSelection).value();
 		if (!Objects.equals(screen.nameField.getValue(), value)) {
 			screen.suppressFieldUpdates = true;
+			screen.nameField.setMaxLength(WaypointListRules.nameFieldMaxLength(value));
 			screen.nameField.setValue(value);
 			screen.suppressFieldUpdates = false;
 		}

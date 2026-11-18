@@ -16,7 +16,18 @@ import java.util.List;
 import java.util.Locale;
 
 final class WaypointListRules {
+	/**
+	 * Character limit for the waypoint Name field. Vanilla EditBox defaults to 32, which silently
+	 * truncated longer names and refused every typed character once a name reached 32 characters.
+	 */
+	static final int NAME_FIELD_MAX_LENGTH = 256;
+
 	private WaypointListRules() {
+	}
+
+	/** Returns a Name field limit that can hold {@code value} without truncating it. */
+	static int nameFieldMaxLength(String value) {
+		return Math.max(NAME_FIELD_MAX_LENGTH, value != null ? value.length() : 0);
 	}
 
 	static String normalizeSearchText(String input) {

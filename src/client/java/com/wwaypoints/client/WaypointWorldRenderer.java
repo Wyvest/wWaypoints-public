@@ -264,6 +264,9 @@ public final class WaypointWorldRenderer {
 
 	public static boolean shouldRenderVanillaBlockOutline() {
 		if (!ServerFeaturePolicy.allowsMod()) return true;
+		// Lunar's Block Outline mod positions its box from the vanilla outline; hiding it on a
+		// waypoint block leaves Lunar drawing a stale, drifting box (WWP-BR119).
+		if (com.wwaypoints.client.compat.LunarClientCompat.detected()) return true;
 		Minecraft mc = Minecraft.getInstance();
 		WaypointManager waypointManager = REGISTERED_MANAGER;
 		if (mc == null || mc.hitResult == null || waypointManager == null) {

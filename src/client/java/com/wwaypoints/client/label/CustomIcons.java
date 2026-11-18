@@ -53,8 +53,6 @@ public final class CustomIcons {
 	private static final int MIN_FRAME_DELAY_MS = 20;
 	private static final int DEFAULT_GIF_DELAY_MS = 100;
 
-	private static final Map<String, CustomIcons.Entry> PREVIEWS = new LinkedHashMap<>();
-
 	private static final Map<String, CustomIcons.Entry> CACHE = new LinkedHashMap<>(CACHE_MAX, 0.75F, true) {
 		@Override
 		protected boolean removeEldestEntry(Map.Entry<String, CustomIcons.Entry> eldest) {
@@ -68,28 +66,6 @@ public final class CustomIcons {
 
 	private CustomIcons() {
 	}
-
-    /** Render-thread-only, already-validated request image. Does not create a local user file. */
-    public static String previewImage(byte[] original) throws IOException {
-        if (original == null || original.length > 40 * 1024 || PREVIEWS.size() >= 64) throw new IOException("Preview image capacity exceeded.");
-        String name = "share-preview-" + java.util.UUID.randomUUID() + ".png";
-        Minecraft mc = Minecraft.getInstance();
-        NativeImage image;
-        try { image = NativeImage.read(new java.io.ByteArrayInputStream(original)); }
-        catch (IOException unsupported) {
-            BufferedImage buffered = ImageIO.read(new java.io.ByteArrayInputStream(original));
-            if (buffered == null) throw unsupported;
-            image = bufferedToNative(buffered);
-        }
-        Frame frame = registerFrame(mc, name, 0, image, DEFAULT_GIF_DELAY_MS);
-        PREVIEWS.put(name, new Entry(List.of(frame), -1L));
-        return name;
-    }
-
-    public static void closePreviewImage(String name) {
-        Entry entry = PREVIEWS.remove(name);
-        if (entry != null) closeEntry(entry);
-    }
 
 	public static List<String> listAvailable() {
 		Path dir = ModPaths.ensureCustomIconsDir();
@@ -133,8 +109,6 @@ public final class CustomIcons {
 	}
 
 	public static void invalidateAll() {
-        for (Entry preview : PREVIEWS.values()) closeEntry(preview);
-        PREVIEWS.clear();
 		for (Entry e : CACHE.values()) {
 			closeEntry(e);
 		}
@@ -142,8 +116,7 @@ public final class CustomIcons {
 	}
 
 	private static Entry entryFor(String filename) {
-        if (PREVIEWS.containsKey(filename)) return PREVIEWS.get(filename);
-		if (filename == null || filename.isBlank()) {
+		if (!CustomIconFiles.isLocalImageFilename(filename)) {
 			return null;
 		}
 		String cacheKey = filename;

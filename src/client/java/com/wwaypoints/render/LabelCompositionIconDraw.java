@@ -28,7 +28,10 @@ final class LabelCompositionIconDraw {
 		if (layout == null || !(layout.element instanceof IconElement icon)) return;
 		if (icon.source == IconElement.Source.CUSTOM) {
 			Identifier texture = com.wwaypoints.client.label.CustomIcons.resolve(icon.customIconFile);
-			if (texture == null) return;
+			if (texture == null) {
+				drawUnknownImage(graphics, minecraft, layout, textArgb);
+				return;
+			}
 			int[] dimensions = com.wwaypoints.client.label.CustomIcons.pixelSize(icon.customIconFile);
 			int textureW = dimensions != null ? Math.max(1, dimensions[0]) : LabelCompositionLayoutEngine.BASE_ICON_PX;
 			int textureH = dimensions != null ? Math.max(1, dimensions[1]) : LabelCompositionLayoutEngine.BASE_ICON_PX;
@@ -66,6 +69,18 @@ final class LabelCompositionIconDraw {
 				LabelCompositionLayoutEngine.BASE_ICON_PX, LabelCompositionLayoutEngine.BASE_ICON_PX, textArgb);
 		}
 		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
+	}
+
+	private static void drawUnknownImage(GuiGraphics graphics, Minecraft minecraft,
+		LabelCompositionRenderer.CompositionElementLayout layout, int textArgb) {
+		var pose = com.wwaypoints.client.compat.GuiCompat.pose(graphics);
+		int size = LabelCompositionLayoutEngine.BASE_ICON_PX;
+		pose.pushMatrix();
+		pose.translate(layout.drawX, layout.drawY);
+		pose.scale(layout.contentScale, layout.contentScale);
+		WaypointLabelGraphics.drawString(graphics, minecraft.font, "?",
+			(size - minecraft.font.width("?")) / 2, (size - minecraft.font.lineHeight) / 2, textArgb, 0);
+		pose.popMatrix();
 	}
 
 	private static String resolveIconId(IconElement icon, Waypoint waypoint, Minecraft minecraft, boolean composerPreview) {

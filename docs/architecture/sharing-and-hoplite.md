@@ -119,9 +119,9 @@ Recipient receive policy and explicit acceptance remain authoritative.
 Two-minute invitation deadlines persist per UUID in `config/wwaypoints-preset-invitations.json`; Settings badges/banners lead to inline library consent.
 Notification duration/category are independent of invitation expiry. Sharing embeds an offer for unconnected accounts and a compact Minecraft identity header for connected accounts; its browser-return action uses existing membership authentication. Invitation policy editors share an account/restore-scoped `SharingReceivePolicyEditor`: local drafts update immediately, one PUT runs at a time, and intervening edits coalesce into the next complete snapshot. Pending drafts survive screen changes for the session; failed writes retain the draft with explicit retry. Stale acknowledgements cannot replace newer edits, and account/restore changes retire queued work. Username resolution remains asynchronous and does not lock mode or removal controls.
 `SharedPresetSnapshot` preserves composition, globals, block appearance and reset origins.
-`SharedPresetImages` validates referenced originals within 40 KiB/image and 64 KiB/preset,
-then installs content-addressed files without overwrite. Remote IDs never replace local identities.
-Acceptance persists assets and an independent copy (or identical existing content), then acknowledges.
+Custom icons resolve by filename from the recipient's Custom Icons folder. Embedded bytes are discarded.
+Remote IDs never replace local identities. Acceptance saves an independent copy
+(or identical existing content), then acknowledges. Missing images display a question mark.
 Deterministic receipts and accepted/unacknowledged retention make retries safe; unsupported
 snapshots remain declineable. Preset file exchange is retired; templates retain free file exchange.
 

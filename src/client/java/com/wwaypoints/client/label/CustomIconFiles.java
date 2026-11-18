@@ -13,6 +13,12 @@ public final class CustomIconFiles {
 		return SUPPORTED_EXTENSIONS.contains(extension(name));
 	}
 
+	public static boolean isLocalImageFilename(String name) {
+		return name != null && name.length() <= 255 && name.lastIndexOf('.') > 0
+			&& isSupportedImageName(name)
+			&& name.chars().noneMatch(c -> c < 32 || c == 127 || "\\/:*?\"<>|".indexOf(c) >= 0);
+	}
+
 	static String extension(String name) {
 		if (name == null) {
 			return "";

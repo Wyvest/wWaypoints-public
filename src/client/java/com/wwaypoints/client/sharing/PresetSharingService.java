@@ -44,12 +44,12 @@ public final class PresetSharingService {
     public CompletableFuture<String> send(String requestId, String target, String name, JsonObject snapshot) {
         if (target == null || !target.matches("[A-Za-z0-9_]{3,16}"))
             return CompletableFuture.failedFuture(new IllegalArgumentException("Enter the exact Minecraft username (3–16 letters, numbers or underscores)."));
-        SharedPresetSnapshot.preview(snapshot);
+        JsonObject references = SharedPresetSnapshot.forSend(snapshot);
         JsonObject body = new JsonObject();
         body.addProperty("request_id", requestId);
         body.addProperty("target_username", target);
         body.addProperty("preset_name", name);
-        body.add("payload", snapshot.deepCopy());
+        body.add("payload", references);
         return request("presets", "POST", body).thenApply(value -> "Preset sent. They have 2 minutes to accept the invitation in Settings.");
     }
 

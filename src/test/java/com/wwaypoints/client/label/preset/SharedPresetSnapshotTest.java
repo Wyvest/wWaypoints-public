@@ -100,6 +100,7 @@ class SharedPresetSnapshotTest {
         assertThrows(IllegalArgumentException.class, () -> SharedPresetSnapshot.validate(deep));
         preset.composition.icon = new IconElement();
         preset.composition.icon.source = IconElement.Source.CUSTOM;
+        preset.composition.icon.customIconFile = "../outside.png";
         assertThrows(IllegalArgumentException.class, () -> SharedPresetSnapshot.capture(preset));
     }
 }

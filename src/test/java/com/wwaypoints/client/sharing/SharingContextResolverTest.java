@@ -15,6 +15,18 @@ class SharingContextResolverTest {
 	}
 
 	@Test
+	void acceptsOnlyAsciiMinecraftUsernamesWithinTheAllowedLength() {
+		assertEquals("self:_a9", SharingContextResolver.selfAlias("_a9"));
+		assertEquals("self:Abcdefghijklmno9", SharingContextResolver.selfAlias("Abcdefghijklmno9"));
+		assertNull(SharingContextResolver.selfAlias(null));
+		assertNull(SharingContextResolver.selfAlias("a9"));
+		assertNull(SharingContextResolver.selfAlias("Abcdefghijklmno90"));
+		assertNull(SharingContextResolver.selfAlias("Player-1"));
+		assertNull(SharingContextResolver.selfAlias("Player\n"));
+		assertNull(SharingContextResolver.selfAlias("Pl\u00e4yer"));
+	}
+
+	@Test
 	void createsStableLanKeysFromHostAndWorld() {
 		var identity = SharingContextResolver.lanIdentity("wSmoothie", "New World");
 

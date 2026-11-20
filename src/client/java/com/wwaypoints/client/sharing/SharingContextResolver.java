@@ -6,7 +6,6 @@ import com.wwaypoints.client.LanWorldIdentity;
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -98,24 +97,19 @@ final class SharingContextResolver {
 		if (client.getUser() != null && validUsername(client.getUser().getName())) names.add(client.getUser().getName());
 		com.wwaypoints.client.util.LocalPlayerIdentity.names(client).forEach(name -> addSelfAlias(names, name));
 		List<String> result = new ArrayList<>(names);
-		result.sort(Comparator.comparing(value -> value.toLowerCase(Locale.ROOT)));
+		result.sort(String.CASE_INSENSITIVE_ORDER);
 		return result.size() <= 256 ? result : List.copyOf(result.subList(0, 256));
 	}
 
-	/**
-	 * Compiled once rather than per call.
-	 *
-	 * String.matches compiles its pattern every time. This is asked twice for
-	 * every player in the tab list and twice more for every entity in the level,
-	 * inside a method that runs on the client tick, so on a populated server it
-	 * was compiling the same expression thousands of times a second to answer a
-	 * question whose pattern never changes.
-	 */
-	private static final java.util.regex.Pattern USERNAME =
-		java.util.regex.Pattern.compile("[A-Za-z0-9_]{3,16}");
-
 	private static boolean validUsername(String value) {
-		return value != null && USERNAME.matcher(value).matches();
+		if (value == null || value.length() < 3 || value.length() > 16) return false;
+		for (int i = 0; i < value.length(); i++) {
+			char c = value.charAt(i);
+			boolean letter = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+			boolean digit = c >= '0' && c <= '9';
+			if (!letter && !digit && c != '_') return false;
+		}
+		return true;
 	}
 
 	static String selfAlias(String visibleUsername) {

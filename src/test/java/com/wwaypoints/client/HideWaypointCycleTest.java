@@ -79,4 +79,28 @@ class HideWaypointCycleTest {
 		assertEquals(HideWaypointCycle.HIDE_ALL, HideWaypointCycle.activeThreshold(cfg, 2));
 		assertEquals(HideWaypointCycle.SHOW_ALL, HideWaypointCycle.activeThreshold(cfg, 3));
 	}
+
+	@Test
+	void activeThresholdRefreshesAfterReplacingOrEditingTheCycle() {
+		ModConfig cfg = new ModConfig();
+		cfg.hideWaypointCycleThresholds = new int[]{HideWaypointCycle.SHOW_ALL, 200};
+		assertEquals(200, HideWaypointCycle.activeThreshold(cfg, 1));
+
+		cfg.hideWaypointCycleThresholds[1] = 400;
+		assertEquals(400, HideWaypointCycle.activeThreshold(cfg, 1));
+
+		cfg.hideWaypointCycleThresholds = new int[]{HideWaypointCycle.SHOW_ALL, 800};
+		assertEquals(800, HideWaypointCycle.activeThreshold(cfg, 1));
+	}
+
+	@Test
+	void activeThresholdRefreshesWhenTheLegacyThresholdChanges() {
+		ModConfig cfg = new ModConfig();
+		cfg.hideWaypointCycleThresholds = null;
+		cfg.hideWaypointsDistanceThreshold = 100;
+		assertEquals(100, HideWaypointCycle.activeThreshold(cfg, 1));
+
+		cfg.hideWaypointsDistanceThreshold = 200;
+		assertEquals(200, HideWaypointCycle.activeThreshold(cfg, 1));
+	}
 }

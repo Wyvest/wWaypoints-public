@@ -1,6 +1,7 @@
 package com.wwaypoints.client;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public final class HideWaypointCycle {
@@ -9,6 +10,8 @@ public final class HideWaypointCycle {
 	public static final int DEFAULT_WITHIN_BLOCKS = 100;
 	public static final int MAX_BLOCKS = 100000;
 	public static final int MAX_BLOCKS_IN_CYCLE = 5;
+
+	private static volatile ResolvedCycle lastCycle;
 
 	private HideWaypointCycle() {
 	}
@@ -136,12 +139,24 @@ public final class HideWaypointCycle {
 		if (cfg == null) {
 			return SHOW_ALL;
 		}
-		int[] cycle = normalize(cfg.hideWaypointCycleThresholds, cfg.hideWaypointsDistanceThreshold);
+		int[] raw = cfg.hideWaypointCycleThresholds;
+		int legacyThreshold = cfg.hideWaypointsDistanceThreshold;
+		ResolvedCycle resolved = lastCycle;
+		if (resolved == null || legacyThreshold != resolved.legacyThreshold() || !Arrays.equals(raw, resolved.raw())) {
+			// Keep a snapshot so config edits in place also invalidate the render cache.
+			int[] snapshot = raw == null ? null : raw.clone();
+			resolved = new ResolvedCycle(snapshot, legacyThreshold, normalize(snapshot, legacyThreshold));
+			lastCycle = resolved;
+		}
+		int[] cycle = resolved.thresholds();
 		if (cycle.length == 0) {
 			return SHOW_ALL;
 		}
 		int idx = Math.floorMod(activeIndex, cycle.length);
 		return cycle[idx];
+	}
+
+	private record ResolvedCycle(int[] raw, int legacyThreshold, int[] thresholds) {
 	}
 
 	public static int nextIndex(ModConfig cfg, int currentIndex) {

@@ -177,6 +177,8 @@ when changing this boundary instead of assuming old internal APIs are externally
 `WaylandCursorRecoveryService` owns platform cursor recovery.
 `RealmConnectionContext`, `LanWorldSession`, `WorldContextResolver` and
 `ServerTransferService` own world identity; consult storage rules before changing it.
+`ClientDimensionUtils` reuses the resolved dimension text while Minecraft's dimension ID
+matches the last lookup. World and server transitions have their own lifecycle checks.
 
 Mixins remain narrowly scoped native input/render/chat hooks.
 [`build.mixin-resources.gradle.kts`](../../build.mixin-resources.gradle.kts) generates

@@ -50,12 +50,10 @@ final class SharingLiveConnection {
 	/**
 	 * Largest frame accepted before the connection is treated as hostile.
 	 *
-	 * This was 1,024, which predates the stream carrying message content. A
-	 * message frame holds a 120-character title and a body of up to 1,000, so a
-	 * full one exceeded the limit and killed the socket instead of being read:
-	 * anything longer than a short note would have taken sharing down with it.
+	 * A full roster can contain 200 entries, and one delta can replace all 200.
+	 * This bound fits both server messages while capping fragmented input.
 	 */
-	private static final int MAX_MESSAGE_CHARS = 8_192;
+	private static final int MAX_MESSAGE_CHARS = 32_768;
 	/**
 	 * Connection attempts before the client stops trying and says so.
 	 *
@@ -158,6 +156,7 @@ final class SharingLiveConnection {
 			// running 0.8.1 looks like an unknown version and silently receives
 			// nothing that was aimed at a specific release.
 			.header("X-WWaypoints-Version", ClientReleaseVersion.current())
+			.header("X-WWaypoints-Large-Roster", "1")
 			.buildAsync(SharingApiClient.STREAM, listener);
 	}
 
@@ -590,7 +589,7 @@ final class SharingLiveConnection {
 			synchronized (SharingLiveConnection.this) {
 				if (attempt != generation) return null;
 				if (!permitted()) { reset(); return null; }
-				if (message.length() + data.length() > MAX_MESSAGE_CHARS) {
+				if (data.length() > MAX_MESSAGE_CHARS - message.length()) {
 					fail(attempt);
 					return null;
 				}

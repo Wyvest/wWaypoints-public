@@ -66,11 +66,11 @@ visibility identities, with LAN/Essential adapters. Storage and sharing identiti
 Presence publishes changed location/visibility and after socket establishment.
 Acknowledged presence gates dependent reads. `SharingPresenceCache` coalesces
 publication; `SharingPresenceSchedule` bounds failures without an idle heartbeat.
-With `presence` in the ready frame's `features`, `SharingLiveConnection.sendPresence` sends it as a
-socket frame; `presence_nack` status/`retry_ms` become a `SharingApiException`. No feature, a drop or 10 s
-of silence: REST. With `roster` too, `SharingRoster` holds the world's nearby players from the ready snapshot
-and `roster` frames (gap: reconnect; read only at the last ack's `roster_rev`) and discovery answers from it,
-so tab-list churn needs no request; `canOneTimeShare` is always true there, the send quote decides credits.
+With `presence` advertised, the socket reports presence and maps `presence_nack` to `SharingApiException`.
+Without that feature, after a drop or after 10 s of silence, presence uses REST. The upgrade advertises
+`X-WWaypoints-Large-Roster: 1` for the 32,768-character bound. With `roster` advertised, `SharingRoster`
+answers discovery from the snapshot and deltas after the last ack's `roster_rev`; a gap reconnects.
+Clients without the header use REST discovery on presence hints. The send quote decides credit eligibility.
 With `watch`, `SharingWatch` sends `PartyLocalPresence`'s member names (acked, one frame in flight, retried per
 `retry_ms`); `party_presence` or a confirmed watch raises `WATCHED`, a network party read for members elsewhere.
 `SharingPlayerDiscovery` coalesces scope reads, retains verified previews and spaces demanded

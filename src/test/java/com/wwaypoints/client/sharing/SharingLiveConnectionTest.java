@@ -227,10 +227,10 @@ class SharingLiveConnectionTest {
 	}
 
 	@Test
-	void malformedAndOversizedMessagesFailClosedWithoutRequestingHttpFallback() {
+	void malformedMessagesFailClosedWithoutRequestingHttpFallback() {
 		// Unknown or untyped frames are skipped (see anUnknownFrameIsSkipped...); only data that
-		// cannot be read as a frame, or is oversized, closes the connection.
-		for (String invalid : List.of("not json", "[1,2", "x".repeat(8_193))) {
+		// cannot be read as a frame closes the connection.
+		for (String invalid : List.of("not json", "[1,2")) {
 			Harness h = new Harness();
 			h.connection.tick("account-a");
 			FakeSocket socket = h.open(0);
@@ -241,6 +241,58 @@ class SharingLiveConnectionTest {
 			assertFalse(h.connection.connected());
 			assertEquals(0, h.connection.takeRefresh());
 		}
+	}
+
+	@Test void fullRosterAndFullReplacementFitAcrossFragments() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		FakeSocket socket = h.open(0);
+		var initial = fullRoster(1);
+		String ready = "{\"type\":\"ready\",\"features\":[\"roster\"],\"roster\":{\"rev\":1,\"players\":" + initial + "}}";
+		assertTrue(ready.length() > 8_192);
+		socket.text(ready.substring(0, 5_000), false);
+		socket.text(ready.substring(5_000), true);
+		assertEquals(200, h.connection.rosterPlayers("account-a").orElseThrow().size());
+		h.connection.takeRefresh();
+
+		var removed = new com.google.gson.JsonArray();
+		for (var entry : initial) removed.add(entry.getAsJsonObject().get("u"));
+		String delta = "{\"type\":\"roster\",\"rev\":2,\"removed\":" + removed + ",\"added\":" + fullRoster(201) + "}";
+		socket.text(delta.substring(0, 5_000), false);
+		socket.text(delta.substring(5_000), true);
+		var players = h.connection.rosterPlayers("account-a").orElseThrow();
+		assertEquals(200, players.size());
+		assertEquals("LongPlayer201", players.get(0).username());
+		assertEquals(SharingLiveConnection.WORLD_PRESENCE, h.connection.takeRefresh());
+		assertFalse(socket.aborted);
+	}
+
+	@Test void oversizedMessageIsRejectedBeforeItsLastFragment() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		FakeSocket socket = h.open(0);
+		socket.text("{\"type\":\"ready\"}", true);
+		h.connection.takeRefresh();
+
+		socket.text("x".repeat(32_768), false);
+		assertFalse(socket.aborted);
+		socket.text("x", false);
+		assertTrue(socket.aborted);
+		assertFalse(h.connection.connected());
+		assertEquals(0, h.connection.takeRefresh());
+	}
+
+	private static com.google.gson.JsonArray fullRoster(int first) {
+		var roster = new com.google.gson.JsonArray();
+		for (int i = first; i < first + 200; i++) {
+			var player = new com.google.gson.JsonObject();
+			player.addProperty("u", Long.MAX_VALUE - i);
+			player.addProperty("n", "LongPlayer" + i);
+			player.addProperty("id", "%032x".formatted(i));
+			player.addProperty("p", true);
+			roster.add(player);
+		}
+		return roster;
 	}
 
 	@Test void presenceRevisionIsIndependentAndComparedByEquality() {

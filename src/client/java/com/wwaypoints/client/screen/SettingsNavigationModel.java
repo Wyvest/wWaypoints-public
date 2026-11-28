@@ -28,15 +28,27 @@ final class SettingsNavigationModel {
 		entries.add(entry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, "Waypoints", null, 0));
 		entries.add(entry(SettingsScreen.Page.TEMPLATES, "Waypoints", null, 0));
 
-		for (SettingsExtensions.Entry extension : SettingsExtensions.entries()) {
-			SettingsSidebarEntry entry = new SettingsSidebarEntry(extension, 0);
-			entry.group = "Integrations";
-			entries.add(entry);
-		}
+		entries.addAll(extensionEntries(SettingsExtensions.entries()));
 		entries.add(entry(SettingsScreen.Page.IMPORT, "Data", "Data", 0));
 		if (developerMenu && com.wwaypoints.client.dev.DeveloperPreviewState.enabled()) {
 			entries.add(entry(SettingsScreen.Page.DEV, "Developer", null, 0));
 		}
+		return entries;
+	}
+
+	/**
+	 * Extension pages keyed by their own group, in first-registration order. Pages sharing a group are kept adjacent
+	 * so the sidebar draws one heading per group however registrations interleave.
+	 */
+	static List<SettingsSidebarEntry> extensionEntries(List<SettingsExtensions.Entry> extensions) {
+		java.util.Map<String, List<SettingsSidebarEntry>> byGroup = new java.util.LinkedHashMap<>();
+		for (SettingsExtensions.Entry extension : extensions) {
+			SettingsSidebarEntry entry = new SettingsSidebarEntry(extension, 0);
+			entry.group = extension.group();
+			byGroup.computeIfAbsent(entry.group, ignored -> new ArrayList<>()).add(entry);
+		}
+		List<SettingsSidebarEntry> entries = new ArrayList<>();
+		byGroup.values().forEach(entries::addAll);
 		return entries;
 	}
 

@@ -66,7 +66,7 @@ Each notification switch has a compact play button that triggers `NotificationPr
 local sample, including while muted, without changing preferences or sharing state.
 
 `SettingsNavigationModel` defines direct destinations grouped into Preferences, Waypoints,
-Integrations and Data. Hoplite belongs to Preferences; Integrations contains only extension-provided pages. General includes the Interface section; Sharing includes Shared folders. The retired editor-customization page is absent from navigation/search; existing
+Integrations and Data. Hoplite belongs to Preferences; Integrations contains only extension-provided pages, and an extension may name its own group heading instead (`SettingsExtensions.register(id, group, ...)`). General includes the Interface section; Sharing includes Shared folders. The retired editor-customization page is absent from navigation/search; existing
 non-Stylist waypoint editing retains its legacy saved preference. Data has one combined destination for backups, imports, saves and resets. `SettingsSidebarViewport`
 scrolls independently, clips navigation input and rendering, and reveals newly selected pages.
 The preset library and primary Label Stylist keep their specialized content layouts. Popup

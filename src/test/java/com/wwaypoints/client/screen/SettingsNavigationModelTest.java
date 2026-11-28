@@ -32,6 +32,23 @@ class SettingsNavigationModelTest {
             .filter(e -> "Integrations".equals(e.group)).allMatch(e -> e.extension != null));
     }
 
+    @Test void extensionsUseTheirOwnGroupAndFallBackToIntegrations() {
+        SettingsExtensions.PageBuilder builder = context -> {};
+        var map = new SettingsExtensions.Entry(null, "wWorld Map", "World Map", null, builder);
+        var legacy = new SettingsExtensions.Entry(null, "Other", null, builder);
+        var blank = new SettingsExtensions.Entry(null, "  ", "Blank", null, builder);
+        var minimap = new SettingsExtensions.Entry(null, " wWorld Map ", "Minimap", null, builder);
+        assertEquals("wWorld Map", map.group());
+        assertEquals(SettingsExtensions.DEFAULT_GROUP, legacy.group());
+        assertEquals("Integrations", blank.group());
+
+        var entries = SettingsNavigationModel.extensionEntries(List.of(map, legacy, blank, minimap));
+        assertEquals(List.of("wWorld Map", "wWorld Map", "Integrations", "Integrations"),
+            entries.stream().map(e -> e.group).toList());
+        assertEquals(List.of("World Map", "Minimap", "Other", "Blank"),
+            entries.stream().map(e -> e.extension.label()).toList());
+    }
+
     @Test void builtInDestinationsUseNativeSizeIcons() throws Exception {
         for (var entry : SettingsNavigationModel.sidebarEntries()) {
             if (entry.extension != null) continue;

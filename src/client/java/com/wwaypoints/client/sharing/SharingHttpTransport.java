@@ -146,6 +146,8 @@ final class SharingHttpTransport {
 			return CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream());
 		})
 			.thenCompose(response -> CompletableFuture.supplyAsync(() -> {
+				// Before anything can throw: a refusal is when the backend most needs to be heard.
+				SharingHttpPace.observe(response.headers().firstValue(SharingHttpPace.HEADER).orElse(null));
 				try (InputStream body = response.body()) {
 					if (!gate.getAsBoolean()) throw SharingLaunchGate.SHARED.closedError();
 					if (response.statusCode() == SharingRetryBackoff.DEPRECATED) {
@@ -153,7 +155,6 @@ final class SharingHttpTransport {
 						backoff.response(ticket, response.statusCode(), response.headers().firstValue("Retry-After").orElse(""), refusal);
 					}
 					backoff.response(ticket, response.statusCode(), response.headers().firstValue("Retry-After").orElse(""));
-					SharingHttpPace.observe(response.headers().firstValue(SharingHttpPace.HEADER).orElse(null));
 					if (response.statusCode() == 304) {
 						synchronized (this) {
 							if (requestGeneration != generation || previous == null) throw new IOException("Sharing cache changed during request");

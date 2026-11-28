@@ -18,6 +18,7 @@ import net.minecraft.client.Minecraft;
  */
 final class SharingAccountStream {
 	private final SharingLiveConnection live;
+	private boolean blocked;
 
 	/** The nearby players from the pushed list, or empty when the request has to ask. */
 	java.util.Optional<java.util.List<SharingApiClient.Player>> roster(String token) {
@@ -61,6 +62,19 @@ final class SharingAccountStream {
 	/** A world was joined or left. The socket stays up; see SharingLiveConnection#worldChanged. */
 	void worldChanged() { live.worldChanged(); }
 
+	/**
+	 * The server forbids the mod: the socket closes until unblock(). Enforcement repeats
+	 * every tick, so only the call that changes something returns true.
+	 */
+	boolean block() {
+		if (blocked) return false;
+		blocked = true;
+		live.suspendAndForget();
+		return true;
+	}
+
+	void unblock() { blocked = false; }
+
 	/** The launch gate is closed: close without forgetting backoff, budget or pace. */
 	void suspend() { live.suspend(); }
 
@@ -69,6 +83,7 @@ final class SharingAccountStream {
 	 * apply. The account channel is consumed here.
 	 */
 	int tick(String token) {
+		if (blocked) return 0;
 		live.tick(token);
 		int refresh = route(live.takeRefresh());
 		PresetInvitations.get().tick(token);

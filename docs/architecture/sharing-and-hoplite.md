@@ -43,7 +43,7 @@ and suppress/clear backend notices and operator messages, including late callbac
 Local data/preferences stay usable; restart rechecks the release. No cutoff flag or player override is persisted.
 The account socket runs in menus and worlds with an existing token; only a token change/sign-out resets it.
 World join/leave keeps it (`worldChanged` hides the old roster); invalid contexts skip sharing but keep ticking it;
-a closed gate `suspend`s it. LAN publication or an Essential-hosted session supplies an eligible context later.
+a closed gate `suspend`s it, a forbidding server blocks it. LAN publication or an Essential-hosted session supplies an eligible context later.
 Ready frames establish revisions; later signals coalesce on the game thread. Already-held revisions
 cause no read. `presence` hashes compare equality, not order; network/world scopes distinguish
 discovery-only changes from roster invalidation.
@@ -65,9 +65,9 @@ and Party disbands, with existing UI icons. Notices do not take focus.
 visibility identities, with LAN/Essential adapters. Storage and sharing identities are separate; do not normalize Party save keys.
 Presence publishes changed location/visibility and after socket establishment.
 Acknowledged presence gates dependent reads. `SharingPresenceCache` coalesces
-publication; `SharingPresenceSchedule` bounds failures without an idle heartbeat.
+publication; `SharingPresenceSchedule` bounds failures without an idle heartbeat; `SharingPresenceWithdrawal` retries departures, ordered before reports.
 With `presence` advertised, the socket reports presence and maps `presence_nack` to `SharingApiException`.
-Without that feature, after a drop or after 10 s of silence, presence uses REST (tab-list-only ≥30 s). The upgrade advertises
+Without that feature, after a drop or after 10 s of silence, presence uses REST (tab-list-only every 30 s; liveness is 45 s). The upgrade advertises
 `X-WWaypoints-Large-Roster: 1` for the 32,768-character bound. With `roster` advertised, `SharingRoster`
 answers discovery from the snapshot and deltas after the last ack's `roster_rev`; a gap reconnects.
 Clients without the header use REST discovery on presence hints. The send quote decides credit eligibility.

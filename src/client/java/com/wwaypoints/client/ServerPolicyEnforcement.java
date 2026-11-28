@@ -23,7 +23,7 @@ public final class ServerPolicyEnforcement {
 				ServerPolicyFeedback.rejectIfDisabled(client);
 			}
 			WaypointsClient.clearProjectedRenderWaypoints();
-			WaypointSharingService.get().onWorldDisconnect();
+			WaypointSharingService.get().onServerPolicyBlocked();
 		}
 	}
 }

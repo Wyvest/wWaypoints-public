@@ -268,7 +268,8 @@ class SharingStreamChurnTest {
 
 	@Test void httpPresenceIsFlooredForTabListChangesButNotForMoves() {
 		assertEquals(30_000L, SharingPresenceSchedule.visibleOnlySpacing(false, SharingStreamPace.DEFAULT.presenceMillis()));
-		assertEquals(45_000L, SharingPresenceSchedule.visibleOnlySpacing(false, 45_000L));
+		assertEquals(30_000L, SharingPresenceSchedule.visibleOnlySpacing(false, 45_000L), "level 2 equals the backend 45 s liveness window");
+		assertEquals(30_000L, SharingPresenceSchedule.visibleOnlySpacing(false, 120_000L));
 		assertEquals(5_000L, SharingPresenceSchedule.visibleOnlySpacing(true, 5_000L));
 		long spacing = SharingPresenceSchedule.visibleOnlySpacing(false, SharingStreamPace.DEFAULT.presenceMillis());
 		var schedule = new SharingPresenceSchedule();
@@ -314,6 +315,131 @@ class SharingStreamChurnTest {
 		socket.text("{\"type\":\"presence_ack\",\"seq\":2,\"roster_rev\":1}");
 		assertTrue(h.connection.rosterPlayers("account-a").isPresent());
 		assertTrue(h.connection.carriesPresence());
+	}
+
+	@Test void anHttpPlayerOnABusyServerStaysInsideTheBackendsLivenessWindowAtLevelTwo() {
+		var schedule = new SharingPresenceSchedule();
+		long spacing = SharingPresenceSchedule.visibleOnlySpacing(false, 45_000L);
+		long last = 0;
+		for (long now = 0; now < 600_000; now += TICK_MS) {
+			long request = schedule.begin(world("overworld", "Host", "Guest" + now / 1_000), now, spacing);
+			if (request == 0) continue;
+			assertTrue(now - last <= 31_000, "gap " + (now - last));
+			last = now;
+			schedule.completed(request, true, now);
+		}
+		assertTrue(last > 560_000);
+	}
+
+	/** Not an endorsement: as on 0.9.1, only an open socket keeps an unchanging player live. */
+	@Test void anUnchangingHttpPlayerSendsNothingMoreExactlyAsBefore() {
+		var schedule = new SharingPresenceSchedule();
+		var still = world("overworld", "Host");
+		schedule.completed(schedule.begin(still, 0, 30_000L), true, 0);
+		for (long now = 0; now < 600_000; now += 1_000) assertEquals(0, schedule.begin(still, now, 30_000L));
+	}
+
+	@Test void headersSeenWhileTheStreamWasUpAreIgnoredAfterItDrops() {
+		Harness h = new Harness();
+		h.tick();
+		FakeSocket socket = h.open(0);
+		socket.text(READY_WITH_PACE);
+		h.tick();
+		SharingHttpPace.observe("presence_ms=90000");
+		socket.listener.onClose(socket, 1006, "");
+		h.tick();
+		assertEquals(15_000L, h.connection.pace().presenceMillis(), "a header older than the drop was applied");
+		SharingHttpPace.observe("presence_ms=20000");
+		h.tick();
+		assertEquals(20_000L, h.connection.pace().presenceMillis());
+	}
+
+	@Test void headersOlderThanTheReadyFrameDoNotOutliveIt() {
+		Harness h = new Harness();
+		h.tick();
+		SharingHttpPace.observe("presence_ms=90000");
+		FakeSocket socket = h.open(0);
+		socket.text(READY_WITH_PACE);
+		socket.listener.onClose(socket, 1006, "");
+		h.tick();
+		assertEquals(15_000L, h.connection.pace().presenceMillis());
+	}
+
+	@Test void headersSeenWhileTheStreamWasUpAreIgnoredAfterASuspension() {
+		Harness h = new Harness();
+		h.tick();
+		h.open(0).text(READY_WITH_PACE);
+		SharingHttpPace.observe("presence_ms=90000");
+		h.connection.suspend();
+		h.tick();
+		assertEquals(15_000L, h.connection.pace().presenceMillis());
+	}
+
+	@Test void aPolicyBlockClosesTheSocketOnceAndResumesOnceWithAFullRead() {
+		Harness h = new Harness();
+		SharingAccountStream stream = new SharingAccountStream(null, h.connection);
+		h.tick();
+		FakeSocket socket = h.open(0);
+		socket.text(READY_WITH_PACE);
+		h.connection.takeRefresh();
+		assertTrue(stream.block());
+		assertTrue(socket.aborted, "a forbidding server must not keep an unticked socket");
+		for (int i = 0; i < 1_200; i++) {
+			assertFalse(stream.block(), "per-tick enforcement acted again");
+			h.advance(TICK_MS);
+			assertEquals(0, stream.tick("account-a"));
+		}
+		assertEquals(1, h.attempts.size());
+		stream.unblock();
+		h.tick();
+		assertEquals(2, h.attempts.size(), "did not resume");
+		h.open(1).text(READY_WITH_PACE);
+		assertTrue(h.connection.connected());
+		assertEquals(SharingLiveConnection.ALL, h.connection.takeRefresh() & SharingLiveConnection.ALL);
+		h.tick();
+		assertEquals(2, h.attempts.size());
+		assertEquals(20_000L, h.connection.pace().reconnectMillis());
+	}
+
+	@Test void hoppingThroughForbiddingServersStaysRateBounded() {
+		Harness h = new Harness();
+		SharingAccountStream stream = new SharingAccountStream(null, h.connection);
+		h.autoOpen = socket -> socket.text("{\"type\":\"ready\"}");
+		for (long t = 0; t < 60_000L; t += TICK_MS) {
+			h.now.set(t);
+			if ((t / TICK_MS) % 2 == 0) { stream.unblock(); h.tick(); } else stream.block();
+		}
+		assertTrue(h.sockets.get(0).aborted, "the block did not close the socket");
+		assertTrue(h.attempts.size() <= 4, "handshakes in a minute: " + h.attempts.size());
+	}
+
+	@Test void aHealthySocketSuspendedResumesAtTheBaseDelay() {
+		Harness h = new Harness();
+		h.autoOpen = socket -> { socket.text("{\"type\":\"ready\"}"); socket.listener.onClose(socket, 1006, ""); };
+		for (long t = 0; t < 40_000L; t += TICK_MS) { h.now.set(t); h.tick(); }
+		h.autoOpen = socket -> socket.text("{\"type\":\"ready\"}");
+		h.now.set(75_000L);
+		h.tick();
+		assertEquals(5, h.attempts.size());
+		h.now.set(75_000L + SharingLiveConnection.STABLE_MS);
+		h.connection.suspend();
+		h.advance(5_000L);
+		h.tick();
+		assertEquals(6, h.attempts.size(), "a closed gate inherited the backoff of an outage long over");
+	}
+
+	@Test void aSuspensionDoesNotLoseAChangeNobodyReadYet() {
+		Harness h = new Harness();
+		h.tick();
+		FakeSocket socket = h.open(0);
+		socket.text("{\"type\":\"ready\",\"rev\":1,\"party\":1,\"folders\":1,\"client\":1}");
+		h.connection.takeRefresh();
+		socket.text("{\"type\":\"changed\",\"kind\":\"folders\",\"rev\":2}");
+		h.connection.suspend();
+		h.advance(60_000L);
+		h.tick();
+		h.open(1).text("{\"type\":\"ready\",\"rev\":1,\"party\":1,\"folders\":2,\"client\":1}");
+		assertTrue((h.connection.takeRefresh() & SharingLiveConnection.FOLDERS) != 0, "the folder change was lost");
 	}
 
 	private static SharingWorldContext world(String dimension, String... players) {

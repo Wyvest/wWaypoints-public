@@ -37,7 +37,7 @@ final class SharingHttpPace {
 		return SharingStreamPace.parse(value, current);
 	}
 
-	/** Test seam; backend load is not account-scoped, so an account change keeps it. */
+	/** Forgets an unapplied header, because the stream's own pace is newer. */
 	static void reset() { pending = null; }
 
 	static JsonObject parse(String header) {

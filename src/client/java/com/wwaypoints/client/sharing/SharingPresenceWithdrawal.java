@@ -1,0 +1,167 @@
+package com.wwaypoints.client.sharing;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.function.DoubleSupplier;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
+
+/**
+ * Makes sure the backend hears that the player left a place.
+ *
+ * The account socket outlives worlds, so closing it no longer says so: a departure
+ * the backend refuses or never receives leaves the player listed. It is retried with
+ * bounded backoff until it is heard, the account changes, or a report supersedes it.
+ * No retry is sent once a report for the same place has been.
+ */
+final class SharingPresenceWithdrawal {
+	static final int MAX_ATTEMPTS = 8;
+	private static final int MAX_PLACES = 4;
+	private static final long BASE_DELAY_MS = 2_000L;
+	private static final long MAX_DELAY_MS = 60_000L;
+
+	interface Request {
+		CompletableFuture<Void> send(String token, SharingWorldContext context);
+	}
+
+	private static final class Departure {
+		final String token;
+		final SharingWorldContext place;
+		int attempts;
+		long retryAt;
+		/** Non-null while a request for it is in flight. Completes normally however that ends. */
+		CompletableFuture<Void> inFlight;
+
+		Departure(String token, SharingWorldContext place) { this.token = token; this.place = place; }
+	}
+
+	private final Request request;
+	private final LongSupplier clock;
+	private final DoubleSupplier jitter;
+	private final List<Departure> departures = new ArrayList<>();
+	/** Superseded departures whose request is still in flight; they are never retried. */
+	private final List<Departure> settling = new ArrayList<>();
+	private long epoch;
+
+	SharingPresenceWithdrawal(Request request, LongSupplier clock, DoubleSupplier jitter) {
+		this.request = request;
+		this.clock = clock;
+		this.jitter = jitter;
+	}
+
+	void leave(String token, SharingWorldContext place) {
+		Departure departure = new Departure(token, place);
+		synchronized (this) {
+			epoch++;
+			supersede(old -> samePlace(old.place, place));
+			if (departures.size() >= MAX_PLACES) departures.remove(0);
+			departures.add(departure);
+			departure.inFlight = new CompletableFuture<>();
+		}
+		attempt(departure);
+	}
+
+	/** Runs on the game thread, in worlds and menus alike. */
+	void tick(String token) {
+		List<Departure> due = new ArrayList<>();
+		synchronized (this) {
+			departures.removeIf(departure -> !departure.token.equals(token));
+			long now = clock.getAsLong();
+			for (Departure departure : departures) {
+				if (departure.inFlight != null || now < departure.retryAt) continue;
+				departure.inFlight = new CompletableFuture<>();
+				due.add(departure);
+			}
+		}
+		due.forEach(this::attempt);
+	}
+
+	/**
+	 * Sends a presence report in order with the departures. One for the same place drops
+	 * its retry before the report goes out and waits for a request already in flight; one
+	 * for another place ends the retries only when acknowledged, because until then the
+	 * backend still has the player where they were.
+	 */
+	CompletableFuture<Boolean> report(String token, SharingWorldContext place, Supplier<CompletableFuture<Boolean>> send) {
+		long sentIn;
+		CompletableFuture<Void> wait = null;
+		synchronized (this) {
+			sentIn = epoch;
+			supersede(old -> samePlace(old.place, place));
+			for (Departure departure : settling) {
+				if (!guards(departure.place, place)) continue;
+				wait = wait == null ? departure.inFlight : CompletableFuture.allOf(wait, departure.inFlight);
+			}
+		}
+		CompletableFuture<Boolean> result = wait == null ? send.get() : wait.thenCompose(ignored -> {
+			synchronized (this) {
+				if (epoch != sentIn)
+					return CompletableFuture.failedFuture(new IllegalStateException("Sharing context changed."));
+			}
+			return send.get();
+		});
+		return result.whenComplete((online, error) -> {
+			if (error != null || !Boolean.TRUE.equals(online)) return;
+			synchronized (this) {
+				// A report sent before the player left says nothing about the departure.
+				if (epoch == sentIn) supersede(old -> true);
+			}
+		});
+	}
+
+	private void attempt(Departure departure) {
+		CompletableFuture<Void> answer;
+		try {
+			answer = request.send(departure.token, departure.place);
+		} catch (RuntimeException error) {
+			answer = CompletableFuture.failedFuture(error);
+		}
+		answer.whenComplete((ignored, error) -> finished(departure, error));
+	}
+
+	private void finished(Departure departure, Throwable error) {
+		CompletableFuture<Void> done;
+		synchronized (this) {
+			done = departure.inFlight;
+			departure.inFlight = null;
+			settling.remove(departure);
+			departure.attempts++;
+			if (error == null || !retryable(error) || departure.attempts >= MAX_ATTEMPTS) {
+				departures.remove(departure);
+			} else {
+				long delay = Math.min(MAX_DELAY_MS, BASE_DELAY_MS << (departure.attempts - 1));
+				delay = Math.max(delay, SharingRetryBackoff.retryAfterMillis(error));
+				// Lengthened only, so a served Retry-After stays a floor.
+				delay += (long) (Math.max(0, Math.min(1, jitter.getAsDouble())) * Math.min(MAX_DELAY_MS, delay) / 2);
+				departure.retryAt = clock.getAsLong() + delay;
+			}
+		}
+		// Outside the lock: a report waiting on this is sent by its completion.
+		if (done != null) done.complete(null);
+	}
+
+	private void supersede(java.util.function.Predicate<Departure> which) {
+		departures.removeIf(departure -> {
+			if (!which.test(departure)) return false;
+			if (departure.inFlight != null) settling.add(departure);
+			return true;
+		});
+	}
+
+	private static boolean retryable(Throwable error) {
+		while (error instanceof CompletionException && error.getCause() != null) error = error.getCause();
+		if (!(error instanceof SharingApiClient.SharingApiException api)) return true;
+		return SharingRetryBackoff.isThrottled(api) || api.statusCode() >= 500;
+	}
+
+	private static boolean samePlace(SharingWorldContext a, SharingWorldContext b) {
+		return guards(a, b) || a.serverKey().equals(b.serverKey()) && a.worldKey().equals(b.worldKey());
+	}
+
+	/** The backend's own guard: a disconnect removes only an entry at its server and instance. */
+	private static boolean guards(SharingWorldContext departure, SharingWorldContext report) {
+		return departure.serverKey().equals(report.serverKey()) && departure.instanceKey().equals(report.instanceKey());
+	}
+}

@@ -414,7 +414,7 @@ final class SharingLiveConnection {
 
 	/** Drained on the game thread; several rapid events cause one refresh. */
 	synchronized int takeRefresh() {
-		if (!permitted()) { refresh = 0; return 0; }
+		if (!permitted()) { dropUnreadRefresh(); return 0; }
 		int result = refresh;
 		refresh = 0;
 		return result;
@@ -427,6 +427,7 @@ final class SharingLiveConnection {
 	 * in flight is superseded here but keeps blocking the next one until it ends.
 	 */
 	synchronized void reset() {
+		if (ready) SharingHttpPace.reset();
 		generation++;
 		WebSocket previous = socket;
 		socket = null;
@@ -461,17 +462,32 @@ final class SharingLiveConnection {
 	 */
 	synchronized void suspend() {
 		boolean active = socket != null || connecting;
+		long now = clock.getAsLong();
+		promoteIfStable(now);
+		if (ready) SharingHttpPace.reset();
+		dropUnreadRefresh();
 		generation++;
 		WebSocket previous = socket;
 		socket = null;
 		connecting = false;
 		ready = false;
-		refresh = 0;
 		failPresence(new java.io.IOException("Stream suspended."));
 		roster.reset();
 		watch.reset();
-		if (active) backOff(clock.getAsLong(), 0L);
+		if (active) backOff(now, 0L);
 		if (previous != null) previous.abort();
+	}
+
+	/** As suspend(), but the caller dropped its sharing state, so the next connection reads everything. */
+	synchronized void suspendAndForget() {
+		suspend();
+		baseline = false;
+	}
+
+	/** A signal nobody acted on must not survive as a revision this client claims to hold. */
+	private void dropUnreadRefresh() {
+		if (refresh != 0) baseline = false;
+		refresh = 0;
 	}
 
 	/** A connection that has stayed up for STABLE_MS has earned a fresh budget. */
@@ -504,6 +520,8 @@ final class SharingLiveConnection {
 		if (attempt != generation) return;
 		if (!permitted()) { suspend(); return; }
 		long now = clock.getAsLong();
+		// Headers seen while the stream was up are older than its own pace.
+		if (ready) SharingHttpPace.reset();
 		// A drop after a long healthy run starts a new budget; a quick one does not.
 		promoteIfStable(now);
 		generation++;

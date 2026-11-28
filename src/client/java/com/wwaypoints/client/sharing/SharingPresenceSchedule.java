@@ -5,13 +5,14 @@ final class SharingPresenceSchedule {
 	private static final long RETRY_MS = 1_000;
 	static final int MAX_ATTEMPTS = 5;
 	/**
-	 * Least gap between tab-list-only publications that go over HTTP.
+	 * Gap between tab-list-only publications that go over HTTP, whatever pace was asked.
 	 *
 	 * The backend's pace reaches a client over the stream, so a client without one
 	 * ran at the five-second idle default exactly when the backend was overloaded.
-	 * A location change is never held back by this.
+	 * It is also the ceiling: the backend forgets a player after 45 s without a report, and
+	 * the pace it asks for when busiest is exactly that. A location change is never held back.
 	 */
-	static final long HTTP_VISIBLE_ONLY_FLOOR_MS = 30_000L;
+	static final long HTTP_VISIBLE_ONLY_MS = 30_000L;
 	private SharingWorldContext requested, exhausted;
 	private long retryAt, generation, lastBeganAt;
 	private int failures;
@@ -19,9 +20,9 @@ final class SharingPresenceSchedule {
 
 	long begin(SharingWorldContext context, long now) { return begin(context, now, 0); }
 
-	/** The tab-list-only spacing: the backend's pace on the socket, at least the HTTP floor otherwise. */
+	/** The tab-list-only spacing: the backend's pace on the socket, the fixed HTTP spacing otherwise. */
 	static long visibleOnlySpacing(boolean socketCarriesPresence, long pacedMillis) {
-		return socketCarriesPresence ? pacedMillis : Math.max(HTTP_VISIBLE_ONLY_FLOOR_MS, pacedMillis);
+		return socketCarriesPresence ? pacedMillis : HTTP_VISIBLE_ONLY_MS;
 	}
 
 	/**

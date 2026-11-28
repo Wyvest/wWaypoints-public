@@ -2,6 +2,7 @@ package com.wwaypoints.client.sharing;
 
 import com.google.gson.JsonObject;
 import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.ServerFeaturePolicy;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WaypointSharingCodec;
@@ -46,10 +47,12 @@ public final class WaypointSharingService {
 	private String lastSessionToken = "";
 	private boolean folderRefreshAfterUpload;
 	private volatile boolean syncPending;
-	private final SharingPresenceCache presence = new SharingPresenceCache((token, context) -> {
+	private final SharingPresenceWithdrawal withdrawal = new SharingPresenceWithdrawal(
+		api::disconnectPresence, System::currentTimeMillis, Math::random);
+	private final SharingPresenceCache presence = new SharingPresenceCache((token, context) -> withdrawal.report(token, context, () -> {
 		CompletableFuture<Boolean> viaSocket = stream.presence(token, context);
 		return viaSocket != null ? viaSocket : api.presence(token, context);
-	}, System::currentTimeMillis);
+	}), System::currentTimeMillis);
 	private final SharingPlayerDiscovery playerDiscovery = new SharingPlayerDiscovery(presence, (token, context, network) -> {
 		// Who is near this player is pushed over the socket, so the common answer needs no request.
 		if (!network) {
@@ -98,7 +101,7 @@ public final class WaypointSharingService {
 		String token = auth.sessionToken();
 		SharingWorldContext disconnectContext = lastContext;
 		if (!token.isBlank() && disconnectContext != null && disconnectContext.valid()) {
-			api.disconnectPresence(token, disconnectContext).exceptionally(error -> null);
+			withdrawal.leave(token, disconnectContext);
 		}
 		lifecycleGeneration++;
 		folderRefreshAfterUpload = false;
@@ -131,7 +134,14 @@ public final class WaypointSharingService {
 		PartySyncService.get().onLocalWaypointsChanged();
 	}
 
+	/** Called every tick on a server that forbids the mod; only the first call does anything. */
+	public void onServerPolicyBlocked() {
+		if (stream.block()) onWorldDisconnect();
+	}
+
 	public void tick(Minecraft client) {
+		if (!ServerFeaturePolicy.allowsMod()) { onServerPolicyBlocked(); return; }
+		stream.unblock();
 		// Nothing below talks to the backend until the launch check has said this
 		// release is served, and a deprecated one never does. Closing for the gate
 		// keeps the stream's backoff and pace; only an account change resets them.
@@ -182,6 +192,9 @@ public final class WaypointSharingService {
 	/** Keep the account socket alive in menus; see SharingAccountStream. */
 	void tickMenuStream(Minecraft client) {
 		if (!SharingLaunchGate.SHARED.open()) { stream.suspend(); return; }
+		withdrawal.tick(auth.sessionToken());
+		if (!ServerFeaturePolicy.allowsMod()) { onServerPolicyBlocked(); return; }
+		stream.unblock();
 		if (client != null && client.level == null && !auth.sessionToken().isBlank()) auth.ensureValidated(null);
 		acceptStreamRefresh(stream.tickMenu(client));
 	}

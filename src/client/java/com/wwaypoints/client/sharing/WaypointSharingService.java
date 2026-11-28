@@ -79,7 +79,8 @@ public final class WaypointSharingService {
 		uploads.consumed();
 		lastContext = null;
 		syncPending = false;
-		stream.reset();
+		// The socket is account-scoped and survives world changes; see SharingAccountStream.
+		stream.worldChanged();
 		resourceRefresh.reset();
 		invitations = List.of();
 		invitationContextKey = "";
@@ -107,7 +108,7 @@ public final class WaypointSharingService {
 		permissions.clear();
 		uploads.consumed();
 		lastContext = null;
-		stream.reset();
+		stream.worldChanged();
 		resourceRefresh.reset();
 		syncPending = false;
 		folderUpdatesPending.clear();
@@ -132,13 +133,16 @@ public final class WaypointSharingService {
 
 	public void tick(Minecraft client) {
 		// Nothing below talks to the backend until the launch check has said this
-		// release is served, and a deprecated one never does.
-		if (!SharingLaunchGate.SHARED.open()) { stream.reset(); return; }
+		// release is served, and a deprecated one never does. Closing for the gate
+		// keeps the stream's backoff and pace; only an account change resets them.
+		if (!SharingLaunchGate.SHARED.open()) { stream.suspend(); return; }
 		ClientActivityReporter.get().tick(client, auth);
 		if (client == null || client.player == null || client.level == null) return;
 		SharingWorldContext context = context(client);
 		if (context == null || !context.valid()) {
-			stream.reset();
+			// The account socket does not depend on the world context. 0.9.1 reset it
+			// here, so a context that flickered reconnected on every valid tick.
+			acceptStreamRefresh(stream.tick(auth.sessionToken()));
 			return;
 		}
 		selectSharingContext(context);
@@ -158,7 +162,8 @@ public final class WaypointSharingService {
 		long now = System.currentTimeMillis();
 		if (api.retryAfterMillis(token) > 0) { preserveThrottledFolderEdits(); return; }
 		SharingStreamPace pace = stream.pace();
-		long presenceRequest = presenceSchedule.begin(context, now, pace.presenceMillis());
+		long presenceSpacing = SharingPresenceSchedule.visibleOnlySpacing(stream.carriesPresence(), pace.presenceMillis());
+		long presenceRequest = presenceSchedule.begin(context, now, presenceSpacing);
 		if (presenceRequest != 0) {
 			ensurePresence(token, context).whenComplete((online, error) -> client.execute(() -> presenceSchedule.completed(
 				presenceRequest, error == null && Boolean.TRUE.equals(online), System.currentTimeMillis(), SharingRetryBackoff.retryAfterMillis(error))));
@@ -176,7 +181,7 @@ public final class WaypointSharingService {
 
 	/** Keep the account socket alive in menus; see SharingAccountStream. */
 	void tickMenuStream(Minecraft client) {
-		if (!SharingLaunchGate.SHARED.open()) { stream.reset(); return; }
+		if (!SharingLaunchGate.SHARED.open()) { stream.suspend(); return; }
 		if (client != null && client.level == null && !auth.sessionToken().isBlank()) auth.ensureValidated(null);
 		acceptStreamRefresh(stream.tickMenu(client));
 	}

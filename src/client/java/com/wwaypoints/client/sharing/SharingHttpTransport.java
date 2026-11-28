@@ -153,6 +153,7 @@ final class SharingHttpTransport {
 						backoff.response(ticket, response.statusCode(), response.headers().firstValue("Retry-After").orElse(""), refusal);
 					}
 					backoff.response(ticket, response.statusCode(), response.headers().firstValue("Retry-After").orElse(""));
+					SharingHttpPace.observe(response.headers().firstValue(SharingHttpPace.HEADER).orElse(null));
 					if (response.statusCode() == 304) {
 						synchronized (this) {
 							if (requestGeneration != generation || previous == null) throw new IOException("Sharing cache changed during request");

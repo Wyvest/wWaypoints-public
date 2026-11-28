@@ -188,8 +188,10 @@ class SharingLiveConnectionTest {
 		Harness h = new Harness();
 		h.connection.tick("account-a");
 		h.connection.tick("account-b");
+		assertEquals(1, h.attempts.size(), "a superseded handshake still in flight blocks the next one");
 		FakeSocket old = h.open(0);
 		assertTrue(old.aborted);
+		h.connection.tick("account-b");
 		FakeSocket current = h.open(1);
 		current.text("{\"type\":\"ready\"}", true);
 		h.connection.takeRefresh();
@@ -553,16 +555,14 @@ class SharingLiveConnectionTest {
 				return new CompletableFuture<>();
 			}, now::get, () -> jitter);
 			connection.tick("account-a");
-			connection.reset();
-			connection.tick("account-a");
-			assertEquals(2, attempts.size());
-			var listener = (java.net.http.WebSocket.Listener) attempts.get(1);
+			assertEquals(1, attempts.size());
+			var listener = (java.net.http.WebSocket.Listener) attempts.get(0);
 			FakeSocket socket = new FakeSocket(listener);
 			listener.onOpen(socket);
 			listener.onText(socket, "{\"type\":\"ready\"}", true);
 			listener.onError(socket, new IllegalStateException("gone"));
 			long step = 0;
-			while (attempts.size() < 3 && step < 60_000L) { step += 100; now.set(step); connection.tick("account-a"); }
+			while (attempts.size() < 2 && step < 60_000L) { step += 100; now.set(step); connection.tick("account-a"); }
 			retryAt[i] = step;
 		}
 		assertTrue(retryAt[1] >= retryAt[0] * 2.5, "the widest jitter returned at " + retryAt[1] + "ms vs " + retryAt[0] + "ms");

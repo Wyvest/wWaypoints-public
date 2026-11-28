@@ -29,12 +29,15 @@ final class SharingRoster {
 	/** The revision the last presence report produced; the list is not read before it is reached. */
 	private long required;
 	private boolean active;
+	/** Set on a world change; cleared by the next acknowledged presence report. */
+	private boolean awaitingReport;
 
 	synchronized void reset() {
 		members.clear();
 		revision = 0L;
 		required = 0L;
 		active = false;
+		awaitingReport = false;
 	}
 
 	/** Starts from the list in a ready frame. A frame without one leaves the roster inactive. */
@@ -69,6 +72,12 @@ final class SharingRoster {
 
 	synchronized void require(long reportRevision) {
 		required = Math.max(required, reportRevision);
+		awaitingReport = false;
+	}
+
+	/** The player moved to another world: answer nothing until a report for it is acknowledged. */
+	synchronized void awaitReport() {
+		if (active) awaitingReport = true;
 	}
 
 	/**
@@ -81,7 +90,7 @@ final class SharingRoster {
 	 * there rather than hidden here.
 	 */
 	synchronized Optional<List<SharingApiClient.Player>> players() {
-		if (!active || revision < required) return Optional.empty();
+		if (!active || awaitingReport || revision < required) return Optional.empty();
 		List<SharingApiClient.Player> result = new ArrayList<>(members.size());
 		for (Member member : members.values()) {
 			result.add(new SharingApiClient.Player(member.name(), member.uuid(), member.paid(), true));

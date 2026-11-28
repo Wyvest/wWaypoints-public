@@ -17,7 +17,7 @@ import net.minecraft.client.Minecraft;
  * distinction in one place.
  */
 final class SharingAccountStream {
-	private final SharingLiveConnection live = new SharingLiveConnection();
+	private final SharingLiveConnection live;
 
 	/** The nearby players from the pushed list, or empty when the request has to ask. */
 	java.util.Optional<java.util.List<SharingApiClient.Player>> roster(String token) {
@@ -36,15 +36,33 @@ final class SharingAccountStream {
 	private final SharingAuthService auth;
 
 	SharingAccountStream(SharingAuthService auth) {
+		this(auth, new SharingLiveConnection());
+	}
+
+	SharingAccountStream(SharingAuthService auth, SharingLiveConnection live) {
 		this.auth = auth;
+		this.live = live;
 	}
 
 	boolean connected() { return live.connected(); }
 
+	/** Whether presence is carried by the socket; otherwise it goes over HTTP. */
+	boolean carriesPresence() { return live.carriesPresence(); }
+
 	/** What the backend last asked of this client; the defaults until it has said. */
 	SharingStreamPace pace() { return live.pace(); }
 
+	/**
+	 * Forgets the account: only for sign-out or a different account. tick() already
+	 * does this itself whenever the token changes.
+	 */
 	void reset() { live.reset(); }
+
+	/** A world was joined or left. The socket stays up; see SharingLiveConnection#worldChanged. */
+	void worldChanged() { live.worldChanged(); }
+
+	/** The launch gate is closed: close without forgetting backoff, budget or pace. */
+	void suspend() { live.suspend(); }
 
 	/**
 	 * Tick the socket and return the sharing-resource bits for the caller to
@@ -69,7 +87,8 @@ final class SharingAccountStream {
 		String token = auth.sessionToken();
 		if (token.isBlank()) {
 			PresetInvitations.get().tick(token);
-			live.reset();
+			// Signed out: the token change resets the socket once, not on every tick.
+			live.tick(token);
 			return 0;
 		}
 		return tick(token);

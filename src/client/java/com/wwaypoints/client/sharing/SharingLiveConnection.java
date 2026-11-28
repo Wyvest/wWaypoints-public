@@ -66,6 +66,23 @@ final class SharingLiveConnection {
 	 * reset() clears the budget, so switching account recovers without a relaunch.
 	 */
 	static final int MAX_CONNECT_ATTEMPTS = 10;
+	/**
+	 * How long a connection must stay up before it counts as healthy.
+	 *
+	 * 0.9.1 cleared the budget and the backoff on the ready frame itself, so a
+	 * socket that died a moment after ready reconnected at the base delay forever.
+	 * Only a connection that has survived this long clears them now; a quicker drop
+	 * keeps escalating like any other failure.
+	 */
+	static final long STABLE_MS = 60_000L;
+	/**
+	 * Longest a superseded handshake may block the next one.
+	 *
+	 * The JDK cannot cancel an opening handshake, so a superseded attempt is left to
+	 * finish (and is then aborted) while no other starts. Its own connect timeout is
+	 * eight seconds; this bound only guards against a future that never completes.
+	 */
+	static final long SUPERSEDED_HANDSHAKE_MS = 30_000L;
 	private final Connector connector;
 	private final LongSupplier clock;
 	private final LongSupplier jitter;
@@ -79,11 +96,21 @@ final class SharingLiveConnection {
 	private long lastMessageAt;
 	private boolean connecting;
 	private boolean ready;
+	/** When the current socket became ready; it is healthy once STABLE_MS have passed. */
+	private long readyAt;
+	/** The one handshake that may be in flight, superseded or not, and when it began. */
+	private CompletableFuture<WebSocket> handshake;
+	private long handshakeAt;
+	private long handshakeAttempt;
+	/** One drop notice and one recovery notice per unstable run, not one per flap. */
+	private boolean dropAnnounced;
+	private boolean recoveryAnnounced;
 	/**
-	 * Consecutive failed connection attempts since the last success.
+	 * Consecutive failed connection attempts since the last healthy connection.
 	 *
-	 * Reset by a successful handshake and by reset(), which runs when the account
-	 * changes, so signing out and back in recovers without restarting the game.
+	 * Reset once a connection has stayed up for STABLE_MS, and by reset(), which runs
+	 * only when the account changes, so signing out and back in recovers without
+	 * restarting the game. A world change or a gate closure keeps it.
 	 */
 	private int failures;
 	/** Set once the attempt budget is spent; attempts continue at the slow cadence. */
@@ -161,28 +188,47 @@ final class SharingLiveConnection {
 	}
 
 	synchronized void tick(String nextToken) {
-		if (!token.equals(nextToken)) {
+		String next = nextToken == null ? "" : nextToken;
+		// Only an account change, including signing out, starts the socket's state over.
+		if (!token.equals(next)) {
 			reset();
-			token = nextToken;
+			token = next;
 		}
 		if (token.isBlank()) return;
 		// Nothing is opened, retried or counted until the launch check has cleared
-		// this release; a deprecated one never connects at all.
+		// this release; a deprecated one never connects at all. Closing for the gate
+		// keeps the backoff and pace, so a gate that reopens does not reconnect at once.
 		if (!permitted()) {
-			if (socket != null || connecting || refresh != 0) reset();
+			if (socket != null || connecting || refresh != 0) suspend();
 			return;
 		}
 		long now = clock.getAsLong();
+		if (!ready) {
+			// Without a live stream the only pace the backend can send rides on HTTP.
+			SharingStreamPace served = SharingHttpPace.take(pace);
+			if (served != null) {
+				pace = served;
+				SharingStreamPace.publish(pace);
+			}
+		}
+		promoteIfStable(now);
 		expirePresence(now);
 		watch.expire(now);
 		pumpWatch(now);
 		if (socket != null && now - lastMessageAt >= STALE_MS) fail(generation);
 		if (socket != null || connecting || now < retryAt) return;
+		// Single flight: a superseded handshake still in progress blocks the next one.
+		if (handshake != null && !handshake.isDone() && now - handshakeAt < SUPERSEDED_HANDSHAKE_MS) return;
 		connecting = true;
 		long attempt = ++generation;
 		try {
-			connector.connect(token, new Listener(attempt)).whenComplete((opened, error) -> {
+			CompletableFuture<WebSocket> opening = connector.connect(token, new Listener(attempt));
+			handshake = opening;
+			handshakeAt = now;
+			handshakeAttempt = attempt;
+			opening.whenComplete((opened, error) -> {
 				synchronized (SharingLiveConnection.this) {
+					if (handshake == opening) handshake = null;
 					if (attempt != generation || !permitted()) {
 						if (opened != null) opened.abort();
 					} else if (error != null) {
@@ -210,6 +256,20 @@ final class SharingLiveConnection {
 
 	synchronized boolean connected() {
 		return ready && permitted();
+	}
+
+	/** Whether presence currently travels down this socket rather than over HTTP. */
+	synchronized boolean carriesPresence() {
+		return ready && presenceFrames && socket != null && permitted();
+	}
+
+	/**
+	 * The player left or changed world. The socket is account-scoped and stays up;
+	 * only the pushed roster, which describes the old location, stops answering
+	 * until the next acknowledged presence report says where the player is now.
+	 */
+	synchronized void worldChanged() {
+		roster.awaitReport();
 	}
 
 	private static boolean advertises(com.google.gson.JsonObject event, String feature) {
@@ -356,6 +416,12 @@ final class SharingLiveConnection {
 		return result;
 	}
 
+	/**
+	 * Starts over for a different account or a sign-out: the only reset that clears
+	 * backoff, budget and pace. World changes, an invalid world context and a
+	 * temporarily closed gate must not call this; see suspend(). A handshake still
+	 * in flight is superseded here but keeps blocking the next one until it ends.
+	 */
 	synchronized void reset() {
 		generation++;
 		WebSocket previous = socket;
@@ -370,6 +436,8 @@ final class SharingLiveConnection {
 		SharingStreamPace.reset();
 		failures = 0;
 		exhausted = false;
+		dropAnnounced = false;
+		recoveryAnnounced = false;
 		// Revisions belong to an account. Dropping them with the token stops a
 		// different account inheriting another's baseline and skipping reads.
 		baseline = false;
@@ -381,11 +449,59 @@ final class SharingLiveConnection {
 		if (previous != null) previous.abort();
 	}
 
+	/**
+	 * Closes the socket without forgetting the account: revisions, pace, budget and
+	 * backoff all survive, and any handshake in flight is superseded. Used while the
+	 * launch gate is closed. Closing a live or opening socket this way also defers
+	 * the next attempt, so a gate that flapped could not reconnect on every tick.
+	 */
+	synchronized void suspend() {
+		boolean active = socket != null || connecting;
+		generation++;
+		WebSocket previous = socket;
+		socket = null;
+		connecting = false;
+		ready = false;
+		refresh = 0;
+		failPresence(new java.io.IOException("Stream suspended."));
+		roster.reset();
+		watch.reset();
+		if (active) backOff(clock.getAsLong(), 0L);
+		if (previous != null) previous.abort();
+	}
+
+	/** A connection that has stayed up for STABLE_MS has earned a fresh budget. */
+	private void promoteIfStable(long now) {
+		if (!ready || now - readyAt < STABLE_MS) return;
+		if (failures == 0 && !exhausted && !dropAnnounced && retryDelay == pace.reconnectMillis()) return;
+		failures = 0;
+		exhausted = false;
+		dropAnnounced = false;
+		recoveryAnnounced = false;
+		retryDelay = pace.reconnectMillis();
+	}
+
+	/** Schedules the next attempt, then doubles the delay for the one after, with jitter. */
+	private void backOff(long now, long servedDelayMs) {
+		// After the budget the cadence stays at the slow ceiling: a disconnected
+		// client has no liveness to offer, so it tries again, but rarely.
+		long wait = failures >= MAX_CONNECT_ATTEMPTS ? SLOW_RETRY_MS : Math.max(retryDelay, pace.reconnectMillis());
+		wait = Math.max(wait, servedDelayMs);
+		// Up to double again, so a backend restart returns clients spread over a window
+		// as wide as the wait itself instead of in one wave.
+		wait += wait * Math.max(0L, Math.min(999L, jitter.getAsLong())) / 500L;
+		retryAt = Math.max(retryAt, now + wait);
+		retryDelay = Math.min(SLOW_RETRY_MS, Math.max(retryDelay, pace.reconnectMillis()) * 2L);
+	}
+
 	private void fail(long attempt) { fail(attempt, 0L); }
 
 	private void fail(long attempt, long servedDelayMs) {
 		if (attempt != generation) return;
-		if (!permitted()) { reset(); return; }
+		if (!permitted()) { suspend(); return; }
+		long now = clock.getAsLong();
+		// A drop after a long healthy run starts a new budget; a quick one does not.
+		promoteIfStable(now);
 		generation++;
 		WebSocket previous = socket;
 		socket = null;
@@ -401,21 +517,16 @@ final class SharingLiveConnection {
 		if (failures == MAX_CONNECT_ATTEMPTS) {
 			exhausted = true;
 			announceExhausted();
-		} else if (failures < MAX_CONNECT_ATTEMPTS && wasReady) {
+		} else if (failures < MAX_CONNECT_ATTEMPTS && wasReady && !dropAnnounced) {
 			// Only worth mentioning when a working connection dropped. Failing to
 			// establish one is announced once the budget runs out, not on each try,
 			// which would put a notice on screen ten times over several minutes.
+			// A socket that keeps dropping right after ready is announced once.
+			dropAnnounced = true;
+			recoveryAnnounced = false;
 			announceDropped();
 		}
-		// After the budget the cadence stays at the slow ceiling: a disconnected
-		// client has no liveness to offer, so it tries again, but rarely.
-		long wait = failures >= MAX_CONNECT_ATTEMPTS ? SLOW_RETRY_MS : Math.max(retryDelay, pace.reconnectMillis());
-		wait = Math.max(wait, servedDelayMs);
-		// Up to double again, so a backend restart returns clients spread over a window
-		// as wide as the wait itself instead of in one wave.
-		wait += wait * Math.max(0L, Math.min(999L, jitter.getAsLong())) / 500L;
-		retryAt = clock.getAsLong() + wait;
-		retryDelay = Math.min(SLOW_RETRY_MS, Math.max(retryDelay, pace.reconnectMillis()) * 2L);
+		backOff(now, servedDelayMs);
 		if (previous != null) previous.abort();
 	}
 
@@ -573,6 +684,8 @@ final class SharingLiveConnection {
 		@Override
 		public void onOpen(WebSocket opened) {
 			synchronized (SharingLiveConnection.this) {
+				// Opened, current or not: the handshake itself is over.
+				if (handshakeAttempt == attempt) handshake = null;
 				if (attempt != generation || !permitted()) {
 					opened.abort();
 					return;
@@ -588,7 +701,7 @@ final class SharingLiveConnection {
 		public CompletionStage<?> onText(WebSocket opened, CharSequence data, boolean last) {
 			synchronized (SharingLiveConnection.this) {
 				if (attempt != generation) return null;
-				if (!permitted()) { reset(); return null; }
+				if (!permitted()) { suspend(); return null; }
 				if (data.length() > MAX_MESSAGE_CHARS - message.length()) {
 					fail(attempt);
 					return null;
@@ -600,16 +713,17 @@ final class SharingLiveConnection {
 						var typeElement = event.get("type");
 						String type = typeElement != null && typeElement.isJsonPrimitive() ? typeElement.getAsString() : "";
 						if ("ready".equals(type)) {
-							boolean recovered = failures > 0;
+							boolean recovered = failures > 0 && !recoveryAnnounced;
 							ready = true;
+							readyAt = clock.getAsLong();
 							pace = SharingStreamPace.parse(event.get("pace"), pace);
 							SharingStreamPace.publish(pace);
 							presenceFrames = advertises(event, "presence");
 							watch.connected(advertises(event, "watch"));
 							if (advertises(event, "roster")) roster.install(event.get("roster")); else roster.reset();
-							retryDelay = pace.reconnectMillis();
-							failures = 0;
-							exhausted = false;
+							// The budget and backoff clear only after this socket has stayed
+							// up for STABLE_MS (promoteIfStable), never on ready itself.
+							if (recovered) recoveryAnnounced = true;
 							announceConnected(recovered);
 							acceptBaseline(event);
 							pumpWatch(clock.getAsLong());
@@ -674,7 +788,7 @@ final class SharingLiveConnection {
 		public CompletionStage<?> onPing(WebSocket opened, ByteBuffer data) {
 			synchronized (SharingLiveConnection.this) {
 				if (attempt != generation) return null;
-				if (!permitted()) { reset(); return null; }
+				if (!permitted()) { suspend(); return null; }
 				lastMessageAt = clock.getAsLong();
 				opened.request(1);
 				// java.net.http already replies to Ping with one protocol Pong.

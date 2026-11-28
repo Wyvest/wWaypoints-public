@@ -41,18 +41,18 @@ permits. `SharingStreamPace` holds the backend pace (clamped): tab-list-only pre
 `update_required` from `service_unavailable`. Only the former offers an update; both block sharing actions
 and suppress/clear backend notices and operator messages, including late callbacks. Ordinary 429/503 stays retryable.
 Local data/preferences stay usable; restart rechecks the release. No cutoff flag or player override is persisted.
-The account socket can operate in menus with an existing token; join/disconnect resets it.
-Invalid contexts, including unpublished vanilla singleplayer, close it and skip sharing;
-LAN publication or an Essential-hosted session supplies an eligible context on later ticks.
+The account socket runs in menus and worlds with an existing token; only a token change/sign-out resets it.
+World join/leave keeps it (`worldChanged` hides the old roster); invalid contexts skip sharing but keep ticking it;
+a closed gate `suspend`s it. LAN publication or an Essential-hosted session supplies an eligible context later.
 Ready frames establish revisions; later signals coalesce on the game thread. Already-held revisions
 cause no read. `presence` hashes compare equality, not order; network/world scopes distinguish
 discovery-only changes from roster invalidation.
 `PushRefreshSchedule` and Party recovery retain actual invalidations with bounded
 failure recovery. Successful reads add no poll; reconnect baselines repair missed
 changes, without a disconnected REST polling fallback.
-Socket generation guards reject obsolete callbacks. Consecutive failures have a
-bounded budget reset on success/lifecycle reset; refused handshakes wait their
-Retry-After, then retry slowly. Java answers protocol Ping;
+Generation guards reject obsolete callbacks; one handshake is in flight at most. Failures, budget and backoff
+clear only after 60 s up (`STABLE_MS`) or an account reset, so post-ready drops escalate with jitter; refusals wait
+Retry-After. HTTP `X-WWaypoints-Pace` applies while no stream is ready. Java answers protocol Ping;
 do not add duplicate Pong writes. Initial connection success is silent; recovery,
 disconnect and exhausted retries use topic-scoped `UiToast` cards. `SharingToastService`
 uses those same styled cards for received waypoints, invitations, folder-sync warnings
@@ -67,7 +67,7 @@ Presence publishes changed location/visibility and after socket establishment.
 Acknowledged presence gates dependent reads. `SharingPresenceCache` coalesces
 publication; `SharingPresenceSchedule` bounds failures without an idle heartbeat.
 With `presence` advertised, the socket reports presence and maps `presence_nack` to `SharingApiException`.
-Without that feature, after a drop or after 10 s of silence, presence uses REST. The upgrade advertises
+Without that feature, after a drop or after 10 s of silence, presence uses REST (tab-list-only ≥30 s). The upgrade advertises
 `X-WWaypoints-Large-Roster: 1` for the 32,768-character bound. With `roster` advertised, `SharingRoster`
 answers discovery from the snapshot and deltas after the last ack's `roster_rev`; a gap reconnects.
 Clients without the header use REST discovery on presence hints. The send quote decides credit eligibility.

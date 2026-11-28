@@ -4,12 +4,25 @@ package com.wwaypoints.client.sharing;
 final class SharingPresenceSchedule {
 	private static final long RETRY_MS = 1_000;
 	static final int MAX_ATTEMPTS = 5;
+	/**
+	 * Least gap between tab-list-only publications that go over HTTP.
+	 *
+	 * The backend's pace reaches a client over the stream, so a client without one
+	 * ran at the five-second idle default exactly when the backend was overloaded.
+	 * A location change is never held back by this.
+	 */
+	static final long HTTP_VISIBLE_ONLY_FLOOR_MS = 30_000L;
 	private SharingWorldContext requested, exhausted;
 	private long retryAt, generation, lastBeganAt;
 	private int failures;
 	private boolean pending;
 
 	long begin(SharingWorldContext context, long now) { return begin(context, now, 0); }
+
+	/** The tab-list-only spacing: the backend's pace on the socket, at least the HTTP floor otherwise. */
+	static long visibleOnlySpacing(boolean socketCarriesPresence, long pacedMillis) {
+		return socketCarriesPresence ? pacedMillis : Math.max(HTTP_VISIBLE_ONLY_FLOOR_MS, pacedMillis);
+	}
 
 	/**
 	 * Starts a publication if the context needs one.

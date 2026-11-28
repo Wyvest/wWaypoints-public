@@ -19,6 +19,10 @@ import java.util.function.Supplier;
 final class SharingPresenceWithdrawal {
 	static final int MAX_ATTEMPTS = 8;
 	private static final int MAX_PLACES = 4;
+	/** Requests in flight at once, which also bounds what is remembered about superseded ones. */
+	private static final int MAX_IN_FLIGHT = 8;
+	/** Longer than the transport's own timeouts; only a request that never completes reaches it. */
+	private static final long GIVE_UP_MS = 30_000L;
 	private static final long BASE_DELAY_MS = 2_000L;
 	private static final long MAX_DELAY_MS = 60_000L;
 
@@ -33,6 +37,7 @@ final class SharingPresenceWithdrawal {
 		long retryAt;
 		/** Non-null while a request for it is in flight. Completes normally however that ends. */
 		CompletableFuture<Void> inFlight;
+		long sentAt;
 
 		Departure(String token, SharingWorldContext place) { this.token = token; this.place = place; }
 	}
@@ -41,7 +46,7 @@ final class SharingPresenceWithdrawal {
 	private final LongSupplier clock;
 	private final DoubleSupplier jitter;
 	private final List<Departure> departures = new ArrayList<>();
-	/** Superseded departures whose request is still in flight; they are never retried. */
+	/** Superseded, evicted or dropped departures whose request is still in flight; they are never retried. */
 	private final List<Departure> settling = new ArrayList<>();
 	private long epoch;
 
@@ -56,23 +61,35 @@ final class SharingPresenceWithdrawal {
 		synchronized (this) {
 			epoch++;
 			supersede(old -> samePlace(old.place, place));
-			if (departures.size() >= MAX_PLACES) departures.remove(0);
+			if (departures.size() >= MAX_PLACES) {
+				Departure oldest = departures.get(0);
+				supersede(old -> old == oldest);
+			}
 			departures.add(departure);
-			departure.inFlight = new CompletableFuture<>();
+			// Otherwise tick() sends it once there is room.
+			if (!begin(departure)) return;
 		}
 		attempt(departure);
 	}
 
 	/** Runs on the game thread, in worlds and menus alike. */
 	void tick(String token) {
+		List<Runnable> abandoned = new ArrayList<>();
+		long now = clock.getAsLong();
+		synchronized (this) {
+			for (List<Departure> sent : List.of(departures, settling)) for (Departure departure : sent) {
+				CompletableFuture<Void> attempt = departure.inFlight;
+				if (attempt != null && now - departure.sentAt >= GIVE_UP_MS)
+					abandoned.add(() -> finished(departure, attempt, new java.util.concurrent.TimeoutException()));
+			}
+		}
+		abandoned.forEach(Runnable::run);
 		List<Departure> due = new ArrayList<>();
 		synchronized (this) {
-			departures.removeIf(departure -> !departure.token.equals(token));
-			long now = clock.getAsLong();
+			// The token can change without the player changing, so a request already sent still settles.
+			supersede(departure -> !departure.token.equals(token));
 			for (Departure departure : departures) {
-				if (departure.inFlight != null || now < departure.retryAt) continue;
-				departure.inFlight = new CompletableFuture<>();
-				due.add(departure);
+				if (departure.inFlight == null && now >= departure.retryAt && begin(departure)) due.add(departure);
 			}
 		}
 		due.forEach(this::attempt);
@@ -111,20 +128,30 @@ final class SharingPresenceWithdrawal {
 		});
 	}
 
+	private boolean begin(Departure departure) {
+		long inFlight = settling.size() + departures.stream().filter(other -> other.inFlight != null).count();
+		if (inFlight >= MAX_IN_FLIGHT) return false;
+		departure.inFlight = new CompletableFuture<>();
+		departure.sentAt = clock.getAsLong();
+		return true;
+	}
+
 	private void attempt(Departure departure) {
+		CompletableFuture<Void> attempt;
+		synchronized (this) { attempt = departure.inFlight; }
 		CompletableFuture<Void> answer;
 		try {
 			answer = request.send(departure.token, departure.place);
 		} catch (RuntimeException error) {
 			answer = CompletableFuture.failedFuture(error);
 		}
-		answer.whenComplete((ignored, error) -> finished(departure, error));
+		answer.whenComplete((ignored, error) -> finished(departure, attempt, error));
 	}
 
-	private void finished(Departure departure, Throwable error) {
-		CompletableFuture<Void> done;
+	private void finished(Departure departure, CompletableFuture<Void> attempt, Throwable error) {
 		synchronized (this) {
-			done = departure.inFlight;
+			// The late answer of an attempt already given up.
+			if (attempt == null || departure.inFlight != attempt) return;
 			departure.inFlight = null;
 			settling.remove(departure);
 			departure.attempts++;
@@ -139,7 +166,7 @@ final class SharingPresenceWithdrawal {
 			}
 		}
 		// Outside the lock: a report waiting on this is sent by its completion.
-		if (done != null) done.complete(null);
+		attempt.complete(null);
 	}
 
 	private void supersede(java.util.function.Predicate<Departure> which) {

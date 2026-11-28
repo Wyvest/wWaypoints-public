@@ -156,6 +156,75 @@ class SharingPresenceWithdrawalTest {
 		assertEquals(List.of(HOME, AWAY, HOME), sent);
 	}
 
+	@Test void fiveQuickHopsThenBackToTheFirstStillWaitsForItsDepartureInFlight() {
+		for (int hop = 1; hop <= 5; hop++) withdrawal.leave("a", hop(hop));
+		var reports = new AtomicInteger();
+		var result = withdrawal.report("a", hop(1), () -> counted(reports));
+		assertEquals(0, reports.get(), "the evicted departure could land after this report and erase it");
+		answers.get(0).complete(null);
+		assertTrue(result.join());
+		assertEquals(1, reports.get());
+		now.set(600_000);
+		withdrawal.tick("a");
+		assertEquals(0, sent.stream().skip(5).filter(hop(1)::equals).count());
+	}
+
+	@Test void aTokenRefreshStillWaitsForTheOldTokensDepartureInFlight() {
+		withdrawal.leave("a", HOME);
+		withdrawal.tick("refreshed");
+		var reports = new AtomicInteger();
+		withdrawal.report("refreshed", HOME, () -> counted(reports));
+		assertEquals(0, reports.get(), "the same player's departure could land after this report");
+		fail(503, 0);
+		assertEquals(1, reports.get());
+		now.set(600_000);
+		withdrawal.tick("refreshed");
+		assertEquals(1, sent.size());
+	}
+
+	@Test void aRequestThatNeverCompletesIsGivenUpAndItsLateAnswerIsIgnored() {
+		withdrawal.leave("a", HOME);
+		now.set(29_999);
+		withdrawal.tick("a");
+		assertEquals(1, sent.size());
+		now.set(30_000);
+		withdrawal.tick("a");
+		now.set(32_000);
+		withdrawal.tick("a");
+		assertEquals(2, sent.size());
+		answers.get(0).complete(null);
+		var reports = new AtomicInteger();
+		withdrawal.report("a", HOME, () -> counted(reports));
+		assertEquals(0, reports.get(), "the first attempt's late answer settled the second");
+		answers.get(1).complete(null);
+		assertEquals(1, reports.get());
+	}
+
+	@Test void aReportHeldByARequestThatNeverCompletesIsReleased() {
+		withdrawal.leave("a", HOME);
+		var reports = new AtomicInteger();
+		withdrawal.report("a", HOME, () -> counted(reports));
+		now.set(29_999);
+		withdrawal.tick("a");
+		assertEquals(0, reports.get());
+		now.set(30_000);
+		withdrawal.tick("a");
+		assertEquals(1, reports.get());
+		now.set(600_000);
+		withdrawal.tick("a");
+		assertEquals(1, sent.size());
+	}
+
+	@Test void requestsThatNeverCompleteCannotAccumulate() {
+		for (int hop = 0; hop < 1_000; hop++) withdrawal.leave("a", hop(hop));
+		withdrawal.tick("a");
+		assertEquals(8, sent.size(), "every request in flight is remembered, so their number is the bound");
+		now.set(30_000);
+		withdrawal.tick("a");
+		assertTrue(sent.size() <= 16);
+		assertTrue(sent.contains(hop(999)), "the departure held back by the bound was never sent");
+	}
+
 	@Test void anAccountChangeOrSignOutDropsTheRetry() {
 		for (String next : List.of("b", "")) {
 			sent.clear();
@@ -217,6 +286,13 @@ class SharingPresenceWithdrawalTest {
 		String enforcement = Files.readString(Path.of("src/client/java/com/wwaypoints/client/ServerPolicyEnforcement.java"));
 		assertFalse(enforcement.contains(".onWorldDisconnect()"));
 		assertTrue(enforcement.contains(".onServerPolicyBlocked()"));
+	}
+
+	private static SharingWorldContext hop(int n) { return place("hop" + n + ".example", "w" + n, "hop-" + n); }
+
+	private static CompletableFuture<Boolean> counted(AtomicInteger reports) {
+		reports.incrementAndGet();
+		return CompletableFuture.completedFuture(true);
 	}
 
 	private void fail(int status, long retryAfter) {

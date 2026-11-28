@@ -70,9 +70,12 @@ final class SharingRoster {
 		return true;
 	}
 
-	synchronized void require(long reportRevision) {
+	synchronized void require(long reportRevision) { require(reportRevision, true); }
+
+	/** {@code current} is false for an answer to a report sent before the last world change. */
+	synchronized void require(long reportRevision, boolean current) {
 		required = Math.max(required, reportRevision);
-		awaitingReport = false;
+		if (current) awaitingReport = false;
 	}
 
 	/** The player moved to another world: answer nothing until a report for it is acknowledged. */

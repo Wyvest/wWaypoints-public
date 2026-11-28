@@ -142,6 +142,8 @@ final class SharingLiveConnection {
 	/** Set from the ready frame: only a backend that says it takes presence frames is sent any. */
 	private boolean presenceFrames;
 	private long presenceSeq;
+	/** The last presence report sent before the most recent world change. */
+	private long reportsBeforeWorldChange;
 	private final java.util.Map<Long, AwaitedPresence> awaitedPresence = new java.util.LinkedHashMap<>();
 	private CompletableFuture<?> lastSend = CompletableFuture.completedFuture(null);
 	/** The nearby-player list the backend pushes, when it says it does. */
@@ -269,6 +271,7 @@ final class SharingLiveConnection {
 	 * until the next acknowledged presence report says where the player is now.
 	 */
 	synchronized void worldChanged() {
+		reportsBeforeWorldChange = presenceSeq;
 		roster.awaitReport();
 	}
 
@@ -367,7 +370,8 @@ final class SharingLiveConnection {
 		AwaitedPresence awaited = awaitedPresence.remove(seq);
 		if (awaited == null) return;
 		if (accepted) {
-			roster.require(revisionOf(event, "roster_rev"));
+			// An answer to a report from the previous world does not describe this one.
+			roster.require(revisionOf(event, "roster_rev"), seq > reportsBeforeWorldChange);
 			settle(awaited.future(), null);
 			return;
 		}

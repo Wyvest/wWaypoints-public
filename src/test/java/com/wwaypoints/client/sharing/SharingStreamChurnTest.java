@@ -300,6 +300,22 @@ class SharingStreamChurnTest {
 		assertEquals(1, roster.players().orElseThrow().size());
 	}
 
+	@Test void anAnswerToTheOldWorldsReportDoesNotRevealTheOldRoster() {
+		Harness h = new Harness();
+		h.tick();
+		FakeSocket socket = h.open(0);
+		socket.text(READY_WITH_PACE.replace("\"players\":[]", "\"players\":[{\"u\":7,\"n\":\"OldWorldPlayer\"}]"));
+		assertEquals(1, h.connection.rosterPlayers("account-a").orElseThrow().size());
+		assertNotNull(h.connection.sendPresence("account-a", world("overworld", "Host")));
+		h.connection.worldChanged();
+		socket.text("{\"type\":\"presence_ack\",\"seq\":1,\"roster_rev\":1}");
+		assertTrue(h.connection.rosterPlayers("account-a").isEmpty(), "the old world's answer revealed its roster");
+		assertNotNull(h.connection.sendPresence("account-a", world("nether", "Host")));
+		socket.text("{\"type\":\"presence_ack\",\"seq\":2,\"roster_rev\":1}");
+		assertTrue(h.connection.rosterPlayers("account-a").isPresent());
+		assertTrue(h.connection.carriesPresence());
+	}
+
 	private static SharingWorldContext world(String dimension, String... players) {
 		return new SharingWorldContext("server", "world", dimension, "instance", List.of(players));
 	}

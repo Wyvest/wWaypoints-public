@@ -124,6 +124,8 @@ class SharingHttpTransportTest {
 		try {
 			var transport = new SharingHttpTransport(base(server));
 			var first = transport.request("a", "party?world=one", "GET", null).join();
+			// The clock counts milliseconds, and two local requests can share one.
+			while (System.currentTimeMillis() <= first.warpClock().startedAt()) Thread.sleep(1);
 			var cached = transport.request("a", "party?world=one", "GET", null).join();
 			assertEquals(first.body(), cached.body());
 			assertEquals(first.statusCode(), cached.statusCode());

@@ -13,7 +13,7 @@ import java.util.function.Supplier;
  *
  * The account socket outlives worlds, so closing it no longer says so: a departure
  * the backend refuses or never receives leaves the player listed. It is retried with
- * bounded backoff until it is heard, the account changes, or a report supersedes it.
+ * bounded backoff until it is heard, another player signs in, or a report supersedes it.
  * No retry is sent once a report for the same place has been.
  */
 final class SharingPresenceWithdrawal {
@@ -31,15 +31,23 @@ final class SharingPresenceWithdrawal {
 	}
 
 	private static final class Departure {
-		final String token;
+		String token;
+		/** Whose departure it is; a new session of the same player carries on with it. */
+		final String account;
 		final SharingWorldContext place;
+		/** The token was refused, so only a new session of the same player can succeed. */
+		boolean expired;
 		int attempts;
 		long retryAt;
 		/** Non-null while a request for it is in flight. Completes normally however that ends. */
 		CompletableFuture<Void> inFlight;
 		long sentAt;
 
-		Departure(String token, SharingWorldContext place) { this.token = token; this.place = place; }
+		Departure(String token, String account, SharingWorldContext place) {
+			this.token = token;
+			this.account = account;
+			this.place = place;
+		}
 	}
 
 	private final Request request;
@@ -56,8 +64,8 @@ final class SharingPresenceWithdrawal {
 		this.jitter = jitter;
 	}
 
-	void leave(String token, SharingWorldContext place) {
-		Departure departure = new Departure(token, place);
+	void leave(String token, String account, SharingWorldContext place) {
+		Departure departure = new Departure(token, account, place);
 		synchronized (this) {
 			epoch++;
 			supersede(old -> samePlace(old.place, place));
@@ -73,7 +81,7 @@ final class SharingPresenceWithdrawal {
 	}
 
 	/** Runs on the game thread, in worlds and menus alike. */
-	void tick(String token) {
+	void tick(String token, String account) {
 		List<Runnable> abandoned = new ArrayList<>();
 		long now = clock.getAsLong();
 		synchronized (this) {
@@ -86,10 +94,17 @@ final class SharingPresenceWithdrawal {
 		abandoned.forEach(Runnable::run);
 		List<Departure> due = new ArrayList<>();
 		synchronized (this) {
-			// The token can change without the player changing, so a request already sent still settles.
-			supersede(departure -> !departure.token.equals(token));
+			// Signed out, or signed in as nobody known yet: the retries wait to learn whose session comes next.
+			supersede(departure -> !departure.token.equals(token)
+				&& !account.isBlank() && !departure.account.equals(account));
 			for (Departure departure : departures) {
-				if (departure.inFlight == null && now >= departure.retryAt && begin(departure)) due.add(departure);
+				if (departure.inFlight != null || token.isBlank()) continue;
+				if (!departure.token.equals(token)) {
+					if (account.isBlank()) continue;
+					departure.token = token;
+					departure.expired = false;
+				}
+				if (!departure.expired && now >= departure.retryAt && begin(departure)) due.add(departure);
 			}
 		}
 		due.forEach(this::attempt);
@@ -155,7 +170,8 @@ final class SharingPresenceWithdrawal {
 			departure.inFlight = null;
 			settling.remove(departure);
 			departure.attempts++;
-			if (error == null || !retryable(error) || departure.attempts >= MAX_ATTEMPTS) {
+			departure.expired = expired(error) && !departure.account.isBlank();
+			if (error == null || !retryable(error) && !departure.expired || departure.attempts >= MAX_ATTEMPTS) {
 				departures.remove(departure);
 			} else {
 				long delay = Math.min(MAX_DELAY_MS, BASE_DELAY_MS << (departure.attempts - 1));
@@ -181,6 +197,11 @@ final class SharingPresenceWithdrawal {
 		while (error instanceof CompletionException && error.getCause() != null) error = error.getCause();
 		if (!(error instanceof SharingApiClient.SharingApiException api)) return true;
 		return SharingRetryBackoff.isThrottled(api) || api.statusCode() >= 500;
+	}
+
+	private static boolean expired(Throwable error) {
+		while (error instanceof CompletionException && error.getCause() != null) error = error.getCause();
+		return error instanceof SharingApiClient.SharingApiException api && api.statusCode() == 401;
 	}
 
 	private static boolean samePlace(SharingWorldContext a, SharingWorldContext b) {

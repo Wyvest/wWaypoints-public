@@ -62,6 +62,9 @@ final class SharingAccountStream {
 	/** A world was joined or left. The socket stays up; see SharingLiveConnection#worldChanged. */
 	void worldChanged() { live.worldChanged(); }
 
+	/** The player left a place: closes the socket unless its backend can withdraw them without that. */
+	void leaveWorld() { live.leaveWorld(); }
+
 	/**
 	 * The server forbids the mod: the socket closes until unblock(). Enforcement repeats
 	 * every tick, so only the call that changes something returns true.

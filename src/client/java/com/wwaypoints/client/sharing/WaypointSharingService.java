@@ -49,10 +49,9 @@ public final class WaypointSharingService {
 	private volatile boolean syncPending;
 	private final SharingPresenceWithdrawal withdrawal = new SharingPresenceWithdrawal(
 		api::disconnectPresence, System::currentTimeMillis, Math::random);
-	private final SharingPresenceCache presence = new SharingPresenceCache((token, context) -> withdrawal.report(token, context, () -> {
-		CompletableFuture<Boolean> viaSocket = stream.presence(token, context);
-		return viaSocket != null ? viaSocket : api.presence(token, context);
-	}), System::currentTimeMillis);
+	private final SharingWorldPresence worldPresence = new SharingWorldPresence(stream, withdrawal, api::presence,
+		auth::sessionToken, auth::activityAccount, SharingLaunchGate.SHARED::open, ServerFeaturePolicy::allowsMod);
+	private final SharingPresenceCache presence = new SharingPresenceCache(worldPresence::report, System::currentTimeMillis);
 	private final SharingPlayerDiscovery playerDiscovery = new SharingPlayerDiscovery(presence, (token, context, network) -> {
 		// Who is near this player is pushed over the socket, so the common answer needs no request.
 		if (!network) {
@@ -80,10 +79,9 @@ public final class WaypointSharingService {
 		itemLimits.clear();
 		permissions.clear();
 		uploads.consumed();
+		worldPresence.joined(lastContext != null);
 		lastContext = null;
 		syncPending = false;
-		// The socket is account-scoped and survives world changes; see SharingAccountStream.
-		stream.worldChanged();
 		resourceRefresh.reset();
 		invitations = List.of();
 		invitationContextKey = "";
@@ -98,11 +96,7 @@ public final class WaypointSharingService {
 	public void onWorldDisconnect() {
 		ClientActivityReporter.get().pause();
 		SharingApiClient.invalidateRequests();
-		String token = auth.sessionToken();
 		SharingWorldContext disconnectContext = lastContext;
-		if (!token.isBlank() && disconnectContext != null && disconnectContext.valid()) {
-			withdrawal.leave(token, disconnectContext);
-		}
 		lifecycleGeneration++;
 		folderRefreshAfterUpload = false;
 		folderPolicies.clear();
@@ -111,7 +105,7 @@ public final class WaypointSharingService {
 		permissions.clear();
 		uploads.consumed();
 		lastContext = null;
-		stream.worldChanged();
+		worldPresence.left(disconnectContext);
 		resourceRefresh.reset();
 		syncPending = false;
 		folderUpdatesPending.clear();
@@ -136,16 +130,13 @@ public final class WaypointSharingService {
 
 	/** Called every tick on a server that forbids the mod; only the first call does anything. */
 	public void onServerPolicyBlocked() {
-		if (stream.block()) onWorldDisconnect();
+		worldPresence.admitWorld(this::onWorldDisconnect);
 	}
 
 	public void tick(Minecraft client) {
-		if (!ServerFeaturePolicy.allowsMod()) { onServerPolicyBlocked(); return; }
-		stream.unblock();
-		// Nothing below talks to the backend until the launch check has said this
-		// release is served, and a deprecated one never does. Closing for the gate
-		// keeps the stream's backoff and pace; only an account change resets them.
-		if (!SharingLaunchGate.SHARED.open()) { stream.suspend(); return; }
+		// Nothing below talks to the backend until the launch check has said this release
+		// is served, and a deprecated one never does, nor on a server that forbids the mod.
+		if (!worldPresence.admitWorld(this::onWorldDisconnect)) return;
 		ClientActivityReporter.get().tick(client, auth);
 		if (client == null || client.player == null || client.level == null) return;
 		SharingWorldContext context = context(client);
@@ -191,10 +182,7 @@ public final class WaypointSharingService {
 
 	/** Keep the account socket alive in menus; see SharingAccountStream. */
 	void tickMenuStream(Minecraft client) {
-		if (!SharingLaunchGate.SHARED.open()) { stream.suspend(); return; }
-		withdrawal.tick(auth.sessionToken());
-		if (!ServerFeaturePolicy.allowsMod()) { onServerPolicyBlocked(); return; }
-		stream.unblock();
+		if (!worldPresence.admitAnywhere(this::onWorldDisconnect)) return;
 		if (client != null && client.level == null && !auth.sessionToken().isBlank()) auth.ensureValidated(null);
 		acceptStreamRefresh(stream.tickMenu(client));
 	}

@@ -139,6 +139,10 @@ final class SharingLiveConnection {
 	void onBlocked(java.util.function.Consumer<SharingBlockReason> hook) { retire = hook == null ? SharingLaunchGate.SHARED::markBlocked : hook; }
 	/** Longest a presence report may wait for the backend's answer before it counts as failed. */
 	private static final long PRESENCE_ANSWER_MS = 10_000L;
+	/** Least gap between a handshake and the next after an intentional close: at most six a minute. */
+	private static final long LEAVE_SPACING_MS = 10_000L;
+	/** Set from the ready frame of this connection: a REST disconnect is enough to withdraw the player. */
+	private boolean disconnectWithdraws;
 	/** Set from the ready frame: only a backend that says it takes presence frames is sent any. */
 	private boolean presenceFrames;
 	private long presenceSeq;
@@ -463,6 +467,28 @@ final class SharingLiveConnection {
 	synchronized void suspend() {
 		boolean active = socket != null || connecting;
 		long now = clock.getAsLong();
+		close(now);
+		if (active) backOff(now, 0L);
+	}
+
+	/**
+	 * The player left a world or server. A backend that does not withdraw a player on
+	 * request goes on listing them while this socket is open, so unless the current
+	 * connection said it does, the socket closes. Nothing is announced or counted as a
+	 * failure, backoff, budget and pace survive, and the next handshake is spaced out.
+	 * Aborted rather than closed in order, as every release has done: the server drops
+	 * the player either way, and an orderly close could wait behind a presence write.
+	 */
+	synchronized void leaveWorld() {
+		worldChanged();
+		if (ready && disconnectWithdraws || socket == null && !connecting) return;
+		long now = clock.getAsLong();
+		close(now);
+		retryAt = Math.max(retryAt, Math.max(handshakeAt + LEAVE_SPACING_MS, now + reconnectWait()));
+	}
+
+	/** Ends the connection but not the account's reconnect state. */
+	private void close(long now) {
 		promoteIfStable(now);
 		if (ready) SharingHttpPace.reset();
 		dropUnreadRefresh();
@@ -471,10 +497,9 @@ final class SharingLiveConnection {
 		socket = null;
 		connecting = false;
 		ready = false;
-		failPresence(new java.io.IOException("Stream suspended."));
+		failPresence(new java.io.IOException("Stream closed by this client."));
 		roster.reset();
 		watch.reset();
-		if (active) backOff(now, 0L);
 		if (previous != null) previous.abort();
 	}
 
@@ -503,15 +528,20 @@ final class SharingLiveConnection {
 
 	/** Schedules the next attempt, then doubles the delay for the one after, with jitter. */
 	private void backOff(long now, long servedDelayMs) {
-		// After the budget the cadence stays at the slow ceiling: a disconnected
-		// client has no liveness to offer, so it tries again, but rarely.
-		long wait = failures >= MAX_CONNECT_ATTEMPTS ? SLOW_RETRY_MS : Math.max(retryDelay, pace.reconnectMillis());
-		wait = Math.max(wait, servedDelayMs);
-		// Up to double again, so a backend restart returns clients spread over a window
-		// as wide as the wait itself instead of in one wave.
-		wait += wait * Math.max(0L, Math.min(999L, jitter.getAsLong())) / 500L;
-		retryAt = Math.max(retryAt, now + wait);
+		retryAt = Math.max(retryAt, now + spread(Math.max(baseWait(), servedDelayMs)));
 		retryDelay = Math.min(SLOW_RETRY_MS, Math.max(retryDelay, pace.reconnectMillis()) * 2L);
+	}
+
+	private long reconnectWait() { return spread(baseWait()); }
+
+	/** After the budget the cadence stays at the slow ceiling: such a client tries again, but rarely. */
+	private long baseWait() {
+		return failures >= MAX_CONNECT_ATTEMPTS ? SLOW_RETRY_MS : Math.max(retryDelay, pace.reconnectMillis());
+	}
+
+	/** Up to double again, so a restart returns clients over a window as wide as the wait, not in one wave. */
+	private long spread(long wait) {
+		return wait + wait * Math.max(0L, Math.min(999L, jitter.getAsLong())) / 500L;
 	}
 
 	private void fail(long attempt) { fail(attempt, 0L); }
@@ -741,6 +771,7 @@ final class SharingLiveConnection {
 							pace = SharingStreamPace.parse(event.get("pace"), pace);
 							SharingStreamPace.publish(pace);
 							presenceFrames = advertises(event, "presence");
+							disconnectWithdraws = advertises(event, "disconnect_withdraws");
 							watch.connected(advertises(event, "watch"));
 							if (advertises(event, "roster")) roster.install(event.get("roster")); else roster.reset();
 							// The budget and backoff clear only after this socket has stayed

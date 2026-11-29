@@ -72,8 +72,6 @@ class SharingStreamChurnTest {
 		String service = Files.readString(Path.of("src/client/java/com/wwaypoints/client/sharing/WaypointSharingService.java"));
 		assertFalse(service.contains("stream.reset()"),
 			"world join/leave, an invalid context or a closed gate must not reset the account stream");
-		assertTrue(service.contains("stream.worldChanged()"));
-		assertTrue(service.contains("stream.suspend()"));
 		String stream = Files.readString(Path.of("src/client/java/com/wwaypoints/client/sharing/SharingAccountStream.java"));
 		assertFalse(stream.contains("live.reset();\n\t\t\treturn 0;"), "a signed-out menu tick must not reset every tick");
 	}

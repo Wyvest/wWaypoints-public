@@ -33,13 +33,13 @@ class SharingPresenceWithdrawalTest {
 	}, now::get, () -> 0);
 
 	@Test void aFailedDepartureIsRetriedWithBoundedBackoff() {
-		withdrawal.leave("a", HOME);
+		withdrawal.leave("a", "id-a", HOME);
 		List<Long> times = new ArrayList<>(List.of(0L));
 		fail(503, 0);
 		for (long t = 50; t < 3_600_000; t += 50) {
 			now.set(t);
 			int before = sent.size();
-			withdrawal.tick("a");
+			withdrawal.tick("a", "id-a");
 			if (sent.size() > before) { times.add(t); fail(503, 0); }
 		}
 		assertEquals(SharingPresenceWithdrawal.MAX_ATTEMPTS, sent.size());
@@ -49,26 +49,26 @@ class SharingPresenceWithdrawalTest {
 	}
 
 	@Test void aDepartureStopsWhenHeardAndWaitsOutRetryAfter() {
-		withdrawal.leave("a", HOME);
+		withdrawal.leave("a", "id-a", HOME);
 		fail(429, 25_000);
 		now.set(24_999);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(1, sent.size());
 		now.set(25_000);
-		withdrawal.tick("a");
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(2, sent.size(), "one attempt at a time");
 		answers.get(1).complete(null);
 		now.set(9_000_000);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(2, sent.size());
 	}
 
 	@Test void aCancelledRequestIsRetriedBecauseJoiningInvalidatesRequestsInFlight() {
-		withdrawal.leave("a", HOME);
+		withdrawal.leave("a", "id-a", HOME);
 		answers.get(0).completeExceptionally(new CancellationException("Sharing context changed"));
 		now.set(2_000);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(2, sent.size());
 	}
 
@@ -76,25 +76,25 @@ class SharingPresenceWithdrawalTest {
 		for (int status : new int[]{400, 401, 403, 404, 426}) {
 			sent.clear();
 			answers.clear();
-			withdrawal.leave("a", HOME);
+			withdrawal.leave("a", "id-a", HOME);
 			fail(status, 0);
 			now.addAndGet(600_000);
-			withdrawal.tick("a");
+			withdrawal.tick("a", "id-a");
 			assertEquals(1, sent.size(), "retried " + status);
 		}
 	}
 
 	@Test void aRejoinDropsTheRetryBeforeItsReportIsSent() {
-		withdrawal.leave("a", HOME);
+		withdrawal.leave("a", "id-a", HOME);
 		fail(503, 0);
 		withdrawal.report("a", place("play.example", "home", "i-new"), CompletableFuture::new);
 		now.set(600_000);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(1, sent.size(), "the departure ran after a report for the same place");
 	}
 
 	@Test void aRejoinReportWaitsForADepartureAlreadyInFlight() {
-		withdrawal.leave("a", HOME);
+		withdrawal.leave("a", "id-a", HOME);
 		var reports = new AtomicInteger();
 		var result = withdrawal.report("a", HOME, () -> {
 			reports.incrementAndGet();
@@ -105,59 +105,59 @@ class SharingPresenceWithdrawalTest {
 		assertTrue(result.join());
 		assertEquals(1, reports.get());
 		now.set(600_000);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(1, sent.size());
 	}
 
 	@Test void aMoveEndsTheRetryOnlyOnceItsReportIsAcknowledged() {
-		withdrawal.leave("a", HOME);
+		withdrawal.leave("a", "id-a", HOME);
 		fail(503, 0);
 		withdrawal.report("a", AWAY, () -> CompletableFuture.failedFuture(new java.io.IOException("lost")));
 		now.set(2_000);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(2, sent.size(), "an unacknowledged report leaves the old place standing");
 		fail(503, 0);
 		withdrawal.report("a", AWAY, () -> CompletableFuture.completedFuture(true));
 		now.set(600_000);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(2, sent.size());
 	}
 
 	@Test void anOldReportsLateAcknowledgementDoesNotCancelTheDeparture() {
 		var late = new CompletableFuture<Boolean>();
 		withdrawal.report("a", HOME, () -> late);
-		withdrawal.leave("a", HOME);
+		withdrawal.leave("a", "id-a", HOME);
 		fail(503, 0);
 		late.complete(true);
 		now.set(2_000);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(2, sent.size());
 	}
 
 	@Test void aReportHeldForARejoinIsNotSentAfterLeavingAgain() {
-		withdrawal.leave("a", HOME);
+		withdrawal.leave("a", "id-a", HOME);
 		var reports = new AtomicInteger();
 		var held = withdrawal.report("a", HOME, () -> {
 			reports.incrementAndGet();
 			return CompletableFuture.completedFuture(true);
 		});
-		withdrawal.leave("a", HOME);
+		withdrawal.leave("a", "id-a", HOME);
 		answers.get(0).complete(null);
 		assertTrue(held.isCompletedExceptionally());
 		assertEquals(0, reports.get());
 	}
 
 	@Test void leavingAnUnacknowledgedPlaceKeepsTheEarlierDeparture() {
-		withdrawal.leave("a", HOME);
+		withdrawal.leave("a", "id-a", HOME);
 		fail(503, 0);
-		withdrawal.leave("a", AWAY);
+		withdrawal.leave("a", "id-a", AWAY);
 		now.set(2_000);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(List.of(HOME, AWAY, HOME), sent);
 	}
 
 	@Test void fiveQuickHopsThenBackToTheFirstStillWaitsForItsDepartureInFlight() {
-		for (int hop = 1; hop <= 5; hop++) withdrawal.leave("a", hop(hop));
+		for (int hop = 1; hop <= 5; hop++) withdrawal.leave("a", "id-a", hop(hop));
 		var reports = new AtomicInteger();
 		var result = withdrawal.report("a", hop(1), () -> counted(reports));
 		assertEquals(0, reports.get(), "the evicted departure could land after this report and erase it");
@@ -165,32 +165,32 @@ class SharingPresenceWithdrawalTest {
 		assertTrue(result.join());
 		assertEquals(1, reports.get());
 		now.set(600_000);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(0, sent.stream().skip(5).filter(hop(1)::equals).count());
 	}
 
 	@Test void aTokenRefreshStillWaitsForTheOldTokensDepartureInFlight() {
-		withdrawal.leave("a", HOME);
-		withdrawal.tick("refreshed");
+		withdrawal.leave("a", "id-a", HOME);
+		withdrawal.tick("refreshed", "id-a");
 		var reports = new AtomicInteger();
 		withdrawal.report("refreshed", HOME, () -> counted(reports));
 		assertEquals(0, reports.get(), "the same player's departure could land after this report");
 		fail(503, 0);
 		assertEquals(1, reports.get());
 		now.set(600_000);
-		withdrawal.tick("refreshed");
+		withdrawal.tick("refreshed", "id-a");
 		assertEquals(1, sent.size());
 	}
 
 	@Test void aRequestThatNeverCompletesIsGivenUpAndItsLateAnswerIsIgnored() {
-		withdrawal.leave("a", HOME);
+		withdrawal.leave("a", "id-a", HOME);
 		now.set(29_999);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(1, sent.size());
 		now.set(30_000);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		now.set(32_000);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(2, sent.size());
 		answers.get(0).complete(null);
 		var reports = new AtomicInteger();
@@ -201,40 +201,40 @@ class SharingPresenceWithdrawalTest {
 	}
 
 	@Test void aReportHeldByARequestThatNeverCompletesIsReleased() {
-		withdrawal.leave("a", HOME);
+		withdrawal.leave("a", "id-a", HOME);
 		var reports = new AtomicInteger();
 		withdrawal.report("a", HOME, () -> counted(reports));
 		now.set(29_999);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(0, reports.get());
 		now.set(30_000);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(1, reports.get());
 		now.set(600_000);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertEquals(1, sent.size());
 	}
 
 	@Test void requestsThatNeverCompleteCannotAccumulate() {
-		for (int hop = 0; hop < 1_000; hop++) withdrawal.leave("a", hop(hop));
-		withdrawal.tick("a");
+		for (int hop = 0; hop < 1_000; hop++) withdrawal.leave("a", "id-a", hop(hop));
+		withdrawal.tick("a", "id-a");
 		assertEquals(8, sent.size(), "every request in flight is remembered, so their number is the bound");
 		now.set(30_000);
-		withdrawal.tick("a");
+		withdrawal.tick("a", "id-a");
 		assertTrue(sent.size() <= 16);
 		assertTrue(sent.contains(hop(999)), "the departure held back by the bound was never sent");
 	}
 
-	@Test void anAccountChangeOrSignOutDropsTheRetry() {
-		for (String next : List.of("b", "")) {
+	@Test void anAccountChangeDropsTheRetry() {
+		for (String next : List.of("b")) {
 			sent.clear();
 			answers.clear();
-			withdrawal.leave("a", HOME);
+			withdrawal.leave("a", "id-a", HOME);
 			fail(503, 0);
-			withdrawal.tick(next);
+			withdrawal.tick(next, "id-b");
 			now.addAndGet(600_000);
-			withdrawal.tick(next);
-			withdrawal.tick("a");
+			withdrawal.tick(next, "id-b");
+			withdrawal.tick("a", "id-a");
 			assertEquals(1, sent.size());
 		}
 	}
@@ -261,25 +261,17 @@ class SharingPresenceWithdrawalTest {
 				outcome.set(future);
 				return future;
 			}, clock::get, () -> 0);
-			real.leave("a", HOME);
+			real.leave("a", "id-a", HOME);
 			assertThrows(RuntimeException.class, () -> outcome.get().join());
 			clock.set(8_999);
-			real.tick("a");
+			real.tick("a", "id-a");
 			assertEquals(1, calls.get());
 			clock.set(9_000);
 			long deadline = System.nanoTime() + 5_000_000_000L;
-			while (calls.get() < 2 && System.nanoTime() < deadline) { real.tick("a"); Thread.sleep(5); }
+			while (calls.get() < 2 && System.nanoTime() < deadline) { real.tick("a", "id-a"); Thread.sleep(5); }
 			assertEquals(2, calls.get());
 			outcome.get().join();
 		} finally { server.stop(0); }
-	}
-
-	@Test void theServiceRoutesDeparturesAndReportsThroughIt() throws Exception {
-		String service = Files.readString(Path.of("src/client/java/com/wwaypoints/client/sharing/WaypointSharingService.java"));
-		for (String wiring : List.of("withdrawal.leave(token, disconnectContext)", "withdrawal.report(token, context,",
-			"withdrawal.tick(auth.sessionToken())", "if (stream.block()) onWorldDisconnect();", "stream.unblock()"))
-			assertTrue(service.contains(wiring), wiring);
-		assertFalse(service.contains("api.disconnectPresence(token, disconnectContext)"));
 	}
 
 	@Test void aForbiddingServerDoesNotCancelEveryRequestOnEveryTick() throws Exception {

@@ -36,8 +36,8 @@ class SharingWorldPresenceTest {
 	private boolean policy = true;
 	private final List<String> notices = new ArrayList<>();
 	private final List<Attempt> attempts = new ArrayList<>();
-	private final List<SharingWorldContext> departures = new ArrayList<>();
-	private final List<CompletableFuture<Void>> departed = new ArrayList<>();
+	private final List<SharingWorldContext> departures = new java.util.concurrent.CopyOnWriteArrayList<>();
+	private final List<CompletableFuture<Void>> departed = new java.util.concurrent.CopyOnWriteArrayList<>();
 	private final List<SharingWorldContext> rest = new ArrayList<>();
 	private final SharingLiveConnection live = new SharingLiveConnection((t, listener) -> {
 		Attempt attempt = new Attempt(listener, new CompletableFuture<>());
@@ -80,7 +80,7 @@ class SharingWorldPresenceTest {
 	@Test void leavingKeepsTheSocketWhenTheCurrentConnectionAdvertisesWithdrawal() {
 		Socket socket = connect(NEW);
 		presence.left(HOME);
-		presence.joined(false);
+		presence.joined(null);
 		run(60_000);
 		assertFalse(socket.aborted);
 		assertEquals(1, attempts.size());
@@ -126,7 +126,7 @@ class SharingWorldPresenceTest {
 
 	@Test void aJoinThatNoDisconnectCameBeforeIsALeaveToo() {
 		Socket socket = connect(OLD);
-		presence.joined(true);
+		presence.joined(HOME);
 		assertTrue(socket.aborted);
 	}
 
@@ -135,7 +135,7 @@ class SharingWorldPresenceTest {
 		presence.left(HOME);
 		run(60_000);
 		Socket socket = open(OLD);
-		presence.joined(false);
+		presence.joined(null);
 		assertFalse(socket.aborted);
 		assertEquals(2, attempts.size());
 	}
@@ -144,7 +144,7 @@ class SharingWorldPresenceTest {
 		connect(OLD);
 		presence.left(HOME);
 		departed.get(0).complete(null);
-		presence.joined(false);
+		presence.joined(null);
 		SharingWorldContext next = place("home", "overworld", "i-2");
 		assertTrue(presence.report(token, next).join());
 		assertEquals(List.of(next), rest, "presence must not wait for the reconnect");
@@ -175,6 +175,7 @@ class SharingWorldPresenceTest {
 		var report = presence.report(token, HOME);
 		presence.left(HOME);
 		assertThrows(ExecutionException.class, () -> report.get(5, TimeUnit.SECONDS));
+		awaitDepartures(1);
 		departed.get(0).completeExceptionally(new java.io.IOException("lost"));
 		now += 2_000;
 		withdrawal.tick(token, account);
@@ -261,7 +262,7 @@ class SharingWorldPresenceTest {
 				if (stage == 0 && !last.opened) open(BARE);
 				if (stage == 1 && !last.opened) open(null);
 				presence.left(HOME);
-				presence.joined(false);
+				presence.joined(null);
 				if (stage == 2 && !last.opened) open(null);
 			}
 			assertTrue(times.size() > 30, "stopped reconnecting: " + times);
@@ -375,15 +376,247 @@ class SharingWorldPresenceTest {
 		assertTrue(departures.isEmpty());
 	}
 
+	@Test void aHopWithNoDisconnectIntoAPlaceWithNoContextWithdrawsThePlaceStillHeld() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		presence.joined(HOME);
+		assertEquals(List.of(HOME), departures, "the player stays listed where they no longer are");
+		assertFalse(socket.aborted);
+		// The next place never resolves: only ticks follow.
+		departed.get(0).complete(null);
+		for (int i = 0; i < 1_200; i++) { now += 50; presence.admitAnywhere(Assertions::unexpected); presence.admitWorld(Assertions::unexpected); }
+		assertEquals(1, departures.size());
+		assertTrue(rest.isEmpty());
+	}
+
+	@Test void aHopWhoseDepartureIsLostIsRetriedInsideThePlaceWithNoContext() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		presence.joined(HOME);
+		departed.get(0).completeExceptionally(new java.io.IOException("lost"));
+		now += 2_000;
+		presence.admitAnywhere(Assertions::unexpected);
+		assertEquals(List.of(HOME, HOME), departures);
+	}
+
+	@Test void aJoinAfterTheDisconnectEventDoesNotDepartAgain() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		presence.left(HOME);
+		presence.joined(null);
+		assertEquals(List.of(HOME), departures);
+	}
+
+	@Test void aFirstJoinDepartsNothing() {
+		connect(NEW);
+		presence.joined(null);
+		assertTrue(departures.isEmpty());
+	}
+
+	@Test void aFlickeringContextNeverDeparts() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		for (int i = 0; i < 500; i++) {
+			now += 50;
+			presence.admitAnywhere(Assertions::unexpected);
+			presence.admitWorld(Assertions::unexpected);
+		}
+		assertTrue(departures.isEmpty());
+	}
+
+	@Test void aHopIntoAnotherPlaceReportsItOnlyAfterTheDepartureSettled() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		presence.joined(HOME);
+		socket.sent.clear();
+		SharingWorldContext next = place("lobby", "overworld", "i-2");
+		var report = presence.report(token, next);
+		assertTrue(socket.sent.isEmpty(), "main's backend drops any buffered report of a player who disconnects");
+		departed.get(0).complete(null);
+		assertEquals(1, socket.sent.size());
+		assertFalse(report.isDone());
+		socket.text("{\"type\":\"presence_ack\",\"seq\":2,\"roster_rev\":1}");
+		now += 600_000;
+		presence.admitAnywhere(Assertions::unexpected);
+		assertEquals(List.of(HOME), departures);
+	}
+
+	@Test void anotherPlacesReportIsNotHeldLongByASlowDeparture() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		presence.joined(HOME);
+		socket.sent.clear();
+		presence.report(token, place("lobby", "overworld", "i-2"));
+		now += 2_999;
+		presence.admitAnywhere(Assertions::unexpected);
+		assertTrue(socket.sent.isEmpty());
+		now += 1;
+		presence.admitAnywhere(Assertions::unexpected);
+		assertEquals(1, socket.sent.size());
+	}
+
+	@Test void aDuplicateJoinInTheSamePlaceReportsItAgainAfterItsDeparture() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		presence.joined(HOME);
+		socket.sent.clear();
+		presence.report(token, HOME);
+		now += 10_000;
+		presence.admitAnywhere(Assertions::unexpected);
+		assertTrue(socket.sent.isEmpty(), "the same place must wait however slow its departure is");
+		departed.get(0).completeExceptionally(new java.io.IOException("lost"));
+		assertEquals(1, socket.sent.size());
+		now += 600_000;
+		presence.admitAnywhere(Assertions::unexpected);
+		assertEquals(1, departures.size());
+	}
+
+	@Test void hoppingBackEndsTheRetryBeforeTheOldPlaceIsReported() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		presence.joined(HOME);
+		departed.get(0).completeExceptionally(new java.io.IOException("lost"));
+		presence.joined(null);
+		presence.report(token, place("home", "overworld", "i-3"));
+		now += 20_000;
+		presence.admitAnywhere(Assertions::unexpected);
+		assertEquals(1, departures.size());
+	}
+
+	@Test void aDepartureWaitsForTheReportInFlightThatCouldUndoIt() {
+		Socket socket = connect(NEW);
+		presence.report(token, HOME);
+		presence.joined(HOME);
+		assertTrue(departures.isEmpty(), "the report could arrive after the departure and list the player again");
+		socket.text("{\"type\":\"presence_ack\",\"seq\":1,\"roster_rev\":1}");
+		awaitDepartures(1);
+	}
+
+	@Test void aRetryDoesNotRunWhileTheNextPlacesReportIsUnanswered() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		presence.joined(HOME);
+		departed.get(0).completeExceptionally(new java.io.IOException("lost"));
+		presence.report(token, place("lobby", "overworld", "i-2"));
+		now += 5_000;
+		presence.admitAnywhere(Assertions::unexpected);
+		assertEquals(1, departures.size(), "the retry could erase the report in flight");
+	}
+
+	@Test void aReportThatIsNeverAnsweredDelaysADepartureForABoundedTime() {
+		connect(BARE);
+		withdrawal.report(token, HOME, CompletableFuture::new);
+		withdrawal.leave(token, account, HOME);
+		now += 29_999;
+		withdrawal.tick(token, account);
+		assertTrue(departures.isEmpty());
+		now += 1;
+		withdrawal.tick(token, account);
+		assertEquals(List.of(HOME), departures);
+	}
+
+	@Test void anUnacknowledgedMoveStillWithdrawsThePlaceTheBackendHolds() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		SharingWorldContext nether = place("home", "nether", "i-2");
+		var lost = withdrawal.report(token, nether, () -> CompletableFuture.failedFuture(new java.io.IOException("lost")));
+		assertTrue(lost.isCompletedExceptionally());
+		presence.joined(nether);
+		assertEquals(java.util.Set.of(HOME, nether), java.util.Set.copyOf(departures));
+	}
+
+	@Test void anUnsentReportStillWithdrawsThePlaceTheBackendHolds() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		presence.joined(place("home", "nether", "i-2"));
+		assertTrue(departures.contains(HOME), "the backend ignores a departure from an instance it never heard of");
+	}
+
+	@Test void anAcknowledgedMoveWithdrawsOnlyTheNewPlace() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		SharingWorldContext nether = place("home", "nether", "i-2");
+		acknowledge(socket, nether);
+		presence.joined(nether);
+		assertEquals(List.of(nether), departures);
+	}
+
+	@Test void aPlaceReportedButNoLongerSelectedIsStillWithdrawnOnAJoin() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		presence.joined(null);
+		assertEquals(List.of(HOME), departures);
+	}
+
+	@Test void anotherPlayersHeldPlaceDoesNotCloseThisPlayersSocket() {
+		Socket socket = connect(OLD);
+		acknowledge(socket, HOME);
+		token = "b";
+		account = "uuid-b";
+		live.tick(token);
+		Socket theirs = open(OLD);
+		presence.joined(null);
+		assertFalse(theirs.aborted);
+		presence.joined(place("away", "overworld", "i-9"));
+		assertEquals(1, departures.size(), "the previous player's place left with this session");
+		assertEquals("away", departures.get(0).worldKey());
+	}
+
+	@Test void anotherPlayersHeldPlaceIsNeverWithdrawnWithThisSession() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		token = "b";
+		account = "uuid-b";
+		presence.joined(null);
+		assertTrue(departures.isEmpty());
+	}
+
+	@Test void aClosedGateSuspendsTheSocketOnBothTicksAndKeepsBackoffAndPace() {
+		for (boolean world : new boolean[]{true, false}) {
+			gate = true;
+			Socket socket = connect(NEW);
+			int before = attempts.size();
+			gate = false;
+			for (int i = 0; i < 100; i++) {
+				now += 50;
+				assertFalse(world ? presence.admitWorld(Assertions::unexpected) : presence.admitAnywhere(Assertions::unexpected));
+			}
+			assertTrue(socket.aborted, "a closed gate left the socket open");
+			assertFalse(live.connected());
+			assertEquals(before, attempts.size());
+			assertEquals(7_000, live.pace().reconnectMillis());
+			gate = true;
+			live.tick(token);
+			assertEquals(before, attempts.size(), "reconnected without waiting");
+			now += 600_000;
+		}
+		assertEquals(List.of(), notices);
+	}
+
+	private void acknowledge(Socket socket, SharingWorldContext place) {
+		var report = presence.report(token, place);
+		int seq = com.google.gson.JsonParser.parseString(socket.sent.get(socket.sent.size() - 1)).getAsJsonObject().get("seq").getAsInt();
+		socket.text("{\"type\":\"presence_ack\",\"seq\":" + seq + ",\"roster_rev\":1}");
+		try {
+			assertTrue(report.get(5, TimeUnit.SECONDS));
+		} catch (Exception error) { throw new AssertionError(error); }
+	}
+
 	/** Source text only: the service itself needs a running game. */
 	@Test void theServiceDelegatesToThisSeam() throws Exception {
 		String service = Files.readString(Path.of("src/client/java/com/wwaypoints/client/sharing/WaypointSharingService.java"));
-		for (String wiring : List.of("worldPresence.joined(lastContext != null)", "worldPresence.left(disconnectContext)",
+		for (String wiring : List.of("worldPresence.joined(lastContext)", "worldPresence.left(disconnectContext)",
 			"new SharingPresenceCache(worldPresence::report", "worldPresence.admitWorld(this::onWorldDisconnect)",
 			"worldPresence.admitAnywhere(this::onWorldDisconnect)"))
 			assertTrue(service.contains(wiring), wiring);
 		for (String bypass : List.of("api.disconnectPresence(token", "stream.leaveWorld", "stream.suspend", "stream.presence("))
 			assertFalse(service.contains(bypass), bypass);
+	}
+
+	private void awaitDepartures(int count) {
+		long deadline = System.nanoTime() + 5_000_000_000L;
+		while (departed.size() < count && System.nanoTime() < deadline) Thread.onSpinWait();
+		assertEquals(count, departed.size());
 	}
 
 	private Socket connect(String ready) {

@@ -2,6 +2,7 @@ package com.wwaypoints.client.sharing;
 
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -19,6 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** A departure the backend did not hear must be told again: the open socket no longer says it. */
+@Timeout(value = 20, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class SharingPresenceWithdrawalTest {
 	private static final SharingWorldContext HOME = place("play.example", "home", "i-1");
 	private static final SharingWorldContext AWAY = place("other.example", "away", "i-2");
@@ -127,8 +129,9 @@ class SharingPresenceWithdrawalTest {
 		var late = new CompletableFuture<Boolean>();
 		withdrawal.report("a", HOME, () -> late);
 		withdrawal.leave("a", "id-a", HOME);
-		fail(503, 0);
 		late.complete(true);
+		assertEquals(1, sent.size());
+		fail(503, 0);
 		now.set(2_000);
 		withdrawal.tick("a", "id-a");
 		assertEquals(2, sent.size());
@@ -160,6 +163,8 @@ class SharingPresenceWithdrawalTest {
 		for (int hop = 1; hop <= 5; hop++) withdrawal.leave("a", "id-a", hop(hop));
 		var reports = new AtomicInteger();
 		var result = withdrawal.report("a", hop(1), () -> counted(reports));
+		now.set(10_000);
+		withdrawal.tick("a", "id-a");
 		assertEquals(0, reports.get(), "the evicted departure could land after this report and erase it");
 		answers.get(0).complete(null);
 		assertTrue(result.join());

@@ -23,6 +23,7 @@ final class SharingPresenceWithdrawal {
 	private static final int MAX_IN_FLIGHT = 8;
 	/** Longer than the transport's own timeouts; only a request that never completes reaches it. */
 	private static final long GIVE_UP_MS = 30_000L;
+	private static final long YIELD_MS = 3_000L;
 	private static final long BASE_DELAY_MS = 2_000L;
 	private static final long MAX_DELAY_MS = 60_000L;
 
@@ -41,6 +42,8 @@ final class SharingPresenceWithdrawal {
 		long retryAt;
 		/** Non-null while a request for it is in flight. Completes normally however that ends. */
 		CompletableFuture<Void> inFlight;
+		/** Completes with it, or after YIELD_MS: how long a report for another place holds back. */
+		CompletableFuture<Void> yielded;
 		long sentAt;
 
 		Departure(String token, String account, SharingWorldContext place) {
@@ -50,12 +53,28 @@ final class SharingPresenceWithdrawal {
 		}
 	}
 
+	/** A report sent: in flight, and perhaps where the backend now has the player. Compared by identity. */
+	private static final class Held {
+		final String token;
+		final SharingWorldContext place;
+		final long sentAt;
+
+		Held(String token, SharingWorldContext place, long sentAt) {
+			this.token = token;
+			this.place = place;
+			this.sentAt = sentAt;
+		}
+	}
+
 	private final Request request;
 	private final LongSupplier clock;
 	private final DoubleSupplier jitter;
 	private final List<Departure> departures = new ArrayList<>();
 	/** Superseded, evicted or dropped departures whose request is still in flight; they are never retried. */
 	private final List<Departure> settling = new ArrayList<>();
+	private final List<Held> reports = new ArrayList<>();
+	/** The last place acknowledged, then those reported since. */
+	private final List<Held> held = new ArrayList<>();
 	private long epoch;
 
 	SharingPresenceWithdrawal(Request request, LongSupplier clock, DoubleSupplier jitter) {
@@ -64,47 +83,73 @@ final class SharingPresenceWithdrawal {
 		this.jitter = jitter;
 	}
 
+	/**
+	 * The player left {@code place}, or null when that is unknown. Any other place a report
+	 * was sent for since the last acknowledgement may be the one the backend still holds,
+	 * and it ignores a departure from anywhere else, so those are left too.
+	 */
 	void leave(String token, String account, SharingWorldContext place) {
-		Departure departure = new Departure(token, account, place);
 		synchronized (this) {
 			epoch++;
-			supersede(old -> samePlace(old.place, place));
-			if (departures.size() >= MAX_PLACES) {
-				Departure oldest = departures.get(0);
-				supersede(old -> old == oldest);
+			List<SharingWorldContext> places = new ArrayList<>();
+			for (Held other : held) {
+				if (other.token.equals(token) && (place == null || !guards(other.place, place))) places.add(other.place);
 			}
-			departures.add(departure);
-			// Otherwise tick() sends it once there is room.
-			if (!begin(departure)) return;
+			held.clear();
+			if (place != null) places.add(place);
+			for (SharingWorldContext left : places) {
+				supersede(old -> guards(old.place, left));
+				if (departures.size() >= MAX_PLACES) {
+					Departure oldest = departures.get(0);
+					supersede(old -> old == oldest);
+				}
+				departures.add(new Departure(token, account, left));
+			}
 		}
-		attempt(departure);
+		pump(departure -> departure.attempts == 0);
+	}
+
+	/** Whether the backend may hold a place for this session that has not been left. */
+	synchronized boolean holds(String token) {
+		return held.stream().anyMatch(place -> place.token.equals(token));
 	}
 
 	/** Runs on the game thread, in worlds and menus alike. */
 	void tick(String token, String account) {
-		List<Runnable> abandoned = new ArrayList<>();
+		List<Runnable> due = new ArrayList<>();
 		long now = clock.getAsLong();
 		synchronized (this) {
+			reports.removeIf(report -> now - report.sentAt >= GIVE_UP_MS);
 			for (List<Departure> sent : List.of(departures, settling)) for (Departure departure : sent) {
 				CompletableFuture<Void> attempt = departure.inFlight;
-				if (attempt != null && now - departure.sentAt >= GIVE_UP_MS)
-					abandoned.add(() -> finished(departure, attempt, new java.util.concurrent.TimeoutException()));
+				if (attempt == null) continue;
+				CompletableFuture<Void> yielded = departure.yielded;
+				if (now - departure.sentAt >= YIELD_MS) due.add(() -> yielded.complete(null));
+				if (now - departure.sentAt >= GIVE_UP_MS)
+					due.add(() -> finished(departure, attempt, new java.util.concurrent.TimeoutException()));
 			}
-		}
-		abandoned.forEach(Runnable::run);
-		List<Departure> due = new ArrayList<>();
-		synchronized (this) {
 			// Signed out, or signed in as nobody known yet: the retries wait to learn whose session comes next.
 			supersede(departure -> !departure.token.equals(token)
 				&& !account.isBlank() && !departure.account.equals(account));
 			for (Departure departure : departures) {
-				if (departure.inFlight != null || token.isBlank()) continue;
-				if (!departure.token.equals(token)) {
-					if (account.isBlank()) continue;
-					departure.token = token;
-					departure.expired = false;
-				}
-				if (!departure.expired && now >= departure.retryAt && begin(departure)) due.add(departure);
+				if (departure.token.equals(token) || departure.inFlight != null || token.isBlank() || account.isBlank()) continue;
+				departure.token = token;
+				departure.expired = false;
+			}
+		}
+		due.forEach(Runnable::run);
+		pump(departure -> departure.token.equals(token));
+	}
+
+	/** Sends what is due, unless a report is in flight: either could undo the other on arrival. */
+	private void pump(java.util.function.Predicate<Departure> which) {
+		List<Departure> due = new ArrayList<>();
+		synchronized (this) {
+			long now = clock.getAsLong();
+			if (!reports.isEmpty()) return;
+			for (Departure departure : departures) {
+				if (departure.inFlight == null && !departure.expired && now >= departure.retryAt
+					&& which.test(departure) && begin(departure)) due.add(departure);
 			}
 		}
 		due.forEach(this::attempt);
@@ -113,8 +158,9 @@ final class SharingPresenceWithdrawal {
 	/**
 	 * Sends a presence report in order with the departures. One for the same place drops
 	 * its retry before the report goes out and waits for a request already in flight; one
-	 * for another place ends the retries only when acknowledged, because until then the
-	 * backend still has the player where they were.
+	 * for another place waits only briefly, because an older backend may drop it along with
+	 * the place left, and ends the retries once acknowledged, because until then the backend
+	 * still has the player where they were.
 	 */
 	CompletableFuture<Boolean> report(String token, SharingWorldContext place, Supplier<CompletableFuture<Boolean>> send) {
 		long sentIn;
@@ -122,24 +168,46 @@ final class SharingPresenceWithdrawal {
 		synchronized (this) {
 			sentIn = epoch;
 			supersede(old -> samePlace(old.place, place));
-			for (Departure departure : settling) {
-				if (!guards(departure.place, place)) continue;
-				wait = wait == null ? departure.inFlight : CompletableFuture.allOf(wait, departure.inFlight);
+			for (List<Departure> sent : List.of(departures, settling)) for (Departure departure : sent) {
+				if (departure.inFlight == null) continue;
+				CompletableFuture<Void> settled = guards(departure.place, place) ? departure.inFlight : departure.yielded;
+				wait = wait == null ? settled : CompletableFuture.allOf(wait, settled);
 			}
 		}
-		CompletableFuture<Boolean> result = wait == null ? send.get() : wait.thenCompose(ignored -> {
+		return wait == null ? sendReport(token, place, sentIn, send)
+			: wait.thenCompose(ignored -> sendReport(token, place, sentIn, send));
+	}
+
+	private CompletableFuture<Boolean> sendReport(String token, SharingWorldContext place, long sentIn,
+		Supplier<CompletableFuture<Boolean>> send) {
+		Held report;
+		synchronized (this) {
+			if (epoch != sentIn)
+				return CompletableFuture.failedFuture(new IllegalStateException("Sharing context changed."));
+			report = new Held(token, place, clock.getAsLong());
+			reports.add(report);
+			held.removeIf(other -> !other.token.equals(token) || guards(other.place, place));
+			if (held.size() >= MAX_PLACES) held.remove(1);
+			held.add(report);
+		}
+		CompletableFuture<Boolean> answer;
+		try {
+			answer = send.get();
+		} catch (RuntimeException error) {
+			answer = CompletableFuture.failedFuture(error);
+		}
+		return answer.whenComplete((online, error) -> {
 			synchronized (this) {
-				if (epoch != sentIn)
-					return CompletableFuture.failedFuture(new IllegalStateException("Sharing context changed."));
-			}
-			return send.get();
-		});
-		return result.whenComplete((online, error) -> {
-			if (error != null || !Boolean.TRUE.equals(online)) return;
-			synchronized (this) {
+				reports.remove(report);
 				// A report sent before the player left says nothing about the departure.
-				if (epoch == sentIn) supersede(old -> true);
+				if (error == null && Boolean.TRUE.equals(online) && epoch == sentIn) {
+					supersede(old -> true);
+					int at = held.indexOf(report);
+					if (at > 0) held.subList(0, at).clear();
+				}
 			}
+			// A departure made while this was in flight waited for it.
+			pump(departure -> departure.attempts == 0);
 		});
 	}
 
@@ -147,6 +215,7 @@ final class SharingPresenceWithdrawal {
 		long inFlight = settling.size() + departures.stream().filter(other -> other.inFlight != null).count();
 		if (inFlight >= MAX_IN_FLIGHT) return false;
 		departure.inFlight = new CompletableFuture<>();
+		departure.yielded = new CompletableFuture<>();
 		departure.sentAt = clock.getAsLong();
 		return true;
 	}
@@ -164,10 +233,12 @@ final class SharingPresenceWithdrawal {
 	}
 
 	private void finished(Departure departure, CompletableFuture<Void> attempt, Throwable error) {
+		CompletableFuture<Void> yielded;
 		synchronized (this) {
 			// The late answer of an attempt already given up.
 			if (attempt == null || departure.inFlight != attempt) return;
 			departure.inFlight = null;
+			yielded = departure.yielded;
 			settling.remove(departure);
 			departure.attempts++;
 			departure.expired = expired(error) && !departure.account.isBlank();
@@ -183,6 +254,7 @@ final class SharingPresenceWithdrawal {
 		}
 		// Outside the lock: a report waiting on this is sent by its completion.
 		attempt.complete(null);
+		yielded.complete(null);
 	}
 
 	private void supersede(java.util.function.Predicate<Departure> which) {

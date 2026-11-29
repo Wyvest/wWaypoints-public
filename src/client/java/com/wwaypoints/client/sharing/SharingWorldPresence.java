@@ -33,15 +33,19 @@ final class SharingWorldPresence {
 		});
 	}
 
-	/** {@code departed} when a place was still held: a join that no disconnect came before. */
-	void joined(boolean departed) {
-		if (departed) stream.leaveWorld(); else stream.worldChanged();
+	/**
+	 * {@code held} is the place still held when no disconnect came before this join. It is
+	 * left like any other, because nothing promises a report for the next place: it may have
+	 * no valid context. After an ordinary leave nothing is held and nothing more is sent.
+	 */
+	void joined(SharingWorldContext held) {
+		if (held != null || withdrawal.holds(token.get())) left(held); else stream.worldChanged();
 	}
 
 	/** A real world or server exit; a context that is merely invalid never comes here. */
 	void left(SharingWorldContext place) {
 		String current = token.get();
-		if (!current.isBlank() && place != null && place.valid()) withdrawal.leave(current, account.get(), place);
+		if (!current.isBlank()) withdrawal.leave(current, account.get(), place != null && place.valid() ? place : null);
 		stream.leaveWorld();
 	}
 

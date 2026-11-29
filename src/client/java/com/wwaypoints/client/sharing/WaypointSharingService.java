@@ -79,7 +79,7 @@ public final class WaypointSharingService {
 		itemLimits.clear();
 		permissions.clear();
 		uploads.consumed();
-		worldPresence.joined(lastContext != null);
+		worldPresence.joined(lastContext);
 		lastContext = null;
 		syncPending = false;
 		resourceRefresh.reset();

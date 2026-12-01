@@ -62,7 +62,8 @@ final class SharingWorldPresence {
 	/** The same for the tick that runs everywhere, which also drives unheard departures. */
 	boolean admitAnywhere(Runnable leave) {
 		if (!opened()) return false;
-		withdrawal.tick(token.get(), account.get());
+		String current = token.get();
+		withdrawal.tick(current, account.get(), stream.disconnectWithdraws(current));
 		return allowed(leave);
 	}
 

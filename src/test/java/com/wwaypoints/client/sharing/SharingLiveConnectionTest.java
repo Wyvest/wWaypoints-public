@@ -369,6 +369,75 @@ class SharingLiveConnectionTest {
 		assertEquals(2, h.attempts.size());
 	}
 
+	@Test void singleLeavesSpreadUniformlyOverOneToSixSecondsAtEveryPace() {
+		for (int pace : new int[]{5_000, 20_000, 60_000}) {
+			for (long sample : new long[]{0, 250, 500, 750, 999}) {
+				Harness h = new Harness();
+				h.jitter.set(sample);
+				h.connection.tick("account-a");
+				FakeSocket socket = h.open(0);
+				socket.text("{\"type\":\"ready\",\"pace\":{\"reconnect_ms\":" + pace + "}}", true);
+				h.connection.leaveWorld();
+				assertTrue(socket.aborted);
+				assertEquals(pace, h.connection.pace().reconnectMillis());
+				long due = 1_000L + sample * 5L;
+				h.now.set(due - 1);
+				h.connection.tick("account-a");
+				assertEquals(1, h.attempts.size(), "pace " + pace + ", jitter " + sample);
+				h.now.set(due);
+				h.connection.tick("account-a");
+				assertEquals(2, h.attempts.size(), "pace " + pace + ", jitter " + sample);
+			}
+		}
+	}
+
+	@Test void leavingAnOpeningConnectionWithNoFailuresUsesTheLeaveDelay() {
+		Harness h = new Harness();
+		h.jitter.set(999);
+		h.connection.tick("account-a");
+		h.connection.leaveWorld();
+		assertTrue(h.open(0).aborted);
+		h.now.set(6_000);
+		h.connection.tick("account-a");
+		assertEquals(2, h.attempts.size(), "an intentional leave has no failure backoff");
+	}
+
+	@Test void aSupersededRefusalCountsAsAFailureAndStillHonoursRetryAfter() {
+		Harness h = new Harness();
+		List<Boolean> recovered = new ArrayList<>();
+		SharingLiveConnection.noticeSink(new SharingLiveConnection.NoticeSink() {
+			@Override public void connected(boolean wasRecovered) { recovered.add(wasRecovered); }
+			@Override public void dropped() { }
+			@Override public void exhausted() { }
+		});
+		try {
+			h.connection.tick("account-a");
+			h.connection.leaveWorld();
+			h.refuseFirst();
+			h.now.set(39_999);
+			h.connection.tick("account-a");
+			assertEquals(1, h.attempts.size(), "a leave must preserve the refusal's Retry-After");
+			h.now.set(40_000);
+			h.connection.tick("account-a");
+			h.open(1).text("{\"type\":\"ready\"}", true);
+			assertEquals(List.of(true), recovered, "the refusal must count as an outage before recovery");
+		} finally {
+			SharingLiveConnection.noticeSink(null);
+		}
+	}
+
+	@Test void aRefusalWhileTheLaunchGateIsClosedDoesNotCount() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		h.gateOpen = false;
+		h.connection.tick("account-a");
+		h.refuseFirst();
+		h.gateOpen = true;
+		h.now.set(5_000);
+		h.connection.tick("account-a");
+		assertEquals(2, h.attempts.size(), "only the suspension delay applies after reopening");
+	}
+
 	@Test void paceFramesSetHowSoonTheClientReconnectsAndPublishes() {
 		Harness h = new Harness();
 		assertEquals(SharingStreamPace.DEFAULT, h.connection.pace());
@@ -448,12 +517,19 @@ class SharingLiveConnectionTest {
 
 	private static final class Harness {
 		final AtomicLong now = new AtomicLong();
+		final AtomicLong jitter = new AtomicLong();
+		boolean gateOpen = true;
 		final List<Attempt> attempts = new ArrayList<>();
 		final SharingLiveConnection connection = new SharingLiveConnection((token, listener) -> {
 			Attempt attempt = new Attempt(listener, new CompletableFuture<>());
 			attempts.add(attempt);
 			return attempt.future;
-		}, now::get, () -> 0L);
+		}, now::get, jitter::get, () -> gateOpen);
+
+		void refuseFirst() {
+			attempts.get(0).future.completeExceptionally(new java.util.concurrent.CompletionException(
+				new java.net.http.WebSocketHandshakeException(new RefusedResponse(429, "40"))));
+		}
 
 		FakeSocket open(int index) {
 			Attempt attempt = attempts.get(index);

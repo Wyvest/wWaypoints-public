@@ -42,7 +42,7 @@ permits. `SharingStreamPace` holds the backend pace (clamped): tab-list-only pre
 and suppress/clear backend notices and operator messages, including late callbacks. Ordinary 429/503 stays retryable.
 Local data/preferences stay usable; restart rechecks the release. No cutoff flag or player override is persisted.
 The account socket runs in menus and worlds with an existing token; only a token change/sign-out resets it.
-`SharingWorldPresence` closes it on a real leave unless its ready frame has `disconnect_withdraws` (back in 1-3 s, 15 s at most when repeated, six handshakes a minute); invalid contexts skip sharing but keep ticking it;
+`SharingWorldPresence` closes it on a real leave unless its ready frame has `disconnect_withdraws` (back in 1-6 s, 15 s at most when repeated, six handshakes a minute); invalid contexts skip sharing but keep ticking it;
 a closed gate `suspend`s it, a forbidding server blocks it. LAN publication or an Essential-hosted session supplies an eligible context later.
 Ready frames establish revisions; later signals coalesce on the game thread. Already-held revisions
 cause no read. `presence` hashes compare equality, not order; network/world scopes distinguish
@@ -64,8 +64,8 @@ and Party disbands, with existing UI icons. Notices do not take focus.
 `SharingContextResolver` constructs server, world, viewed dimension (including menu overrides), instance and
 visibility identities, with LAN/Essential adapters. Storage and sharing identities are separate; do not normalize Party save keys.
 Presence publishes changed location/visibility and after socket establishment.
-Acknowledged presence gates dependent reads. `SharingPresenceCache` coalesces
-publication; `SharingPresenceSchedule` bounds failures without an idle heartbeat; `SharingPresenceWithdrawal` retries departures, never alongside a report.
+Acknowledged presence gates dependent reads. `SharingPresenceCache` coalesces publication. `SharingPresenceSchedule` bounds failures.
+`SharingPresenceWithdrawal` orders departures with pending reports, waiting up to 3 s for a different place when `disconnect_withdraws` is advertised.
 With `presence` advertised, the socket reports presence and maps `presence_nack` to `SharingApiException`.
 Without that feature, after a drop or after 10 s of silence, presence uses REST (tab-list-only every 30 s; liveness is 45 s). The upgrade advertises
 `X-WWaypoints-Large-Roster: 1` for the 32,768-character bound. With `roster` advertised, `SharingRoster`

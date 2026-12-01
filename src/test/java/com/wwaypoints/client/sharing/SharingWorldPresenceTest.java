@@ -179,7 +179,7 @@ class SharingWorldPresenceTest {
 		awaitDepartures(1);
 		departed.get(0).completeExceptionally(new java.io.IOException("lost"));
 		now += 2_000;
-		withdrawal.tick(token, account);
+		withdrawal.tick(token, account, false);
 		assertEquals(List.of(HOME, HOME), departures);
 	}
 
@@ -216,16 +216,6 @@ class SharingWorldPresenceTest {
 		assertEquals(30, attempts.size(), "intentional closes must not spend the attempt budget");
 	}
 
-	@Test void paceSurvivesTheClose() {
-		connect(OLD.replace("7000", "45000"));
-		now += 50_000;
-		presence.left(HOME);
-		assertEquals(45_000, live.pace().reconnectMillis());
-		long left = now;
-		awaitAttempt();
-		assertTrue(now - left <= 3_000, "the pace must not govern an intentional close");
-	}
-
 	@Test void failuresAndBackoffSurviveTheClose() {
 		for (int drop = 0; drop < 4; drop++) {
 			Socket socket = connect(BARE);
@@ -238,16 +228,6 @@ class SharingWorldPresenceTest {
 		long dropped = now;
 		awaitAttempt();
 		assertEquals(80_000, now - dropped, "four quick drops had doubled the 5 s wait four times");
-	}
-
-	@Test void jitterSpreadsAServerRestart() {
-		jitter = 999;
-		connect(BARE);
-		now += 600_000;
-		long left = now;
-		presence.left(HOME);
-		awaitAttempt();
-		assertTrue(now - left > 2_900 && now - left <= 3_050, "waited " + (now - left));
 	}
 
 	/** Leaving on every tick, whatever stage the connection has reached: six handshakes a minute. */
@@ -279,23 +259,7 @@ class SharingWorldPresenceTest {
 		}
 	}
 
-	@Test void anIsolatedLeaveIsBackWithinThreeSecondsAtEveryLevel() {
-		for (int run = 0; run < 6; run++) {
-			jitter = run < 3 ? 0 : 999;
-			connect(ready(run % 3));
-			now += 45_000;
-			long left = now;
-			presence.left(HOME);
-			presence.joined(null);
-			awaitAttempt();
-			assertTrue(now - left <= 3_000, "level " + run % 3 + " waited " + (now - left));
-			now += 600_000;
-			presence.left(HOME);
-			now += 600_000;
-		}
-	}
-
-	@Test void movingEveryFifteenSecondsForAnHourIsBackWithinThreeSecondsEachTime() {
+	@Test void movingEveryFifteenSecondsForAnHourIsBackWithinSixSecondsEachTime() {
 		for (int run = 0; run < 6; run++) {
 			jitter = run < 3 ? 0 : 999;
 			now += 600_000;
@@ -309,7 +273,7 @@ class SharingWorldPresenceTest {
 				awaitAttempt();
 				open(ready(run % 3));
 				times.add(now);
-				assertTrue(now - left <= 3_000, "level " + run % 3 + " waited " + (now - left));
+				assertTrue(now - left <= 6_000, "level " + run % 3 + " waited " + (now - left));
 			}
 			assertBounded(times);
 		}
@@ -446,17 +410,6 @@ class SharingWorldPresenceTest {
 		assertTrue(now - asked >= 45_000);
 	}
 
-	@Test void aRefusalOfTheHandshakeALeaveSupersededIsStillHonoured() {
-		live.tick(token);
-		now += 500;
-		presence.left(HOME);
-		now += 500;
-		refuse(429, "40");
-		long refused = now;
-		awaitAttempt();
-		assertTrue(now - refused >= 40_000, "a leave discarded the Retry-After: " + (now - refused));
-	}
-
 	@Test void aRetirementOfTheHandshakeALeaveSupersededIsStillHonoured() {
 		live.onRetired(() -> { });
 		live.tick(token);
@@ -575,7 +528,7 @@ class SharingWorldPresenceTest {
 			}, () -> now, () -> 0);
 			try { failing.leave(token, account, HOME); } catch (Throwable escaped) { fail("escaped: " + escaped); }
 			now += 2_000;
-			failing.tick(token, account);
+			failing.tick(token, account, false);
 			assertEquals(2, calls.get());
 		}
 	}
@@ -799,15 +752,18 @@ class SharingWorldPresenceTest {
 		awaitDepartures(1);
 	}
 
-	@Test void aRetryDoesNotRunWhileTheNextPlacesReportIsUnanswered() {
+	@Test void aRetryOnlyWaitsBrieflyForAnUnansweredReportOnAWithdrawalCapableConnection() {
 		Socket socket = connect(NEW);
 		acknowledge(socket, HOME);
 		hop(HOME);
 		departed.get(0).completeExceptionally(new java.io.IOException("lost"));
 		presence.report(token, place("lobby", "overworld", "i-2"));
-		now += 5_000;
+		now += 2_999;
 		presence.admitAnywhere(Assertions::unexpected);
-		assertEquals(1, departures.size(), "the retry could erase the report in flight");
+		assertEquals(1, departures.size());
+		now++;
+		presence.admitAnywhere(Assertions::unexpected);
+		assertEquals(List.of(HOME, HOME), departures);
 	}
 
 	@Test void aReportThatIsNeverAnsweredDelaysADepartureForABoundedTime() {
@@ -815,10 +771,10 @@ class SharingWorldPresenceTest {
 		withdrawal.report(token, HOME, CompletableFuture::new);
 		withdrawal.leave(token, account, HOME);
 		now += 29_999;
-		withdrawal.tick(token, account);
+		withdrawal.tick(token, account, false);
 		assertTrue(departures.isEmpty());
 		now += 1;
-		withdrawal.tick(token, account);
+		withdrawal.tick(token, account, false);
 		assertEquals(List.of(HOME), departures);
 	}
 

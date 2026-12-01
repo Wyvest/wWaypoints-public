@@ -25,6 +25,8 @@ final class SharingPresenceWithdrawal {
 	private static final long GIVE_UP_MS = 30_000L;
 	/** How long a join gives the next place to report itself, which makes the departure unnecessary. */
 	private static final long JOIN_GRACE_MS = 2_000L;
+	/** How long a report can delay withdrawal from a different place on a guarded backend. */
+	private static final long REPORT_GRACE_MS = 3_000L;
 	/** How long a report for another place holds back for a departure. */
 	private static final long YIELD_MS = 3_000L;
 	private static final long BASE_DELAY_MS = 2_000L;
@@ -122,7 +124,7 @@ final class SharingPresenceWithdrawal {
 				departures.add(departure);
 			}
 		}
-		pump(departure -> departure.attempts == 0);
+		pump(departure -> departure.attempts == 0, false);
 	}
 
 	/** Whether the backend may hold a place for this session that has not been left. */
@@ -131,7 +133,7 @@ final class SharingPresenceWithdrawal {
 	}
 
 	/** Runs on the game thread, in worlds and menus alike. */
-	void tick(String token, String account) {
+	void tick(String token, String account, boolean disconnectWithdraws) {
 		List<Runnable> due = new ArrayList<>();
 		long now = clock.getAsLong();
 		synchronized (this) {
@@ -154,18 +156,21 @@ final class SharingPresenceWithdrawal {
 			}
 		}
 		due.forEach(Runnable::run);
-		pump(departure -> departure.token.equals(token));
+		pump(departure -> departure.token.equals(token), disconnectWithdraws);
 	}
 
-	/** Sends what is due, unless a report is in flight: either could undo the other on arrival. */
-	private void pump(java.util.function.Predicate<Departure> which) {
+	/** Sends what is due while preserving the order of writes that could affect the same place. */
+	private void pump(java.util.function.Predicate<Departure> which, boolean disconnectWithdraws) {
 		List<Departure> due = new ArrayList<>();
 		synchronized (this) {
 			long now = clock.getAsLong();
-			if (!reports.isEmpty()) return;
+			// Older backends can discard a different place's buffered report on departure.
+			if (!disconnectWithdraws && !reports.isEmpty()) return;
 			for (Departure departure : departures) {
 				if (departure.inFlight == null && !departure.expired && now >= departure.retryAt
-					&& which.test(departure) && begin(departure)) due.add(departure);
+					&& which.test(departure) && reports.stream().noneMatch(report ->
+						samePlace(departure.place, report.place) || now - report.sentAt < REPORT_GRACE_MS)
+					&& begin(departure)) due.add(departure);
 			}
 		}
 		due.forEach(this::attempt);
@@ -226,7 +231,7 @@ final class SharingPresenceWithdrawal {
 				}
 			}
 			// A departure made while this was in flight waited for it.
-			pump(departure -> departure.attempts == 0);
+			pump(departure -> departure.attempts == 0, false);
 		});
 	}
 

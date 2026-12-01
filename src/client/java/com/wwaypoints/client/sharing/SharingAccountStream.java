@@ -47,6 +47,9 @@ final class SharingAccountStream {
 
 	boolean connected() { return live.connected(); }
 
+	/** Whether this account's current backend promises guarded withdrawals. */
+	boolean disconnectWithdraws(String token) { return live.disconnectWithdraws(token); }
+
 	/** Whether presence is carried by the socket; otherwise it goes over HTTP. */
 	boolean carriesPresence() { return live.carriesPresence(); }
 

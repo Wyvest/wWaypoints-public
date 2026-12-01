@@ -142,8 +142,9 @@ final class SharingLiveConnection {
 	/** Handshakes in any minute, whatever the reason for them. */
 	private static final int MAX_HANDSHAKES = 6;
 	private static final long HANDSHAKE_WINDOW_MS = 60_000L;
-	/** Wait after an intentional close, before jitter adds up to twice as much again. */
+	/** Wait after an intentional close, plus a uniform spread to absorb mass kicks. */
 	private static final long LEAVE_WAIT_MS = 1_000L;
+	private static final long LEAVE_SPREAD_MS = 5_000L;
 	/**
 	 * Least gap from the last handshake after an intentional close, before up to LEAVE_JITTER_MS
 	 * more. A close therefore costs at most 15 s: five such handshakes fit a minute, and the
@@ -177,7 +178,7 @@ final class SharingLiveConnection {
 		this(connector, clock, jitter, () -> true);
 	}
 
-	/** {@code jitter} yields 0-999; a retry is lengthened by up to half that many thousandths of itself. */
+	/** {@code jitter} supplies a sample in thousandths from 0 to 999. */
 	SharingLiveConnection(Connector connector, LongSupplier clock, LongSupplier jitter, java.util.function.BooleanSupplier gate) {
 		this.connector = connector;
 		this.clock = clock;
@@ -281,6 +282,11 @@ final class SharingLiveConnection {
 
 	synchronized boolean connected() {
 		return ready && permitted();
+	}
+
+	/** Whether this account's current backend promises guarded withdrawals. */
+	synchronized boolean disconnectWithdraws(String forToken) {
+		return ready && disconnectWithdraws && token.equals(forToken) && permitted();
 	}
 
 	/** Whether presence currently travels down this socket rather than over HTTP. */
@@ -495,8 +501,8 @@ final class SharingLiveConnection {
 	 * request goes on listing them while this socket is open, so unless the current
 	 * connection said it does, the socket closes. Nothing is announced or counted as a
 	 * failure, and backoff, budget and pace survive. The player is off every pushed roster
-	 * until the next socket, so the wait for that follows LEAVE_WAIT_MS and not the pace,
-	 * unless the connection being closed never became ready and an outage is being backed off.
+	 * until the next socket. The leave delay spreads mass rejoins over five seconds at any pace.
+	 * An unready connection in an outage also respects the established backoff.
 	 * Aborted rather than closed in order, as every release has done: the server drops
 	 * the player either way, and an orderly close could wait behind a presence write.
 	 */
@@ -506,10 +512,10 @@ final class SharingLiveConnection {
 		long now = clock.getAsLong();
 		boolean wasReady = ready;
 		close(now);
-		long until = now + spread(LEAVE_WAIT_MS);
+		long until = now + LEAVE_WAIT_MS + LEAVE_SPREAD_MS * jitterSample() / 1_000L;
 		long recent = handshakes.stream().filter(at -> now - at < HANDSHAKE_WINDOW_MS).count();
 		if (recent > 1) until = Math.max(until, handshakeAt + LEAVE_SPACING_MS
-			+ LEAVE_JITTER_MS * Math.max(0L, Math.min(999L, jitter.getAsLong())) / 1_000L);
+			+ LEAVE_JITTER_MS * jitterSample() / 1_000L);
 		if (!wasReady && failures > 0) until = Math.max(until, now + spread(baseWait()));
 		retryAt = Math.max(retryAt, until);
 	}
@@ -566,7 +572,11 @@ final class SharingLiveConnection {
 
 	/** Up to double again, so a restart returns clients over a window as wide as the wait, not in one wave. */
 	private long spread(long wait) {
-		return wait + wait * Math.max(0L, Math.min(999L, jitter.getAsLong())) / 500L;
+		return wait + wait * jitterSample() / 500L;
+	}
+
+	private long jitterSample() {
+		return Math.max(0L, Math.min(999L, jitter.getAsLong()));
 	}
 
 	private void fail(long attempt) { fail(attempt, 0L); }

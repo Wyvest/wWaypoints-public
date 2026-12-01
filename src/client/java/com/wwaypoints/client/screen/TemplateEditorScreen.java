@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 public final class TemplateEditorScreen extends com.wwaypoints.client.compat.CompatScreen {
 	private static final int PANEL_W = PresetLibraryScreen.BASE_PANEL_W;
@@ -34,6 +35,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 
 	private final Screen parent;
 	private final Runnable onApplied;
+	private final Consumer<WaypointTemplates.Template> placement;
 
 	private List<WaypointTemplates.Template> templates = List.of();
 	private final Map<String, List<AbstractWidget>> templateRowWidgets = new HashMap<>();
@@ -80,9 +82,18 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	}
 
 	public TemplateEditorScreen(Screen parent, Runnable onApplied) {
+		this(parent, onApplied, null);
+	}
+
+	public static void openForPlacement(Screen parent, Consumer<WaypointTemplates.Template> placement) {
+		ScreenPopupHost.open(parent, new TemplateEditorScreen(parent, null, java.util.Objects.requireNonNull(placement)));
+	}
+
+	private TemplateEditorScreen(Screen parent, Runnable onApplied, Consumer<WaypointTemplates.Template> placement) {
 		super(Component.literal("Templates"));
 		this.parent = parent;
 		this.onApplied = onApplied;
+		this.placement = placement;
 	}
 
 	@Override
@@ -684,6 +695,11 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	private void applySelected() {
 		WaypointTemplates.Template t = selected();
 		if (t == null) return;
+		if (placement != null) {
+			closeScreen();
+			placement.accept(t);
+			return;
+		}
 		if (WaypointsClient.applyTemplate(t)) {
 			String name = t.name != null ? t.name : "Template";
 

@@ -14,7 +14,7 @@ extend the responsibility-specific helper for page content or mutation behavior.
 | [`WaypointListScreen`](../../src/client/java/com/wwaypoints/client/screen/WaypointListScreen.java) | `WaypointList*` helpers own tree rows, selection, scroll/layout caches, drag/drop, fields/details, menus, rendering, and undo. |
 | [`SettingsScreen`](../../src/client/java/com/wwaypoints/client/screen/SettingsScreen.java) | `Settings*Page`, lifecycle/navigation/render coordinators, search, row controls, and composer helpers own page behavior. |
 | `PresetLibraryScreen` | Preset management, account sending and requests. `PresetBlockPropertiesActions` shares bulk edits; `BlockPropertiesEditSession` persists live slider edits on release/close. |
-| `TemplateEditorScreen` | Relative-structure editing with render/preview helpers and template services. |
+| `TemplateEditorScreen` | Shared template library for structure editing, direct application, and placement callbacks from integrations. |
 | `SettingsImportPage` | Data controls; `SettingsBackupActions` owns backup/restore, while `ImportFromWorldScreen` owns saved-world copying. |
 | `WaypointShareScreen` | One-time recipients and local/durable folder sharing flows with focused sharing helpers. |
 

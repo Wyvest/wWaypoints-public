@@ -94,11 +94,11 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 	}
 
 	protected int modalPanelBackground() {
-		return ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG;
+		return ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelBg() : UiTheme.panelBg();
 	}
 
 	protected int modalHeaderBackground() {
-		return ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG;
+		return ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupHeaderBg() : UiTheme.panelHeaderBg();
 	}
 
 	protected boolean renderPanelShadow() {
@@ -106,7 +106,7 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 	}
 
 	protected void renderModalHeaderTitle(GuiGraphics graphics) {
-		graphics.drawCenteredString(font, title, panelX + panelWidth / 2, panelY + 8, UiTheme.TEXT);
+		graphics.drawCenteredString(font, title, panelX + panelWidth / 2, panelY + 8, UiTheme.text());
 	}
 
 	protected boolean submitOnEnter() {
@@ -168,14 +168,14 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 		com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
 		com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(screenScale, screenScale);
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
-			graphics.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);
+			graphics.fill(0, 0, width, height, UiTheme.overlayDim());
 		}
 		if (renderPanelShadow()) {
 			graphics.fill(panelX - 6, panelY - 6, panelX + panelWidth + 6, panelY + panelHeight + 6,
-				ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x30000000);
+				ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelShadow() : 0x30000000);
 		}
 		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, modalPanelBackground());
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, panelX, panelY, panelWidth, panelHeight, UiTheme.PANEL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, panelX, panelY, panelWidth, panelHeight, UiTheme.panelBorder());
 		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 24, modalHeaderBackground());
 		renderModalHeaderTitle(graphics);
 		renderModalContent(graphics, scaledMouseX, scaledMouseY, delta);

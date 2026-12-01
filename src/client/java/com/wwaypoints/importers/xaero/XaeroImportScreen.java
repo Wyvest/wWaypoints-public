@@ -209,7 +209,7 @@ public final class XaeroImportScreen extends com.wwaypoints.client.compat.Compat
         mx = pointer.backgroundX(); my = pointer.backgroundY();
         GuiCompat.pose(g).pushMatrix();
         GuiCompat.pose(g).scale(screenScale, screenScale);
-        if (!ScreenPopupHost.isRenderingHostedPopup()) g.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);
+        if (!ScreenPopupHost.isRenderingHostedPopup()) g.fill(0, 0, width, height, UiTheme.overlayDim());
         ImportUiChrome.frame(g, font, title, panelX, panelY, panelW, panelH, session.hasSource() ? 68 : 44);
         g.enableScissor(panelX + PAD, viewport.top, panelX + panelW - PAD, viewport.bottom);
         if (session.sources.isEmpty()) renderEmptyState(g);
@@ -218,10 +218,10 @@ public final class XaeroImportScreen extends com.wwaypoints.client.compat.Compat
                 int y = label.y() - viewport.scroll;
                 if (XaeroFormViewport.containsRow(y - 6, ROW, viewport.top, viewport.bottom))
                     g.drawString(font, font.plainSubstrByWidth(label.text(), panelX + panelW - PAD - label.x()), label.x(), y,
-                        label.text().endsWith("available") ? UiTheme.TEXT_SUBTLE : UiTheme.TEXT, false);
+                        label.text().endsWith("available") ? UiTheme.textSubtle() : UiTheme.text(), false);
             }
             if (!session.hasSource()) ImportUiChrome.paragraph(g, font, "Choose the saved world whose waypoints you want to import.",
-                panelX + PAD, viewport.top + 36, panelW - PAD * 2, UiTheme.TEXT_SUBTLE);
+                panelX + PAD, viewport.top + 36, panelW - PAD * 2, UiTheme.textSubtle());
         }
         g.disableScissor();
         ImportUiChrome.listScrollbar(g, panelX + PAD, viewport.top, panelW - PAD * 2, viewport.bottom - viewport.top,
@@ -232,7 +232,7 @@ public final class XaeroImportScreen extends com.wwaypoints.client.compat.Compat
             if (notice != null) {
                 int y = panelY + panelH - 64;
                 for (var line : font.split(Component.literal(notice), panelW - PAD * 2).stream().limit(2).toList()) {
-                    g.drawString(font, line, panelX + PAD, y, UiTheme.TEXT_MUTED, false);
+                    g.drawString(font, line, panelX + PAD, y, UiTheme.textMuted(), false);
                     y += font.lineHeight + 2;
                 }
             }
@@ -254,8 +254,8 @@ public final class XaeroImportScreen extends com.wwaypoints.client.compat.Compat
             heading = "No Xaero waypoints found";
             help = "Place Xaero saves in xaero/minimap or mods/XaeroWaypoints in this Minecraft profile, then choose Rescan.";
         }
-        int y = ImportUiChrome.paragraph(g, font, heading, panelX + PAD, viewport.top + 6, panelW - PAD * 2, UiTheme.TEXT);
-        ImportUiChrome.paragraph(g, font, help, panelX + PAD, y + 10, panelW - PAD * 2, UiTheme.TEXT_SUBTLE);
+        int y = ImportUiChrome.paragraph(g, font, heading, panelX + PAD, viewport.top + 6, panelW - PAD * 2, UiTheme.text());
+        ImportUiChrome.paragraph(g, font, help, panelX + PAD, y + 10, panelW - PAD * 2, UiTheme.textSubtle());
     }
 
     private void renderTooltips(GuiGraphics g, int mx, int my, int screenX, int screenY) {

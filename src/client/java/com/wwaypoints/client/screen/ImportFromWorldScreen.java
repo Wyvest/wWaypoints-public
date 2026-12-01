@@ -506,11 +506,11 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 
 		ImportUiChrome.frame(guiGraphics, font, title, panelX, panelY, panelW, panelH, manage && !rows.isEmpty() ? 74 : 44);
 		if (!rows.isEmpty()) guiGraphics.drawString(font, font.plainSubstrByWidth(manage ? "Waypoint saves only. Your Minecraft worlds are unaffected." : ImportUiChrome.destination(), panelW - 28),
-			panelX + 14, panelY + 44, UiTheme.TEXT_SUBTLE, false);
+			panelX + 14, panelY + 44, UiTheme.textSubtle(), false);
 		boolean hasSaves = rows.stream().anyMatch(row -> !row.header);
 		if (hasSaves) {
-			guiGraphics.fill(listX, listY, listX + listW, listY + listH, UiTheme.CONTROL_BG_DISABLED);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, listX, listY, listW, listH, UiTheme.PANEL_BORDER);
+			guiGraphics.fill(listX, listY, listX + listW, listY + listH, UiTheme.controlBgDisabled());
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, listX, listY, listW, listH, UiTheme.panelBorder());
 		}
 
 		guiGraphics.enableScissor(listX + 1, listY + 1, listX + listW - 1, listY + listH - 1);
@@ -529,18 +529,18 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 
 			if (row.header) {
 				String label = row.headerText != null ? row.headerText : "";
-				guiGraphics.drawString(this.font, Component.literal(label), listX + 10, y + 3, UiTheme.TEXT_MUTED, false);
+				guiGraphics.drawString(this.font, Component.literal(label), listX + 10, y + 3, UiTheme.textMuted(), false);
 			} else if (row.entry != null) {
 				anyEntries = true;
 				WorldEntry e = row.entry;
 				boolean hovered = mx >= listX && mx <= listX + listW && my >= y && my <= y + h;
 				boolean isSelected = selected != null && selected.key.equals(e.key);
-				int bg = isSelected ? UiTheme.ROW_SELECTED_BG : hovered ? UiTheme.ROW_HOVER_BG : 0;
+				int bg = isSelected ? UiTheme.rowSelectedBg() : hovered ? UiTheme.rowHoverBg() : 0;
 				if (bg != 0) {
 					guiGraphics.fill(listX + 1, y, listX + listW - 1, y + h, bg);
 				}
 				if (isSelected) {
-					guiGraphics.fill(listX + 1, y, listX + 3, y + h, UiTheme.ROW_SELECTED_STRIP);
+					guiGraphics.fill(listX + 1, y, listX + 3, y + h, UiTheme.rowSelectedStrip());
 				}
 
 				String title = e.title != null ? e.title : "";
@@ -554,23 +554,23 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 				if (this.font.width(drawTitle) > titleMaxW && titleMaxW > this.font.width("...")) {
 					drawTitle = this.font.plainSubstrByWidth(drawTitle, titleMaxW - this.font.width("...")) + "...";
 				}
-				guiGraphics.drawString(this.font, Component.literal(drawTitle), listX + 10, y + 6, UiTheme.TEXT, false);
+				guiGraphics.drawString(this.font, Component.literal(drawTitle), listX + 10, y + 6, UiTheme.text(), false);
 
 				String drawSub = sub;
 				if (this.font.width(drawSub) > titleMaxW && titleMaxW > this.font.width("...")) {
 					drawSub = this.font.plainSubstrByWidth(drawSub, titleMaxW - this.font.width("...")) + "...";
 				}
-				guiGraphics.drawString(this.font, Component.literal(drawSub), listX + 10, y + 18, UiTheme.TEXT_SUBTLE, false);
+				guiGraphics.drawString(this.font, Component.literal(drawSub), listX + 10, y + 18, UiTheme.textSubtle(), false);
 
-				guiGraphics.drawString(this.font, Component.literal(countText), rightX, y + 12, UiTheme.TEXT_MUTED, false);
+				guiGraphics.drawString(this.font, Component.literal(countText), rightX, y + 12, UiTheme.textMuted(), false);
 			}
 
 			y += h;
 		}
 
 		if (!anyEntries) {
-			guiGraphics.drawString(font, catalogError == null ? "No saved waypoints yet" : catalogError, listX + 4, listY + 12, UiTheme.TEXT, false);
-			ImportUiChrome.paragraph(guiGraphics, font, catalogError == null ? "Worlds and servers appear here after you save waypoints in them. Use Refresh to check again." : "Check that your waypoint files are accessible, then choose Retry.", listX + 4, listY + 32, listW - 16, UiTheme.TEXT_SUBTLE);
+			guiGraphics.drawString(font, catalogError == null ? "No saved waypoints yet" : catalogError, listX + 4, listY + 12, UiTheme.text(), false);
+			ImportUiChrome.paragraph(guiGraphics, font, catalogError == null ? "Worlds and servers appear here after you save waypoints in them. Use Refresh to check again." : "Check that your waypoint files are accessible, then choose Retry.", listX + 4, listY + 32, listW - 16, UiTheme.textSubtle());
 		}
 		guiGraphics.disableScissor();
 		renderScrollbar(guiGraphics);
@@ -578,9 +578,9 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 		super.render(guiGraphics, mx, my, partialTick);
 
 		if (status != null && System.currentTimeMillis() < statusUntilMs) {
-			guiGraphics.fill(listX + 1, listY + listH - 15, listX + listW - 1, listY + listH - 1, UiTheme.PANEL_BG);
+			guiGraphics.fill(listX + 1, listY + listH - 15, listX + listW - 1, listY + listH - 1, UiTheme.panelBg());
 			String message = this.font.plainSubstrByWidth(status, listW - 12);
-			guiGraphics.drawCenteredString(this.font, Component.literal(message), listX + listW / 2, listY + listH - 12, UiTheme.TEXT_MUTED);
+			guiGraphics.drawCenteredString(this.font, Component.literal(message), listX + listW / 2, listY + listH - 12, UiTheme.textMuted());
 		}
 
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();

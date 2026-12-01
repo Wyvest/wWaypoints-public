@@ -146,7 +146,7 @@ final class WaypointSharedFolderEditor {
 		panel(graphics, invitationsTop - scroll, invitationsBottom - invitationsTop, "Members");
 		int rowY = invitationsTop + 30 - scroll;
 		if (people.isEmpty()) graphics.drawString(screen.waypointListFont(), "No members yet. Use Invite to add players.",
-			screen.detailsScrollLeft + 10, rowY, UiTheme.TEXT_MUTED, false);
+			screen.detailsScrollLeft + 10, rowY, UiTheme.textMuted(), false);
 		for (int index = 0; index < people.size(); index++) {
 			var person = people.get(index);
 			if (rowY + 34 >= viewportTop() && rowY < screen.detailsScrollBottom) {
@@ -215,7 +215,7 @@ final class WaypointSharedFolderEditor {
 	private void panel(GuiGraphics graphics, int y, int height, String title) {
 		UiStyle.drawPanelContainer(graphics, screen.detailsScrollLeft, y, screen.detailsScrollWidth, height);
 		graphics.drawString(screen.waypointListFont(), Component.literal(title).withStyle(Style.EMPTY.withBold(true)),
-			screen.detailsScrollLeft + 10, y + 8, UiTheme.TEXT, false);
+			screen.detailsScrollLeft + 10, y + 8, UiTheme.text(), false);
 	}
 
 	private void openInvitations() {

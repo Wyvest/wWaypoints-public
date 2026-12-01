@@ -16,8 +16,8 @@ final class BlockPropertiesUi {
 	static final int ROW_GAP = 8;
 	static final int CONTENT_TOP = 40;
 	static final int PADDING = 14;
-	static final int MODAL_BG = UiTheme.POPUP_PANEL_BG;
-	static final int MODAL_HEADER_BG = UiTheme.POPUP_HEADER_BG;
+	static int MODAL_BG() { return UiTheme.popupPanelBg(); }
+	static int MODAL_HEADER_BG() { return UiTheme.popupHeaderBg(); }
 
 	private BlockPropertiesUi() {}
 
@@ -49,12 +49,12 @@ final class BlockPropertiesUi {
 		add.accept(new RenderCallbackWidget(x, y, w, ROW_HEIGHT, (g, mx, my, delta) -> {
 			var font = Minecraft.getInstance().font;
 			UiRenderUtil.fillRounded(g, x, y, x + w, y + ROW_HEIGHT, toggle && control.active && (control.isMouseOver(mx, my) || control.isFocused())
-				? UiTheme.CONTROL_BG_STRONG_HOVER : UiTheme.CONTROL_BG_STRONG);
-			UiRenderUtil.outlineRounded(g, x, y, x + w, y + ROW_HEIGHT, UiTheme.PANEL_BORDER);
+				? UiTheme.controlBgStrongHover() : UiTheme.controlBgStrong());
+			UiRenderUtil.outlineRounded(g, x, y, x + w, y + ROW_HEIGHT, UiTheme.panelBorder());
 			int labelW = labelWidth(control, x, w);
 			g.drawString(font, Component.literal(font.plainSubstrByWidth(label, labelW)).withStyle(ChatFormatting.BOLD), x + 8, y + 6,
-				control.active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
-			g.drawString(font, font.plainSubstrByWidth(description, labelW), x + 8, y + 21, UiTheme.TEXT_SUBTLE, false);
+				control.active ? UiTheme.text() : UiTheme.textSubtle(), false);
+			g.drawString(font, font.plainSubstrByWidth(description, labelW), x + 8, y + 21, UiTheme.textSubtle(), false);
 		}));
 		if (SettingsRowReverts.supports(control)) {
 			var font = Minecraft.getInstance().font;
@@ -79,8 +79,8 @@ final class BlockPropertiesUi {
 	}
 
 	static void renderChrome(GuiGraphics g, int x, int y, int w, int h) {
-		g.hLine(x + 1, x + w - 2, y + 24, UiTheme.PANEL_BORDER);
-		g.hLine(x + PADDING, x + w - PADDING - 1, y + h - 44, UiTheme.PANEL_BORDER);
+		g.hLine(x + 1, x + w - 2, y + 24, UiTheme.panelBorder());
+		g.hLine(x + PADDING, x + w - PADDING - 1, y + h - 44, UiTheme.panelBorder());
 	}
 
 	static Component thicknessLabel(float value, boolean overridden) {

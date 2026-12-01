@@ -401,7 +401,7 @@ final class SettingsTemplatesPage {
 		}
 		Font font = screen.screenFont();
 		int subtitleY = screen.templatesListY - 18;
-		guiGraphics.drawString(font, Component.literal("Manage, reorder, and export your templates."), screen.templatesListX, subtitleY, UiTheme.TEXT_MUTED, false);
+		guiGraphics.drawString(font, Component.literal("Manage, reorder, and export your templates."), screen.templatesListX, subtitleY, UiTheme.textMuted(), false);
 
 		MyPresetRowLayout layout = templateRowLayout(screen);
 		int rowX = layout.rowX();
@@ -429,9 +429,9 @@ final class SettingsTemplatesPage {
 				continue;
 			}
 			boolean hovered = mouseX >= rowX && mouseX <= rowX + rowW && mouseY >= y && mouseY <= y + ROW_H - 4;
-			int bg = hovered ? UiTheme.CONTROL_BG_STRONG_HOVER : UiTheme.CONTROL_BG_STRONG;
+			int bg = hovered ? UiTheme.controlBgStrongHover() : UiTheme.controlBgStrong();
 			guiGraphics.fill(rowX, y, rowX + rowW, y + ROW_H - 4, bg);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, rowX, y, rowW, ROW_H - 4, hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, rowX, y, rowW, ROW_H - 4, hovered ? UiTheme.controlBorderHover() : UiTheme.controlBorder());
 
 			if (template == null) {
 				continue;
@@ -441,11 +441,11 @@ final class SettingsTemplatesPage {
 			TemplatePreviewRenderer.renderPreviewBox(guiGraphics, template, layout.previewX(), previewY, layout.previewSize());
 			String name = template.name != null ? template.name : "Template";
 			if (nameMaxW > 0 && (screen.templatesEditingName == null || !name.equals(screen.templatesEditingName))) {
-				guiGraphics.drawString(font, TemplateCardText.title(font, name, nameMaxW), layout.nameX(), y + NAME_Y, UiTheme.TEXT, false);
+				guiGraphics.drawString(font, TemplateCardText.title(font, name, nameMaxW), layout.nameX(), y + NAME_Y, UiTheme.text(), false);
 			}
 			String summary = TemplatePreviewRenderer.summary(template);
 			guiGraphics.drawString(font, Component.literal(ellipsize(font, summary, nameMaxW)),
-				layout.nameX(), y + 55, UiTheme.TEXT_SUBTLE, false);
+				layout.nameX(), y + 55, UiTheme.textSubtle(), false);
 
 		}
 		renderTemplateDragPreview(screen, guiGraphics, nameMaxW);
@@ -777,7 +777,7 @@ final class SettingsTemplatesPage {
 		}
 		MyPresetRowLayout layout = templateRowLayout(screen);
 		int targetY = templateRowTop(screen, Math.max(0, screen.templatesDragTargetIdx));
-		graphics.fill(layout.rowX() + 4, targetY - 2, layout.rowX() + layout.rowW() - 4, targetY + 1, UiTheme.ACCENT);
+		graphics.fill(layout.rowX() + 4, targetY - 2, layout.rowX() + layout.rowW() - 4, targetY + 1, UiTheme.accent());
 		WaypointTemplates.Template dragging = null;
 		for (WaypointTemplates.Template template : screen.templates) {
 			if (template != null && screen.templatesDraggingName.equals(template.name)) {
@@ -790,14 +790,14 @@ final class SettingsTemplatesPage {
 		}
 		int y = (int)Math.round(screen.templatesDragCurrentY - ROW_H / 2.0);
 		y = Math.max(templateRowTop(screen, 0), Math.min(screen.templatesListY + screen.templatesListH - ROW_H, y));
-		graphics.fill(layout.rowX(), y, layout.rowX() + layout.rowW(), y + ROW_H - 4, UiTheme.ROW_SELECTED_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, layout.rowX(), y, layout.rowW(), ROW_H - 4, UiTheme.ACCENT);
+		graphics.fill(layout.rowX(), y, layout.rowX() + layout.rowW(), y + ROW_H - 4, UiTheme.rowSelectedBg());
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, layout.rowX(), y, layout.rowW(), ROW_H - 4, UiTheme.accent());
 		renderDragDots(graphics, layout.dragX(), y + (ROW_H - 24) / 2, 0xFFE5EDF7);
 		int previewY = y + (ROW_H - 4 - layout.previewSize()) / 2;
 		TemplatePreviewRenderer.renderPreviewBox(graphics, dragging, layout.previewX(), previewY, layout.previewSize());
 		String label = dragging.name != null ? dragging.name : "Template";
 		if (nameW > 0) {
-			graphics.drawString(screen.screenFont(), TemplateCardText.title(screen.screenFont(), label, nameW), layout.nameX(), y + NAME_Y, UiTheme.TEXT, false);
+			graphics.drawString(screen.screenFont(), TemplateCardText.title(screen.screenFont(), label, nameW), layout.nameX(), y + NAME_Y, UiTheme.text(), false);
 		}
 	}
 
@@ -808,7 +808,7 @@ final class SettingsTemplatesPage {
 		if (font.width(hint) > maxHintW && maxHintW > font.width("...")) {
 			hint = font.plainSubstrByWidth(hint, maxHintW - font.width("...")) + "...";
 		}
-		graphics.drawString(font, Component.literal(hint), screen.templatesListX, footerY(screen, PresetLibraryScreen.MY_PRESET_FOOTER_BUTTON_H) - 13, UiTheme.TEXT_MUTED, false);
+		graphics.drawString(font, Component.literal(hint), screen.templatesListX, footerY(screen, PresetLibraryScreen.MY_PRESET_FOOTER_BUTTON_H) - 13, UiTheme.textMuted(), false);
 	}
 
 	private static int footerY(SettingsScreen screen, int footerH) {

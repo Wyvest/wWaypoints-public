@@ -94,9 +94,9 @@ class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox implement
 			int w = this.compactChrome ? this.getWidth() : this.getWidth() + this.chromePadLeft + this.chromePadRight;
 			int h = this.compactChrome ? this.getHeight() : this.getHeight() + 4;
 			boolean searchChrome = this.leadingIcon != null;
-			guiGraphics.fill(x, y, x + w, y + h, this.isFocused() && !searchChrome ? UiTheme.INPUT_BG_FOCUSED : UiTheme.INPUT_BG);
-			int activeBorder = searchChrome ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER_STRONG_HOVER;
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, (this.isFocused() || this.isMouseOver(mouseX, mouseY)) ? activeBorder : UiTheme.CONTROL_BORDER);
+			guiGraphics.fill(x, y, x + w, y + h, this.isFocused() && !searchChrome ? UiTheme.inputBgFocused() : UiTheme.inputBg());
+			int activeBorder = searchChrome ? UiTheme.controlBorderHover() : UiTheme.controlBorderStrongHover();
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, (this.isFocused() || this.isMouseOver(mouseX, mouseY)) ? activeBorder : UiTheme.controlBorder());
 			if (this.leadingIcon != null) {
 				int iconX = x + Math.max(5, (this.chromePadLeft - this.leadingIconSize) / 2);
 				int iconY = y + Math.max(0, (h - this.leadingIconSize) / 2);

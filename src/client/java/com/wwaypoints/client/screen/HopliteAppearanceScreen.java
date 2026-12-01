@@ -474,29 +474,29 @@ public final class HopliteAppearanceScreen extends com.wwaypoints.client.compat.
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
-			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
+			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.overlayDim());
 		}
 		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x30000000);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelShadow() : 0x30000000);
 		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelBg() : UiTheme.panelBg());
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX, panelY, panelW, panelH, UiTheme.panelBorder());
 		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupHeaderBg() : UiTheme.panelHeaderBg());
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, UiTheme.text());
 
 		for (Section s : sections) {
-			guiGraphics.drawString(this.font, Component.literal(s.label), panelX + 14, s.y, UiTheme.ACCENT, false);
+			guiGraphics.drawString(this.font, Component.literal(s.label), panelX + 14, s.y, UiTheme.accent(), false);
 		}
 
 		for (RowText row : rowTexts) {
 			String label = fitRowText(row.label, row.w);
-			guiGraphics.drawString(this.font, Component.literal(label), row.x, row.y + 2, UiTheme.TEXT, false);
+			guiGraphics.drawString(this.font, Component.literal(label), row.x, row.y + 2, UiTheme.text(), false);
 			if (row.description != null && !row.description.isBlank()) {
 				List<FormattedCharSequence> descriptionLines = wrapDescriptionLines(row.description, row.w);
 				int ty = row.y + 12;
 				for (FormattedCharSequence line : descriptionLines) {
-					guiGraphics.drawString(this.font, line, row.x, ty, UiTheme.TEXT_SUBTLE, false);
+					guiGraphics.drawString(this.font, line, row.x, ty, UiTheme.textSubtle(), false);
 					ty += this.font.lineHeight + 1;
 				}
 			}
@@ -723,7 +723,7 @@ public final class HopliteAppearanceScreen extends com.wwaypoints.client.compat.
 			} else {
 				s = font.plainSubstrByWidth(s, textW);
 			}
-			int color = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
+			int color = active ? UiTheme.text() : UiTheme.textSubtle();
 			guiGraphics.drawString(font, Component.literal(s), textX, y + (h - 8) / 2, color, false);
 		}
 

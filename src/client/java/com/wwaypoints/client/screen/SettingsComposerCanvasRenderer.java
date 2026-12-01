@@ -38,7 +38,8 @@ final class SettingsComposerCanvasRenderer {
 		int fill = hovered ? 587202559 : (zoomed ? 352321535 : 0);
 		g.fill(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH, fill);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, badgeX, badgeY, badgeW, badgeH, hovered ? -7829368 : 0);
-		int color = zoomed ? -11756801 : (hovered ? -1 : -4208688);
+		int color = UiTheme.themedColor(zoomed ? -11756801 : (hovered ? -1 : -4208688),
+			hovered || zoomed ? UiTheme.text() : UiTheme.textMuted());
 		g.drawString(font, Component.literal(zoomText), badgeX + pad, badgeY + (badgeH - 9) / 2 + 1, color, false);
 	}
 

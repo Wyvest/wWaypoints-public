@@ -33,7 +33,7 @@ public final class MessageMarkdown {
 	private MessageMarkdown() { }
 
 	/** Colour used for inline code, matching the muted text already in use. */
-	private static final int CODE_COLOR = UiTheme.TEXT_SUBTLE;
+	private static int codeColor() { return UiTheme.textSubtle(); }
 
 	/**
 	 * Bounded so a malformed message cannot cost meaningful time on the render
@@ -76,9 +76,9 @@ public final class MessageMarkdown {
 		if (hashes >= line.length() || line.charAt(hashes) != ' ') return null;
 		int prefix = hashes + 1;
 		return switch (hashes) {
-			case 1 -> new Heading(prefix, Style.EMPTY.withBold(true).withUnderlined(true).withColor(UiTheme.TEXT));
-			case 2 -> new Heading(prefix, Style.EMPTY.withBold(true).withColor(UiTheme.TEXT));
-			default -> new Heading(prefix, Style.EMPTY.withBold(true).withColor(UiTheme.TEXT_MUTED));
+			case 1 -> new Heading(prefix, Style.EMPTY.withBold(true).withUnderlined(true).withColor(UiTheme.text()));
+			case 2 -> new Heading(prefix, Style.EMPTY.withBold(true).withColor(UiTheme.text()));
+			default -> new Heading(prefix, Style.EMPTY.withBold(true).withColor(UiTheme.textMuted()));
 		};
 	}
 
@@ -107,7 +107,7 @@ public final class MessageMarkdown {
 			if (marker.code()) {
 				// Code spans are literal by definition; nothing inside is parsed.
 				out.append(Component.literal(text.substring(contentFrom, closing))
-					.withStyle(style.withColor(CODE_COLOR).withItalic(false)));
+					.withStyle(style.withColor(codeColor()).withItalic(false)));
 			} else {
 				parse(text, contentFrom, closing, marker.apply(style), out);
 			}

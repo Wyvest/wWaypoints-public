@@ -90,16 +90,16 @@ final class MembershipOfferButton extends CompatAbstractWidget {
 			graphics.fill(x, y, x + w, y + h, (accent & 0xFFFFFF) | (highlighted ? 0x38000000 : 0x18000000));
 		}
 		if (!((powered || accentTreatment) && active) && (!link || isFocused())) GuiCompat.renderOutline(graphics, x, y, w, h,
-			active ? accent : UiTheme.CONTROL_BORDER);
+			active ? accent : UiTheme.controlBorder());
 		int iconSpace = powered ? PartyPowerActionVisuals.ICON_WIDTH + PartyPowerActionVisuals.ICON_GAP : 0;
 		String label = font.plainSubstrByWidth(getMessage().getString(), Math.max(0, w - 20 - iconSpace));
 		int contentX = x + (w - font.width(label) - iconSpace) / 2;
 		if (link && rightAligned) contentX = x + w - font.width(label);
 		if (powered) PartyPowerActionVisuals.bolt(graphics, contentX, y + (h - PartyPowerActionVisuals.ICON_WIDTH) / 2,
-			active ? highlighted ? 0xFFFFF0BC : accent : UiTheme.TEXT_SUBTLE);
+			active ? highlighted ? 0xFFFFF0BC : accent : UiTheme.textSubtle());
 		contentX += iconSpace;
-		int color = active ? (link ? accent : UiTheme.TEXT) : UiTheme.TEXT_SUBTLE;
-		if (link && highlighted) color = UiTheme.TEXT;
+		int color = active ? (link ? accent : UiTheme.text()) : UiTheme.textSubtle();
+		if (link && highlighted) color = UiTheme.text();
 		int textY = y + (h - font.lineHeight) / 2;
 		graphics.drawString(font, label, contentX, textY, color, false);
 		if (link && highlighted) {

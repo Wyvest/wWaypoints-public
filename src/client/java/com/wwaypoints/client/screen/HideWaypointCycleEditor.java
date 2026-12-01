@@ -129,16 +129,16 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 
 		boolean addEnabled = active && cycle.length < HideWaypointCycle.MAX_BLOCKS_IN_CYCLE;
 		boolean addHovered = addEnabled && mouseX >= addX && mouseX <= addX + BUTTON_W && mouseY >= addY && mouseY <= addY + BLOCK_H;
-		int addBg = addEnabled ? (addHovered ? UiTheme.CONTROL_BG_STRONG_HOVER : UiTheme.CONTROL_BG_STRONG) : UiTheme.CONTROL_BG_DISABLED;
+		int addBg = addEnabled ? (addHovered ? UiTheme.controlBgStrongHover() : UiTheme.controlBgStrong()) : UiTheme.controlBgDisabled();
 		g.fill(addX, addY, addX + BUTTON_W, addY + BLOCK_H, addBg);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, addX, addY, BUTTON_W, BLOCK_H, addHovered ? UiTheme.CONTROL_BORDER_STRONG_HOVER : UiTheme.CONTROL_BORDER_STRONG);
-		g.drawCenteredString(font, Component.literal("+"), addX + BUTTON_W / 2, addY + 7, addEnabled ? 0xFFFFFFFF : UiTheme.TEXT_SUBTLE);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, addX, addY, BUTTON_W, BLOCK_H, addHovered ? UiTheme.controlBorderStrongHover() : UiTheme.controlBorderStrong());
+		g.drawCenteredString(font, Component.literal("+"), addX + BUTTON_W / 2, addY + 7, addEnabled ? 0xFFFFFFFF : UiTheme.textSubtle());
 	}
 
 	private void renderBlock(GuiGraphics g, Font font, int index, int x, int y, int w, int mouseX, int mouseY, boolean floating) {
 		boolean hovered = active && mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + BLOCK_H;
-		int bg = !active ? UiTheme.CONTROL_BG_DISABLED : floating ? 0xAA3A4A58 : (hovered ? UiTheme.CONTROL_BG_STRONG_HOVER : UiTheme.CONTROL_BG_STRONG);
-		int border = !active ? UiTheme.CONTROL_BORDER : hovered || floating ? UiTheme.CONTROL_BORDER_STRONG_HOVER : UiTheme.CONTROL_BORDER_STRONG;
+		int bg = !active ? UiTheme.controlBgDisabled() : floating ? 0xAA3A4A58 : (hovered ? UiTheme.controlBgStrongHover() : UiTheme.controlBgStrong());
+		int border = !active ? UiTheme.controlBorder() : hovered || floating ? UiTheme.controlBorderStrongHover() : UiTheme.controlBorderStrong();
 		g.fill(x, y, x + w, y + BLOCK_H, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, BLOCK_H, border);
 		if (active) g.hLine(x + 1, x + w - 2, y + 1, 0x20FFFFFF);
@@ -152,8 +152,8 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 
 	private void renderBlockLabel(GuiGraphics g, Font font, int value, int x, int y, int w) {
 		int textY = y + 7;
-		int textColor = active ? 0xFFFFFFFF : UiTheme.TEXT_SUBTLE;
-		int valueColor = active ? UiTheme.ACCENT : UiTheme.TEXT_SUBTLE;
+		int textColor = active ? 0xFFFFFFFF : UiTheme.textSubtle();
+		int valueColor = active ? UiTheme.accent() : UiTheme.textSubtle();
 		if (value > 0) {
 			String prefix = "Show Within ";
 			String number = Integer.toString(value);
@@ -203,8 +203,8 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 			int sx1 = textX + font.width(raw.substring(0, selEnd));
 			g.fill(sx0 - 1, textY - 1, sx1 + 1, textY + font.lineHeight, 0x904C8FD8);
 		}
-		g.drawString(font, Component.literal(raw), textX, textY, UiTheme.ACCENT, false);
-		g.drawString(font, Component.literal(suffix), textX + font.width(raw), textY, UiTheme.ACCENT, false);
+		g.drawString(font, Component.literal(raw), textX, textY, UiTheme.accent(), false);
+		g.drawString(font, Component.literal(suffix), textX + font.width(raw), textY, UiTheme.accent(), false);
 		if (selectionCollapsed() && (System.currentTimeMillis() / 450L) % 2L == 0L) {
 			int caret = Mth.clamp(editingCaret, 0, editingText.length());
 			int caretX = textX + font.width(editingText.substring(0, caret));
@@ -215,7 +215,7 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 	private void renderHelp(GuiGraphics g, Font font) {
 		int textX = getX() + 6;
 		int y = blocksY + BLOCK_H + 8;
-		g.drawString(font, Component.literal("Drag to reorder. Double-click to edit. Right-click to delete."), textX, y, active ? UiTheme.TEXT_SUBTLE : 0xFF687486, false);
+		g.drawString(font, Component.literal("Drag to reorder. Double-click to edit. Right-click to delete."), textX, y, active ? UiTheme.textSubtle() : 0xFF687486, false);
 	}
 
 	private void renderDeleteMenu(GuiGraphics g, Font font, int mouseX, int mouseY) {
@@ -726,7 +726,7 @@ final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatA
 		String arrow = "\u2192";
 		int arrowW = font.width(arrow);
 		int arrowX = leftX + leftW + Math.max(0, (rightX - (leftX + leftW) - arrowW) / 2);
-		g.drawString(font, Component.literal(arrow), arrowX, blocksY + 7, active ? 0xFFE8EDF3 : UiTheme.TEXT_SUBTLE, false);
+		g.drawString(font, Component.literal(arrow), arrowX, blocksY + 7, active ? 0xFFE8EDF3 : UiTheme.textSubtle(), false);
 	}
 
 	@Override

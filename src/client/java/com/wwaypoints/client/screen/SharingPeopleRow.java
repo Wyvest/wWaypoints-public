@@ -55,8 +55,8 @@ final class SharingPeopleRow {
 	static void render(GuiGraphics graphics, Font font, int x, int y, int width, int height,
 		String username, String role, boolean controls, boolean owner, boolean pending, int reservedControlsWidth,
 		Boolean connected, boolean paid, String inlineStatus, boolean partyMember) {
-		graphics.fill(x, y, x + width, y + height, UiTheme.CONTROL_BG_STRONG);
-		GuiCompat.renderOutline(graphics, x, y, width, height, pending ? 0x807F6539 : UiTheme.CONTROL_BORDER);
+		graphics.fill(x, y, x + width, y + height, UiTheme.controlBgStrong());
+		GuiCompat.renderOutline(graphics, x, y, width, height, pending ? 0x807F6539 : UiTheme.controlBorder());
 		if (pending && !controls) {
 			graphics.fill(x, y + 1, x + 2, y + height - 1, 0xFFE4B76B);
 			int badgeY = y + (height - 20) / 2;
@@ -71,7 +71,7 @@ final class SharingPeopleRow {
 		int textWidth = Math.max(20, width - 52 - (pending ? Math.max(70, reservedControlsWidth) : reservedControlsWidth));
 		int nameX = x + 42;
 		String visibleName = font.plainSubstrByWidth(username, textWidth);
-		graphics.drawString(font, visibleName, nameX, textY, UiTheme.TEXT, false);
+		graphics.drawString(font, visibleName, nameX, textY, UiTheme.text(), false);
 		if (!hasRole) return;
 		int roleX = x + 42;
 		int roleColor = roleColor(connected, paid, owner);
@@ -101,6 +101,6 @@ final class SharingPeopleRow {
 
 	static int roleColor(Boolean connected, boolean paid, boolean owner) {
 		if (connected != null) return paid ? 0xFFFFC857 : 0xFF9AA3B2;
-		return owner ? (paid ? 0xFFFFC857 : 0xFF9AA3B2) : UiTheme.TEXT_MUTED;
+		return owner ? (paid ? 0xFFFFC857 : 0xFF9AA3B2) : UiTheme.textMuted();
 	}
 }

@@ -65,11 +65,11 @@ final class CreditSendConfirmScreen extends ScaledModalScreen {
 		int x = panelX + padding;
 		int y = panelY + 38;
 		graphics.drawString(font, (plan.retrying() ? "Up to " : "Total cost: ") + plan.cost() + " credits",
-			x, y, UiTheme.TEXT, false);
+			x, y, UiTheme.text(), false);
 		y += 24;
 		for (String detail : details()) {
 			for (var line : font.split(Component.literal(detail), panelWidth - padding * 2)) {
-				graphics.drawString(font, line, x, y, UiTheme.TEXT_MUTED, false);
+				graphics.drawString(font, line, x, y, UiTheme.textMuted(), false);
 				y += font.lineHeight + 3;
 			}
 			y += 6;

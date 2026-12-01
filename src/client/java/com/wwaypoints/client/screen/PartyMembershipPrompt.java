@@ -50,8 +50,8 @@ final class PartyMembershipPrompt {
 
 	static void render(GuiGraphics graphics, Font font, int x, int y, int width) {
 		UiStyle.drawPanelContainer(graphics, x, y, width, height(font, width));
-		int nextY = drawWrapped(graphics, font, TITLE, x + 10, y + 12, width - 20, UiTheme.TEXT);
-		drawWrapped(graphics, font, DESCRIPTION, x + 10, nextY + 4, width - 20, UiTheme.TEXT_MUTED);
+		int nextY = drawWrapped(graphics, font, TITLE, x + 10, y + 12, width - 20, UiTheme.text());
+		drawWrapped(graphics, font, DESCRIPTION, x + 10, nextY + 4, width - 20, UiTheme.textMuted());
 	}
 
 	private static int textHeight(Font font, String text, int width) {

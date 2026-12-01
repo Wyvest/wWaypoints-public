@@ -44,15 +44,15 @@ public class UiFillBox extends com.wwaypoints.client.compat.CompatAbstractWidget
 		int size = Math.min(getWidth(), getHeight());
 		int boxX = x + Math.max(0, (getWidth() - size) / 2);
 		int boxY = y + Math.max(0, (getHeight() - size) / 2);
-		int background = 0xFF1B1B1B;
-		int border = on ? UiTheme.ACCENT : 0xFF777777;
+		int background = UiTheme.themedColor(0xFF1B1B1B, UiTheme.inputBg());
+		int border = on ? UiTheme.accent() : UiTheme.themedColor(0xFF777777, UiTheme.controlBorder());
 		if (!on && isHovered && active) {
-			border = 0xFFA0A0A0;
+			border = UiTheme.themedColor(0xFFA0A0A0, UiTheme.controlBorderHover());
 		}
 		graphics.fill(boxX, boxY, boxX + size, boxY + size, background);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, boxX, boxY, size, size, border);
 		if (on) {
-			graphics.fill(boxX + 2, boxY + 2, boxX + size - 2, boxY + size - 2, UiTheme.ACCENT);
+			graphics.fill(boxX + 2, boxY + 2, boxX + size - 2, boxY + size - 2, UiTheme.accent());
 		}
 	}
 

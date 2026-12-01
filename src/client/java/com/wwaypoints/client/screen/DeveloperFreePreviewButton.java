@@ -56,7 +56,7 @@ final class DeveloperFreePreviewButton extends com.wwaypoints.client.compat.Comp
 		GuiCompat.blit(graphics, PARTY, groupX, y + (height - 16) / 2, 0, 0, 16, 16, 16, 16, 0xFFB4BDC7);
 		graphics.fill(groupX + 26, y + 7, groupX + 27, y + height - 7, highlighted ? 0xFF6B7480 : 0xFF464E58);
 		for (var line : title) {
-			graphics.drawString(font, line, textX, textY, UiTheme.TEXT, false);
+			graphics.drawString(font, line, textX, textY, UiTheme.text(), false);
 			textY += font.lineHeight + 2;
 		}
 		textY += 3;

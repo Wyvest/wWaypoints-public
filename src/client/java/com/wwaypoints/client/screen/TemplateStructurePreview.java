@@ -49,7 +49,7 @@ final class TemplateStructurePreview {
         Entry entry = entry(template);
         if (entry.model.boxes().isEmpty()) {
             graphics.drawCenteredString(Minecraft.getInstance().font, Component.literal("Empty"),
-                x + size / 2, y + (size - 9) / 2, UiTheme.TEXT_SUBTLE);
+                x + size / 2, y + (size - 9) / 2, UiTheme.textSubtle());
             return;
         }
         long revision = com.wwaypoints.client.dev.TemplatePreviewDevState.revision();

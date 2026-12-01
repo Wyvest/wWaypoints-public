@@ -105,7 +105,7 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 		int last = Math.min(lines.size(), scroll.offset() + scroll.visible());
 		for (int i = scroll.offset(); i < last; i++) {
 			graphics.drawString(font, lines.get(i), textX,
-				textY + (i - scroll.offset()) * lineHeight(), UiTheme.TEXT_MUTED, false);
+				textY + (i - scroll.offset()) * lineHeight(), UiTheme.textMuted(), false);
 		}
 		if (scroll.scrollable()) renderTrack(graphics, textY);
 	}
@@ -135,8 +135,8 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 		UiListViewport.ScrollbarThumb thumb = thumb();
 		if (thumb == null) return;
 		int x = trackX();
-		graphics.fill(x, textY, x + TRACK_WIDTH, textY + trackHeight(), UiTheme.CONTROL_BG);
-		int colour = draggingThumb ? UiTheme.ACCENT : UiTheme.PANEL_BORDER_STRONG;
+		graphics.fill(x, textY, x + TRACK_WIDTH, textY + trackHeight(), UiTheme.controlBg());
+		int colour = draggingThumb ? UiTheme.accent() : UiTheme.panelBorderStrong();
 		graphics.fill(x, thumb.y(), x + TRACK_WIDTH, thumb.y() + thumb.height(), colour);
 	}
 

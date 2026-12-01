@@ -137,7 +137,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	boolean suppressPresetNameResponder;
 	String validationError = "";
 	String statusMessage = "";
-	int statusColor = UiTheme.TEXT_MUTED;
+	int statusColor = UiTheme.textMuted();
 	long statusMessageUntilMs;
 	final UiTooltips myPresetTooltips = new UiTooltips();
 	final Waypoint createPreviewWaypoint = new Waypoint(
@@ -487,7 +487,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 		int rowX = layout.rowX();
 		int rowW = layout.rowW();
 		int targetY = myPresetRowTop(Math.max(0, dragTargetIndex));
-		g.fill(rowX + 4, targetY - 2, rowX + rowW - 4, targetY + 1, UiTheme.ACCENT);
+		g.fill(rowX + 4, targetY - 2, rowX + rowW - 4, targetY + 1, UiTheme.accent());
 		LabelPreset dragging = null;
 		for (LabelPreset preset : myRows) {
 			if (preset != null && draggingPresetId.equals(preset.id)) {
@@ -498,14 +498,14 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 		if (dragging == null) return;
 		int y = (int)Math.round(dragCurrentY - MY_PRESET_ROW_H / 2.0);
 		y = Math.max(myPresetRowTop(0), Math.min(panelY + panelH - PAD - BUTTON_H - 30 - MY_PRESET_ROW_H, y));
-		g.fill(rowX, y, rowX + rowW, y + MY_PRESET_ROW_H - 4, UiTheme.ROW_SELECTED_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, rowX, y, rowW, MY_PRESET_ROW_H - 4, UiTheme.ACCENT);
+		g.fill(rowX, y, rowX + rowW, y + MY_PRESET_ROW_H - 4, UiTheme.rowSelectedBg());
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, rowX, y, rowW, MY_PRESET_ROW_H - 4, UiTheme.accent());
 		String label = LabelPresetStore.displayNameWithState(dragging);
 		if (this.font.width(label) > nameW) {
 			label = this.font.plainSubstrByWidth(label, nameW - this.font.width("...")) + "...";
 		}
 		if (nameW > 0) {
-			g.drawString(this.font, Component.literal(label), layout.nameX(), y + layout.nameYOffset(MY_PRESET_ROW_H, this.font.lineHeight), UiTheme.TEXT, false);
+			g.drawString(this.font, Component.literal(label), layout.nameX(), y + layout.nameYOffset(MY_PRESET_ROW_H, this.font.lineHeight), UiTheme.text(), false);
 		}
 	}
 

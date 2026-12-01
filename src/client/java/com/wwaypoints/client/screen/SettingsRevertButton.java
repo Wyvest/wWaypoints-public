@@ -48,7 +48,7 @@ final class SettingsRevertButton extends com.wwaypoints.client.compat.CompatAbst
         }
         com.wwaypoints.client.compat.GuiCompat.blit(graphics, ComposerResetButton.RESET_ICON,
             iconX, iconY, 0F, 0F, 10, 10, 10, 10,
-            !active ? UiTheme.TEXT_SUBTLE : hovered ? 0xFFFFFFFF : UiTheme.TEXT_MUTED);
+            !active ? UiTheme.textSubtle() : hovered ? 0xFFFFFFFF : UiTheme.textMuted());
     }
 
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {

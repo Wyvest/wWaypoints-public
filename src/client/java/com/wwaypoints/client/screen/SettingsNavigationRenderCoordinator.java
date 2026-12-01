@@ -41,9 +41,9 @@ final class SettingsNavigationRenderCoordinator {
 			int iy0 = Math.round(screen.sidebarIndicator.y0);
 			int ix1 = Math.round(screen.sidebarIndicator.x1);
 			int iy1 = Math.round(screen.sidebarIndicator.y1);
-			UiRenderUtil.fillRounded(guiGraphics, ix0, iy0, ix1, iy1, UiTheme.ROW_SELECTED_BG);
-			UiRenderUtil.outlineRounded(guiGraphics, ix0, iy0, ix1, iy1, UiTheme.PANEL_BORDER);
-			guiGraphics.fill(ix0, iy0, ix0 + 2, iy1, UiTheme.ROW_SELECTED_STRIP);
+			UiRenderUtil.fillRounded(guiGraphics, ix0, iy0, ix1, iy1, UiTheme.rowSelectedBg());
+			UiRenderUtil.outlineRounded(guiGraphics, ix0, iy0, ix1, iy1, UiTheme.panelBorder());
+			guiGraphics.fill(ix0, iy0, ix0 + 2, iy1, UiTheme.rowSelectedStrip());
 		}
 		SettingsNavigationRenderer.renderSidebarRows(
 			guiGraphics,
@@ -77,8 +77,16 @@ final class SettingsNavigationRenderCoordinator {
 			}
 		}
 		if (screen.isSearchActive()) { title = "Search results"; group = "Settings"; }
-		graphics.drawString(screen.screenFont(), net.minecraft.network.chat.Component.literal(group + "  /  ").withStyle(net.minecraft.ChatFormatting.GRAY)
-				.append(net.minecraft.network.chat.Component.literal(title).withStyle(net.minecraft.ChatFormatting.WHITE, net.minecraft.ChatFormatting.BOLD)),
+		var groupText = net.minecraft.network.chat.Component.literal(group + "  /  ");
+		var titleText = net.minecraft.network.chat.Component.literal(title).withStyle(net.minecraft.ChatFormatting.BOLD);
+		if (UiTheme.followsOneClient()) {
+			groupText.withStyle(style -> style.withColor(UiTheme.textMuted() & 0xFFFFFF));
+			titleText.withStyle(style -> style.withColor(UiTheme.text() & 0xFFFFFF));
+		} else {
+			groupText.withStyle(net.minecraft.ChatFormatting.GRAY);
+			titleText.withStyle(net.minecraft.ChatFormatting.WHITE);
+		}
+		graphics.drawString(screen.screenFont(), groupText.append(titleText),
 			screen.panelLeft + 14, screen.panelTop + 2, 0xFFE8E9EC, false);
 	}
 

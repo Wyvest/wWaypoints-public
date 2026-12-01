@@ -36,13 +36,13 @@ final class SettingsShellRenderer {
 			int top = cardBodyTop(card) - contentScroll;
 			int bottom = card.bottom() - contentScroll;
 			if (bottom > top + 4 && bottom >= contentTop && top <= contentBottom) {
-				UiRenderUtil.fillRounded(guiGraphics, cardLeft, top, cardRight, bottom, UiTheme.CONTROL_BG_STRONG);
-				UiRenderUtil.outlineRounded(guiGraphics, cardLeft, top, cardRight, bottom, UiTheme.PANEL_BORDER);
+				UiRenderUtil.fillRounded(guiGraphics, cardLeft, top, cardRight, bottom, UiTheme.controlBgStrong());
+				UiRenderUtil.outlineRounded(guiGraphics, cardLeft, top, cardRight, bottom, UiTheme.panelBorder());
 				boolean first = true;
 				for (RowText row : rows) {
 					int rowY = row.y - contentScroll;
 					if (rowY < top || rowY >= bottom) continue;
-					if (!first) guiGraphics.fill(cardLeft + 1, rowY - ROW_DIVIDER_OFFSET, cardRight - 1, rowY - ROW_DIVIDER_OFFSET + 1, UiTheme.PANEL_BORDER);
+					if (!first) guiGraphics.fill(cardLeft + 1, rowY - ROW_DIVIDER_OFFSET, cardRight - 1, rowY - ROW_DIVIDER_OFFSET + 1, UiTheme.panelBorder());
 					first = false;
 				}
 			}
@@ -166,19 +166,19 @@ final class SettingsShellRenderer {
 	) {
 		int y0 = panelTop - 6;
 		int divider = sidebarX1 - 2;
-		guiGraphics.fill(sidebarX0, y0, panelX1, y0 + SettingsTopControlsFactory.HEADER_HEIGHT, UiTheme.PANEL_HEADER_BG);
-		guiGraphics.fill(sidebarX0, y0, divider, panelBottom, UiTheme.PANEL_HEADER_BG);
-		guiGraphics.fill(divider, y0, panelX1, panelBottom, UiTheme.PANEL_BG);
-		guiGraphics.fill(divider, y0, divider + 1, panelBottom, UiTheme.PANEL_BORDER);
+		guiGraphics.fill(sidebarX0, y0, panelX1, y0 + SettingsTopControlsFactory.HEADER_HEIGHT, UiTheme.panelHeaderBg());
+		guiGraphics.fill(sidebarX0, y0, divider, panelBottom, UiTheme.panelHeaderBg());
+		guiGraphics.fill(divider, y0, panelX1, panelBottom, UiTheme.panelBg());
+		guiGraphics.fill(divider, y0, divider + 1, panelBottom, UiTheme.panelBorder());
 		guiGraphics.fill(sidebarX0, y0 + SettingsTopControlsFactory.HEADER_HEIGHT - 1,
-			panelX1, y0 + SettingsTopControlsFactory.HEADER_HEIGHT, UiTheme.PANEL_BORDER);
+			panelX1, y0 + SettingsTopControlsFactory.HEADER_HEIGHT, UiTheme.panelBorder());
 		if (drawText && font != null) renderSearchBoxChrome(guiGraphics, settingsSearchBox, searchActive);
 	}
 
 	static void renderWindowFrame(GuiGraphics guiGraphics, int frameLeft, int frameTop, int frameRight, int frameBottom) {
 		guiGraphics.fill(frameLeft - 4, frameTop - 4, frameRight + 4, frameBottom + 4, 1426063360);
-		guiGraphics.fill(frameLeft, frameTop, frameRight, frameBottom, UiTheme.PANEL_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, frameLeft, frameTop, frameRight - frameLeft, frameBottom - frameTop, UiTheme.PANEL_BORDER_STRONG);
+		guiGraphics.fill(frameLeft, frameTop, frameRight, frameBottom, UiTheme.panelBg());
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, frameLeft, frameTop, frameRight - frameLeft, frameBottom - frameTop, UiTheme.panelBorderStrong());
 	}
 
 	static void renderSearchBoxChrome(GuiGraphics guiGraphics, EditBox settingsSearchBox, boolean searchActive) {
@@ -193,8 +193,9 @@ final class SettingsShellRenderer {
 		int w = settingsSearchBox.getWidth() + 8;
 		int h = settingsSearchBox.getHeight() + 4;
 		boolean active = settingsSearchBox.isFocused() || searchActive;
-		guiGraphics.fill(x, y, x + w, y + h, active ? 0x70101010 : 0x58101010);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, active ? -11756801 : UiTheme.PANEL_BORDER);
+		guiGraphics.fill(x, y, x + w, y + h, active ? UiTheme.themedColor(0x70101010, UiTheme.inputBgFocused())
+			: UiTheme.themedColor(0x58101010, UiTheme.inputBg()));
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, active ? -11756801 : UiTheme.panelBorder());
 	}
 }
 

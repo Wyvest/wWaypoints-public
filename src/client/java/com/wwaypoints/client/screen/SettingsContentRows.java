@@ -78,7 +78,7 @@ final class SettingsContentRows {
 			screen.pendingSearchSectionHeader = text;
 			return y;
 		}
-		screen.headers.add(new SettingsHeader(y, text, null, UiTheme.ACCENT));
+		screen.headers.add(new SettingsHeader(y, text, null, UiTheme.themedColor(UiTheme.accent(), UiTheme.text())));
 		return y + headerBodyOffset(screen);
 	}
 
@@ -92,7 +92,7 @@ final class SettingsContentRows {
 			screen.pendingSearchSectionHeader = text;
 			return y;
 		}
-		screen.headers.add(new SettingsHeader(y, text, targetPage, UiTheme.ACCENT));
+		screen.headers.add(new SettingsHeader(y, text, targetPage, UiTheme.themedColor(UiTheme.accent(), UiTheme.text())));
 		return y + headerBodyOffset(screen);
 	}
 
@@ -217,7 +217,7 @@ final class SettingsContentRows {
 	}
 
 	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int rowH) {
-		return addRowText(screen, y, label, description, x, w, UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, null);
+		return addRowText(screen, y, label, description, x, w, UiTheme.text(), UiTheme.textSubtle(), rowH, null);
 	}
 
 	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int labelColor, int descColor, int rowH) {
@@ -225,7 +225,7 @@ final class SettingsContentRows {
 	}
 
 	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int rowH, Runnable action) {
-		return addRowText(screen, y, label, description, x, w, UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, action);
+		return addRowText(screen, y, label, description, x, w, UiTheme.text(), UiTheme.textSubtle(), rowH, action);
 	}
 
 	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int labelColor, int descColor, int rowH, Runnable action) {
@@ -290,8 +290,8 @@ final class SettingsContentRows {
 			descriptionComponent,
 			x,
 			w,
-			UiTheme.TEXT,
-			UiTheme.TEXT_SUBTLE,
+			UiTheme.text(),
+			UiTheme.textSubtle(),
 			rowH,
 			null
 		);
@@ -318,8 +318,8 @@ final class SettingsContentRows {
 			description,
 			x,
 			w,
-			UiTheme.TEXT,
-			UiTheme.TEXT_SUBTLE,
+			UiTheme.text(),
+			UiTheme.textSubtle(),
 			rowH,
 			null
 		);

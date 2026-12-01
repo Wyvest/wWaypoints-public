@@ -23,7 +23,7 @@ final class SettingsComposerPropertiesRenderer {
 		g.fill(x0, y0, x1, y1, 536870912);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x0, y0, x1 - x0, y1 - y0, 822083583);
 		if (title != null && !title.isEmpty()) {
-			g.drawString(font, Component.literal(title), x + 2, y0 + 5, -2039584, false);
+			g.drawString(font, Component.literal(title), x + 2, y0 + 5, UiTheme.themedColor(-2039584, UiTheme.text()), false);
 		}
 	}
 
@@ -56,7 +56,7 @@ final class SettingsComposerPropertiesRenderer {
 		}
 		int titleX = icon != null ? iconX + 26 : sectionX + 14;
 		int drawTitleY = sectionY + (headerH - 9) / 2 + 1;
-		g.drawString(font, Component.literal(title), titleX, drawTitleY, -2039584, false);
+		g.drawString(font, Component.literal(title), titleX, drawTitleY, UiTheme.themedColor(-2039584, UiTheme.text()), false);
 		for (RowText row : rows) {
 			renderRow(g, font, row, panelX, panelW, scroll, scrollTop, scrollBottom, disclosureKeyByRow, disclosureClips);
 		}

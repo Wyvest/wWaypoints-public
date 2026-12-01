@@ -68,7 +68,7 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 		removeButtons.clear();
 		addModalWidget(new UiTextureButton(panelX + panelWidth - 22, panelY + 4, 16, 16,
 			Component.literal("Close"), () -> CLOSE_ICON, 10, 3, this::closeToParent)
-			.withIconTint(() -> UiTheme.TEXT_MUTED));
+			.withIconTint(() -> UiTheme.textMuted()));
 		int x = panelX + padding;
 		int width = panelWidth - padding * 2;
 		int statusY = panelY + panelHeight - 27;
@@ -236,9 +236,9 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 		int iconY = panelY + 17;
 		com.wwaypoints.client.compat.GuiCompat.blit(graphics, GROUP_ICON, iconX, iconY,
 			0.0F, 0.0F, 16, 16, 16, 16, 0xFFF2F5FA);
-		graphics.drawString(font, title, iconX + 27, panelY + 12, UiTheme.TEXT, false);
+		graphics.drawString(font, title, iconX + 27, panelY + 12, UiTheme.text(), false);
 		graphics.drawString(font, Component.literal("Control who can share waypoints, presets and folders with you."),
-			iconX + 27, panelY + 29, UiTheme.TEXT_MUTED, false);
+			iconX + 27, panelY + 29, UiTheme.textMuted(), false);
 	}
 
 	@Override
@@ -246,19 +246,19 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
         if (SharingUnavailableUi.renderIfBlocked(this, graphics)) return;
 		if (policy == null) {
 			graphics.drawCenteredString(font, Component.literal(status), panelX + panelWidth / 2,
-				panelY + panelHeight / 2 - 18, UiTheme.TEXT_MUTED);
+				panelY + panelHeight / 2 - 18, UiTheme.textMuted());
 			return;
 		}
 
 		int x = panelX + padding;
 		int width = panelWidth - padding * 2;
-		graphics.drawString(font, Component.literal("Allow sharing from everyone"), x, panelY + 70, UiTheme.TEXT, false);
-		graphics.drawString(font, Component.literal("Turn off to choose a whitelist or block list."), x, panelY + 88, UiTheme.TEXT_MUTED, false);
+		graphics.drawString(font, Component.literal("Allow sharing from everyone"), x, panelY + 70, UiTheme.text(), false);
+		graphics.drawString(font, Component.literal("Turn off to choose a whitelist or block list."), x, panelY + 88, UiTheme.textMuted(), false);
 		if (editor.allowsEveryone()) {
 			graphics.drawString(font, Component.literal("Anyone can send you waypoints, presets and folder invitations."),
-				x, panelY + 125, UiTheme.TEXT_MUTED, false);
+				x, panelY + 125, UiTheme.textMuted(), false);
 			graphics.drawString(font, Component.literal("Your prevention list is kept on this device for when you turn this off."),
-				x, panelY + 143, UiTheme.TEXT_MUTED, false);
+				x, panelY + 143, UiTheme.textMuted(), false);
 			renderStatus(graphics);
 			return;
 		}
@@ -268,12 +268,12 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 		String heading = policy.whitelist()
 			? "Only allowed players can send you invites."
 			: "Blocked players cannot send you invites.";
-		graphics.drawString(font, Component.literal(heading), x + 40, panelY + INFO_TOP + 9, UiTheme.TEXT, false);
+		graphics.drawString(font, Component.literal(heading), x + 40, panelY + INFO_TOP + 9, UiTheme.text(), false);
 		graphics.drawString(font, Component.literal(fit("Applies to one-time sends and folder invitations. You are hidden from sharing search for disallowed senders.",
 				width - 52)),
-			x + 40, panelY + INFO_TOP + 24, UiTheme.TEXT_MUTED, false);
+			x + 40, panelY + INFO_TOP + 24, UiTheme.textMuted(), false);
 		graphics.drawString(font, Component.literal("Hoplite parties: use the Party management setting."),
-			x + 40, panelY + INFO_TOP + 39, UiTheme.TEXT_MUTED, false);
+			x + 40, panelY + INFO_TOP + 39, UiTheme.textMuted(), false);
 
 		drawCard(graphics, x, listPanelY, width, listPanelHeight, 0x30151A1F, 0x40515D69);
 		int end = Math.min(policy.players().size(), scrollRow + visibleRows);
@@ -282,14 +282,14 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 			int rowY = listY + (index - scrollRow) * ROW_STRIDE;
 			drawCard(graphics, listX, rowY, listWidth, ROW_HEIGHT, 0x45171C21, 0x304C5864);
 			SharePlayerFace.render(graphics, player.username(), player.uuid(), listX + 7, rowY + 6, 24);
-			graphics.drawString(font, Component.literal(player.username()), listX + 39, rowY + 14, UiTheme.TEXT, false);
+			graphics.drawString(font, Component.literal(player.username()), listX + 39, rowY + 14, UiTheme.text(), false);
 		}
 		if (policy.players().isEmpty()) {
 			String empty = policy.whitelist()
 				? "Nobody is allowed yet. Add a Minecraft username above."
 				: "No blocked players. Anyone can send you an invite.";
 			graphics.drawCenteredString(font, Component.literal(empty), panelX + panelWidth / 2,
-				listY + Math.max(12, listHeight / 2 - 5), UiTheme.TEXT_MUTED);
+				listY + Math.max(12, listHeight / 2 - 5), UiTheme.textMuted());
 		}
 		renderScrollbar(graphics);
 		renderStatus(graphics);

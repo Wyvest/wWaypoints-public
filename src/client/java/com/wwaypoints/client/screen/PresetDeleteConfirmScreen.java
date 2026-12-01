@@ -148,25 +148,25 @@ public final class PresetDeleteConfirmScreen extends com.wwaypoints.client.compa
 			g.fill(0, 0, this.width, this.height, 0x78000000);
 		}
 		g.fill(panelX - 3, panelY - 3, panelX + panelW + 3, panelY + panelH + 3,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x24000000);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelShadow() : 0x24000000);
 		g.fill(panelX, panelY, panelX + panelW, panelY + panelH,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : 0xC0101010);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelBg() : 0xC0101010);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, panelX, panelY, panelW, panelH, 0x38FFFFFF);
 		g.fill(panelX, panelY, panelX + 2, panelY + panelH, 0xA0FF6B6B);
 
 		String pname = preset != null && preset.name != null ? preset.name : "(unknown)";
 		int contentX = panelX + PAD;
 		int y = panelY + 11;
-		g.drawString(this.font, Component.literal("Delete preset"), contentX, y, UiTheme.TEXT_SUBTLE, false);
+		g.drawString(this.font, Component.literal("Delete preset"), contentX, y, UiTheme.textSubtle(), false);
 		y += 14;
-		g.drawString(this.font, Component.literal("Delete ").append(Component.literal(pname).withStyle(ChatFormatting.YELLOW)).append("?"), contentX, y, UiTheme.TEXT, false);
+		g.drawString(this.font, Component.literal("Delete ").append(Component.literal(pname).withStyle(ChatFormatting.YELLOW)).append("?"), contentX, y, UiTheme.text(), false);
 
 		y += 14;
-		g.drawString(this.font, Component.literal(formatCount(counts.currentWorld()) + " in this world use this preset."), contentX, y, UiTheme.TEXT_MUTED, false);
+		g.drawString(this.font, Component.literal(formatCount(counts.currentWorld()) + " in this world use this preset."), contentX, y, UiTheme.textMuted(), false);
 		y += 12;
-		g.drawString(this.font, Component.literal(formatCount(counts.otherWorlds()) + " in other saves use this preset."), contentX, y, UiTheme.TEXT_MUTED, false);
+		g.drawString(this.font, Component.literal(formatCount(counts.otherWorlds()) + " in other saves use this preset."), contentX, y, UiTheme.textMuted(), false);
 		y += 12;
-		g.drawString(this.font, Component.literal("Remap them to:"), contentX, y, UiTheme.TEXT_SUBTLE, false);
+		g.drawString(this.font, Component.literal("Remap them to:"), contentX, y, UiTheme.textSubtle(), false);
 
 		super.render(g, mouseX, mouseY, delta);
 		UiDropdown.renderGlobalMenu(g, pointer.x(), pointer.y());

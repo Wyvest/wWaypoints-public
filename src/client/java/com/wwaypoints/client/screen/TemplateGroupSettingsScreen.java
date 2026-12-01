@@ -171,20 +171,20 @@ public final class TemplateGroupSettingsScreen extends com.wwaypoints.client.com
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
-			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
+			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.overlayDim());
 		}
 		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x30000000);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelShadow() : 0x30000000);
 		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
-		guiGraphics.drawString(this.font, Component.literal("Group preset"), panelX + PAD, panelY + 12, UiTheme.TEXT, false);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelBg() : UiTheme.panelBg());
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX, panelY, panelW, panelH, UiTheme.panelBorder());
+		guiGraphics.drawString(this.font, Component.literal("Group preset"), panelX + PAD, panelY + 12, UiTheme.text(), false);
 
 		for (RowText t : rowTexts) {
 			if (t == null) continue;
-			guiGraphics.drawString(this.font, Component.literal(t.label != null ? t.label : ""), t.x, t.y + 6, UiTheme.TEXT, false);
+			guiGraphics.drawString(this.font, Component.literal(t.label != null ? t.label : ""), t.x, t.y + 6, UiTheme.text(), false);
 			if (t.description != null && !t.description.isBlank()) {
-				guiGraphics.drawString(this.font, Component.literal(t.description), t.x, t.y + 6 + this.font.lineHeight + 1, UiTheme.TEXT_SUBTLE, false);
+				guiGraphics.drawString(this.font, Component.literal(t.description), t.x, t.y + 6 + this.font.lineHeight + 1, UiTheme.textSubtle(), false);
 			}
 		}
 
@@ -363,7 +363,7 @@ public final class TemplateGroupSettingsScreen extends com.wwaypoints.client.com
 			} else {
 				s = TemplateGroupSettingsScreen.this.font.plainSubstrByWidth(s, textW);
 			}
-			int color = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
+			int color = active ? UiTheme.text() : UiTheme.textSubtle();
 			guiGraphics.drawString(TemplateGroupSettingsScreen.this.font, Component.literal(s), textX, y + (h - 8) / 2, color, false);
 		}
 

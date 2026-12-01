@@ -52,17 +52,17 @@ final class SettingsSharingAccountHeader extends CompatAbstractWidget {
         UiRenderUtil.outlineRounded(graphics, x, y, x + getWidth(), y + getHeight(), 0xFF405661);
         SharePlayerFace.render(graphics, username, x + 12, y + 12, 32);
         int textW = getWidth() - 68 - (narrow ? 12 : 176);
-        graphics.drawString(font, Component.literal(username).withStyle(ChatFormatting.BOLD), x + 56, y + 14, UiTheme.TEXT, false);
+        graphics.drawString(font, Component.literal(username).withStyle(ChatFormatting.BOLD), x + 56, y + 14, UiTheme.text(), false);
         String state = account.status() == SharingAuthService.Status.CHECKING || account.status() == SharingAuthService.Status.STARTING
             ? "Checking membership..." : account.paid() ? "Sharing active" : "Sharing plan inactive";
         int color = account.paid() ? 0xFF91DEC4 : 0xFFFFCF8C;
         graphics.drawString(font, state, x + 56, y + 30, color, false);
         String tier = account.membershipTier().isBlank() ? "Patreon connected" : account.membershipTier();
-        graphics.drawString(font, font.plainSubstrByWidth(tier, Math.max(1, textW)), x + 56, y + 44, UiTheme.TEXT_MUTED, false);
+        graphics.drawString(font, font.plainSubstrByWidth(tier, Math.max(1, textW)), x + 56, y + 44, UiTheme.textMuted(), false);
         if (!feedback.isBlank()) {
             int fy = y + (narrow ? 100 : 76);
             for (var line : font.split(Component.literal(feedback), getWidth() - 24)) {
-                graphics.drawString(font, line, x + 12, fy, account.status() == SharingAuthService.Status.ERROR ? 0xFFFFA0A0 : UiTheme.TEXT_MUTED, false);
+                graphics.drawString(font, line, x + 12, fy, account.status() == SharingAuthService.Status.ERROR ? 0xFFFFA0A0 : UiTheme.textMuted(), false);
                 fy += 12;
             }
         }

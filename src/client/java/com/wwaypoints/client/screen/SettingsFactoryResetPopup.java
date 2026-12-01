@@ -119,21 +119,21 @@ final class SettingsFactoryResetPopup {
 		}
 
 		com.wwaypoints.client.compat.GuiCompat.beginOverlay(graphics);
-		graphics.fill(0, 0, screen.width, screen.height, UiTheme.OVERLAY_DIM);
+		graphics.fill(0, 0, screen.width, screen.height, UiTheme.overlayDim());
 		graphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, POPUP_SHADOW);
 		graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, POPUP_PANEL_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, panelX, panelY, panelW, panelH, UiTheme.panelBorder());
 		graphics.fill(panelX, panelY, panelX + panelW, panelY + 24, POPUP_HEADER_BG);
-		graphics.drawCenteredString(screen.screenFont(), Component.literal(settingsOnly ? "Reset All Settings" : "Factory Reset wWaypoints"), panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
+		graphics.drawCenteredString(screen.screenFont(), Component.literal(settingsOnly ? "Reset All Settings" : "Factory Reset wWaypoints"), panelX + panelW / 2, panelY + 8, UiTheme.text());
 
 		int textX = panelX + 10;
 		int textW = panelW - 20;
 		int y = panelY + 34;
 		graphics.drawString(screen.screenFont(), Component.literal("This cannot be undone.").withStyle(ChatFormatting.RED), textX, y, 0xFFFF7A7A, false);
 		y += 16;
-		y = drawWrapped(screen, graphics, settingsOnly ? SettingsResetDescription.SETTINGS + " " + SettingsResetDescription.PRESERVED : "All wWaypoints save data, settings, presets, templates, pinned icons, custom icons, backups, and legacy wWaypoints files will be deleted.", textX, y, textW, UiTheme.TEXT_MUTED);
+		y = drawWrapped(screen, graphics, settingsOnly ? SettingsResetDescription.SETTINGS + " " + SettingsResetDescription.PRESERVED : "All wWaypoints save data, settings, presets, templates, pinned icons, custom icons, backups, and legacy wWaypoints files will be deleted.", textX, y, textW, UiTheme.textMuted());
 		y += 8;
-		drawWrapped(screen, graphics, "Hold the red button for 3 seconds to confirm. Releasing early cancels the countdown.", textX, y, textW, UiTheme.TEXT_SUBTLE);
+		drawWrapped(screen, graphics, "Hold the red button for 3 seconds to confirm. Releasing early cancels the countdown.", textX, y, textW, UiTheme.textSubtle());
 		renderHoldProgress(graphics, holdProgress);
 		renderHoldButton(screen, graphics, mouseX, mouseY, holdProgress);
 		renderCancelButton(screen, graphics, mouseX, mouseY);
@@ -187,8 +187,8 @@ final class SettingsFactoryResetPopup {
 	private void renderCancelButton(SettingsScreen screen, GuiGraphics graphics, int mouseX, int mouseY) {
 		boolean hover = contains(cancelX, cancelY, cancelW, cancelH, mouseX, mouseY);
 		graphics.fill(cancelX, cancelY, cancelX + cancelW, cancelY + cancelH, hover ? CANCEL_BG_HOVER : CANCEL_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, cancelX, cancelY, cancelW, cancelH, hover ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
-		graphics.drawCenteredString(screen.screenFont(), Component.literal("Cancel"), cancelX + cancelW / 2, cancelY + 6, UiTheme.TEXT);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, cancelX, cancelY, cancelW, cancelH, hover ? UiTheme.controlBorderHover() : UiTheme.controlBorder());
+		graphics.drawCenteredString(screen.screenFont(), Component.literal("Cancel"), cancelX + cancelW / 2, cancelY + 6, UiTheme.text());
 	}
 
 	private static long now() {

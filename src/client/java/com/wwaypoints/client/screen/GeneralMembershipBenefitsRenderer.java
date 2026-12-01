@@ -30,7 +30,7 @@ final class GeneralMembershipBenefitsRenderer {
 		int noteWidth = width - priceSpace - 10;
 		int noteHeight = font.split(Component.literal(GeneralMembershipBenefits.PRICE_NOTE), noteWidth).size() * (font.lineHeight + 2);
 		MembershipOfferRenderer.wrapped(graphics, font, GeneralMembershipBenefits.PRICE_NOTE, x + priceSpace,
-			y + (height - noteHeight) / 2, noteWidth, UiTheme.TEXT, Integer.MAX_VALUE);
+			y + (height - noteHeight) / 2, noteWidth, UiTheme.text(), Integer.MAX_VALUE);
 		int nextY = panelY + layout.perks();
 		int cardWidth = GeneralMembershipBenefits.cardWidth();
 		for (int row = 0; row < 2; row++) {
@@ -46,20 +46,20 @@ final class GeneralMembershipBenefitsRenderer {
 				int iconY = nextY + GeneralMembershipBenefits.CARD_PADDING;
 				GuiCompat.blit(graphics, ICONS[index], textX, iconY, 0, 0, 16, 16, 16, 16, MembershipOffer.GENERAL.accent());
 				int titleY = iconY + GeneralMembershipBenefits.ICON_SIZE + 8;
-				earlyAccess.render(graphics, font, benefit.title(), textX, titleY, textWidth, UiTheme.TEXT);
+				earlyAccess.render(graphics, font, benefit.title(), textX, titleY, textWidth, UiTheme.text());
 				int descriptionY = titleY + font.split(Component.literal(benefit.title()), textWidth).size() * (font.lineHeight + 2) + 2;
-				MembershipOfferRenderer.wrapped(graphics, font, benefit.description(), textX, descriptionY, textWidth, UiTheme.TEXT_MUTED, Integer.MAX_VALUE);
+				MembershipOfferRenderer.wrapped(graphics, font, benefit.description(), textX, descriptionY, textWidth, UiTheme.textMuted(), Integer.MAX_VALUE);
 			}
 			nextY += rowHeight + GeneralMembershipBenefits.CARD_GAP;
 		}
 		MembershipOfferRenderer.wrapped(graphics, font, Component.literal(GeneralMembershipBenefits.TIER_NOTE)
 			.withStyle(net.minecraft.ChatFormatting.ITALIC), x,
-			panelY + layout.tierNote(), width, UiTheme.TEXT_MUTED, Integer.MAX_VALUE);
-		graphics.hLine(x, x + width - 1, panelY + layout.footer() - 10, UiTheme.CONTROL_BORDER);
+			panelY + layout.tierNote(), width, UiTheme.textMuted(), Integer.MAX_VALUE);
+		graphics.hLine(x, x + width - 1, panelY + layout.footer() - 10, UiTheme.controlBorder());
 	}
 
 	private static void card(GuiGraphics graphics, int x, int y, int width, int height) {
 		graphics.fill(x, y, x + width, y + height, 0xFF191C22);
-		GuiCompat.renderOutline(graphics, x, y, width, height, UiTheme.CONTROL_BORDER);
+		GuiCompat.renderOutline(graphics, x, y, width, height, UiTheme.controlBorder());
 	}
 }

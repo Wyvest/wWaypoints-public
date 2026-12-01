@@ -289,7 +289,7 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 		int renderEndX = Mth.clamp((int)Math.round(animEndX), tx, tx + tw);
 		int rangeX0 = Math.min(renderStartX, renderEndX);
 		int rangeX1 = Math.max(renderStartX, renderEndX);
-		guiGraphics.fill(rangeX0, ty, rangeX1, ty + th, active ? UiTheme.ACCENT : 0x40305078);
+		guiGraphics.fill(rangeX0, ty, rangeX1, ty + th, active ? UiTheme.accent() : 0x40305078);
 
 		int knobW = 6;
 		int knobH = 7;
@@ -298,7 +298,7 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 		drawKnob(guiGraphics, renderStartX - knobW / 2, knobY, knobW, knobH, active, hovered || draggingHandle == Handle.START);
 		drawKnob(guiGraphics, renderEndX - knobW / 2, knobY, knobW, knobH, active, hovered || draggingHandle == Handle.END);
 
-		int textColor = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
+		int textColor = active ? UiTheme.text() : UiTheme.textSubtle();
 		renderValueBox(guiGraphics, Handle.START, x, y, w, textColor);
 		renderArrow(guiGraphics, x, y, w, textColor);
 		renderValueBox(guiGraphics, Handle.END, x, y, w, textColor);
@@ -507,7 +507,7 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 		} else if (hot) {
 			bg = 0xFF73BCFF;
 		} else {
-			bg = UiTheme.ACCENT;
+			bg = UiTheme.accent();
 		}
 		g.fill(x, y, x + w, y + h, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, active ? 0xCC9FD5FF : 0x40808080);

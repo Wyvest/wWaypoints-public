@@ -34,6 +34,9 @@
 		"client": [
 			"com.wwaypoints.WaypointsClient"
 		],
+		"oneconfig:config": [
+			"com.wwaypoints.client.screen.OneConfigSettingsEntry::register"
+		],
 		"modmenu": [
 			"com.wwaypoints.client.ModMenuEntry"
 		]

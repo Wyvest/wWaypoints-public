@@ -627,7 +627,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			10,
 			3,
 			this::closeToParent
-		).withIconTint(() -> UiTheme.TEXT_MUTED));
+		).withIconTint(() -> UiTheme.textMuted()));
 	}
 
 	@Override
@@ -668,7 +668,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			int iconX = panelX + 14;
 			WaypointListRenderUtil.blitTintedScaledIcon(graphics, icon("folder_closed.png"),
 				iconX, panelY + 4, 16, 16, 16, 0xFF78B8FF);
-			graphics.drawString(font, title, iconX + 22, panelY + 8, UiTheme.TEXT, false);
+			graphics.drawString(font, title, iconX + 22, panelY + 8, UiTheme.text(), false);
 			return;
 		}
 		if (mode != Mode.ONE_TIME && !canChooseFolderMode()) {
@@ -680,7 +680,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		com.wwaypoints.client.compat.GuiCompat.blit(
 			graphics, SHARE_ICON, iconX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, 0xFF5EA4FF
 		);
-		graphics.drawString(font, Component.literal(screenTitle(selection)), iconX + 22, panelY + 8, UiTheme.TEXT, false);
+		graphics.drawString(font, Component.literal(screenTitle(selection)), iconX + 22, panelY + 8, UiTheme.text(), false);
 	}
 
 	@Override
@@ -690,7 +690,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		int x = mode == Mode.MANAGE ? panelX + 14 : panelX + padding;
 		int width = mode == Mode.MANAGE ? panelWidth - 28 : panelWidth - padding * 2;
 		if (account.status() != SharingAuthService.Status.SIGNED_IN) {
-			drawWrapped(graphics, account.message(), x, panelY + 48, width, UiTheme.TEXT_MUTED, 4);
+			drawWrapped(graphics, account.message(), x, panelY + 48, width, UiTheme.textMuted(), 4);
 			return;
 		}
 		String description = switch (mode) {
@@ -703,14 +703,14 @@ final class WaypointShareScreen extends ScaledModalScreen {
 				? (owner.isBlank() ? "Manage access to this folder." : "Owner: " + owner + " / Manage folder access.")
 				: "This folder is synchronized. Only its owner can invite players or stop sharing.";
 		};
-		drawWrapped(graphics, description, x, panelY + 38, width, UiTheme.TEXT_MUTED, 2);
+		drawWrapped(graphics, description, x, panelY + 38, width, UiTheme.textMuted(), 2);
 		if (isPlayerPicker()) {
 			if (!account.paid() && mode != Mode.INVITE
 				&& (mode == Mode.CREATE_FOLDER || com.wwaypoints.client.sharing.SharingCreditPolicy.enabled())) {
 				String rule = mode == Mode.CREATE_FOLDER ? "Free accounts own 1 shared folder; paid accounts own 10. Friends join free."
 					: "Patreon recipients are free · Other sends show the credit cost before you confirm";
 				graphics.drawString(font, font.plainSubstrByWidth(rule, width), x,
-					panelY + (canChooseFolderMode() ? 132 : 68), UiTheme.TEXT_MUTED, false);
+					panelY + (canChooseFolderMode() ? 132 : 68), UiTheme.textMuted(), false);
 			}
 			recipients.render(graphics, font);
 		}
@@ -720,7 +720,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		}
 		if (mode == Mode.MANAGE && peopleLayout != null) renderPeople(graphics, x, width);
 		if (!notice.isBlank()) drawWrapped(graphics, notice, x, panelY + panelHeight - (mode == Mode.MANAGE ? 72 : 62), width,
-			notice.startsWith("Could") || notice.contains("required") || notice.contains("maximum") ? 0xFFFF9A9A : UiTheme.TEXT_MUTED, 2);
+			notice.startsWith("Could") || notice.contains("required") || notice.contains("maximum") ? 0xFFFF9A9A : UiTheme.textMuted(), 2);
 	}
 
 	private boolean memberCanEdit(String username) {
@@ -804,15 +804,15 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		if (showInvite) {
 			int cardY = panelY + 58;
 			int cardHeight = width < 450 ? 82 : 56;
-			graphics.fill(x, cardY, x + width, cardY + cardHeight, UiTheme.CONTROL_BG_STRONG);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, cardY, width, cardHeight, UiTheme.CONTROL_BORDER);
-			WaypointListRenderUtil.blitTintedScaledIcon(graphics, SHARE_ICON, x + 12, cardY + 19, 18, 18, 16, UiTheme.TEXT);
-			graphics.drawString(font, "Invite Player", x + 42, cardY + 12, UiTheme.TEXT, false);
+			graphics.fill(x, cardY, x + width, cardY + cardHeight, UiTheme.controlBgStrong());
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, cardY, width, cardHeight, UiTheme.controlBorder());
+			WaypointListRenderUtil.blitTintedScaledIcon(graphics, SHARE_ICON, x + 12, cardY + 19, 18, 18, 16, UiTheme.text());
+			graphics.drawString(font, "Invite Player", x + 42, cardY + 12, UiTheme.text(), false);
 			graphics.drawString(font, "Invite by username.",
-				x + 42, cardY + 30, UiTheme.TEXT_MUTED, false);
+				x + 42, cardY + 30, UiTheme.textMuted(), false);
 		}
 		graphics.drawString(font, "People (" + (members.size() + 1) + ")" + (pending > 0 ? "  ·  " + pending + " pending" : ""), x,
-			panelY + peopleLayout.rowTop() - 18, UiTheme.TEXT, false);
+			panelY + peopleLayout.rowTop() - 18, UiTheme.text(), false);
 		SharingPeopleRow.render(graphics, font, x, panelY + peopleLayout.rowTop(), width - 8, peopleLayout.rowHeight(),
 			owner.isBlank() ? "Loading owner..." : owner, owned ? "Owner (You)" : "Owner", false, true, false);
 		for (int index = peopleLayout.from(); index < peopleLayout.to(); index++) {
@@ -822,7 +822,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 					: memberCanEdit(person.username()) ? "Editor" : "Viewer", owned, false, false, owned ? 208 : 0);
 		}
 		if (people.isEmpty()) graphics.drawString(font, loading ? "Loading people..." : "No members or invitations yet",
-			x + 8, panelY + peopleLayout.memberY(peopleLayout.from()) + 6, UiTheme.TEXT_MUTED, false);
+			x + 8, panelY + peopleLayout.memberY(peopleLayout.from()) + 6, UiTheme.textMuted(), false);
 		var thumb = UiListViewport.scrollbarThumb(peopleTop(), peopleHeight(), peopleLayout.capacity(), people.size(), page, 18);
 		if (thumb != null) {
 			int trackX = x + width - 3;
@@ -830,7 +830,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			graphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xFF718198);
 		}
 		int footerLine = panelY + panelHeight - 54;
-		graphics.hLine(x, x + width, footerLine, UiTheme.PANEL_BORDER);
+		graphics.hLine(x, x + width, footerLine, UiTheme.panelBorder());
 	}
 
 	private int peopleTop() { return panelY + peopleLayout.memberY(peopleLayout.from()); }

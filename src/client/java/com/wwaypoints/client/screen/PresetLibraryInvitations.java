@@ -88,10 +88,10 @@ final class PresetLibraryInvitations {
         String count = items.size() > 1 ? " (" + (index + 1) + "/" + items.size() + ")" : "";
         String title = "Preset invitation" + count + " · " + PresetInvitations.get().remainingSeconds(item.id()) + "s left";
         graphics.drawString(font, font.plainSubstrByWidth(title, width - 16), x + 8, y + 7, 0xFF8ED6F0, false);
-        graphics.drawString(font, font.plainSubstrByWidth(item.sender() + " sent “" + item.name() + "”", width - 16), x + 8, y + 22, UiTheme.TEXT, false);
+        graphics.drawString(font, font.plainSubstrByWidth(item.sender() + " sent “" + item.name() + "”", width - 16), x + 8, y + 22, UiTheme.text(), false);
         String hint = busy ? "Saving your response…" : validIds.contains(item.id())
             ? "Adds a copy. Your current setup stays." : "Unsupported preset. You can decline it.";
-        graphics.drawString(font, font.plainSubstrByWidth(hint, width - 16), x + 8, y + 37, UiTheme.TEXT_MUTED, false);
+        graphics.drawString(font, font.plainSubstrByWidth(hint, width - 16), x + 8, y + 37, UiTheme.textMuted(), false);
     }
 
     private static boolean valid(PresetSharingService.Request item) {
@@ -107,7 +107,7 @@ final class PresetLibraryInvitations {
         PresetInvitations.get().respond(item, accept).whenComplete((message, error) -> Minecraft.getInstance().execute(() -> {
             busy = false;
             screen.setStatus(error == null ? message : PresetSharingService.errorMessage(error),
-                error == null ? UiTheme.TEXT : 0xFFFF9292);
+                error == null ? UiTheme.text() : 0xFFFF9292);
             if (error == null) WaypointsClient.syncPresetCreateKeybindings();
             screen.init();
         }));

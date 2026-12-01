@@ -33,6 +33,7 @@ public final class UiToastRenderer {
 	private UiToastRenderer() { }
 
 	public static void render(GuiGraphics graphics, int vanillaToastBottom) {
+		if (!OneConfigSettingsEntry.enabled()) return;
 		Minecraft client = Minecraft.getInstance();
 		if (client == null || graphics == null || client.font == null) return;
 		render(graphics, client, System.currentTimeMillis(), vanillaToastBottom);
@@ -62,11 +63,11 @@ public final class UiToastRenderer {
 				drawPanel(graphics, x, y, panelWidth, panelHeight, toast.level(), alpha);
 				int contentY = y + PADDING + (panelHeight - PADDING * 2 - Math.max(ICON_SIZE, textHeight)) / 2;
 				GuiCompat.blit(graphics, ICONS.get(toast.icon()), x + STRIPE + PADDING, contentY,
-					0, 0, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, withAlpha(UiTheme.TEXT, alpha));
+					0, 0, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, withAlpha(UiTheme.text(), alpha));
 				int textX = x + STRIPE + PADDING + ICON_SIZE + ICON_GAP;
-				drawLines(graphics, client, title, textX, contentY, withAlpha(UiTheme.TEXT, alpha));
+				drawLines(graphics, client, title, textX, contentY, withAlpha(UiTheme.text(), alpha));
 				drawLines(graphics, client, body, textX, contentY + titleHeight,
-					withAlpha(UiTheme.TEXT_MUTED, alpha));
+					withAlpha(UiTheme.textMuted(), alpha));
 			}
 			y += panelHeight + CARD_GAP;
 		}
@@ -89,9 +90,10 @@ public final class UiToastRenderer {
 	}
 
 	private static void drawPanel(GuiGraphics graphics, int x, int y, int width, int height, UiToast.Level level, int alpha) {
-		graphics.fill(x + 2, y + 2, x + width + 2, y + height + 2, withAlpha(UiTheme.POPUP_PANEL_SHADOW, alpha));
-		graphics.fill(x, y, x + width, y + height, withAlpha(UiTheme.POPUP_PANEL_BG, alpha));
-		GuiCompat.renderOutline(graphics, x, y, width, height, withAlpha(UiTheme.PANEL_BORDER, alpha));
+		int shadow = UiTheme.popupPanelShadow();
+		if (shadow != 0) graphics.fill(x + 2, y + 2, x + width + 2, y + height + 2, withAlpha(shadow, alpha));
+		graphics.fill(x, y, x + width, y + height, withAlpha(UiTheme.popupPanelBg(), alpha));
+		GuiCompat.renderOutline(graphics, x, y, width, height, withAlpha(UiTheme.panelBorder(), alpha));
 		graphics.fill(x, y, x + STRIPE, y + height, withAlpha(stripeFor(level), alpha));
 	}
 
@@ -109,7 +111,7 @@ public final class UiToastRenderer {
 
 	private static int stripeFor(UiToast.Level level) {
 		return switch (level) {
-			case GOOD -> UiTheme.ACCENT;
+			case GOOD -> UiTheme.accent();
 			case WARN -> 0xFFE8B339;
 			case BAD -> 0xFFE8554D;
 		};

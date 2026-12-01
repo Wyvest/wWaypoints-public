@@ -84,11 +84,11 @@ final class SettingsDevPage {
 		EditBox date = new EditBox(screen.screenFont(), 0, 0, 10, btnH, Component.literal("Promotion expiry"));
 		date.setMaxLength(10);
 		date.setValue(state.dateText);
-		date.setTextColor(validDate(state.dateText) != null ? UiTheme.TEXT : 0xFFFF7777);
+		date.setTextColor(validDate(state.dateText) != null ? UiTheme.text() : 0xFFFF7777);
 		date.setResponder(text -> {
 			state.dateText = text;
 			LocalDate parsed = validDate(text);
-			date.setTextColor(parsed != null ? UiTheme.TEXT : 0xFFFF7777);
+			date.setTextColor(parsed != null ? UiTheme.text() : 0xFFFF7777);
 			if (parsed != null) {
 				state.promotionDate = parsed;
 				if (DeveloperPreviewState.freeUntil() != null) DeveloperPreviewState.setFreeUntil(parsed);

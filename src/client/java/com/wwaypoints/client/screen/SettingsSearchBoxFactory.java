@@ -18,9 +18,11 @@ final class SettingsSearchBoxFactory {
 		}
 		searchBox.setMaxLength(80);
 		searchBox.setValue(query != null ? query : "");
-		searchBox.setHint(Component.literal("Search..."));
-		searchBox.setTextColor(-1381654);
-		searchBox.setTextColorUneditable(-7364429);
+		var hint = Component.literal("Search...");
+		if (UiTheme.followsOneClient()) hint.withStyle(style -> style.withColor(UiTheme.textMuted() & 0xFFFFFF));
+		searchBox.setHint(hint);
+		searchBox.setTextColor(UiTheme.themedColor(-1381654, UiTheme.text()));
+		searchBox.setTextColorUneditable(UiTheme.themedColor(-7364429, UiTheme.textMuted()));
 		searchBox.setResponder(responder);
 		return searchBox;
 	}

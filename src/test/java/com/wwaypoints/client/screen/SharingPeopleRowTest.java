@@ -11,6 +11,6 @@ class SharingPeopleRowTest {
 		assertEquals(0xFFFFC857, SharingPeopleRow.roleColor(false, true, true));
 		assertEquals(0xFF9AA3B2, SharingPeopleRow.roleColor(true, false, false));
 		assertEquals(0xFF9AA3B2, SharingPeopleRow.roleColor(false, false, true));
-		assertEquals(UiTheme.TEXT_MUTED, SharingPeopleRow.roleColor(null, true, false));
+		assertEquals(UiTheme.textMuted(), SharingPeopleRow.roleColor(null, true, false));
 	}
 }

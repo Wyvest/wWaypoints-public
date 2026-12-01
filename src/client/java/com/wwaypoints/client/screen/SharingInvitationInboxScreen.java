@@ -83,11 +83,11 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		renderCountBadge(graphics);
 		String subtitle = status.isBlank() ? "Incoming invitations and outgoing requests" : status;
 		graphics.drawString(font, Component.literal(fit(subtitle, panelWidth - padding * 2)),
-			panelX + padding, panelY + 31, UiTheme.TEXT_MUTED, false);
+			panelX + padding, panelY + 31, UiTheme.textMuted(), false);
 
 		if (items.isEmpty()) {
 			graphics.drawCenteredString(font, Component.literal("No pending sharing requests"),
-				panelX + panelWidth / 2, listY + 42, UiTheme.TEXT_MUTED);
+				panelX + panelWidth / 2, listY + 42, UiTheme.textMuted());
 			return;
 		}
 
@@ -118,7 +118,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		int y = panelY + 5;
 		graphics.fill(x, y, x + width, y + 14, 0xC03A4658);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, 14, 0x806F829D);
-		graphics.drawCenteredString(font, count, x + width / 2, y + 3, UiTheme.TEXT);
+		graphics.drawCenteredString(font, count, x + width / 2, y + 3, UiTheme.text());
 	}
 
 	private void renderRow(GuiGraphics graphics, WaypointSharingService.Invitation invitation, int x, int y, int width) {
@@ -143,11 +143,11 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		int actionWidth = (invitation.incoming() ? 122 : 72) + ACTION_RIGHT_INSET;
 		int textX = tileX + ICON_TILE_SIZE + 8;
 		int maxTextWidth = Math.max(20, x + width - actionWidth - textX);
-		graphics.drawString(font, Component.literal(fit(title(invitation), maxTextWidth)), textX, y + 7, UiTheme.TEXT, false);
+		graphics.drawString(font, Component.literal(fit(title(invitation), maxTextWidth)), textX, y + 7, UiTheme.text(), false);
 		String countdown = invitation.expiresAtEpochMs() > 0L
 			? " Â· " + invitation.secondsRemaining(System.currentTimeMillis()) + "s"
 			: "";
-		graphics.drawString(font, Component.literal(fit(summary(invitation) + countdown, maxTextWidth)), textX, y + 21, UiTheme.TEXT_MUTED, false);
+		graphics.drawString(font, Component.literal(fit(summary(invitation) + countdown, maxTextWidth)), textX, y + 21, UiTheme.textMuted(), false);
 	}
 
 	private void renderPlayerFace(GuiGraphics graphics, String username, String senderUuid, int x, int y, int size) {

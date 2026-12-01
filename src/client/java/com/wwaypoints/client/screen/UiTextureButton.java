@@ -118,8 +118,8 @@ public final class UiTextureButton extends com.wwaypoints.client.compat.CompatAb
          bg = this.isHovered ? 0xC04A4A4A : 0xA0353535;
          border = this.isHovered ? 0xD0FFFFFF : 0x90FFFFFF;
       } else if (this.strongChrome && !this.active) {
-         bg = UiTheme.CONTROL_BG_DISABLED;
-         border = UiTheme.CONTROL_BORDER_STRONG;
+         bg = UiTheme.controlBgDisabled();
+         border = UiTheme.controlBorderStrong();
       } else if (this.strongChrome && this.pressedVisual && this.isHovered) {
          bg = 0xA03A3A3A;
          border = 0x70FFFFFF;
@@ -165,7 +165,7 @@ public final class UiTextureButton extends com.wwaypoints.client.compat.CompatAb
          int iy = y + (h - drawSize) / 2;
          int tint = this.iconTintSupplier != null
             ? this.iconTintSupplier.getAsInt()
-            : (this.accentSquare && this.active ? 0xFFEAF6FF : (!this.active ? 0xFF5E6772 : (this.isHovered ? -11756801 : 0xFF8A93A0)));
+            : (this.accentSquare && this.active ? 0xFFEAF6FF : (!this.active ? 0xFF5E6772 : (this.isHovered ? UiTheme.themedColor(-11756801, UiTheme.text()) : UiTheme.themedColor(0xFF8A93A0, UiTheme.textMuted()))));
          com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
          com.wwaypoints.client.compat.GuiCompat.pose(g).translate(ix, iy);
          com.wwaypoints.client.compat.GuiCompat.blit(g, tex, 0, 0, 0.0F, 0.0F, this.textureSize, this.textureSize, this.textureSize, this.textureSize, tint);

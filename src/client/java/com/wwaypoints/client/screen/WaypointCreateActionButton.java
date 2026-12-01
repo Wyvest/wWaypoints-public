@@ -67,14 +67,14 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		int height = getHeight();
 		boolean hovered = active && isHovered;
 		boolean enchanted = visualStyle == VisualStyle.ENCHANTED;
-		int background = !active ? UiTheme.CONTROL_BG_DISABLED
+		int background = !active ? UiTheme.controlBgDisabled()
 			: pressed && hovered ? 0x883A5270
 			: enchanted && hovered ? 0x70312649
 			: hovered ? 0x70334355
-			: UiTheme.CONTROL_BG_STRONG;
-		int border = !active ? UiTheme.CONTROL_BORDER
+			: UiTheme.controlBgStrong();
+		int border = !active ? UiTheme.controlBorder()
 			: enchanted && hovered ? 0xD09B68DA
-			: hovered ? 0x8069B0FF : UiTheme.CONTROL_BORDER_STRONG;
+			: hovered ? 0x8069B0FF : UiTheme.controlBorderStrong();
 
 		graphics.fill(x, y, x + width, y + height, background);
 		if (enchanted && hovered) {
@@ -85,13 +85,13 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		if (enchanted && hovered) {
 			graphics.fill(x, y + 1, x + 2, y + height - 1, 0xFFC183FF);
 		} else if (hovered) {
-			graphics.fill(x, y + 1, x + 2, y + height - 1, UiTheme.ACCENT);
+			graphics.fill(x, y + 1, x + 2, y + height - 1, UiTheme.accent());
 		}
 
 		int iconSize = 18;
 		int iconX = x + 10;
 		int iconY = y + (height - iconSize) / 2;
-		int iconTint = !active ? 0xFF5E6772 : enchanted && hovered ? 0xFFB58AF0 : hovered ? 0xFF69B0FF : UiTheme.TEXT_MUTED;
+		int iconTint = !active ? 0xFF5E6772 : enchanted && hovered ? 0xFFB58AF0 : hovered ? 0xFF69B0FF : UiTheme.textMuted();
 		if (icon != null) {
 			WaypointListRenderUtil.blitTintedScaledIcon(graphics, icon, iconX, iconY, iconSize, iconSize, textureSize, iconTint);
 			if (enchanted) {
@@ -105,8 +105,8 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 
 		var font = Minecraft.getInstance().font;
 		int textX = iconX + iconSize + 10;
-		int titleColor = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
-		int descriptionColor = active ? UiTheme.TEXT_MUTED : 0xFF68727D;
+		int titleColor = active ? UiTheme.text() : UiTheme.textSubtle();
+		int descriptionColor = active ? UiTheme.textMuted() : 0xFF68727D;
 		graphics.drawString(font, getMessage(), textX, y + 7, titleColor, false);
 		if (enchanted) {
 			UiIconEffects.renderEnchantmentGlintText(

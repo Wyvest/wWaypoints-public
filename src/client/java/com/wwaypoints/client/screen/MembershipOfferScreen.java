@@ -101,10 +101,10 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 			super.renderModalHeaderTitle(graphics);
 			return;
 		}
-		graphics.drawString(font, "wWaypoints", panelX + MembershipOfferLayout.PADDING, panelY + 8, UiTheme.TEXT, false);
+		graphics.drawString(font, "wWaypoints", panelX + MembershipOfferLayout.PADDING, panelY + 8, UiTheme.text(), false);
 		graphics.drawString(font, "Patreon", panelX + panelWidth - MembershipOfferLayout.PADDING - font.width("Patreon"),
-			panelY + 8, UiTheme.TEXT_MUTED, false);
-		graphics.hLine(panelX, panelX + panelWidth - 1, panelY + 24, UiTheme.CONTROL_BORDER);
+			panelY + 8, UiTheme.textMuted(), false);
+		graphics.hLine(panelX, panelX + panelWidth - 1, panelY + 24, UiTheme.controlBorder());
 	}
 
 	private MembershipOfferLayout measure() {
@@ -152,7 +152,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 				&& renderedAccount.status() != SharingAuthService.Status.STARTING);
 		addModalWidget(membership);
 		if (offer.oneTime() || offer.showsBenefitGrid()) addModalWidget(new MembershipOfferButton(x, panelY + layout.billing(),
-			w, 20, SendMembershipBenefits.TIERS_LINK, UiTheme.TEXT_MUTED, true, this::openMembership).withLinkAlignment(false));
+			w, 20, SendMembershipBenefits.TIERS_LINK, UiTheme.textMuted(), true, this::openMembership).withLinkAlignment(false));
 		if (renderedFreeOffer) {
 			var free = new DeveloperFreePreviewButton(x, panelY + layout.freePreview(), w, layout.freePreviewHeight(),
 				renderedFreeUntil, this::powerForFree);
@@ -176,7 +176,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 			&& renderedAccount.status() != SharingAuthService.Status.STARTING;
 		addModalWidget(connect);
 		addModalWidget(new MembershipOfferButton(x, panelY + layout.footer(), MembershipOfferLayout.BACK_WIDTH,
-			MembershipOfferLayout.FOOTER_HEIGHT, offer.returnLabel, UiTheme.TEXT_MUTED, false, this::closeToParent));
+			MembershipOfferLayout.FOOTER_HEIGHT, offer.returnLabel, UiTheme.textMuted(), false, this::closeToParent));
 		if (!previewing() && signedIn && renderedAccount.paid() && !syncRequested) {
 			syncRequested = true;
 			WaypointSharingService.get().requestSync();

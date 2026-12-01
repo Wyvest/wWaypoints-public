@@ -37,7 +37,7 @@ final class PartyPowerPreview {
 		GuiCompat.blit(graphics, FOLDER, folderX + 4, y + 4, 0, 0, 16, 16, 16, 16, 0xFFEDC878);
 		if (pulse.arrival() > 0) GuiCompat.blit(graphics, FOLDER, folderX + 4, y + 4, 0, 0, 16, 16, 16, 16,
 			(Math.round(pulse.arrival() * 100) << 24) | 0xFFF0BC);
-		graphics.drawString(font, "YOU", sourceX, y + TILE + 3, UiTheme.TEXT_MUTED, false);
+		graphics.drawString(font, "YOU", sourceX, y + TILE + 3, UiTheme.textMuted(), false);
 		graphics.drawString(font, "PARTY", x + MembershipOfferLayout.PARTY_VISUAL_WIDTH - font.width("PARTY"),
 			y + TILE + 3, 0xFFEDC878, false);
 	}

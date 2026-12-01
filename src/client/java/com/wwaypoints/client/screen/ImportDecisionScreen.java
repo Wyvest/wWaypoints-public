@@ -74,11 +74,11 @@ final class ImportDecisionScreen extends ScaledModalScreen {
             84, 20, Component.literal(cancelChoice.label()), this::cancel));
     }
     @Override protected void renderModalHeaderTitle(GuiGraphics g) {
-        g.drawString(font, title, panelX + 16, panelY + 8, UiTheme.TEXT, false);
+        g.drawString(font, title, panelX + 16, panelY + 8, UiTheme.text(), false);
     }
     @Override protected void renderModalContent(GuiGraphics g, int mx, int my, float delta) {
         int y = panelY + 40;
-        for (var line : lines) { g.drawString(font, line, panelX + 16, y, UiTheme.TEXT, false); y += font.lineHeight + 3; }
+        for (var line : lines) { g.drawString(font, line, panelX + 16, y, UiTheme.text(), false); y += font.lineHeight + 3; }
     }
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         if (event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) { cancel(); return true; }

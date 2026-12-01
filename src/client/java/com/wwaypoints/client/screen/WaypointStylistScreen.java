@@ -505,16 +505,16 @@ public final class WaypointStylistScreen extends com.wwaypoints.client.compat.Co
 		guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, 15, 0xFFFFFFFF);
 
 		guiGraphics.fill(leftX - 6, leftY - 6, leftX + leftW + 6, leftY + leftH,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : PANEL_BG);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelBg() : PANEL_BG);
 		guiGraphics.fill(leftX - 6, leftY - 6, leftX + leftW + 6, leftY + 18,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : HEADER_BG);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupHeaderBg() : HEADER_BG);
 		guiGraphics.hLine(leftX - 6, leftX + leftW + 6, leftY + 18, 0x204C9AFF);
 		guiGraphics.drawString(this.font, Component.literal("Defaults"), leftX, leftY - 18, TEXT_MUTED, false);
 
 		guiGraphics.fill(rightX - 6, rightY - 6, rightX + rightW + 6, rightY + rightH,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : PANEL_BG);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelBg() : PANEL_BG);
 		guiGraphics.fill(rightX - 6, rightY - 6, rightX + rightW + 6, rightY + 18,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : HEADER_BG);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupHeaderBg() : HEADER_BG);
 		guiGraphics.hLine(rightX - 6, rightX + rightW + 6, rightY + 18, 0x204C9AFF);
 		guiGraphics.drawString(this.font, Component.literal("Live Preview"), rightX, rightY - 18, TEXT_MUTED, false);
 

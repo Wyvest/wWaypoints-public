@@ -32,11 +32,11 @@ final class IconGridRenderer {
 			g.fill(0, 0, screenWidth, screenHeight, 0xA0000000);
 		}
 		g.fill(panelX - 4, panelY - 4, panelX + panelW + 4, panelY + panelH + 4,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x50000000);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelShadow() : 0x50000000);
 		g.fill(panelX, panelY, panelX + panelW, panelY + panelH,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : 0xC0101010);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelBg() : 0xC0101010);
 		g.fill(panelX, panelY, panelX + panelW, panelY + 24,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : 0x80202020);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupHeaderBg() : 0x80202020);
 		g.drawCenteredString(font, title, panelX + panelW / 2, panelY + 8, 0xFFFFFFFF);
 	}
 

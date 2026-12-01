@@ -84,10 +84,10 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		updateFolderToggleButtonState();
 		layoutHeaderControls();
 		graphics.fill(panelLeft + 3, panelTop + 4, panelLeft + panelWidth + 3, panelTop + panelHeight + 4, 0x70000000);
-		graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight, UiTheme.POPUP_PANEL_BG);
-		graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + 24, UiTheme.POPUP_HEADER_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, panelLeft, panelTop, panelWidth, panelHeight, UiTheme.ACCENT);
-		graphics.drawString(screenFont(), Component.literal("Waypoints"), panelLeft + 9, panelTop + 8, UiTheme.TEXT, false);
+		graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight, UiTheme.popupPanelBg());
+		graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + 24, UiTheme.popupHeaderBg());
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, panelLeft, panelTop, panelWidth, panelHeight, UiTheme.accent());
+		graphics.drawString(screenFont(), Component.literal("Waypoints"), panelLeft + 9, panelTop + 8, UiTheme.text(), false);
 		com.wwaypoints.client.compat.GuiCompat.render(backButton, graphics, mouseX, mouseY, delta);
 		if (folderToggleButton.visible) com.wwaypoints.client.compat.GuiCompat.render(folderToggleButton, graphics, mouseX, mouseY, delta);
 		com.wwaypoints.client.compat.GuiCompat.render(searchBox, graphics, mouseX, mouseY, delta);

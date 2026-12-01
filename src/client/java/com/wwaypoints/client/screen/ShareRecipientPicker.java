@@ -183,11 +183,11 @@ final class ShareRecipientPicker {
 	}
 
 	void render(GuiGraphics graphics, Font font) {
-		graphics.drawString(font, "Add recipients by username", x, y, UiTheme.TEXT, false);
+		graphics.drawString(font, "Add recipients by username", x, y, UiTheme.text(), false);
 		String label = loadingFriends ? "Scanning friends list…"
 			: selected().isEmpty() || directUsernameSubmit != null ? "Available wWaypoints users"
 			: "Selected & wWaypoints users · " + selected().size() + " selected";
-		graphics.drawString(font, font.plainSubstrByWidth(label, width - 72), x, y + 51, UiTheme.TEXT_MUTED, false);
+		graphics.drawString(font, font.plainSubstrByWidth(label, width - 72), x, y + 51, UiTheme.textMuted(), false);
 		List<String> names = candidates();
 		if (names.isEmpty()) {
 			String message = !query.isBlank() ? "Add an exact username above."
@@ -197,7 +197,7 @@ final class ShareRecipientPicker {
 				: filter.emptyMessage();
 			var lines = font.split(Component.literal(message), width - 16);
 			for (int index = 0; index < Math.min(lines.size(), 2); index++) {
-				graphics.drawString(font, lines.get(index), x + 8, listY + 12 + index * (font.lineHeight + 2), UiTheme.TEXT_MUTED, false);
+				graphics.drawString(font, lines.get(index), x + 8, listY + 12 + index * (font.lineHeight + 2), UiTheme.textMuted(), false);
 			}
 		}
 		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(listY, listHeight, visibleRows, names.size(), scrollRow, 18);

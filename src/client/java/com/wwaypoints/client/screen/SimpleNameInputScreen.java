@@ -80,7 +80,7 @@ public final class SimpleNameInputScreen extends com.wwaypoints.client.compat.Co
 		int panelX = (this.width - panelW) / 2;
 		int panelY = this.height / 2 - 46;
 		UiStyle.drawPanelContainer(g, panelX, panelY, panelW, panelH);
-		g.drawCenteredString(this.font, Component.literal(prompt), this.width / 2, panelY + 14, UiTheme.TEXT);
+		g.drawCenteredString(this.font, Component.literal(prompt), this.width / 2, panelY + 14, UiTheme.text());
 		super.render(g, mouseX, mouseY, delta);
 	}
 }

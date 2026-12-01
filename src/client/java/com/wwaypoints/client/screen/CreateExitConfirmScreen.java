@@ -142,11 +142,11 @@ final class CreateExitConfirmScreen extends com.wwaypoints.client.compat.CompatS
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
-			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
+			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.overlayDim());
 		}
 		UiStyle.drawPanelContainer(guiGraphics, panelX, panelY, panelW, panelH);
 		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : 0x80202020);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupHeaderBg() : 0x80202020);
 
 		int titleY = panelY + Math.max(0, (HEADER_H - this.font.lineHeight) / 2);
 		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, titleY, 0xFFE6E6E6);

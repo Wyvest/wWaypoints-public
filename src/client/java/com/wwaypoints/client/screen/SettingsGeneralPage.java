@@ -1,11 +1,9 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
-import com.wwaypoints.client.BlockModelHighlightGeometry;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.UiScale;
 import java.util.List;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.network.chat.Component;
 
@@ -27,28 +25,12 @@ final class SettingsGeneralPage {
 	private static int addZoomWithFovRow(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {
 		String zoomLabel = Component.translatable("wwaypoints.setting.zoom_with_fov").getString();
 		String zoomDesc = Component.translatable("wwaypoints.setting.zoom_with_fov.tip").getString();
-		return SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, zoomLabel, zoomDesc, SettingsDefaults.toggle(() -> cfg.ignoreFov, SettingsDefaults.CONFIG.ignoreFov), v -> {
-			cfg.ignoreFov = v;
-			if (cfg.ignoreFov) {
-				Minecraft mc = Minecraft.getInstance();
-				if (mc != null && mc.options != null) {
-					cfg.ignoreFovBaselineDeg = ((Integer)mc.options.fov().get()).intValue();
-				}
-			}
-			WaypointsClient.saveConfig();
-		}, true);
+		return SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, zoomLabel, zoomDesc, SettingsDefaults.toggle(() -> cfg.ignoreFov, SettingsDefaults.CONFIG.ignoreFov), SettingsGeneralChanges::zoomWithFov, true);
 	}
 
 	private static int addDeathWaypointsRow(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {
 		return SettingsContentRows.addToggleRowWithButton(screen, 
-			y, btnH, rowGap, "Death waypoints", "Create a temporary waypoint at your death location.", SettingsDefaults.toggle(() -> cfg.deathWaypoints, SettingsDefaults.CONFIG.deathWaypoints), v -> {
-				boolean prev = cfg.deathWaypoints;
-				cfg.deathWaypoints = v;
-				WaypointsClient.saveConfig();
-				if (prev != v) {
-					WaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(v);
-				}
-			}, true, "Configure", () -> screen.openSpecialLabelStylist(HopliteAppearanceScreen.Kind.DEATH)
+			y, btnH, rowGap, "Death waypoints", "Create a temporary waypoint at your death location.", SettingsDefaults.toggle(() -> cfg.deathWaypoints, SettingsDefaults.CONFIG.deathWaypoints), SettingsGeneralChanges::deathWaypoints, true, "Configure", () -> screen.openSpecialLabelStylist(HopliteAppearanceScreen.Kind.DEATH)
 		);
 	}
 
@@ -58,10 +40,7 @@ final class SettingsGeneralPage {
 				return;
 			}
 			SettingsConfigUndoModel.push(screen, cfg);
-			cfg.useBlockModel = v;
-			BlockModelHighlightGeometry.clearLastAirShapeCache();
-			WaypointsClient.saveConfig();
-			WaypointsClient.saveWaypoints();
+			SettingsGeneralChanges.useBlockModel(v);
 		}, true);
 	}
 
@@ -89,6 +68,14 @@ final class SettingsGeneralPage {
 
 	private static int addGeneralUiRows(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {
 		y = SettingsContentRows.addHeader(screen, y, "Interface");
+		if (com.wwaypoints.client.compat.OneConfigThemeBridge.available()) {
+			y = addThemeRow(screen, y, btnH, rowGap, cfg);
+		}
+		if (OneConfigSettingsEntry.canOpenOneClient()) {
+			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "OneClient settings",
+				"Open the wWaypoints settings card in OneClient.",
+				new UiButton(0, 0, 10, btnH, Component.literal("Open"), OneConfigSettingsEntry::openOneClient));
+		}
 		float selectedScale = UiScale.normalizeMenuReferenceScale(cfg.waypointMenuGuiScale);
 		UiDropdown<Float> menuScale = new UiDropdown<>(
 			0,
@@ -121,6 +108,18 @@ final class SettingsGeneralPage {
 		}, v -> Component.literal(v + "%"), 50);
 		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Menu background darkness", "How dark the backdrop around menus is.", darkness);
 		return addAnimationsRow(screen, y, btnH, rowGap, cfg);
+	}
+
+	private static int addThemeRow(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {
+		UiDropdown<Boolean> theme = new UiDropdown<>(0, 0, 10, btnH, List.of(false, true),
+			cfg.matchOneClientTheme, follow -> follow ? "Match OneClient" : "wWaypoints",
+			follow -> {
+				OneConfigSettingsEntry.setFollowOneClient(follow);
+				screen.refreshPage();
+			});
+		theme.withDefault(SettingsDefaults.CONFIG.matchOneClientTheme);
+		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Theme",
+			"Use the active OneClient theme. Minecraft themes use the wWaypoints appearance.", theme);
 	}
 
 	private static int addAnimationsRow(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {

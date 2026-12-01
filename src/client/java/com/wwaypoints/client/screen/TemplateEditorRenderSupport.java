@@ -11,10 +11,10 @@ final class TemplateEditorRenderSupport {
 	private TemplateEditorRenderSupport() {}
 
 	static void renderFrame(GuiGraphics g, Font font, Component title, float scale, int width, int height, int x, int y, int w, int h, int headerH) {
-		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix(); com.wwaypoints.client.compat.GuiCompat.pose(g).scale(scale, scale); g.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);
+		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix(); com.wwaypoints.client.compat.GuiCompat.pose(g).scale(scale, scale); g.fill(0, 0, width, height, UiTheme.overlayDim());
 		g.fill(x - 8, y - 8, x + w + 8, y + h + 8, 0xE80B0D10); com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x - 8, y - 8, w + 16, h + 16, 0x80606A75);
-		g.fill(x, y, x + w, y + h, 0x70101010); com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, UiTheme.PANEL_BORDER);
-		g.fill(x, y, x + w, y + headerH, UiTheme.PANEL_HEADER_BG); g.drawCenteredString(font, title, x + w / 2, y + 5, UiTheme.TEXT);
+		g.fill(x, y, x + w, y + h, 0x70101010); com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, UiTheme.panelBorder());
+		g.fill(x, y, x + w, y + headerH, UiTheme.panelHeaderBg()); g.drawCenteredString(font, title, x + w / 2, y + 5, UiTheme.text());
 	}
 
 	static String ellipsize(Font font, String text, int width) {
@@ -23,14 +23,14 @@ final class TemplateEditorRenderSupport {
 	}
 
 	static void renderSubtitle(GuiGraphics g, Font font, int x, int y, int headerH, int pad) {
-		g.drawString(font, Component.literal("Manage, reorder, and share your templates."), x + pad + 8, y + headerH + 18, UiTheme.TEXT_MUTED, false);
+		g.drawString(font, Component.literal("Manage, reorder, and share your templates."), x + pad + 8, y + headerH + 18, UiTheme.textMuted(), false);
 	}
 
 	static void renderFooter(GuiGraphics g, Font font, String status, long until, int x, int y, int w, int h, int pad, int btnH) {
 		if (status != null && !status.isBlank() && System.currentTimeMillis() <= until) return;
 		int contentX = x + pad + 8; String hint = "Drag and drop to reorder templates."; int maxW = Math.max(40, x + w - pad - 80 - 7 - 88 - contentX - 14);
 		if (font.width(hint) > maxW && maxW > font.width("...")) hint = font.plainSubstrByWidth(hint, maxW - font.width("...")) + "...";
-		g.drawString(font, Component.literal(hint), contentX, y + h - pad - btnH - 15, UiTheme.TEXT_MUTED, false);
+		g.drawString(font, Component.literal(hint), contentX, y + h - pad - btnH - 15, UiTheme.textMuted(), false);
 	}
 
 	static void renderScrollbar(GuiGraphics g, int count, int visible, int x, int y, int h, UiListViewport.ScrollbarThumb thumb, boolean dragging) {
@@ -44,15 +44,15 @@ final class TemplateEditorRenderSupport {
 	static void renderDragPreview(GuiGraphics g, Font font, List<WaypointTemplates.Template> templates, String draggingName, boolean moved, int targetIndex, double currentY, MyPresetRowLayout layout, int targetY, int minY, int maxY, int rowH, int nameW) {
 		if (draggingName == null || !moved || targetIndex < 0) return;
 		int rowX = layout.rowX(), rowW = layout.rowW();
-		g.fill(rowX + 4, targetY - 2, rowX + rowW - 4, targetY + 1, UiTheme.ACCENT);
+		g.fill(rowX + 4, targetY - 2, rowX + rowW - 4, targetY + 1, UiTheme.accent());
 		WaypointTemplates.Template dragging = null;
 		for (WaypointTemplates.Template template : templates) if (template != null && draggingName.equals(template.name)) { dragging = template; break; }
 		if (dragging == null) return;
 		int y = Math.max(minY, Math.min(maxY, (int)Math.round(currentY - rowH / 2.0)));
-		g.fill(rowX, y, rowX + rowW, y + rowH - 4, UiTheme.ROW_SELECTED_BG); com.wwaypoints.client.compat.GuiCompat.renderOutline(g, rowX, y, rowW, rowH - 4, UiTheme.ACCENT);
+		g.fill(rowX, y, rowX + rowW, y + rowH - 4, UiTheme.rowSelectedBg()); com.wwaypoints.client.compat.GuiCompat.renderOutline(g, rowX, y, rowW, rowH - 4, UiTheme.accent());
 		String label = dragging.name != null ? dragging.name : "Template";
 		if (font.width(label) > nameW && nameW > font.width("...")) label = font.plainSubstrByWidth(label, nameW - font.width("...")) + "...";
-		if (nameW > 0) g.drawString(font, Component.literal(label), layout.nameX(), y + (rowH - font.lineHeight) / 2 - 1, UiTheme.TEXT, false);
+		if (nameW > 0) g.drawString(font, Component.literal(label), layout.nameX(), y + (rowH - font.lineHeight) / 2 - 1, UiTheme.text(), false);
 	}
 
 	static void renderImportModal(GuiGraphics g, Font font, boolean open, int panelX, int panelY, int panelW, int panelH, int x, int y, int w, int h, long opened, int mouseX, int mouseY) {

@@ -32,7 +32,7 @@ final class SettingsToggleSneakSection {
                 screen.panelRight() - screen.panelLeft() - 18, headerH, disclosure));
             // Card measurement happens before widget positions are captured. Include the disclosure's own row.
             screen.rowTexts.add(new RowText(headerY + 4, "", "", null, headerH - 4, screen.panelLeft() + 9,
-                screen.panelWidth() - 18, UiTheme.TEXT_SUBTLE, UiTheme.TEXT_SUBTLE, null));
+                screen.panelWidth() - 18, UiTheme.textSubtle(), UiTheme.textSubtle(), null));
             int closedBottom = headerY + headerH;
             int firstWidget = screen.children().size();
             y = closedBottom + gap;

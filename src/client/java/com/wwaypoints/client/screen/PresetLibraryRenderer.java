@@ -46,7 +46,7 @@ final class PresetLibraryRenderer {
 		drawModalCloseX(g, x + modalW - 27, y + 16, mouseX, mouseY);
 		int contentX = x + 24;
 		int headerY = y + 45;
-		g.drawString(font, Component.literal("Choose a built-in preset to use as a starting point."), contentX, headerY, UiTheme.TEXT_MUTED, false);
+		g.drawString(font, Component.literal("Choose a built-in preset to use as a starting point."), contentX, headerY, UiTheme.textMuted(), false);
 		if (screen.selectedBuiltIn == null && !screen.builtInRows.isEmpty()) {
 			screen.selectedBuiltIn = screen.builtInRows.get(0);
 		}
@@ -109,15 +109,15 @@ final class PresetLibraryRenderer {
 		int dropW = modalW - 36;
 		int dropH = Math.max(118, modalH - 96);
 		boolean dropHovered = mouseX >= dropX && mouseX <= dropX + dropW && mouseY >= dropY && mouseY <= dropY + dropH;
-		g.fill(dropX, dropY, dropX + dropW, dropY + dropH, dropHovered ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG);
-		drawDashedOutline(g, dropX, dropY, dropW, dropH, dropHovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
+		g.fill(dropX, dropY, dropX + dropW, dropY + dropH, dropHovered ? UiTheme.controlBgHover() : UiTheme.controlBg());
+		drawDashedOutline(g, dropX, dropY, dropW, dropH, dropHovered ? UiTheme.controlBorderHover() : UiTheme.controlBorder());
 
 		int iconSize = 34;
 		int iconX = x + modalW / 2 - iconSize / 2;
 		int iconY = dropY + 24;
-		com.wwaypoints.client.compat.GuiCompat.blit(g, PresetLibraryScreen.IMPORT_DROP_ICON, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, 16, 16, 16, 16, UiTheme.TEXT);
-		g.drawCenteredString(font, Component.literal("Drag and drop your .wpreset file here"), x + modalW / 2, iconY + iconSize + 20, UiTheme.TEXT);
-		g.drawCenteredString(font, Component.literal("or click the button below to browse"), x + modalW / 2, iconY + iconSize + 38, UiTheme.TEXT_MUTED);
+		com.wwaypoints.client.compat.GuiCompat.blit(g, PresetLibraryScreen.IMPORT_DROP_ICON, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, 16, 16, 16, 16, UiTheme.text());
+		g.drawCenteredString(font, Component.literal("Drag and drop your .wpreset file here"), x + modalW / 2, iconY + iconSize + 20, UiTheme.text());
+		g.drawCenteredString(font, Component.literal("or click the button below to browse"), x + modalW / 2, iconY + iconSize + 38, UiTheme.textMuted());
 
 		int openW = 118;
 		int openH = 22;
@@ -154,7 +154,7 @@ final class PresetLibraryRenderer {
 		com.wwaypoints.client.compat.GuiCompat.pose(g).translate(-(x + modalW / 2.0F), -(y + modalH / 2.0F));
 		renderModalFrame(g, "Name Copied Preset", x, y, modalW, modalH, 44);
 		drawModalCloseX(g, x + modalW - 27, y + 16, mouseX, mouseY);
-		g.drawString(font, Component.literal("Choose a name for the copied preset."), x + 24, y + 48, UiTheme.TEXT_MUTED, false);
+		g.drawString(font, Component.literal("Choose a name for the copied preset."), x + 24, y + 48, UiTheme.textMuted(), false);
 		renderDuplicateNameField(g);
 
 		int buttonY = y + modalH - 36;
@@ -174,7 +174,7 @@ final class PresetLibraryRenderer {
 		int rowsTop = screen.myPresetRowsTop();
 		int rowsBottom = screen.myPresetRowsBottom();
 		if (screen.myRows.isEmpty()) {
-			g.drawCenteredString(font, Component.literal("No presets saved"), screen.panelX + screen.panelW / 2, (rowsTop + rowsBottom) / 2, UiTheme.TEXT_SUBTLE);
+			g.drawCenteredString(font, Component.literal("No presets saved"), screen.panelX + screen.panelW / 2, (rowsTop + rowsBottom) / 2, UiTheme.textSubtle());
 			return;
 		}
 		MyPresetRowLayout layout = screen.myPresetRowLayout();
@@ -191,9 +191,9 @@ final class PresetLibraryRenderer {
 			int rowY = (int)Math.round(screen.animatedMyPresetRowY(preset, targetY));
 			if (rowY + PresetLibraryScreen.MY_PRESET_ROW_H < rowsTop || rowY > rowsBottom) continue;
 			boolean hovered = mouseX >= rowX && mouseX <= rowX + rowW && mouseY >= rowY && mouseY <= rowY + PresetLibraryScreen.MY_PRESET_ROW_H;
-			int bg = hovered ? UiTheme.CONTROL_BG_STRONG_HOVER : UiTheme.CONTROL_BG_STRONG;
+			int bg = hovered ? UiTheme.controlBgStrongHover() : UiTheme.controlBgStrong();
 			g.fill(rowX, rowY, rowX + rowW, rowY + PresetLibraryScreen.MY_PRESET_ROW_H - 4, bg);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, rowX, rowY, rowW, PresetLibraryScreen.MY_PRESET_ROW_H - 4, hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, rowX, rowY, rowW, PresetLibraryScreen.MY_PRESET_ROW_H - 4, hovered ? UiTheme.controlBorderHover() : UiTheme.controlBorder());
 			if (preset != null && !preset.visibleInLists) {
 				g.fill(rowX + 1, rowY + 1, rowX + rowW - 1, rowY + PresetLibraryScreen.MY_PRESET_ROW_H - 5, 0x26000000);
 			}
@@ -208,7 +208,7 @@ final class PresetLibraryRenderer {
 					label = font.plainSubstrByWidth(label, nameMaxW - font.width("...")) + "...";
 				}
 				if (nameMaxW > 0) {
-					g.drawString(font, Component.literal(label), layout.nameX(), rowY + layout.nameYOffset(PresetLibraryScreen.MY_PRESET_ROW_H, font.lineHeight), preset != null && preset.visibleInLists ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
+					g.drawString(font, Component.literal(label), layout.nameX(), rowY + layout.nameYOffset(PresetLibraryScreen.MY_PRESET_ROW_H, font.lineHeight), preset != null && preset.visibleInLists ? UiTheme.text() : UiTheme.textSubtle(), false);
 				}
 			}
 		}
@@ -220,7 +220,7 @@ final class PresetLibraryRenderer {
 
 	void renderPresetPreviewBox(GuiGraphics g, LabelPreset preset, int x, int y, int w, int h) {
 		g.fill(x, y, x + w, y + h, 0x3813171B);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, UiTheme.CONTROL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, UiTheme.controlBorder());
 		renderChecker(g, x + 1, y + 1, w - 2, h - 2, 8);
 		if (LabelPresetStore.isBlockOnlyPreset(preset)) {
 			PresetLibraryBlockPreviewRenderer.render(g, preset, x + 3, y + 3, w - 6, h - 6);
@@ -256,10 +256,10 @@ final class PresetLibraryRenderer {
 
 		String name = screen.deleteModalPreset.name != null && !screen.deleteModalPreset.name.isBlank() ? screen.deleteModalPreset.name : "Preset";
 		if (screen.deleteModalShowImpact) {
-			g.drawString(font, Component.literal("Are you sure you want to delete " + name + "?"), x + 18, y + 50, UiTheme.TEXT, false);
+			g.drawString(font, Component.literal("Are you sure you want to delete " + name + "?"), x + 18, y + 50, UiTheme.text(), false);
 		} else {
-			g.drawString(font, Component.literal("You have modified this preset."), x + 18, y + 48, UiTheme.TEXT, false);
-			g.drawString(font, Component.literal("Are you sure you want to delete " + name + "?"), x + 18, y + 64, UiTheme.TEXT_MUTED, false);
+			g.drawString(font, Component.literal("You have modified this preset."), x + 18, y + 48, UiTheme.text(), false);
+			g.drawString(font, Component.literal("Are you sure you want to delete " + name + "?"), x + 18, y + 64, UiTheme.textMuted(), false);
 		}
 
 		int labelY = y + 72;
@@ -268,15 +268,15 @@ final class PresetLibraryRenderer {
 			int countsY = y + 72;
 			int countsW = modalW - 36;
 			int countsH = 62;
-			g.fill(countsX, countsY, countsX + countsW, countsY + countsH, UiTheme.CONTROL_BG);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, countsX, countsY, countsW, countsH, UiTheme.CONTROL_BORDER);
-			com.wwaypoints.client.compat.GuiCompat.blit(g, PresetLibraryScreen.GLOBAL_ICON, countsX + 13, countsY + 12, 0.0F, 0.0F, 16, 16, 16, 16, UiTheme.TEXT);
-			com.wwaypoints.client.compat.GuiCompat.blit(g, PresetLibraryScreen.DATA_ICON, countsX + 13, countsY + 38, 0.0F, 0.0F, 16, 16, 16, 16, UiTheme.TEXT);
-			g.drawString(font, Component.literal("This world: " + formatWaypointCount(screen.deleteModalCounts.currentWorld())), countsX + 40, countsY + 16, UiTheme.TEXT_MUTED, false);
-			g.drawString(font, Component.literal("Other saves: " + formatWaypointCount(screen.deleteModalCounts.otherWorlds())), countsX + 40, countsY + 42, UiTheme.TEXT_MUTED, false);
+			g.fill(countsX, countsY, countsX + countsW, countsY + countsH, UiTheme.controlBg());
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, countsX, countsY, countsW, countsH, UiTheme.controlBorder());
+			com.wwaypoints.client.compat.GuiCompat.blit(g, PresetLibraryScreen.GLOBAL_ICON, countsX + 13, countsY + 12, 0.0F, 0.0F, 16, 16, 16, 16, UiTheme.text());
+			com.wwaypoints.client.compat.GuiCompat.blit(g, PresetLibraryScreen.DATA_ICON, countsX + 13, countsY + 38, 0.0F, 0.0F, 16, 16, 16, 16, UiTheme.text());
+			g.drawString(font, Component.literal("This world: " + formatWaypointCount(screen.deleteModalCounts.currentWorld())), countsX + 40, countsY + 16, UiTheme.textMuted(), false);
+			g.drawString(font, Component.literal("Other saves: " + formatWaypointCount(screen.deleteModalCounts.otherWorlds())), countsX + 40, countsY + 42, UiTheme.textMuted(), false);
 
 			labelY = y + 152;
-			g.drawString(font, Component.literal("Remap these waypoints to:"), x + 18, labelY, UiTheme.TEXT_MUTED, false);
+			g.drawString(font, Component.literal("Remap these waypoints to:"), x + 18, labelY, UiTheme.textMuted(), false);
 			renderDeleteReplacementDropdown(g, x + 18, labelY + 18, modalW - 36, 46, mouseX, mouseY);
 		}
 
@@ -307,9 +307,9 @@ final class PresetLibraryRenderer {
 
 	void renderDeleteReplacementDropdown(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY) {
 		boolean active = !screen.deleteModalReplacements.isEmpty();
-		int bg = active ? UiTheme.CONTROL_BG : UiTheme.CONTROL_BG_DISABLED;
+		int bg = active ? UiTheme.controlBg() : UiTheme.controlBgDisabled();
 		g.fill(x, y, x + w, y + h, bg);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, active ? UiTheme.CONTROL_BORDER : UiTheme.CONTROL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, active ? UiTheme.controlBorder() : UiTheme.controlBorder());
 		if (screen.deleteModalReplacement != null) {
 			renderPresetPreviewBox(g, screen.deleteModalReplacement, x + 1, y + 1, h - 2, h - 2);
 			String label = LabelPresetStore.displayName(screen.deleteModalReplacement);
@@ -318,9 +318,9 @@ final class PresetLibraryRenderer {
 			if (font.width(label) > maxW && maxW > font.width("...")) {
 				label = font.plainSubstrByWidth(label, maxW - font.width("...")) + "...";
 			}
-			g.drawString(font, Component.literal(label), labelX, y + (h - font.lineHeight) / 2, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
+			g.drawString(font, Component.literal(label), labelX, y + (h - font.lineHeight) / 2, active ? UiTheme.text() : UiTheme.textSubtle(), false);
 		}
-		drawDownChevron(g, x + w - 18, y + h / 2 - 2, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
+		drawDownChevron(g, x + w - 18, y + h / 2 - 2, active ? UiTheme.text() : UiTheme.textSubtle());
 		if (!screen.deleteModalDropdownOpen || !active) return;
 	}
 
@@ -335,8 +335,8 @@ final class PresetLibraryRenderer {
 		int maxScroll = Math.max(0, screen.deleteModalReplacements.size() * rowH - menuH);
 		screen.deleteModalDropdownScroll = UiListViewport.clampPixelScroll(screen.deleteModalDropdownScroll, maxScroll);
 		int visibleH = Math.max(1, (int)Math.round(menuH * openT));
-		g.fill(x, menuY, x + w, menuY + visibleH, UiTheme.POPUP_PANEL_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, menuY, w, visibleH, UiTheme.PANEL_BORDER);
+		g.fill(x, menuY, x + w, menuY + visibleH, UiTheme.popupPanelBg());
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, menuY, w, visibleH, UiTheme.panelBorder());
 		g.enableScissor(x, menuY, x + w, menuY + visibleH);
 		int start = Math.max(0, (int)(screen.deleteModalDropdownScroll / rowH));
 		int offset = -(int)Math.round(screen.deleteModalDropdownScroll - start * rowH);
@@ -346,14 +346,14 @@ final class PresetLibraryRenderer {
 			if (rowY >= menuY + menuH) break;
 			if (rowY + rowH <= menuY) continue;
 			boolean hovered = screen.deleteModalDropdownOpen && mouseX >= x && mouseX <= x + w && mouseY >= Math.max(menuY, rowY) && mouseY <= Math.min(menuY + visibleH, rowY + rowH);
-			g.fill(x + 1, rowY + 1, x + w - 1, rowY + rowH - 1, hovered ? UiTheme.CONTROL_BG_HOVER : 0x00111111);
+			g.fill(x + 1, rowY + 1, x + w - 1, rowY + rowH - 1, hovered ? UiTheme.controlBgHover() : 0x00111111);
 			renderPresetPreviewBox(g, preset, x + 1, rowY + 1, rowH - 2, rowH - 2);
 			String label = LabelPresetStore.displayName(preset);
 			int maxW = Math.max(20, w - rowH - 14);
 			if (font.width(label) > maxW && maxW > font.width("...")) {
 				label = font.plainSubstrByWidth(label, maxW - font.width("...")) + "...";
 			}
-			g.drawString(font, Component.literal(label), x + rowH + 10, rowY + (rowH - font.lineHeight) / 2, UiTheme.TEXT, false);
+			g.drawString(font, Component.literal(label), x + rowH + 10, rowY + (rowH - font.lineHeight) / 2, UiTheme.text(), false);
 		}
 		if (maxScroll > 0) {
 			int trackX = x + w - 5;
@@ -374,13 +374,13 @@ final class PresetLibraryRenderer {
 	}
 
 	private void renderModalFrame(GuiGraphics g, String title, int x, int y, int w, int h, int footerHeight) {
-		g.fill(x - 4, y - 4, x + w + 4, y + h + 4, UiTheme.POPUP_PANEL_SHADOW);
-		g.fill(x, y, x + w, y + h, UiTheme.POPUP_PANEL_BG);
-		g.fill(x, y, x + w, y + 36, UiTheme.POPUP_HEADER_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, UiTheme.PANEL_BORDER);
-		g.drawString(font, Component.literal(title), x + 24, y + 16, UiTheme.TEXT, false);
-		g.hLine(x + 1, x + w - 2, y + 36, UiTheme.PANEL_BORDER);
-		g.hLine(x + 18, x + w - 19, y + h - footerHeight, UiTheme.PANEL_BORDER);
+		g.fill(x - 4, y - 4, x + w + 4, y + h + 4, UiTheme.popupPanelShadow());
+		g.fill(x, y, x + w, y + h, UiTheme.popupPanelBg());
+		g.fill(x, y, x + w, y + 36, UiTheme.popupHeaderBg());
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, UiTheme.panelBorder());
+		g.drawString(font, Component.literal(title), x + 24, y + 16, UiTheme.text(), false);
+		g.hLine(x + 1, x + w - 2, y + 36, UiTheme.panelBorder());
+		g.hLine(x + 18, x + w - 19, y + h - footerHeight, UiTheme.panelBorder());
 	}
 
 	private void renderCopyButton(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY) {
@@ -388,7 +388,7 @@ final class PresetLibraryRenderer {
 		g.fill(x, y, x + w, y + h, hovered ? 0x8C3A5A86 : 0x7A2F4A72);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, hovered ? 0x8069B0FF : 0x4069B0FF);
 		g.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
-		g.drawCenteredString(font, Component.literal("Copy"), x + w / 2, y + (h - font.lineHeight) / 2 + 1, UiTheme.TEXT);
+		g.drawCenteredString(font, Component.literal("Copy"), x + w / 2, y + (h - font.lineHeight) / 2 + 1, UiTheme.text());
 	}
 
 	void renderModalButton(GuiGraphics g, int x, int y, int w, int h, String label, boolean danger, boolean active, int mouseX, int mouseY) {
@@ -397,14 +397,14 @@ final class PresetLibraryRenderer {
 
 	private void renderModalButton(GuiGraphics g, int x, int y, int w, int h, String label, boolean danger, boolean primary, boolean active, int mouseX, int mouseY) {
 		boolean hovered = active && mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-		int bg = !active ? UiTheme.CONTROL_BG_DISABLED
+		int bg = !active ? UiTheme.controlBgDisabled()
 			: danger ? (hovered ? 0x60401C1C : 0x40241111)
-			: primary ? (hovered ? UiTheme.COMMAND_PRIMARY_BG_HOVER : UiTheme.COMMAND_PRIMARY_BG)
-			: (hovered ? UiTheme.COMMAND_BG_HOVER : UiTheme.COMMAND_BG);
+			: primary ? (hovered ? UiTheme.commandPrimaryBgHover() : UiTheme.commandPrimaryBg())
+			: (hovered ? UiTheme.commandBgHover() : UiTheme.commandBg());
 		int border = danger ? (active ? 0xFFFF5555 : 0xB0AA3333)
-			: primary ? (hovered ? UiTheme.CONTROL_BORDER_STRONG_HOVER : UiTheme.CONTROL_BORDER_STRONG)
-			: (hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
-		int color = danger ? (active ? 0xFFFF6666 : 0xFF7A4D4D) : (active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
+			: primary ? (hovered ? UiTheme.controlBorderStrongHover() : UiTheme.controlBorderStrong())
+			: (hovered ? UiTheme.controlBorderHover() : UiTheme.controlBorder());
+		int color = danger ? (active ? 0xFFFF6666 : 0xFF7A4D4D) : (active ? UiTheme.text() : UiTheme.textSubtle());
 		g.fill(x, y, x + w, y + h, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, border);
 		if (danger) {
@@ -421,8 +421,8 @@ final class PresetLibraryRenderer {
 
 	void renderImportOpenButton(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY) {
 		boolean hovered = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-		int bg = hovered ? UiTheme.COMMAND_PRIMARY_BG_HOVER : UiTheme.COMMAND_PRIMARY_BG;
-		int border = hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
+		int bg = hovered ? UiTheme.commandPrimaryBgHover() : UiTheme.commandPrimaryBg();
+		int border = hovered ? UiTheme.controlBorderHover() : UiTheme.controlBorder();
 		g.fill(x, y, x + w, y + h, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, border);
 		int iconSize = 16;
@@ -432,7 +432,7 @@ final class PresetLibraryRenderer {
 		int groupX = x + (w - groupW) / 2;
 		int iconY = y + (h - iconSize) / 2;
 		com.wwaypoints.client.compat.GuiCompat.blit(g, PresetLibraryScreen.FOLDER_OPEN_ICON, groupX, iconY, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, 0xFFE8EEF6);
-		g.drawString(font, Component.literal(label), groupX + iconSize + gap, y + (h - font.lineHeight) / 2 + 1, UiTheme.TEXT, false);
+		g.drawString(font, Component.literal(label), groupX + iconSize + gap, y + (h - font.lineHeight) / 2 + 1, UiTheme.text(), false);
 	}
 
 	private static void drawDashedOutline(GuiGraphics g, int x, int y, int w, int h, int color) {
@@ -450,9 +450,9 @@ final class PresetLibraryRenderer {
 
 	private void drawModalCloseX(GuiGraphics g, int x, int y, int mouseX, int mouseY) {
 		boolean hovered = mouseX >= x - 8 && mouseX <= x + 18 && mouseY >= y - 8 && mouseY <= y + 18;
-		if (hovered) g.fill(x - 5, y - 5, x + 17, y + 17, UiTheme.CONTROL_BG_HOVER);
+		if (hovered) g.fill(x - 5, y - 5, x + 17, y + 17, UiTheme.controlBgHover());
 		com.wwaypoints.client.compat.GuiCompat.blit(g, SettingsTopControlsFactory.closeIcon(), x - 2, y - 2,
-			0.0F, 0.0F, 16, 16, 16, 16, hovered ? UiTheme.TEXT : UiTheme.TEXT_MUTED);
+			0.0F, 0.0F, 16, 16, 16, 16, hovered ? UiTheme.text() : UiTheme.textMuted());
 	}
 
 	private static void drawDownChevron(GuiGraphics g, int x, int y, int color) {
@@ -487,10 +487,10 @@ final class PresetLibraryRenderer {
 		int fieldW = screen.createNameFieldW();
 		int fieldX = screen.createNameFieldX(fieldW);
 		int fieldY = screen.createNameFieldY();
-		g.drawString(font, Component.literal("Preset name"), fieldX, fieldY - 14, UiTheme.TEXT_SUBTLE, false);
+		g.drawString(font, Component.literal("Preset name"), fieldX, fieldY - 14, UiTheme.textSubtle(), false);
 		String current = screen.createNameBox != null ? screen.createNameBox.getValue() : screen.presetNameDraft;
 		String count = (current != null ? current.length() : 0) + "/32";
-		g.drawString(font, Component.literal(count), fieldX + fieldW + 8, fieldY + 6, UiTheme.TEXT_MUTED, false);
+		g.drawString(font, Component.literal(count), fieldX + fieldW + 8, fieldY + 6, UiTheme.textMuted(), false);
 		if (screen.validationError != null && !screen.validationError.isBlank()) {
 			g.drawString(font, Component.literal(screen.validationError), fieldX, fieldY + PresetLibraryScreen.NAME_FIELD_H + 6, 0xFFFF8A8A, false);
 		}
@@ -500,10 +500,10 @@ final class PresetLibraryRenderer {
 		int fieldW = screen.duplicateNameFieldW();
 		int fieldX = screen.duplicateNameFieldX(fieldW);
 		int fieldY = screen.duplicateNameFieldY();
-		g.drawString(font, Component.literal("Preset name"), fieldX, fieldY - 14, UiTheme.TEXT_SUBTLE, false);
+		g.drawString(font, Component.literal("Preset name"), fieldX, fieldY - 14, UiTheme.textSubtle(), false);
 		String current = screen.duplicateNameBox != null ? screen.duplicateNameBox.getValue() : screen.duplicateNameDraft;
 		String count = (current != null ? current.length() : 0) + "/32";
-		g.drawString(font, Component.literal(count), fieldX + fieldW + 8, fieldY + 6, UiTheme.TEXT_MUTED, false);
+		g.drawString(font, Component.literal(count), fieldX + fieldW + 8, fieldY + 6, UiTheme.textMuted(), false);
 		if (screen.duplicateValidationError != null && !screen.duplicateValidationError.isBlank()) {
 			g.drawString(font, Component.literal(screen.duplicateValidationError), fieldX, fieldY + PresetLibraryScreen.NAME_FIELD_H + 6, 0xFFFF8A8A, false);
 		}
@@ -519,8 +519,8 @@ final class PresetLibraryRenderer {
 		boolean selected,
 		boolean hovered
 	) {
-		int bg = selected ? UiTheme.CONTROL_BG_STRONG_PRESSED : (hovered ? UiTheme.CONTROL_BG_STRONG_HOVER : UiTheme.CONTROL_BG_STRONG);
-		int border = selected ? UiTheme.CONTROL_BORDER_STRONG_HOVER : (hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
+		int bg = selected ? UiTheme.controlBgStrongPressed() : (hovered ? UiTheme.controlBgStrongHover() : UiTheme.controlBgStrong());
+		int border = selected ? UiTheme.controlBorderStrongHover() : (hovered ? UiTheme.controlBorderHover() : UiTheme.controlBorder());
 		g.fill(x, y, x + w, y + h, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, border);
 		int previewH = Math.max(58, h - 44);
@@ -531,21 +531,21 @@ final class PresetLibraryRenderer {
 		if (font.width(label) > maxLabelW && maxLabelW > font.width("...")) {
 			label = font.plainSubstrByWidth(label, maxLabelW - font.width("...")) + "...";
 		}
-		g.drawCenteredString(font, Component.literal(label), x + w / 2, y + h - 22, selected ? UiTheme.TEXT : UiTheme.TEXT_MUTED);
+		g.drawCenteredString(font, Component.literal(label), x + w / 2, y + h - 22, selected ? UiTheme.text() : UiTheme.textMuted());
 	}
 
 	void renderSelectedBuiltInPanel(GuiGraphics g, int x, int y, int w, int h) {
 		BuiltInPresets.Definition def = screen.selectedBuiltIn;
-		g.fill(x, y, x + w, y + h, UiTheme.CONTROL_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, UiTheme.CONTROL_BORDER);
+		g.fill(x, y, x + w, y + h, UiTheme.controlBg());
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, UiTheme.controlBorder());
 		int iconX = x + 24;
 		int iconY = y + 21;
 		com.wwaypoints.client.compat.GuiCompat.blit(g, PresetLibraryScreen.GLOBAL_ICON, iconX, iconY,
-			0.0F, 0.0F, 16, 16, 16, 16, UiTheme.TEXT);
+			0.0F, 0.0F, 16, 16, 16, 16, UiTheme.text());
 		String title = def != null ? def.displayName() : "Select a preset";
 		int textX = x + 52;
-		g.drawString(font, Component.literal(title), textX, y + 13, UiTheme.TEXT, false);
-		g.drawString(font, Component.literal(descriptionForBuiltIn(def)), textX, y + 33, UiTheme.TEXT_MUTED, false);
+		g.drawString(font, Component.literal(title), textX, y + 13, UiTheme.text(), false);
+		g.drawString(font, Component.literal(descriptionForBuiltIn(def)), textX, y + 33, UiTheme.textMuted(), false);
 	}
 
 	void renderBuiltInPresetPreview(GuiGraphics g, BuiltInPresets.Definition def, int x, int y, int w, int h) {
@@ -615,7 +615,7 @@ final class PresetLibraryRenderer {
 	void renderMyPresetSubtitle(GuiGraphics g) {
 		int contentX = screen.libraryTextX();
 		int subtitleY = screen.panelY + (screen.embeddedMode ? 10 : PresetLibraryScreen.HEADER_H + 18);
-		g.drawString(font, Component.literal("Manage, reorder, and share your waypoint presets."), contentX, subtitleY, UiTheme.TEXT_MUTED, false);
+		g.drawString(font, Component.literal("Manage, reorder, and share your waypoint presets."), contentX, subtitleY, UiTheme.textMuted(), false);
 	}
 
 	void renderMyPresetFooterHint(GuiGraphics g) {
@@ -626,12 +626,12 @@ final class PresetLibraryRenderer {
 		if (font.width(hint) > maxHintW && maxHintW > font.width("...")) {
 			hint = font.plainSubstrByWidth(hint, maxHintW - font.width("...")) + "...";
 		}
-		g.drawString(font, Component.literal(hint), contentX, screen.myPresetFooterTextY(), UiTheme.TEXT_MUTED, false);
+		g.drawString(font, Component.literal(hint), contentX, screen.myPresetFooterTextY(), UiTheme.textMuted(), false);
 	}
 
 	void renderMyPresetReservedZoneCovers(GuiGraphics g) {
 		// Reserved zones mask rows outside the viewport; this cover must be opaque.
-		int fill = UiTheme.POPUP_PANEL_BG | 0xFF000000;
+		int fill = UiTheme.popupPanelBg() | 0xFF000000;
 		int left = screen.panelX + 1;
 		int right = screen.panelX + screen.panelW - 1;
 		g.fill(left, screen.panelY + (screen.embeddedMode ? 0 : PresetLibraryScreen.HEADER_H), right, screen.myPresetRowsTop(), fill);

@@ -129,7 +129,7 @@ final class SettingsSharingMembershipCard extends CompatAbstractWidget {
         int scale = stacked ? 2 : 3;
         var pose = GuiCompat.pose(graphics);
         pose.pushMatrix(); pose.translate(priceX, priceY); pose.scale(scale, scale);
-        graphics.drawString(font, PartyMembershipBenefits.PRICE, 0, 0, UiTheme.TEXT, false);
+        graphics.drawString(font, PartyMembershipBenefits.PRICE, 0, 0, 0xFFEAEAEA, false);
         pose.popMatrix();
         graphics.drawString(font, "/ month", priceX + font.width(PartyMembershipBenefits.PRICE) * scale + 8,
             priceY + (stacked ? 6 : 15), MUTED, false);
@@ -146,7 +146,7 @@ final class SettingsSharingMembershipCard extends CompatAbstractWidget {
             UiRenderUtil.outlineRounded(graphics, x, top, x + featureW, top + featureH, 0xFF55454A);
             GuiCompat.blit(graphics, CompatId.of("wwaypoints", "textures/gui/icons/" + icons[i] + ".png"),
                 x + 12, top + 12, 0, 0, 16, 16, 16, 16, ACCENT);
-            text(graphics, TITLES[i], x + 34, top + 15, featureW - 46, UiTheme.TEXT, true);
+            text(graphics, TITLES[i], x + 34, top + 15, featureW - 46, 0xFFEAEAEA, true);
             text(graphics, DESCRIPTIONS[i], x + 12, top + bodyY, featureW - 24, MUTED, false);
         }
     }
@@ -157,7 +157,7 @@ final class SettingsSharingMembershipCard extends CompatAbstractWidget {
         int width = Math.max(80, innerW - 154);
         String heading = flow.checkoutOpened ? "Finished on Patreon?" : account != null && account.patreonConnected()
             ? "Already connected" : "Already a member?";
-        text(graphics, heading, x, y + PAD, width, UiTheme.TEXT, true);
+        text(graphics, heading, x, y + PAD, width, 0xFFEAEAEA, true);
         String status = connectionStatus();
         SharePlayerFace.render(graphics, account != null && !account.minecraftUsername().isBlank()
             ? account.minecraftUsername() : net.minecraft.client.Minecraft.getInstance().getUser().getName(),
@@ -175,7 +175,7 @@ final class SettingsSharingMembershipCard extends CompatAbstractWidget {
     private void headline(GuiGraphics graphics, String text, int x, int y) {
         var pose = GuiCompat.pose(graphics);
         pose.pushMatrix(); pose.translate(x, y); pose.scale(2, 2);
-        graphics.drawString(font, Component.literal(text).withStyle(ChatFormatting.BOLD), 0, 0, UiTheme.TEXT, false);
+        graphics.drawString(font, Component.literal(text).withStyle(ChatFormatting.BOLD), 0, 0, 0xFFEAEAEA, false);
         pose.popMatrix();
     }
 

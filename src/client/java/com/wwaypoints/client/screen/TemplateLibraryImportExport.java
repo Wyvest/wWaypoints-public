@@ -16,14 +16,14 @@ final class TemplateLibraryImportExport {
 		if (screen == null || template == null || screen.minecraftClient() == null) return;
 		String json = TemplateImportExportService.buildTemplateExportJson(template);
 		String defaultFile = TemplateImportExportService.defaultTemplateExportFileName(template);
-		screen.setStatus("Opening save dialog...", UiTheme.TEXT_MUTED);
+		screen.setStatus("Opening save dialog...", UiTheme.textMuted());
 		Minecraft mc = screen.minecraftClient();
 		new Thread(() -> {
 			TemplateImportExportService.syncLastNativeDialogDirFromConfig();
 			Path chosen = TemplateImportExportService.openTemplateFileDialog("Export Template", TemplateImportExportService.SAVE, defaultFile);
 			mc.execute(() -> {
 				if (chosen == null) {
-					screen.setStatus("Export canceled.", UiTheme.TEXT_MUTED);
+					screen.setStatus("Export canceled.", UiTheme.textMuted());
 					return;
 				}
 				Path out = ExportFileUtil.ensureExtension(chosen, TemplateImportExportService.EXTENSION);
@@ -44,14 +44,14 @@ final class TemplateLibraryImportExport {
 
 	static void browseImportTemplate(TemplateEditorScreen screen) {
 		if (screen == null || screen.minecraftClient() == null) return;
-		screen.setStatus("Opening import dialog...", UiTheme.TEXT_MUTED);
+		screen.setStatus("Opening import dialog...", UiTheme.textMuted());
 		Minecraft mc = screen.minecraftClient();
 		new Thread(() -> {
 			TemplateImportExportService.syncLastNativeDialogDirFromConfig();
 			Path chosen = TemplateImportExportService.openTemplateFileDialog("Import Template", TemplateImportExportService.LOAD, "");
 			mc.execute(() -> {
 				if (chosen == null) {
-					screen.setStatus("Import canceled.", UiTheme.TEXT_MUTED);
+					screen.setStatus("Import canceled.", UiTheme.textMuted());
 					return;
 				}
 				importTemplatePath(screen, chosen);
@@ -62,7 +62,7 @@ final class TemplateLibraryImportExport {
 	static void importTemplatePath(TemplateEditorScreen screen, Path path) {
 		if (screen == null) return;
 		if (path == null) {
-			screen.setStatus("Import canceled.", UiTheme.TEXT_MUTED);
+			screen.setStatus("Import canceled.", UiTheme.textMuted());
 			return;
 		}
 		if (!Files.isRegularFile(path) || !ExportFileUtil.hasExtension(path.getFileName().toString(), TemplateImportExportService.EXTENSION)) {

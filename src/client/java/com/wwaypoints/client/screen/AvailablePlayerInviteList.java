@@ -67,20 +67,20 @@ final class AvailablePlayerInviteList {
 
 	void render(GuiGraphics graphics, Font font, boolean discovering, boolean failed) {
 		String heading = discovering ? "Available players · Loading…" : "Available players";
-		graphics.drawString(font, heading, x, y, UiTheme.TEXT_MUTED, false);
+		graphics.drawString(font, heading, x, y, UiTheme.textMuted(), false);
 		int end = Math.min(players.size(), scrollRow + visibleRows());
 		for (int index = scrollRow; index < end; index++) {
 			String username = players.get(index);
 			int rowY = rowY(index - scrollRow);
-			graphics.fill(x, rowY, x + width, rowY + ROW_HEIGHT, UiTheme.CONTROL_BG_STRONG);
-			GuiCompat.renderOutline(graphics, x, rowY, width, ROW_HEIGHT, UiTheme.CONTROL_BORDER);
+			graphics.fill(x, rowY, x + width, rowY + ROW_HEIGHT, UiTheme.controlBgStrong());
+			GuiCompat.renderOutline(graphics, x, rowY, width, ROW_HEIGHT, UiTheme.controlBorder());
 			SharePlayerFace.render(graphics, username, x + 8, rowY + 5, 24);
 			graphics.drawString(font, font.plainSubstrByWidth(username, Math.max(20, width - 130)),
-				x + 42, rowY + (ROW_HEIGHT - font.lineHeight) / 2 + 1, UiTheme.TEXT, false);
+				x + 42, rowY + (ROW_HEIGHT - font.lineHeight) / 2 + 1, UiTheme.text(), false);
 		}
 		if (players.isEmpty() && !discovering) {
 			String message = failed ? "Player suggestions unavailable." : "No other players are available here.";
-			graphics.drawString(font, message, x + 8, rowY(0) + 12, UiTheme.TEXT_MUTED, false);
+			graphics.drawString(font, message, x + 8, rowY(0) + 12, UiTheme.textMuted(), false);
 		}
 		UiListViewport.ScrollbarThumb thumb = thumb();
 		if (thumb != null) {

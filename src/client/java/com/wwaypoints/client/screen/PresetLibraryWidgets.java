@@ -107,20 +107,20 @@ final class PresetActionButton extends com.wwaypoints.client.compat.CompatAbstra
 		int y = getY();
 		int width = getWidth();
 		int height = getHeight();
-		int bg = !active ? UiTheme.CONTROL_BG_DISABLED
+		int bg = !active ? UiTheme.controlBgDisabled()
 			: primary ? (pressedVisual && isHovered ? 0x80396FB3 : (isHovered ? 0x66396FB3 : 0x402B5F9F))
-			: (pressedVisual && isHovered ? 0x60303030 : (isHovered ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG));
+			: (pressedVisual && isHovered ? 0x60303030 : (isHovered ? UiTheme.controlBgHover() : UiTheme.controlBg()));
 		int border = primary
 			? (isHovered && active ? 0xFF6DB6FF : 0xFF4DA3FF)
 			: danger
 			? (isHovered && active ? 0xFFFF5555 : 0xB0AA3333)
-			: (isHovered && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
-		int textColor = primary ? (active ? 0xFFEAF6FF : UiTheme.TEXT_SUBTLE)
+			: (isHovered && active ? UiTheme.controlBorderHover() : UiTheme.controlBorder());
+		int textColor = primary ? (active ? 0xFFEAF6FF : UiTheme.textSubtle())
 			: danger ? (active ? 0xFFFF6666 : 0xFF7A4D4D)
-			: (active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
-		int iconTint = primary ? (active ? 0xFFEAF6FF : 0xFF6D7680)
+			: (active ? UiTheme.text() : UiTheme.textSubtle());
+		int iconTint = primary ? (active ? UiTheme.themedColor(0xFFEAF6FF, UiTheme.text()) : 0xFF6D7680)
 			: danger ? (active ? 0xFFFF6666 : 0xFF7A4D4D)
-			: (active ? 0xFFE8EEF6 : 0xFF6D7680);
+			: (active ? UiTheme.themedColor(0xFFE8EEF6, UiTheme.textMuted()) : 0xFF6D7680);
 		graphics.fill(x, y, x + width, y + height, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, border);
 		graphics.hLine(x + 1, x + width - 2, y + 1, 0x16FFFFFF);

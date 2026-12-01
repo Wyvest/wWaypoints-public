@@ -23,25 +23,25 @@ public final class ImportUiChrome {
 	}
 
 	public static void frame(GuiGraphics g, Font font, Component title, int x, int y, int w, int h, int footerHeight) {
-		g.fill(x - 4, y - 4, x + w + 4, y + h + 4, UiTheme.POPUP_PANEL_SHADOW);
-		g.fill(x, y, x + w, y + h, UiTheme.POPUP_PANEL_BG);
-		GuiCompat.renderOutline(g, x, y, w, h, UiTheme.PANEL_BORDER);
-		g.fill(x, y, x + w, y + 28, UiTheme.POPUP_HEADER_BG);
-		g.drawString(font, title, x + 14, y + 10, UiTheme.TEXT, false);
-		g.hLine(x + 1, x + w - 2, y + 28, UiTheme.PANEL_BORDER);
-		g.hLine(x + 14, x + w - 15, y + h - footerHeight, UiTheme.PANEL_BORDER);
+		g.fill(x - 4, y - 4, x + w + 4, y + h + 4, UiTheme.popupPanelShadow());
+		g.fill(x, y, x + w, y + h, UiTheme.popupPanelBg());
+		GuiCompat.renderOutline(g, x, y, w, h, UiTheme.panelBorder());
+		g.fill(x, y, x + w, y + 28, UiTheme.popupHeaderBg());
+		g.drawString(font, title, x + 14, y + 10, UiTheme.text(), false);
+		g.hLine(x + 1, x + w - 2, y + 28, UiTheme.panelBorder());
+		g.hLine(x + 14, x + w - 15, y + h - footerHeight, UiTheme.panelBorder());
 	}
 
 	public static void section(GuiGraphics g, Font font, String title, int x, int y) {
-		g.drawString(font, Component.literal(title), x, y, UiTheme.TEXT, false);
+		g.drawString(font, Component.literal(title), x, y, UiTheme.text(), false);
 	}
 
 	public static void listScrollbar(GuiGraphics g, int x, int y, int w, int h, int contentH, int scroll) {
 		if (contentH <= h) return;
 		var thumb = UiListViewport.scrollbarThumb(y, h, h, contentH, scroll, 18);
 		if (thumb == null) return;
-		g.fill(x + w - 5, y, x + w - 3, y + h, UiTheme.PANEL_BORDER);
-		g.fill(x + w - 5, thumb.y(), x + w - 3, thumb.y() + thumb.height(), UiTheme.TEXT_SUBTLE);
+		g.fill(x + w - 5, y, x + w - 3, y + h, UiTheme.panelBorder());
+		g.fill(x + w - 5, thumb.y(), x + w - 3, thumb.y() + thumb.height(), UiTheme.textSubtle());
 	}
 
 	public static int listScrollAt(double mx, double my, int x, int y, int w, int h, int contentH) {

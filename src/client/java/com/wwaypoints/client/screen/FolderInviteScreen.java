@@ -128,15 +128,15 @@ final class FolderInviteScreen extends ScaledModalScreen {
         if (SharingUnavailableUi.renderIfBlocked(this, graphics)) return;
 		if (SharedFolderModeService.mode(folder) != SharedFolderModeService.Mode.PARTY)
 			graphics.drawString(font, com.wwaypoints.client.sharing.SharedFolderItemLimits.SUMMARY,
-				panelX + padding, panelY + 38, UiTheme.TEXT_MUTED, false);
+				panelX + padding, panelY + 38, UiTheme.textMuted(), false);
 		picker.render(graphics, font);
 		String displayedNotice = notice.isBlank() ? recipientRefresh.error() : notice;
 		if (displayedNotice.isBlank() && !picker.selected().isEmpty()) {
 			int count = picker.selected().size();
 			graphics.drawCenteredString(font, count + (count == 1 ? " player selected" : " players selected"),
-				panelX + panelWidth / 2, panelY + panelHeight - 56, UiTheme.TEXT_MUTED);
+				panelX + panelWidth / 2, panelY + panelHeight - 56, UiTheme.textMuted());
 		}
-		if (!displayedNotice.isBlank()) graphics.drawString(font, displayedNotice, panelX + padding, panelY + panelHeight - 60, UiTheme.TEXT_MUTED, false);
+		if (!displayedNotice.isBlank()) graphics.drawString(font, displayedNotice, panelX + padding, panelY + panelHeight - 60, UiTheme.textMuted(), false);
 	}
 	@Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return super.mouseClicked(event, doubleClick);

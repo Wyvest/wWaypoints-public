@@ -101,7 +101,7 @@ final class WaypointDetailsPanelRenderer {
 			if (advH > 0) {
 				UiStyle.drawPanelContainer(guiGraphics, advancedX, advancedY, advancedW, advH);
 				if (!drawCompactAdvancedPanel || advH >= 42) {
-					guiGraphics.drawString(font, Component.literal("Advanced").withStyle(Style.EMPTY.withBold(true)), advancedX + cardPad, advancedY + 8, UiTheme.TEXT, false);
+					guiGraphics.drawString(font, Component.literal("Advanced").withStyle(Style.EMPTY.withBold(true)), advancedX + cardPad, advancedY + 8, UiTheme.text(), false);
 				}
 			}
 		}
@@ -137,15 +137,15 @@ final class WaypointDetailsPanelRenderer {
 			return;
 		}
 		int labelY = nameField.getY() - font.lineHeight - 3;
-		guiGraphics.drawString(font, Component.literal("Name"), nameField.getX(), labelY, UiTheme.TEXT_SUBTLE, false);
+		guiGraphics.drawString(font, Component.literal("Name"), nameField.getX(), labelY, UiTheme.textSubtle(), false);
 		if (xField != null && xField.visible) {
-			guiGraphics.drawString(font, Component.literal("X"), xField.getX(), xField.getY() - font.lineHeight - 3, UiTheme.TEXT_SUBTLE, false);
+			guiGraphics.drawString(font, Component.literal("X"), xField.getX(), xField.getY() - font.lineHeight - 3, UiTheme.textSubtle(), false);
 		}
 		if (yField != null && yField.visible) {
-			guiGraphics.drawString(font, Component.literal("Y"), yField.getX(), yField.getY() - font.lineHeight - 3, UiTheme.TEXT_SUBTLE, false);
+			guiGraphics.drawString(font, Component.literal("Y"), yField.getX(), yField.getY() - font.lineHeight - 3, UiTheme.textSubtle(), false);
 		}
 		if (zField != null && zField.visible) {
-			guiGraphics.drawString(font, Component.literal("Z"), zField.getX(), zField.getY() - font.lineHeight - 3, UiTheme.TEXT_SUBTLE, false);
+			guiGraphics.drawString(font, Component.literal("Z"), zField.getX(), zField.getY() - font.lineHeight - 3, UiTheme.textSubtle(), false);
 		}
 	}
 

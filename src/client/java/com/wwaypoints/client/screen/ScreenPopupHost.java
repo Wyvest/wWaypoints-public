@@ -164,7 +164,7 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 			return;
 		}
 		com.wwaypoints.client.compat.GuiCompat.beginOverlay(graphics);
-		graphics.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);
+		graphics.fill(0, 0, width, height, UiTheme.overlayDim());
 		boolean pushed = pushOpenPose(graphics);
 		renderingHostedPopup = true;
 		try {

@@ -61,7 +61,7 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 			10,
 			3,
 			this::closeToParent
-		).withIconTint(() -> UiTheme.TEXT_MUTED));
+		).withIconTint(() -> UiTheme.textMuted()));
 	}
 
 	private void addFooterButton(String label, Runnable action) {
@@ -78,10 +78,10 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalContent(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		graphics.drawString(font, Component.literal("Choose what to create"), panelX + padding, panelY + 32, UiTheme.TEXT_MUTED, false);
-		graphics.hLine(panelX + padding, panelX + panelWidth - padding - 1, panelY + 46, UiTheme.PANEL_BORDER);
+		graphics.drawString(font, Component.literal("Choose what to create"), panelX + padding, panelY + 32, UiTheme.textMuted(), false);
+		graphics.hLine(panelX + padding, panelX + panelWidth - padding - 1, panelY + 46, UiTheme.panelBorder());
 		graphics.hLine(panelX + padding, panelX + panelWidth - padding - 1,
-			panelY + panelHeight - padding - buttonHeight - 6, UiTheme.PANEL_BORDER);
+			panelY + panelHeight - padding - buttonHeight - 6, UiTheme.panelBorder());
 	}
 
 	private void addAction(

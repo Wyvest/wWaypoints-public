@@ -156,17 +156,17 @@ public final class UiIntSlider extends com.wwaypoints.client.compat.CompatSlider
 	) {
 		int bg;
 		if (!active) {
-			bg = UiTheme.CONTROL_BG_DISABLED;
+			bg = UiTheme.controlBgDisabled();
 		} else if (hovered) {
-			bg = UiTheme.CONTROL_BG_HOVER;
+			bg = UiTheme.controlBgHover();
 		} else {
-			bg = UiTheme.CONTROL_BG;
+			bg = UiTheme.controlBg();
 		}
 		int border;
 		if (!active) {
 			border = 0x20FFFFFF;
 		} else {
-			border = hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
+			border = hovered ? UiTheme.controlBorderHover() : UiTheme.controlBorder();
 		}
 		guiGraphics.fill(x, y, x + w, y + h, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, border);
@@ -196,7 +196,7 @@ public final class UiIntSlider extends com.wwaypoints.client.compat.CompatSlider
 		int knobY = trackY - 2;
 		int fillX = knobX + knobW / 2;
 		if (fillX > trackX0) {
-			int fill = active ? UiTheme.ACCENT_DIM : 0x204C9AFF;
+			int fill = active ? UiTheme.accentDim() : 0x204C9AFF;
 			guiGraphics.fill(trackX0, trackY, Math.min(fillX, trackX1), trackY + trackH, fill);
 		}
 
@@ -206,13 +206,13 @@ public final class UiIntSlider extends com.wwaypoints.client.compat.CompatSlider
 		} else if (hovered) {
 			knob = 0xFF69B0FF;
 		} else {
-			knob = UiTheme.ACCENT;
+			knob = UiTheme.accent();
 		}
 		guiGraphics.fill(knobX, knobY, knobX + knobW, knobY + knobH, knob);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, knobX, knobY, knobW, knobH, active ? 0x80FFFFFF : 0x30FFFFFF);
 
 		if (message != null) {
-			int color = active ? UiTheme.TEXT : 0xFF6C7A8B;
+			int color = active ? UiTheme.text() : 0xFF6C7A8B;
 			var font = Minecraft.getInstance().font;
 			guiGraphics.drawCenteredString(font, message, x + w / 2, UiSliderLayout.textY(y, h, font.lineHeight), color);
 		}

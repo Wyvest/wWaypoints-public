@@ -24,7 +24,7 @@ final class CaptionWidget extends com.wwaypoints.client.compat.CompatAbstractWid
 		if (guiGraphics == null || text.isBlank()) {
 			return;
 		}
-		guiGraphics.drawString(Minecraft.getInstance().font, Component.literal(text), getX(), getY(), UiTheme.TEXT_SUBTLE, false);
+		guiGraphics.drawString(Minecraft.getInstance().font, Component.literal(text), getX(), getY(), UiTheme.textSubtle(), false);
 	}
 
 	@Override

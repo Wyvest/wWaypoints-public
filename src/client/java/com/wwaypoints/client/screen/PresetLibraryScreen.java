@@ -339,7 +339,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		duplicateValidationError = "";
 		duplicateModalOpenedAtMs = 0L;
 		statusMessage = "Copied " + LabelPresetStore.displayName(created);
-		statusColor = UiTheme.TEXT;
+		statusColor = UiTheme.text();
 		statusMessageUntilMs = System.currentTimeMillis() + 2200L;
 		if (parent instanceof PresetLibraryParent refreshable) {
 			refreshable.onPresetLibraryClosed();
@@ -390,7 +390,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		presetNameUserModified = false;
 		selectedBuiltIn = null;
 		statusMessage = "Created " + LabelPresetStore.displayName(created);
-		statusColor = UiTheme.TEXT;
+		statusColor = UiTheme.text();
 		statusMessageUntilMs = System.currentTimeMillis() + 2200L;
 		if (parent instanceof PresetLibraryParent refreshable) {
 			refreshable.onPresetLibraryClosed();
@@ -463,7 +463,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		int bgMx = modalActive ? -100000 : mx;
 		int bgMy = modalActive ? -100000 : my;
 		if (embeddedMode) {
-			g.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.POPUP_PANEL_BG | 0xFF000000);
+			g.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.popupPanelBg() | 0xFF000000);
 			advanceMyPresetAnimations();
 			renderer.renderMyPresetsView(g, bgMx, bgMy);
 			updateMyPresetRowWidgetPositions();
@@ -475,7 +475,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
 		com.wwaypoints.client.compat.GuiCompat.pose(g).scale(screenScale, screenScale);
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
-			g.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
+			g.fill(0, 0, this.width, this.height, UiTheme.overlayDim());
 		}
 		boolean openPosePushed = false;
 		if (UiAnimations.all() && !ScreenPopupHost.isRenderingHostedPopup()) {
@@ -495,14 +495,14 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 			}
 		}
 		g.fill(panelX - 8, panelY - 8, panelX + panelW + 8, panelY + panelH + 8,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0xE80B0D10);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelShadow() : 0xE80B0D10);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, panelX - 8, panelY - 8, panelW + 16, panelH + 16, 0x80606A75);
 		g.fill(panelX, panelY, panelX + panelW, panelY + panelH,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : 0x70101010);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelBg() : 0x70101010);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, panelX, panelY, panelW, panelH, UiTheme.panelBorder());
 		g.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
-		g.drawCenteredString(uiFont(), Component.literal(renderer.titleText()), panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupHeaderBg() : UiTheme.panelHeaderBg());
+		g.drawCenteredString(uiFont(), Component.literal(renderer.titleText()), panelX + panelW / 2, panelY + 5, UiTheme.text());
 		if (activeView == View.MY_PRESETS) {
 			advanceMyPresetAnimations();
 			renderer.renderMyPresetsView(g, bgMx, bgMy);

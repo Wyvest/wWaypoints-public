@@ -61,6 +61,6 @@ public final class TemplateCreateScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalContent(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-		guiGraphics.drawString(this.font, Component.literal("Template name"), panelX + padding, panelY + 34, UiTheme.TEXT_MUTED, false);
+		guiGraphics.drawString(this.font, Component.literal("Template name"), panelX + padding, panelY + 34, UiTheme.textMuted(), false);
 	}
 }

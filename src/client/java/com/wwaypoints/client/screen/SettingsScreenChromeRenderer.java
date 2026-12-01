@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.ChatFormatting;
@@ -124,6 +125,7 @@ final class SettingsScreenChromeRenderer {
 		Font font,
 		List<? extends GuiEventListener> children,
 		Map<AbstractWidget, Integer> contentBaseY,
+		Collection<AbstractWidget> propertiesWidgets,
 		int panelLeft,
 		int panelTop,
 		int panelRight,
@@ -143,14 +145,14 @@ final class SettingsScreenChromeRenderer {
 		int panelX1 = panelRight + 6;
 		int y0 = panelTop - 6;
 		int y1 = panelBottom;
-		guiGraphics.fill(panelX0 - 3, y0 - 3, panelX1 + 3, y1 + 3, UiTheme.POPUP_PANEL_SHADOW);
-		guiGraphics.fill(panelX0, y0, panelX1, y1, UiTheme.POPUP_PANEL_BG);
+		guiGraphics.fill(panelX0 - 3, y0 - 3, panelX1 + 3, y1 + 3, UiTheme.popupPanelShadow());
+		guiGraphics.fill(panelX0, y0, panelX1, y1, UiTheme.popupPanelBg());
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
-		guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, UiTheme.POPUP_HEADER_BG);
-		guiGraphics.drawCenteredString(font, Component.literal("Label Editor"), panelLeft + panelWidth / 2, panelTop + 2, -1381654);
+		guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, UiTheme.popupHeaderBg());
+		guiGraphics.drawCenteredString(font, Component.literal("Label Editor"), panelLeft + panelWidth / 2, panelTop + 2, UiTheme.themedColor(-1381654, UiTheme.text()));
 
 		for (GuiEventListener child : children) {
-			if (!(child instanceof AbstractWidget w && contentBaseY.containsKey(w)) && child instanceof Renderable r) {
+			if (!(child instanceof AbstractWidget w && (contentBaseY.containsKey(w) || propertiesWidgets.contains(w))) && child instanceof Renderable r) {
 				com.wwaypoints.client.compat.GuiCompat.render(r, guiGraphics, mouseX, mouseY, delta);
 			}
 		}
@@ -165,7 +167,8 @@ final class SettingsScreenChromeRenderer {
 		renderContentPanels.run();
 		renderRowTexts.run();
 		for (GuiEventListener child : children) {
-			if (child instanceof AbstractWidget w && contentBaseY.containsKey(w) && child instanceof Renderable r) {
+			if (child instanceof AbstractWidget w && contentBaseY.containsKey(w) && !propertiesWidgets.contains(w)
+				&& child instanceof Renderable r) {
 				com.wwaypoints.client.compat.GuiCompat.render(r, guiGraphics, mouseX, mouseY, delta);
 			}
 		}

@@ -56,7 +56,7 @@ final class SettingsSearchResultsPage {
 			if (target.w() > screen.panelWidth() / 2 && mouseX >= target.x() && mouseX < target.x() + target.w()
 				&& mouseY >= y && mouseY < y + target.h()) {
 				graphics.fill(target.x() + 1, y + 1, target.x() + target.w() - 1,
-					y + target.h(), UiTheme.ROW_HOVER_BG);
+					y + target.h(), UiTheme.rowHoverBg());
 				break;
 			}
 		}

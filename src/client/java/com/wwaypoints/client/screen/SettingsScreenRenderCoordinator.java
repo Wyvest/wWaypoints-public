@@ -200,7 +200,7 @@ final class SettingsScreenRenderCoordinator {
 	private static void renderWindowFrame(SettingsScreen screen, GuiGraphics guiGraphics) {
 		guiGraphics.fill(screen.frameLeft - 4, screen.frameTop - 4, screen.frameRight + 4, screen.frameBottom + 4, 1426063360);
 		guiGraphics.fill(screen.frameLeft, screen.frameTop, screen.frameRight, screen.frameBottom,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelBg() : UiTheme.panelBg());
 	}
 
 	static void renderWaypointLabelStylistContent(SettingsScreen screen, GuiGraphics guiGraphics, int mx, int my, float delta) {
@@ -257,6 +257,7 @@ final class SettingsScreenRenderCoordinator {
 			screen.screenFont(),
 			screen.children(),
 			screen.contentBaseY,
+			screen.composerPropsScrollWidgets,
 			screen.panelLeft,
 			screen.panelTop,
 			screen.panelRight,
@@ -269,7 +270,10 @@ final class SettingsScreenRenderCoordinator {
 			delta,
 			() -> SettingsContentRows.applyContentScroll(screen),
 			() -> screen.renderWaypointLabelStylistPanels(guiGraphics, mx, my),
-			() -> SettingsContentRows.renderRowTextsWrapped(screen, guiGraphics),
+			() -> {
+				SettingsContentRows.renderRowTextsWrapped(screen, guiGraphics);
+				screen.renderComposerPropsWidgets(guiGraphics, mx, my, delta);
+			},
 			() -> SettingsComposerContextMenu.render(screen, guiGraphics, mx, my)
 		);
 	}

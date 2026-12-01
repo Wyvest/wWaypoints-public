@@ -42,7 +42,7 @@ final class SettingsAdvancedDisclosure extends CompatAbstractWidget {
         int width = getWidth();
         int height = getHeight();
         if (isHovered || isFocused()) {
-            graphics.fill(x, y + 1, x + width, y + height, UiTheme.CONTROL_BG_HOVER);
+            graphics.fill(x, y + 1, x + width, y + height, UiTheme.controlBgHover());
         }
         var font = Minecraft.getInstance().font;
         int textY = y + (height - font.lineHeight) / 2 + 1;
@@ -50,9 +50,9 @@ final class SettingsAdvancedDisclosure extends CompatAbstractWidget {
         pose.pushMatrix();
         pose.translate(x + 8 + font.width("\u25B6") / 2, textY + font.lineHeight / 2);
         pose.rotate(disclosure.progress() * (float)Math.PI / 2.0F);
-        graphics.drawString(font, "\u25B6", -font.width("\u25B6") / 2, -font.lineHeight / 2, UiTheme.TEXT_SUBTLE, false);
+        graphics.drawString(font, "\u25B6", -font.width("\u25B6") / 2, -font.lineHeight / 2, UiTheme.textSubtle(), false);
         pose.popMatrix();
-        graphics.drawString(font, getMessage(), x + 22, textY, UiTheme.TEXT_SUBTLE, false);
+        graphics.drawString(font, getMessage(), x + 22, textY, UiTheme.textSubtle(), false);
     }
 
     @Override

@@ -71,9 +71,9 @@ final class ComposerResetButton extends com.wwaypoints.client.compat.CompatAbstr
 		int border;
 		int textColor;
 		if (!this.active) {
-			bg = UiTheme.CONTROL_BG_DISABLED;
-			border = UiTheme.CONTROL_BORDER;
-			textColor = UiTheme.TEXT_SUBTLE;
+			bg = UiTheme.controlBgDisabled();
+			border = UiTheme.controlBorder();
+			textColor = UiTheme.textSubtle();
 		} else if (this.orange) {
 			bg = this.pressedVisual && this.isHovered ? 0x80543A18 : this.isHovered ? 0x70462F14 : 0x603A2812;
 			border = this.isHovered ? 0x80FFB84D : 0x50D89A35;

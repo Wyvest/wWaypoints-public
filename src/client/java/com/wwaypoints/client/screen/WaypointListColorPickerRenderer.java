@@ -115,9 +115,9 @@ final class WaypointListColorPickerRenderer {
 	}
 
 	static void renderResetButton(GuiGraphics guiGraphics, Identifier icon, int x, int y, int size, boolean canReset, boolean hovered) {
-		int bg = canReset ? (hovered ? 0x70402020 : 0x60382020) : UiTheme.CONTROL_BG_DISABLED;
+		int bg = canReset ? (hovered ? 0x70402020 : 0x60382020) : UiTheme.controlBgDisabled();
 		int border = canReset ? 0x70FF6B6B : 0x40555555;
-		int tint = canReset ? 0xFFFFD8D8 : UiTheme.TEXT_SUBTLE;
+		int tint = canReset ? 0xFFFFD8D8 : UiTheme.textSubtle();
 		guiGraphics.fill(x, y, x + size, y + size, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, size, size, border);
 		int iconSize = Math.min(10, Math.max(8, size - 6));
@@ -292,7 +292,7 @@ final class WaypointListColorPickerRenderer {
 		OpacityRowLayout layout = opacityRowLayout(x, y, w, font.width("%") + 4, hasField);
 		int labelX = layout.headerX();
 		Component labelText = Component.literal(ellipsize(font, label, Math.max(0, layout.rowRight() - labelX)));
-		guiGraphics.drawString(font, labelText, labelX, y, enabled ? UiTheme.TEXT : 0xFF596575, false);
+		guiGraphics.drawString(font, labelText, labelX, y, enabled ? UiTheme.text() : 0xFF596575, false);
 		int sliderX = layout.headerX();
 		int sliderY = layout.headerY() + 4;
 		int sliderW = layout.headerW();
@@ -303,7 +303,7 @@ final class WaypointListColorPickerRenderer {
 		int knobX = sliderX + Math.round(Mth.clamp(pct, 0, 100) / 100.0f * sliderW);
 		guiGraphics.fill(knobX - 4, sliderY - 4, knobX + 5, sliderY + 5, enabled ? 0xFFE6E6E6 : 0xFF555D67);
 		if (hasField) {
-			guiGraphics.drawString(font, Component.literal("%"), layout.percentX(), y + 19, enabled ? UiTheme.TEXT_SUBTLE : 0xFF596575, false);
+			guiGraphics.drawString(font, Component.literal("%"), layout.percentX(), y + 19, enabled ? UiTheme.textSubtle() : 0xFF596575, false);
 		}
 		return layout;
 	}

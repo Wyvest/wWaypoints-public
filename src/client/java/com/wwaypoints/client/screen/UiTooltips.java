@@ -91,10 +91,10 @@ final class UiTooltips {
          int y = mouseY + 14;
          if (y + height > screenHeight - 4) y = mouseY - height - 8;
          y = Math.max(4, y);
-         graphics.fill(x, y, x + width, y + height, UiTheme.POPUP_PANEL_BG);
-         com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, UiTheme.CONTROL_BORDER_STRONG);
+         graphics.fill(x, y, x + width, y + height, UiTheme.popupPanelBg());
+         com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, UiTheme.controlBorderStrong());
          for (int index = 0; index < lines.size(); index++) {
-            graphics.drawString(font, lines.get(index), x + 6, y + 5 + index * (font.lineHeight + 2), UiTheme.TEXT, false);
+            graphics.drawString(font, lines.get(index), x + 6, y + 5 + index * (font.lineHeight + 2), UiTheme.text(), false);
          }
          return;
       }

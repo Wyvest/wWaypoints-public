@@ -70,7 +70,7 @@ final class SettingsKeybindsPage {
 		};
 		screen.searchRowTextAllowed = true;
 		int extra = SettingsContentRows.addRowText(screen, y, label, description, innerX, Math.max(1, innerW - SettingsRowReverts.LABEL_SPACE),
-			UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, null, enabled);
+			UiTheme.text(), UiTheme.textSubtle(), rowH, null, enabled);
 		screen.searchRowTextAllowed = false;
 
 		int editorY = y + rowH + extra + 4;

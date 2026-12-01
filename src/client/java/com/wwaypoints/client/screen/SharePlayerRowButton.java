@@ -46,7 +46,7 @@ final class SharePlayerRowButton extends com.wwaypoints.client.compat.CompatAbst
 		int height = getHeight();
 		boolean chosen = selected != null && selected.getAsBoolean();
 		int background = chosen ? 0x80304462 : (isHovered ? 0x701D2630 : 0x5015191F);
-		int border = chosen ? 0xFF4DA3FF : (isHovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
+		int border = chosen ? 0xFF4DA3FF : (isHovered ? UiTheme.controlBorderHover() : UiTheme.controlBorder());
 
 		graphics.fill(x, y, x + width, y + height, background);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, border);
@@ -61,10 +61,10 @@ final class SharePlayerRowButton extends com.wwaypoints.client.compat.CompatAbst
 		int textY = y + (height - font.lineHeight) / 2 + 1;
 		if (!accountStatus.isEmpty()) textY = y + (height - font.lineHeight * 2 - 3) / 2;
 		graphics.drawString(font, font.plainSubstrByWidth(username, textWidth), textX, textY,
-			active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
+			active ? UiTheme.text() : UiTheme.textSubtle(), false);
 		if (!accountStatus.isEmpty()) {
 			graphics.drawString(font, font.plainSubstrByWidth(accountStatus, textWidth), textX,
-				textY + font.lineHeight + 3, "Patreon".equals(accountStatus) ? 0xFFFFC857 : UiTheme.TEXT_MUTED, false);
+				textY + font.lineHeight + 3, "Patreon".equals(accountStatus) ? 0xFFFFC857 : UiTheme.textMuted(), false);
 		}
 
 		int boxX = x + width - 10 - SELECT_BOX_SIZE;

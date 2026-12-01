@@ -20,7 +20,7 @@ final class TemplateListUi {
 	}
 
 	static void renderEmpty(GuiGraphics g, Font font, String text, int centerX, int centerY) {
-		g.drawCenteredString(font, Component.literal(text != null ? text : "No templates yet"), centerX, centerY - 4, UiTheme.TEXT_SUBTLE);
+		g.drawCenteredString(font, Component.literal(text != null ? text : "No templates yet"), centerX, centerY - 4, UiTheme.textSubtle());
 	}
 
 	static void renderScrollbar(GuiGraphics g, int size, int visibleRows, int scrollRow, int listX, int listY, int listW, int listH) {

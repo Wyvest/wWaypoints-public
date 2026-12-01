@@ -506,9 +506,9 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		float slideY = currentMenuSlideY();
 		double hoverMouseY = mouseY - slideY;
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(0.0f, slideY);
-		guiGraphics.fill(x, y, x + w, y + h, multiplyAlpha(0xE0101010, 0.76f + 0.24f * reveal));
+		guiGraphics.fill(x, y, x + w, y + h, multiplyAlpha(UiTheme.themedColor(0xE0101010, UiTheme.popupPanelBg()), 0.76f + 0.24f * reveal));
 		guiGraphics.fill(x + 1, y + 1, x + w - 1, y + 2, multiplyAlpha(0x30FFFFFF, 0.45f + 0.35f * reveal));
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, multiplyAlpha(UiTheme.PANEL_BORDER_STRONG, 0.65f + 0.35f * reveal));
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, multiplyAlpha(UiTheme.panelBorderStrong(), 0.65f + 0.35f * reveal));
 
 		Minecraft mc = Minecraft.getInstance();
 		int textYPad = Math.max(0, (menu.rowH - mc.font.lineHeight) / 2);
@@ -524,10 +524,10 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 				&& mouseX >= x && mouseX <= x + w && hoverMouseY >= rowY && hoverMouseY <= rowY + menu.rowH);
 			boolean selected = Objects.equals(v, owner.value);
 			if (selected) {
-				guiGraphics.fill(x + 1, rowY, x + w - 1, rowY + menu.rowH, multiplyAlpha(UiTheme.ROW_SELECTED_BG, 0.60f + 0.40f * reveal));
-				guiGraphics.fill(x + 1, rowY, x + 3, rowY + menu.rowH, multiplyAlpha(UiTheme.ROW_SELECTED_STRIP, 0.80f + 0.20f * reveal));
+				guiGraphics.fill(x + 1, rowY, x + w - 1, rowY + menu.rowH, multiplyAlpha(UiTheme.rowSelectedBg(), 0.60f + 0.40f * reveal));
+				guiGraphics.fill(x + 1, rowY, x + 3, rowY + menu.rowH, multiplyAlpha(UiTheme.rowSelectedStrip(), 0.80f + 0.20f * reveal));
 			} else if (hovered) {
-				guiGraphics.fill(x + 1, rowY, x + w - 1, rowY + menu.rowH, multiplyAlpha(UiTheme.ROW_HOVER_BG, 0.55f + 0.45f * reveal));
+				guiGraphics.fill(x + 1, rowY, x + w - 1, rowY + menu.rowH, multiplyAlpha(UiTheme.rowHoverBg(), 0.55f + 0.45f * reveal));
 			}
 			ItemStack icon = owner.optionPreview == null ? owner.iconFor(v) : null;
 			Identifier textureIcon = owner.optionPreview == null ? owner.textureIconFor(v) : null;
@@ -561,11 +561,11 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 				var lines = mc.font.split(Component.literal(owner.descriptionFor(v)), Math.max(1, w - (textX - x) - 8));
 				int descriptionY = titleY + mc.font.lineHeight + 4;
 				for (var line : lines) {
-					guiGraphics.drawString(mc.font, line, textX, descriptionY, multiplyAlpha(UiTheme.TEXT_MUTED, 0.55f + 0.45f * reveal), false);
+					guiGraphics.drawString(mc.font, line, textX, descriptionY, multiplyAlpha(UiTheme.textMuted(), 0.55f + 0.45f * reveal), false);
 					descriptionY += mc.font.lineHeight + 2;
 				}
 			}
-			guiGraphics.drawString(mc.font, title, textX, titleY, multiplyAlpha(UiTheme.TEXT, 0.55f + 0.45f * reveal), false);
+			guiGraphics.drawString(mc.font, title, textX, titleY, multiplyAlpha(UiTheme.text(), 0.55f + 0.45f * reveal), false);
 			rowY += menu.rowH;
 		}
 
@@ -645,18 +645,18 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		float openVisual = visualOpenAmount(this);
 		boolean highlighted = isHovered || isFocused();
         if (actionLabel != null) {
-            guiGraphics.fill(x, y, x + w, y + h, highlighted && active ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG);
+            guiGraphics.fill(x, y, x + w, y + h, highlighted && active ? UiTheme.controlBgHover() : UiTheme.controlBg());
             com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h,
-                highlighted && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
+                highlighted && active ? UiTheme.controlBorderHover() : UiTheme.controlBorder());
             UiActionContent.render(guiGraphics, x, y, w, h, actionLabel, actionIcon, actionIconOnly,
-                active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
+                active ? UiTheme.text() : UiTheme.textSubtle(), active ? UiTheme.text() : UiTheme.textSubtle());
             return;
         }
 
 		if (style == Style.EMBEDDED_ROW) {
 			UiStyle.drawRowBackground(guiGraphics, x, y, w, h, highlighted, openVisual > 0.0f, active);
 			guiGraphics.fill(x, y, x + w, y + h, active ? 0x26000000 : 0x18000000);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, active ? (isFocused() ? UiTheme.CONTROL_BORDER_HOVER : 0x35FFFFFF) : 0x20FFFFFF);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, active ? (isFocused() ? UiTheme.controlBorderHover() : 0x35FFFFFF) : 0x20FFFFFF);
 
 			Minecraft mc = Minecraft.getInstance();
 			ItemStack icon = showHeaderIcon ? iconFor(value) : null;
@@ -671,7 +671,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 				int iconSize = textureIconDrawSizeFor(value);
 				renderTextureIcon(guiGraphics, textureIcon, x + 11, y + (h - iconSize) / 2, iconSize,
 					iconSize,
-					active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
+					active ? UiTheme.text() : UiTheme.textSubtle());
 			}
 			renderingHeader = true;
 			String label = headerLabelOverride != null ? headerLabelOverride : labelFor(value);
@@ -684,25 +684,25 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 			if (mc.font.width(label) > maxW && maxW > mc.font.width("...")) {
 				label = mc.font.plainSubstrByWidth(label, maxW - mc.font.width("...")) + "...";
 			}
-			guiGraphics.fill(segX, y, x + w, y + h, lerpArgb(0x18000000, 0x244C9AFF, openVisual * 0.55f));
+			guiGraphics.fill(segX, y, x + w, y + h, lerpArgb(0x18000000, UiTheme.themedColor(0x244C9AFF, UiTheme.rowSelectedBg()), openVisual * 0.55f));
 			guiGraphics.fill(segX + 1, y + 1, x + w - 1, y + 2, lerpArgb(0x18FFFFFF, 0x32FFFFFF, openVisual * 0.40f));
 			drawDropdownCaret(guiGraphics, segX, y, segW, h, active, openVisual);
 			int textY = y + Math.max(0, (h - mc.font.lineHeight) / 2);
-			guiGraphics.drawString(mc.font, Component.literal(label), labelX, textY, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
+			guiGraphics.drawString(mc.font, Component.literal(label), labelX, textY, active ? UiTheme.text() : UiTheme.textSubtle(), false);
 			return;
 		}
 
 		int bg;
 		if (!active) {
-			bg = UiTheme.CONTROL_BG_DISABLED;
+			bg = UiTheme.controlBgDisabled();
 		} else if (highlighted) {
-			bg = UiTheme.CONTROL_BG_HOVER;
+			bg = UiTheme.controlBgHover();
 		} else {
-			bg = UiTheme.CONTROL_BG;
+			bg = UiTheme.controlBg();
 		}
-		int border = highlighted && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
-		bg = lerpArgb(bg, UiTheme.CONTROL_BG_STRONG, openVisual * 0.28f);
-		border = lerpArgb(border, UiTheme.ACCENT_DIM, openVisual * 0.65f);
+		int border = highlighted && active ? UiTheme.controlBorderHover() : UiTheme.controlBorder();
+		bg = lerpArgb(bg, UiTheme.controlBgStrong(), openVisual * 0.28f);
+		border = lerpArgb(border, UiTheme.accentDim(), openVisual * 0.65f);
 		guiGraphics.fill(x, y, x + w, y + h, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, border);
 
@@ -719,7 +719,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 			int iconSize = textureIconDrawSizeFor(value);
 			renderTextureIcon(guiGraphics, textureIcon, x + 5, y + (h - iconSize) / 2, iconSize,
 				iconSize,
-				active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
+				active ? UiTheme.text() : UiTheme.textSubtle());
 		}
 
 		renderingHeader = true;
@@ -731,7 +731,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 			label = mc.font.plainSubstrByWidth(label, maxW - mc.font.width("…")) + "…";
 		}
 		int textY = y + Math.max(0, (h - mc.font.lineHeight) / 2);
-		guiGraphics.drawString(mc.font, Component.literal(label), x + 6 + iconPad, textY, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
+		guiGraphics.drawString(mc.font, Component.literal(label), x + 6 + iconPad, textY, active ? UiTheme.text() : UiTheme.textSubtle(), false);
 
 		drawDropdownCaret(guiGraphics, x + w - 13, y, 10, h, active, openVisual);
 	}
@@ -855,7 +855,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		}
 		openAmount = Mth.clamp(openAmount, 0.0f, 1.0f);
 		int caret = active
-			? lerpArgb(0xCCFFFFFF, UiTheme.ACCENT, openAmount * 0.30f)
+			? lerpArgb(UiTheme.themedColor(0xCCFFFFFF, UiTheme.textMuted()), UiTheme.accent(), openAmount * 0.30f)
 			: 0x55FFFFFF;
 		int cx = x + w / 2;
 		int cy = y + h / 2 + Math.round(openAmount * 0.6f);

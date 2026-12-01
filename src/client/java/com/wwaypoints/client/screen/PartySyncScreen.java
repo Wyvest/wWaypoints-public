@@ -475,7 +475,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	protected void renderModalHeaderTitle(GuiGraphics graphics) {
 		int x = mode == Mode.MANAGE ? panelX + 14 : panelX + padding;
 		WaypointListRenderUtil.blitTintedScaledIcon(graphics, PARTY_ICON, x, panelY + 4, 16, 16, 16, 0xFFBD91EC);
-		graphics.drawString(font, mode == Mode.MANAGE ? "Manage Party Folder" : "Party Folder", x + 22, panelY + 8, UiTheme.TEXT, false);
+		graphics.drawString(font, mode == Mode.MANAGE ? "Manage Party Folder" : "Party Folder", x + 22, panelY + 8, UiTheme.text(), false);
 	}
 
 	@Override
@@ -485,7 +485,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 		int width = mode == Mode.MANAGE ? panelWidth - 28 : panelWidth - padding * 2;
 		SharingAuthService.Snapshot account = auth.snapshot();
 		if (account.status() != SharingAuthService.Status.SIGNED_IN) {
-			drawWrapped(graphics, account.message(), x, panelY + 42, width, UiTheme.TEXT_MUTED, 4);
+			drawWrapped(graphics, account.message(), x, panelY + 42, width, UiTheme.textMuted(), 4);
 			return;
 		}
 		if (mode == Mode.CREATE) {
@@ -493,10 +493,10 @@ final class PartySyncScreen extends ScaledModalScreen {
 				party.snapshot().present() && !party.onCurrentNetwork()
 					? "You already have an active Party Folder on another server. Starting here will replace it."
 					: "Share across this server network. The party ends after the host is away for five minutes.",
-				x, panelY + 38, width, UiTheme.TEXT_MUTED, 3);
+				x, panelY + 38, width, UiTheme.textMuted(), 3);
 			recipients.render(graphics, font);
 		} else if (displayedParty != null && peopleLayout != null) {
-			drawWrapped(graphics, manageDescription(displayedParty), x, panelY + 38, width, UiTheme.TEXT_MUTED, 2);
+			drawWrapped(graphics, manageDescription(displayedParty), x, panelY + 38, width, UiTheme.textMuted(), 2);
 			if (membershipVisible) PartyMembershipPrompt.render(graphics, font, x, panelY + 58, width);
 			if (availablePlayersExpanded && canInvite(account)) {
 				availableInvites.render(graphics, font, discovering && !recipientRefresh.background(), playerLoadFailed);
@@ -505,7 +505,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 		}
 		if (!notice.isBlank()) drawWrapped(graphics, notice, x,
 			panelY + panelHeight - (mode == Mode.MANAGE ? 72 : 62), mode == Mode.MANAGE ? width - 90 : width,
-			notice.startsWith("Could") || notice.contains("required") ? 0xFFFF9A9A : UiTheme.TEXT_MUTED, 2);
+			notice.startsWith("Could") || notice.contains("required") ? 0xFFFF9A9A : UiTheme.textMuted(), 2);
 	}
 
 	private void renderPeople(GuiGraphics graphics, int x, int width) {
@@ -515,16 +515,16 @@ final class PartySyncScreen extends ScaledModalScreen {
 		if (showInvite) {
 			int cardY = panelY + 58 + membershipOffset;
 			int cardHeight = width < 450 ? 82 : 56;
-			graphics.fill(x, cardY, x + width, cardY + cardHeight, UiTheme.CONTROL_BG_STRONG);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, cardY, width, cardHeight, UiTheme.CONTROL_BORDER);
-			WaypointListRenderUtil.blitTintedScaledIcon(graphics, SHARE_ICON, x + 12, cardY + 19, 16, 16, 16, UiTheme.TEXT);
-			graphics.drawString(font, "Invite Player", x + 42, cardY + 12, UiTheme.TEXT, false);
-			graphics.drawString(font, "Invite by username.", x + 42, cardY + 30, UiTheme.TEXT_MUTED, false);
+			graphics.fill(x, cardY, x + width, cardY + cardHeight, UiTheme.controlBgStrong());
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, cardY, width, cardHeight, UiTheme.controlBorder());
+			WaypointListRenderUtil.blitTintedScaledIcon(graphics, SHARE_ICON, x + 12, cardY + 19, 16, 16, 16, UiTheme.text());
+			graphics.drawString(font, "Invite Player", x + 42, cardY + 12, UiTheme.text(), false);
+			graphics.drawString(font, "Invite by username.", x + 42, cardY + 30, UiTheme.textMuted(), false);
 		}
 		long memberCount = displayedPeople.stream().filter(person -> !person.pending()).count() + 1;
 		graphics.drawString(font, "Members (" + memberCount + ")"
 			+ (pending > 0 ? "  ·  " + pending + " pending" : ""), x,
-			panelY + peopleLayout.rowTop() - 18, UiTheme.TEXT, false);
+			panelY + peopleLayout.rowTop() - 18, UiTheme.text(), false);
 		String localUsername = auth.snapshot().minecraftUsername();
 		String ownerRole = localUsername != null && localUsername.equalsIgnoreCase(displayedParty.owner())
 			? "Leader (You)" : "Leader";
@@ -544,7 +544,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 					System.currentTimeMillis()), true);
 		}
 		if (displayedPeople.isEmpty()) graphics.drawString(font, "No members or invitations yet",
-			x + 8, panelY + peopleLayout.memberY(peopleLayout.from()) + 6, UiTheme.TEXT_MUTED, false);
+			x + 8, panelY + peopleLayout.memberY(peopleLayout.from()) + 6, UiTheme.textMuted(), false);
 		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(
 			peopleTop(), peopleHeight(), peopleLayout.capacity(), displayedPeople.size(), page, 18);
 		if (thumb != null) {
@@ -552,7 +552,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 			graphics.fill(trackX, peopleTop(), trackX + 2, peopleTop() + peopleHeight(), 0x503A4658);
 			graphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xFF718198);
 		}
-		graphics.hLine(x, x + width, panelY + panelHeight - 84, UiTheme.PANEL_BORDER);
+		graphics.hLine(x, x + width, panelY + panelHeight - 84, UiTheme.panelBorder());
 	}
 
 	private int peopleTop() { return panelY + peopleLayout.memberY(peopleLayout.from()); }
@@ -693,7 +693,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	private void addHeaderCloseButton() {
 		addModalWidget(new UiTextureButton(panelX + panelWidth - 22, panelY + 4, 16, 16,
 			Component.literal("Close"), () -> CLOSE_ICON, 10, 3, this::closeToParent)
-			.withIconTint(() -> UiTheme.TEXT_MUTED));
+			.withIconTint(() -> UiTheme.textMuted()));
 	}
 
 	private void addCloseButton() {

@@ -82,7 +82,7 @@ final class BlockPropertiesToggle extends com.wwaypoints.client.compat.CompatAbs
 		if (locked) {
 			com.wwaypoints.client.compat.GuiCompat.blit(graphics, LOCK_ICON,
 				lockX(), lockY(),
-				0F, 0F, 16, 16, 16, 16, UiTheme.TEXT_SUBTLE);
+				0F, 0F, 16, 16, 16, 16, UiTheme.textSubtle());
 		}
 	}
 

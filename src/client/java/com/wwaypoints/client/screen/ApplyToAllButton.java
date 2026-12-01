@@ -51,8 +51,8 @@ final class ApplyToAllButton extends com.wwaypoints.client.compat.CompatAbstract
 		int textColor;
 		if (!active) {
 			bg = 0x60404040;
-			border = UiTheme.CONTROL_BORDER;
-			textColor = UiTheme.TEXT_SUBTLE;
+			border = UiTheme.controlBorder();
+			textColor = UiTheme.textSubtle();
 		} else if (pressedVisual && isHovered) {
 			bg = 0xA03A3A3A;
 			border = 0x70FFFFFF;

@@ -33,7 +33,7 @@ public final class UiStyle {
 		if (guiGraphics == null || w <= 0 || h <= 0) {
 			return;
 		}
-		guiGraphics.fill(x, y, x + w, y + h, ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : PANEL_BG);
+		guiGraphics.fill(x, y, x + w, y + h, ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelBg() : PANEL_BG);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, PANEL_OUTLINE);
 	}
 
@@ -46,7 +46,7 @@ public final class UiStyle {
 		if (title != null && !title.isBlank()) {
 			var font = Minecraft.getInstance().font;
 			int ty = y + Math.max(0, (h - font.lineHeight) / 2);
-			guiGraphics.drawString(font, Component.literal(title), x + 10, ty, UiTheme.TEXT, false);
+			guiGraphics.drawString(font, Component.literal(title), x + 10, ty, UiTheme.text(), false);
 		}
 	}
 
@@ -56,7 +56,7 @@ public final class UiStyle {
 		}
 		int bg;
 		if (!active) {
-			bg = UiTheme.CONTROL_BG_DISABLED;
+			bg = UiTheme.controlBgDisabled();
 		} else if (pressed && hovered) {
 			bg = ROW_BG_PRESSED;
 		} else if (hovered) {
@@ -82,7 +82,7 @@ public final class UiStyle {
 		int text;
 		if (!active) {
 			bg = 0x40101010;
-			text = UiTheme.TEXT_SUBTLE;
+			text = UiTheme.textSubtle();
 		} else if (on) {
 			// More opaque fill to avoid underlying UI seams showing through.
 			bg = hovered ? 0xC0337F33 : 0xB0327A32;
@@ -130,7 +130,7 @@ public final class UiStyle {
 		int text;
 		if (!active) {
 			bg = 0x40101010;
-			text = UiTheme.TEXT_SUBTLE;
+			text = UiTheme.textSubtle();
 		} else {
 			bg = lerpArgb(offBg, onBg, onVisual);
 			text = lerpArgb(offText, onText, onVisual);

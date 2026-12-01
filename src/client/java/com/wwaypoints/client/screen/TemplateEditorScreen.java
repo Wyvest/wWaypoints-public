@@ -68,7 +68,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	private String editingTemplateName;
 
 	private String statusToastText;
-	private int statusToastColor = UiTheme.TEXT_MUTED;
+	private int statusToastColor = UiTheme.textMuted();
 	private long statusToastUntilMs;
 	private String lastTemplateNameClick;
 	private long lastTemplateNameClickMs;
@@ -677,7 +677,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	private void showStatusToast(String text) {
 		if (text == null || text.isBlank()) return;
 		statusToastText = text;
-		statusToastColor = UiTheme.TEXT_MUTED;
+		statusToastColor = UiTheme.textMuted();
 		statusToastUntilMs = System.currentTimeMillis() + 2400L;
 	}
 
@@ -779,7 +779,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 			int w = this.font.width(statusToastText) + 10;
 			int x = panelX + (panelW - w) / 2;
 			int y = panelY + 26;
-			guiGraphics.fill(x, y, x + w, y + 14, UiTheme.PANEL_HEADER_BG);
+			guiGraphics.fill(x, y, x + w, y + 14, UiTheme.panelHeaderBg());
 			guiGraphics.drawString(this.font, Component.literal(statusToastText), x + 5, y + 3, statusToastColor, false);
 		}
 
@@ -804,7 +804,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 				boolean hovered = mx >= rowX && mx <= rowX + rowW && my >= y && my <= y + rowH;
 				int bg = hovered ? 0x4A202831 : 0x3813171B;
 				guiGraphics.fill(rowX, y, rowX + rowW, y + rowH - 4, bg);
-				com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, rowX, y, rowW, rowH - 4, hovered ? UiTheme.CONTROL_BORDER_HOVER : 0x604F5964);
+				com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, rowX, y, rowW, rowH - 4, hovered ? UiTheme.controlBorderHover() : 0x604F5964);
 
 				if (t == null) continue;
 				TemplateEditorRenderSupport.renderDragDots(guiGraphics, layout.dragX(), y + 26, 0xFF7F8994);
@@ -815,9 +815,9 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 
 				String name = t.name != null ? t.name : "Template";
                 guiGraphics.drawString(this.font, Component.literal(TemplateEditorRenderSupport.ellipsize(this.font,
-                    TemplatePreviewRenderer.summary(t), nameMaxW)), layout.nameX(), y + (ROW_H - 4) / 2 + 4, UiTheme.TEXT_SUBTLE, false);
+                    TemplatePreviewRenderer.summary(t), nameMaxW)), layout.nameX(), y + (ROW_H - 4) / 2 + 4, UiTheme.textSubtle(), false);
 				if (nameMaxW > 0 && (editingTemplateName == null || !name.equals(editingTemplateName))) {
-					guiGraphics.drawString(this.font, TemplateCardText.title(this.font, name, nameMaxW), layout.nameX(), y + (ROW_H - 4) / 2 - 12, UiTheme.TEXT, false);
+					guiGraphics.drawString(this.font, TemplateCardText.title(this.font, name, nameMaxW), layout.nameX(), y + (ROW_H - 4) / 2 - 12, UiTheme.text(), false);
 				}
 			}
 			TemplateEditorRenderSupport.renderDragPreview(guiGraphics, this.font, templates, draggingTemplateName, templateDragMoved, templateDragTargetIdx, templateDragCurrentY, layout, templateRowTop(Math.max(0, templateDragTargetIdx)), templateRowTop(0), panelY + panelH - PAD - btnH - 30 - ROW_H, ROW_H, nameMaxW);

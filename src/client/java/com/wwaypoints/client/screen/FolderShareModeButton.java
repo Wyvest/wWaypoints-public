@@ -44,13 +44,13 @@ final class FolderShareModeButton extends com.wwaypoints.client.compat.CompatAbs
 	@Override
 	public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		boolean chosen = selected != null && selected.getAsBoolean();
-		int background = !active ? UiTheme.CONTROL_BG_DISABLED
+		int background = !active ? UiTheme.controlBgDisabled()
 			: pressedVisual && isHovered ? 0x963A526F
 			: chosen ? 0x75304458
-			: isHovered ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG;
-		int border = !active ? UiTheme.CONTROL_BORDER
+			: isHovered ? UiTheme.controlBgHover() : UiTheme.controlBg();
+		int border = !active ? UiTheme.controlBorder()
 			: chosen ? 0xFF78B8FF
-			: isHovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
+			: isHovered ? UiTheme.controlBorderHover() : UiTheme.controlBorder();
 		graphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), background);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(
 			graphics, getX(), getY(), getWidth(), getHeight(), border);
@@ -59,7 +59,7 @@ final class FolderShareModeButton extends com.wwaypoints.client.compat.CompatAbs
 		int iconSize = 16;
 		int iconX = getX() + 12;
 		int iconY = getY() + (getHeight() - iconSize) / 2;
-		int tint = !active ? UiTheme.TEXT_SUBTLE : chosen ? 0xFF8FCBFF : UiTheme.TEXT_MUTED;
+		int tint = !active ? UiTheme.textSubtle() : chosen ? 0xFF8FCBFF : UiTheme.textMuted();
 		WaypointListRenderUtil.blitTintedScaledIcon(
 			graphics, icon, iconX, iconY, iconSize, iconSize, 16, tint);
 
@@ -68,8 +68,8 @@ final class FolderShareModeButton extends com.wwaypoints.client.compat.CompatAbs
 		int maxWidth = Math.max(0, getX() + getWidth() - textX - 8);
 		String title = font.plainSubstrByWidth(getMessage().getString(), maxWidth);
 		String detail = font.plainSubstrByWidth(description, maxWidth);
-		graphics.drawString(font, title, textX, getY() + 10, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
-		graphics.drawString(font, detail, textX, getY() + 27, active ? UiTheme.TEXT_MUTED : UiTheme.TEXT_SUBTLE, false);
+		graphics.drawString(font, title, textX, getY() + 10, active ? UiTheme.text() : UiTheme.textSubtle(), false);
+		graphics.drawString(font, detail, textX, getY() + 27, active ? UiTheme.textMuted() : UiTheme.textSubtle(), false);
 	}
 
 	@Override

@@ -63,7 +63,7 @@ public final class StyledConfirmPopupScreen extends ScaledModalScreen {
 		int textW = panelWidth - padding * 2;
 		List<net.minecraft.util.FormattedCharSequence> lines = font.split(message, textW);
 		for (int i = 0; i < Math.min(lines.size(), 4); i++) {
-			graphics.drawString(font, lines.get(i), textX, textY + i * (font.lineHeight + 2), UiTheme.TEXT_MUTED, false);
+			graphics.drawString(font, lines.get(i), textX, textY + i * (font.lineHeight + 2), UiTheme.textMuted(), false);
 		}
 	}
 

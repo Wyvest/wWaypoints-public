@@ -173,7 +173,9 @@ final class SettingsComposerLayerListRenderer {
 	}
 
 	static int layerColor(boolean visible, boolean selected) {
-		return visible ? (selected ? 0xFFFFFFFF : 0xFFE0E0E0) : 0xFF666666;
+		return visible
+			? UiTheme.themedColor(selected ? 0xFFFFFFFF : 0xFFE0E0E0, UiTheme.text())
+			: UiTheme.themedColor(0xFF666666, UiTheme.textMuted());
 	}
 
 	private static void renderVisibilityCheckbox(GuiGraphics g, int x, int y, int size, boolean visible) {

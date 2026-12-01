@@ -75,7 +75,7 @@ final class IconPickerRowWidget extends com.wwaypoints.client.compat.CompatAbstr
 		String raw = getMessage() != null ? getMessage().getString() : "";
 		String trimmed = ellipsize(raw, textWidth);
 		int textY = y + Math.max(0, (height - font.lineHeight) / 2) - 1;
-		guiGraphics.drawString(font, Component.literal(trimmed), textX, textY, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
+		guiGraphics.drawString(font, Component.literal(trimmed), textX, textY, active ? UiTheme.text() : UiTheme.textSubtle(), false);
 	}
 
 	private static String ellipsize(String text, int maxWidth) {

@@ -61,15 +61,15 @@ public final class UiIconButton extends com.wwaypoints.client.compat.CompatAbstr
 
 		int bg;
 		if (!active) {
-			bg = UiTheme.CONTROL_BG_DISABLED;
+			bg = UiTheme.controlBgDisabled();
 		} else if (pressedVisual && isHovered) {
 			bg = 0x60202020;
 		} else if (isHovered || isFocused()) {
-			bg = UiTheme.CONTROL_BG_HOVER;
+			bg = UiTheme.controlBgHover();
 		} else {
-			bg = UiTheme.CONTROL_BG;
+			bg = UiTheme.controlBg();
 		}
-		int border = (isHovered || isFocused()) && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
+		int border = (isHovered || isFocused()) && active ? UiTheme.controlBorderHover() : UiTheme.controlBorder();
 		guiGraphics.fill(x, y, x + w, y + h, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, border);
 		guiGraphics.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
@@ -99,7 +99,7 @@ public final class UiIconButton extends com.wwaypoints.client.compat.CompatAbstr
 			s = mc.font.plainSubstrByWidth(s, maxW - mc.font.width(ellipsis)) + ellipsis;
 		}
 		int textY = y + Math.max(0, (h - mc.font.lineHeight) / 2);
-		guiGraphics.drawString(mc.font, Component.literal(s), textX, textY, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
+		guiGraphics.drawString(mc.font, Component.literal(s), textX, textY, active ? UiTheme.text() : UiTheme.textSubtle(), false);
 	}
 
 	@Override

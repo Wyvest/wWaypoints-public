@@ -48,14 +48,14 @@ final class SharingPolicyModeButton extends com.wwaypoints.client.compat.CompatA
 		int height = getHeight();
 		boolean hover = active && isHovered;
 		int background = selected ? (hover ? 0x9A1D3B5B : 0x80162E49) : (hover ? 0x7020272E : 0x50171C21);
-		if (!active) background = selected ? 0x50192A3A : UiTheme.CONTROL_BG_DISABLED;
+		if (!active) background = selected ? 0x50192A3A : UiTheme.controlBgDisabled();
 		if (pressedVisual && hover) background = selected ? 0xA521466A : 0x80303840;
 		int border = selected ? 0xFF4C9AFF : (hover ? 0x805F6E7D : 0x50505A64);
 		graphics.fill(x, y, x + width, y + height, background);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, border);
 		graphics.hLine(x + 1, x + width - 2, y + 1, selected ? 0x204C9AFF : 0x12FFFFFF);
 
-		int iconColor = active ? (selected ? UiTheme.ACCENT : 0xFFB6C1CE) : UiTheme.TEXT_SUBTLE;
+		int iconColor = active ? (selected ? UiTheme.accent() : 0xFFB6C1CE) : UiTheme.textSubtle();
 		if (icon != null) {
 			com.wwaypoints.client.compat.GuiCompat.blit(graphics, icon, x + 15, y + (height - 16) / 2,
 				0.0F, 0.0F, 16, 16, 16, 16, iconColor);
@@ -64,9 +64,9 @@ final class SharingPolicyModeButton extends com.wwaypoints.client.compat.CompatA
 		int textX = x + 42;
 		int maxWidth = Math.max(8, x + width - 10 - textX);
 		graphics.drawString(font, fit(font, getMessage().getString(), maxWidth), textX, y + 11,
-			active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
+			active ? UiTheme.text() : UiTheme.textSubtle(), false);
 		graphics.drawString(font, fit(font, description.getString(), maxWidth), textX, y + 27,
-			active ? UiTheme.TEXT_MUTED : UiTheme.TEXT_SUBTLE, false);
+			active ? UiTheme.textMuted() : UiTheme.textSubtle(), false);
 	}
 
 	@Override

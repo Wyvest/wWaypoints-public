@@ -632,7 +632,7 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 
 		if (cells.isEmpty()) {
 			guiGraphics.drawCenteredString(this.font, Component.literal("No matching items. Try another name or item ID."),
-				gridX + gridW / 2, gridY + Math.max(8, gridH / 2 - 4), UiTheme.TEXT_SUBTLE);
+				gridX + gridW / 2, gridY + Math.max(8, gridH / 2 - 4), UiTheme.textSubtle());
 		}
 
 		// Scrollbar

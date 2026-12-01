@@ -29,11 +29,11 @@ final class WaypointListHoverOutlineRenderer {
 		}
 		int thickness = screenScale < 1.0f ? Math.max(1, (int)Math.ceil(1.0f / screenScale)) : 1;
 		if (draggingActive && backDropTarget && backButton != null) {
-			UiRenderUtil.renderThickOutline(guiGraphics, backButton.getX() - 1, backButton.getY() - 1, backButton.getWidth() + 2, backButton.getHeight() + 2, UiTheme.ACCENT, thickness);
+			UiRenderUtil.renderThickOutline(guiGraphics, backButton.getX() - 1, backButton.getY() - 1, backButton.getWidth() + 2, backButton.getHeight() + 2, UiTheme.accent(), thickness);
 		}
 		if (draggingActive) {
 			if (dimensionDropTarget && dimensionButton != null) {
-				UiRenderUtil.renderThickOutline(guiGraphics, dimensionButton.getX() - 1, dimensionButton.getY() - 1, dimensionButton.getWidth() + 2, dimensionButton.getHeight() + 2, UiTheme.ACCENT, thickness);
+				UiRenderUtil.renderThickOutline(guiGraphics, dimensionButton.getX() - 1, dimensionButton.getY() - 1, dimensionButton.getWidth() + 2, dimensionButton.getHeight() + 2, UiTheme.accent(), thickness);
 			}
 			return;
 		}
@@ -53,7 +53,7 @@ final class WaypointListHoverOutlineRenderer {
 			if (isSelfRenderingRowWidget(widget, labelTypeDropdown, outlineThicknessSlider, iconScaleSlider, groupCollapseDistanceSlider)) {
 				continue;
 			}
-			UiRenderUtil.renderThickOutline(guiGraphics, widget.getX() - 1, widget.getY() - 1, widget.getWidth() + 2, widget.getHeight() + 2, UiTheme.ACCENT_DIM, thickness);
+			UiRenderUtil.renderThickOutline(guiGraphics, widget.getX() - 1, widget.getY() - 1, widget.getWidth() + 2, widget.getHeight() + 2, UiTheme.accentDim(), thickness);
 		}
 	}
 

@@ -41,12 +41,12 @@ public final class SharedFolderLocalNoticeScreen extends ScaledModalScreen {
 	@Override protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		int x = panelX + padding;
 		int y = panelY + 42;
-		GuiCompat.blit(graphics, FOLDER, x, y, 0, 0, 16, 16, 16, 16, UiTheme.TEXT_MUTED);
-		graphics.drawString(font, notice.reasonTitle(), x + 25, y + 4, UiTheme.TEXT, false);
+		GuiCompat.blit(graphics, FOLDER, x, y, 0, 0, 16, 16, 16, 16, UiTheme.textMuted());
+		graphics.drawString(font, notice.reasonTitle(), x + 25, y + 4, UiTheme.text(), false);
 		y += 34;
 		for (String paragraph : notice.paragraphs()) {
 			for (var line : font.split(Component.literal(paragraph), panelWidth - padding * 2)) {
-				graphics.drawString(font, line, x, y, UiTheme.TEXT_MUTED, false);
+				graphics.drawString(font, line, x, y, UiTheme.textMuted(), false);
 				y += font.lineHeight + 3;
 			}
 			y += 10;

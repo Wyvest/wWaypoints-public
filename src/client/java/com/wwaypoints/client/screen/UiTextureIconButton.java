@@ -49,23 +49,23 @@ final class UiTextureIconButton extends com.wwaypoints.client.compat.CompatAbstr
 		int background = switch (style) {
 			case DANGER -> hover ? 0x90482028 : 0x70351A20;
 			case PRIMARY -> hover ? 0x803A5A86 : 0x60304058;
-			default -> hover ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG;
+			default -> hover ? UiTheme.controlBgHover() : UiTheme.controlBg();
 		};
 		int border = switch (style) {
 			case DANGER -> hover ? 0xFFFF5964 : 0xCCEB4451;
 			case PRIMARY -> hover ? 0xFF69B0FF : 0xA04C9AFF;
-			default -> hover ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
+			default -> hover ? UiTheme.controlBorderHover() : UiTheme.controlBorder();
 		};
 		if (!active) {
-			background = UiTheme.CONTROL_BG_DISABLED;
-			border = UiTheme.CONTROL_BORDER;
+			background = UiTheme.controlBgDisabled();
+			border = UiTheme.controlBorder();
 		} else if (pressedVisual && isHovered) {
 			background = 0x90302024;
 		}
 		graphics.fill(x, y, x + width, y + height, background);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, border);
 		if (icon != null) {
-			int color = active ? iconColor : UiTheme.TEXT_SUBTLE;
+			int color = active ? iconColor : UiTheme.textSubtle();
 			com.wwaypoints.client.compat.GuiCompat.blit(graphics, icon,
 				x + (width - 16) / 2, y + (height - 16) / 2,
 				0.0F, 0.0F, 16, 16, 16, 16, color);

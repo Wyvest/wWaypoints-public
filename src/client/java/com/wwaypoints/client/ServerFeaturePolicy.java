@@ -42,7 +42,7 @@ public final class ServerFeaturePolicy {
 	}
 
 	public static boolean allows(WaypointsFeature feature) {
-		if (feature == null) return false;
+		if (feature == null || !com.wwaypoints.client.screen.OneConfigSettingsEntry.enabled()) return false;
 		int mask = disabledMask();
 		return (mask & WaypointsFeature.ENTIRE_MOD.mask()) == 0 && (mask & feature.mask()) == 0;
 	}

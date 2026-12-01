@@ -13,14 +13,15 @@ final class UiPillStyle {
 
 	static void renderPill(GuiGraphics graphics, int x0, int y0, int x1, int y1, boolean selected, boolean hovered) {
 		if (selected) {
-			UiRenderUtil.fillRounded(graphics, x0, y0, x1, y1, -14009771);
-			UiRenderUtil.outlineRounded(graphics, x0, y0, x1, y1, -11756801);
+			UiRenderUtil.fillRounded(graphics, x0, y0, x1, y1, UiTheme.themedColor(-14009771, UiTheme.rowSelectedBg()));
+			UiRenderUtil.outlineRounded(graphics, x0, y0, x1, y1, UiTheme.themedColor(-11756801, UiTheme.panelBorderStrong()));
 		} else if (hovered) {
-			UiRenderUtil.fillRounded(graphics, x0, y0, x1, y1, 536870911);
+			UiRenderUtil.fillRounded(graphics, x0, y0, x1, y1, UiTheme.themedColor(536870911, UiTheme.rowHoverBg()));
 		}
 	}
 
 	static int labelColor(float selectionOverlap) {
-		return UiRenderUtil.argbLerp(-4208688, -1381654, selectionOverlap);
+		return UiRenderUtil.argbLerp(UiTheme.themedColor(-4208688, UiTheme.textMuted()),
+			UiTheme.themedColor(-1381654, UiTheme.text()), selectionOverlap);
 	}
 }

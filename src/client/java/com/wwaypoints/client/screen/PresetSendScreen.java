@@ -41,8 +41,8 @@ final class PresetSendScreen extends ScaledModalScreen {
         snapshot = captured;
     }
 
-    @Override protected int modalPanelBackground() { return UiTheme.POPUP_PANEL_BG; }
-    @Override protected int modalHeaderBackground() { return UiTheme.POPUP_HEADER_BG; }
+    @Override protected int modalPanelBackground() { return UiTheme.popupPanelBg(); }
+    @Override protected int modalHeaderBackground() { return UiTheme.popupHeaderBg(); }
 
     @Override protected int minimumLayoutWidth() { return 444; }
     @Override protected int minimumLayoutHeight() { return 342; }
@@ -103,36 +103,36 @@ final class PresetSendScreen extends ScaledModalScreen {
     @Override protected void submitModal() { if (sendButton != null && sendButton.active) send(); }
 
     @Override protected void renderModalHeaderTitle(GuiGraphics graphics) {
-        graphics.drawString(font, title, panelX + padding, panelY + 8, UiTheme.TEXT, false);
+        graphics.drawString(font, title, panelX + padding, panelY + 8, UiTheme.text(), false);
     }
 
     @Override protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         int x = panelX + padding;
         int w = panelWidth - padding * 2;
-        graphics.fill(x, panelY + 38, x + w, panelY + 130, UiTheme.COMMAND_BG);
-        GuiCompat.renderOutline(graphics, x, panelY + 38, w, 92, UiTheme.PANEL_BORDER);
-        graphics.drawString(font, font.plainSubstrByWidth(preset.name, w - 24), x + 12, panelY + 48, UiTheme.TEXT, false);
+        graphics.fill(x, panelY + 38, x + w, panelY + 130, UiTheme.commandBg());
+        GuiCompat.renderOutline(graphics, x, panelY + 38, w, 92, UiTheme.panelBorder());
+        graphics.drawString(font, font.plainSubstrByWidth(preset.name, w - 24), x + 12, panelY + 48, UiTheme.text(), false);
         LabelPresetPreviewRenderer.renderDetail(graphics, preset.composition, preset.globals, preset, preview,
             x + 12, panelY + 66, w - 24, 54, 120);
-        graphics.drawString(font, "Minecraft username", x, panelY + 144, UiTheme.TEXT, false);
-        graphics.fill(x, panelY + 160, x + 32, panelY + 192, UiTheme.INPUT_BG);
+        graphics.drawString(font, "Minecraft username", x, panelY + 144, UiTheme.text(), false);
+        graphics.fill(x, panelY + 160, x + 32, panelY + 192, UiTheme.inputBg());
         if (validTarget() && (SharePlayerFace.cached(target) || System.nanoTime() - editedAt >= 200_000_000L)) skinName = target;
         if (!skinName.isEmpty()) {
             SharePlayerFace.render(graphics, skinName, x, panelY + 160, 32);
         } else {
-            graphics.drawCenteredString(font, "?", x + 16, panelY + 172, UiTheme.TEXT_SUBTLE);
+            graphics.drawCenteredString(font, "?", x + 16, panelY + 172, UiTheme.textSubtle());
         }
         String hint = target.isEmpty() ? "Their player skin appears here as you type."
             : !validTarget() ? "Use 3–16 letters, numbers or underscores."
             : "Skin preview only; check the exact username.";
-        graphics.drawString(font, hint, x, panelY + 202, UiTheme.TEXT_SUBTLE, false);
+        graphics.drawString(font, hint, x, panelY + 202, UiTheme.textSubtle(), false);
         String message = SharingAvailability.outdated() ? blockedStatus() : status;
         if (message.isEmpty()) message = !service.currentAccount()
             ? "Verify Minecraft in Sharing settings, then reopen this menu."
             : "They receive an invitation to save their own copy. Your preset stays unchanged.";
         ImportUiChrome.paragraph(graphics, font, message, x, panelY + 226, w,
-            SharingAvailability.outdated() || failed ? 0xFFE8AD9F : sent ? 0xFF9ED4B3 : UiTheme.TEXT_MUTED);
-        graphics.hLine(x, x + w - 1, panelY + panelHeight - 48, UiTheme.PANEL_BORDER);
+            SharingAvailability.outdated() || failed ? 0xFFE8AD9F : sent ? 0xFF9ED4B3 : UiTheme.textMuted());
+        graphics.hLine(x, x + w - 1, panelY + panelHeight - 48, UiTheme.panelBorder());
         updateSendButton();
     }
 }

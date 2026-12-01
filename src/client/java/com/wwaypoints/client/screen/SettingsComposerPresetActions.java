@@ -150,7 +150,7 @@ final class SettingsComposerPresetActions {
 				g.fill(bx, by + bh - 1, bx + bw, by + bh, 0x404C9AFF);
 				g.fill(bx, by, bx + 1, by + bh, 0x404C9AFF);
 				g.fill(bx + bw - 1, by, bx + bw, by + bh, 0x404C9AFF);
-				g.drawString(screen.composerFont(), this.getMessage(), bx + 8, by + (bh - 8) / 2, UiTheme.TEXT, false);
+				g.drawString(screen.composerFont(), this.getMessage(), bx + 8, by + (bh - 8) / 2, UiTheme.text(), false);
 			}
 
 			@Override
@@ -205,6 +205,7 @@ final class SettingsComposerPresetActions {
 
 		if (detachedMode && !hasSelectionForReset && !screen.specialStylistActive()) {
 			int applyY = resetPropY - rowH - 6;
+			screen.composerPropsScrollBottom = Math.min(screen.composerPropsScrollBottom, applyY - 4);
 			AbstractWidget applyPresetBtn = new ComposerResetButton(
 				resetPropX,
 				applyY,

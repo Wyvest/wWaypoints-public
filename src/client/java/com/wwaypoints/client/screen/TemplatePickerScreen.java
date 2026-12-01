@@ -237,22 +237,22 @@ public final class TemplatePickerScreen extends com.wwaypoints.client.compat.Com
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
-			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
+			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.overlayDim());
 		}
 		int w = panelW > 0 ? panelW : PANEL_W;
 		int h = panelH > 0 ? panelH : PANEL_H;
 		guiGraphics.fill(panelX - 6, panelY - 6, panelX + w + 6, panelY + h + 6,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x30000000);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelShadow() : 0x30000000);
 		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX, panelY, w, h, UiTheme.PANEL_BORDER);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupPanelBg() : UiTheme.panelBg());
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX, panelY, w, h, UiTheme.panelBorder());
 		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, UiTheme.TEXT);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.popupHeaderBg() : UiTheme.panelHeaderBg());
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, UiTheme.text());
 
 		// List box
-		guiGraphics.fill(listX, listY, listX + listW, listY + listH, UiTheme.CONTROL_BG_DISABLED);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, listX, listY, listW, listH, UiTheme.PANEL_BORDER);
+		guiGraphics.fill(listX, listY, listX + listW, listY + listH, UiTheme.controlBgDisabled());
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, listX, listY, listW, listH, UiTheme.panelBorder());
 
 		if (templates.isEmpty()) {
 			TemplateListUi.renderEmpty(guiGraphics, this.font, "No templates yet", panelX + w / 2, listY + listH / 2);
@@ -267,7 +267,7 @@ public final class TemplatePickerScreen extends com.wwaypoints.client.compat.Com
 			int y = listY + (i - scrollRow) * rowH;
 			boolean hovered = isMouseOverList(mx, my) && my >= y && my <= y + rowH;
 			boolean selected = i == selectedIdx;
-			int bg = selected ? UiTheme.ROW_SELECTED_BG : hovered ? UiTheme.ROW_HOVER_BG : 0;
+			int bg = selected ? UiTheme.rowSelectedBg() : hovered ? UiTheme.rowHoverBg() : 0;
 			if (bg != 0) {
 				guiGraphics.fill(listX + 1, y, listX + listW - 1, y + rowH, bg);
 			}
@@ -286,7 +286,7 @@ public final class TemplatePickerScreen extends com.wwaypoints.client.compat.Com
 			guiGraphics.drawString(this.font, Component.literal(name), textX, textY, 0xFFE6E6E6, false);
 			String countText = count + " wp";
 			int countW = this.font.width(countText);
-			guiGraphics.drawString(this.font, Component.literal(countText), listX + listW - 6 - countW, textY, UiTheme.TEXT_SUBTLE, false);
+			guiGraphics.drawString(this.font, Component.literal(countText), listX + listW - 6 - countW, textY, UiTheme.textSubtle(), false);
 		}
 		guiGraphics.disableScissor();
 

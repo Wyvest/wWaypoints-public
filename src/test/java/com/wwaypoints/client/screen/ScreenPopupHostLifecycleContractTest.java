@@ -59,7 +59,7 @@ class ScreenPopupHostLifecycleContractTest {
 		String source = Files.readString(HOST);
 		int parent = source.indexOf("GuiCompat.renderScreen(parent,");
 		int overlay = source.indexOf("GuiCompat.beginOverlay(graphics);");
-		int backdrop = source.indexOf("graphics.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);");
+		int backdrop = source.indexOf("graphics.fill(0, 0, width, height, UiTheme.overlayDim());");
 		int popup = source.indexOf("GuiCompat.renderScreen(popup,");
 		assertTrue(parent >= 0 && parent < overlay && overlay < backdrop && backdrop < popup);
 		String compatibility = Files.readString(Path.of(

@@ -168,6 +168,19 @@ dispatcher/events. `/dev` is opt-in via launch-only `wwaypoints.devCommands`.
 `dev/DeveloperPreviewState` affects presentation only; `screen/SettingsDevPage`
 owns instance authorization. Previews must not grant auth, billing consent or access.
 
+### OneConfig and OneClient
+
+On Fabric, \`OneConfigSettingsEntry\` registers the wWaypoints card through
+\`oneconfig:config\`. Its grouped links follow the Settings navigation model and open
+the corresponding wWaypoints page with OneConfig as the parent. The card also
+exposes theme, General and notification switches backed by the normal wWaypoints
+config file. PolyPlus/OneClient adds a link from Interface back to the native card.
+\`UiTheme\` resolves shared chrome and control colors from the active public
+OneConfig theme, including custom themes. Both built-in Minecraft themes use
+the original wWaypoints palette, as does choosing wWaypoints in Interface.
+Specialized editors retain their existing screen and input lifecycle.
+
+
 wWorld Map consumes `SettingsExtensions`, `ScreenPopupHost`, `WaypointMapListPanel`,
 common public controls and the world-render surface. Keep
 `WaypointWorldRenderer.renderDefault(...)` unambiguous for its mixin target.

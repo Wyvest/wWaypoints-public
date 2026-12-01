@@ -24,7 +24,8 @@ public final class ServerPolicyFeedback {
 
 	public static boolean rejectIfDisabled(Minecraft client) {
 		if (ServerFeaturePolicy.allowsMod()) return false;
-		show(WUtilityRestrictions.notificationText(ServerFeaturePolicy.disabledMask()), System.currentTimeMillis());
+		String message = WUtilityRestrictions.notificationText(ServerFeaturePolicy.disabledMask());
+		if (!message.isEmpty()) show(message, System.currentTimeMillis());
 		return true;
 	}
 }

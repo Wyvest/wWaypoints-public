@@ -63,6 +63,6 @@ public final class TemplateRenameScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalContent(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-		guiGraphics.drawString(this.font, Component.literal("Name"), panelX + padding, panelY + 32, UiTheme.TEXT_MUTED, false);
+		guiGraphics.drawString(this.font, Component.literal("Name"), panelX + padding, panelY + 32, UiTheme.textMuted(), false);
 	}
 }

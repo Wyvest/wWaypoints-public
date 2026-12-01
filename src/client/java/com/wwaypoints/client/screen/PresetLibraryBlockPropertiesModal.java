@@ -268,10 +268,10 @@ final class PresetLibraryBlockPropertiesModal {
 		int w = modalW(screen);
 		int h = modalH(screen);
 		graphics.fill(x - 6, y - 6, x + w + 6, y + h + 6, 0x30000000);
-		graphics.fill(x, y, x + w, y + h, BlockPropertiesUi.MODAL_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, w, h, UiTheme.PANEL_BORDER);
-		graphics.fill(x, y, x + w, y + 24, BlockPropertiesUi.MODAL_HEADER_BG);
-		graphics.drawString(screen.uiFont(), Component.literal("Block Properties"), x + PADDING, y + 8, UiTheme.TEXT, false);
+		graphics.fill(x, y, x + w, y + h, BlockPropertiesUi.MODAL_BG());
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, w, h, UiTheme.panelBorder());
+		graphics.fill(x, y, x + w, y + 24, BlockPropertiesUi.MODAL_HEADER_BG());
+		graphics.drawString(screen.uiFont(), Component.literal("Block Properties"), x + PADDING, y + 8, UiTheme.text(), false);
 		BlockPropertiesUi.renderChrome(graphics, x, y, w, h);
 	}
 

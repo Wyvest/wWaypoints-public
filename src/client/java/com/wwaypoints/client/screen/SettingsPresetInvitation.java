@@ -60,7 +60,7 @@ final class SettingsPresetInvitation extends CompatAbstractWidget {
         graphics.fill(getX(), getY(), getX() + width, getY() + height, isHoveredOrFocused() ? 0xFF26394A : 0xFF1A2936);
         GuiCompat.renderOutline(graphics, getX(), getY(), width, height, 0xFF527FA1);
         String title = items.size() == 1 ? first.sender() + " sent you a preset" : items.size() + " preset invitations";
-        graphics.drawString(font, font.plainSubstrByWidth(title, width - 16), getX() + 8, getY() + 5, UiTheme.TEXT, false);
+        graphics.drawString(font, font.plainSubstrByWidth(title, width - 16), getX() + 8, getY() + 5, UiTheme.text(), false);
         String detail = "Review in wWaypoints presets  ·  " + PresetInvitations.get().remainingSeconds(first.id()) + "s left";
         graphics.drawString(font, font.plainSubstrByWidth(detail, width - 16), getX() + 8, getY() + 18, 0xFFAACDE6, false);
     }

@@ -68,22 +68,22 @@ final class SharingUnavailableUi {
         int x = screen.panelX + screen.padding + 16;
         int y = screen.panelY + 44;
         int width = screen.panelWidth - screen.padding * 2 - 32;
-        graphics.drawString(font, SharingAvailability.title(), x, y, UiTheme.TEXT, false);
+        graphics.drawString(font, SharingAvailability.title(), x, y, UiTheme.text(), false);
         y += 22;
         for (var line : font.split(Component.literal(SharingAvailability.detail()), width)) {
-            graphics.drawString(font, line, x, y, UiTheme.TEXT_MUTED, false);
+            graphics.drawString(font, line, x, y, UiTheme.textMuted(), false);
             y += font.lineHeight + 3;
         }
         if (screen.sharingUnavailableContext != null && !screen.sharingUnavailableContext.isBlank()) {
             y += 10;
             for (var line : font.split(Component.literal(screen.sharingUnavailableContext), width)) {
-                graphics.drawString(font, line, x, y, UiTheme.TEXT_MUTED, false);
+                graphics.drawString(font, line, x, y, UiTheme.textMuted(), false);
                 y += font.lineHeight + 3;
             }
         }
         y += 10;
         for (var line : font.split(Component.literal(LOCAL_FEATURES), width)) {
-            graphics.drawString(font, line, x, y, UiTheme.TEXT_SUBTLE, false);
+            graphics.drawString(font, line, x, y, UiTheme.textSubtle(), false);
             y += font.lineHeight + 3;
         }
         return true;

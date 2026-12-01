@@ -299,6 +299,7 @@ public class WaypointsClient
 	}
 
 	public static void tickClient(Minecraft client) {
+		com.wwaypoints.client.screen.OneConfigSettingsEntry.tick();
 		if (com.wwaypoints.client.BackupKeybindings.needsRestore())
 			com.wwaypoints.client.BackupKeybindings.restorePending(client, keybindings.allMappings());
 		com.wwaypoints.client.ExtraFeatures.tick(client, config, keybindings.toggleSneak(), keybindings.signGuiPopupToggle());

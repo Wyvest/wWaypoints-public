@@ -86,17 +86,17 @@ final class WaypointBlockPropertiesScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalHeaderTitle(GuiGraphics graphics) {
-		graphics.drawString(font, title, panelX + BlockPropertiesUi.PADDING, panelY + 8, UiTheme.TEXT, false);
+		graphics.drawString(font, title, panelX + BlockPropertiesUi.PADDING, panelY + 8, UiTheme.text(), false);
 	}
 
 	@Override
 	protected int modalPanelBackground() {
-		return BlockPropertiesUi.MODAL_BG;
+		return BlockPropertiesUi.MODAL_BG();
 	}
 
 	@Override
 	protected int modalHeaderBackground() {
-		return BlockPropertiesUi.MODAL_HEADER_BG;
+		return BlockPropertiesUi.MODAL_HEADER_BG();
 	}
 
 	private void refreshState() {

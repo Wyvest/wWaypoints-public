@@ -78,7 +78,7 @@ final class SettingsSharingInvitePolicy {
             return y;
         }
         String listLabel = (policy.whitelist() ? "Allowed players" : "Blocked players") + " (" + policy.players().size() + ")";
-        y = notice(screen, x, y, width, listLabel, UiTheme.TEXT);
+        y = notice(screen, x, y, width, listLabel, UiTheme.text());
         EditBox username = SearchEditBoxFactory.create(screen.screenFont(), x, y, width - 72, 24,
             Component.literal("Minecraft username"));
         usernameField = username;
@@ -107,7 +107,7 @@ final class SettingsSharingInvitePolicy {
             y += 32;
         }
         if (policy.players().isEmpty()) y = notice(screen, x, y, width,
-            policy.whitelist() ? "Nobody is allowed yet. Add a player above." : "No blocked players.", UiTheme.TEXT_MUTED);
+            policy.whitelist() ? "Nobody is allowed yet. Add a player above." : "No blocked players.", UiTheme.textMuted());
         if (policy.players().size() > PAGE_SIZE) {
             UiButton previous = new UiButton(x, y, 58, 22, Component.literal("Previous"), () -> { page--; refresh(screen); });
             previous.active = page > 0;
@@ -123,7 +123,7 @@ final class SettingsSharingInvitePolicy {
     private int addStatus(SettingsScreen screen, int x, int y, int width) {
         if (!preview && !"Changes save automatically.".equals(status)) {
             y = notice(screen, x, y, width, status,
-                dirty && !editor.saving() ? 0xFFFF9292 : UiTheme.TEXT_MUTED);
+                dirty && !editor.saving() ? 0xFFFF9292 : UiTheme.textMuted());
         }
         if (dirty && !editor.saving() && !preview) {
             UiButton retry = new UiButton(x, y, 90, 22, Component.literal("Retry save"), () -> { editor.retry(); syncEditor(); refresh(screen); }, true, UiButton.Style.PRIMARY);
@@ -254,7 +254,7 @@ final class SettingsSharingInvitePolicy {
         @Override public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
             graphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), 0x401A2026);
             SharePlayerFace.render(graphics, player.username(), player.uuid(), getX() + 6, getY() + 6, 16);
-            graphics.drawString(font, player.username(), getX() + 30, getY() + 10, UiTheme.TEXT, false);
+            graphics.drawString(font, player.username(), getX() + 30, getY() + 10, UiTheme.text(), false);
         }
     }
 

@@ -220,7 +220,7 @@ final class SettingsRowControls {
 		SettingsContentRows.bindContentWidgetActive(screen, toggle, enabledSupplier);
 		screen.searchRowTextAllowed = true;
 		int extra = SettingsContentRows.addRowText(
-			screen, y, label, description, layout.innerX(), layout.labelW(), UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, null, enabledSupplier
+			screen, y, label, description, layout.innerX(), layout.labelW(), UiTheme.text(), UiTheme.textSubtle(), rowH, null, enabledSupplier
 		);
 		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
@@ -336,7 +336,7 @@ final class SettingsRowControls {
 		SettingsContentRows.bindContentWidgetActive(screen, btn, buttonEnabled);
 		screen.searchRowTextAllowed = true;
 		int extra = SettingsContentRows.addRowText(
-			screen, y, label, description, layout.innerX(), layout.labelW(), UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, null, enabledSupplier
+			screen, y, label, description, layout.innerX(), layout.labelW(), UiTheme.text(), UiTheme.textSubtle(), rowH, null, enabledSupplier
 		);
 		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
@@ -425,7 +425,7 @@ final class SettingsRowControls {
 		screen.putTip(btn, "Click, then press a key or mouse button to bind it.", "Press Esc while rebinding to clear it to Unbound.");
 		screen.searchRowTextAllowed = true;
 		int extra = SettingsContentRows.addRowText(
-			screen, y, label, description, layout.innerX(), layout.labelW(), UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, null, enabledSupplier
+			screen, y, label, description, layout.innerX(), layout.labelW(), UiTheme.text(), UiTheme.textSubtle(), rowH, null, enabledSupplier
 		);
 		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
@@ -477,7 +477,7 @@ final class SettingsRowControls {
 		SettingsContentRows.bindContentWidgetActive(screen, toggle, enabledSupplier);
 		screen.searchRowTextAllowed = true;
 		int extra = SettingsContentRows.addRowText(
-			screen, y, label, description, layout.innerX(), layout.labelW(), UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, null, enabledSupplier
+			screen, y, label, description, layout.innerX(), layout.labelW(), UiTheme.text(), UiTheme.textSubtle(), rowH, null, enabledSupplier
 		);
 		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;

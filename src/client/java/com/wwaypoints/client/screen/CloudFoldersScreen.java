@@ -94,15 +94,15 @@ final class CloudFoldersScreen extends ScaledModalScreen {
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         if (SharingUnavailableUi.renderIfBlocked(this, graphics)) return;
 		int x = panelX + padding;
-		graphics.drawString(font, folders.size() + " / " + folderLimit + " owned folders · All worlds", x, panelY + 32, UiTheme.TEXT, false);
-		graphics.drawString(font, font.plainSubstrByWidth(notice, panelWidth - padding * 2), x, panelY + 47, UiTheme.TEXT_MUTED, false);
+		graphics.drawString(font, folders.size() + " / " + folderLimit + " owned folders · All worlds", x, panelY + 32, UiTheme.text(), false);
+		graphics.drawString(font, font.plainSubstrByWidth(notice, panelWidth - padding * 2), x, panelY + 47, UiTheme.textMuted(), false);
 		for (int index = page * rowsPerPage; index < Math.min(folders.size(), (page + 1) * rowsPerPage); index++) {
 			var folder = folders.get(index);
 			int y = panelY + 65 + (index % rowsPerPage) * 46;
 			int textWidth = panelWidth - 122;
-			graphics.drawString(font, font.plainSubstrByWidth(folder.name(), textWidth), x, y, UiTheme.TEXT, false);
-			graphics.drawString(font, font.plainSubstrByWidth(folder.serverKey(), textWidth), x, y + 12, UiTheme.TEXT_MUTED, false);
-			graphics.drawString(font, font.plainSubstrByWidth(folder.worldKey() + " · " + folder.dimensionKey(), textWidth), x, y + 24, UiTheme.TEXT_MUTED, false);
+			graphics.drawString(font, font.plainSubstrByWidth(folder.name(), textWidth), x, y, UiTheme.text(), false);
+			graphics.drawString(font, font.plainSubstrByWidth(folder.serverKey(), textWidth), x, y + 12, UiTheme.textMuted(), false);
+			graphics.drawString(font, font.plainSubstrByWidth(folder.worldKey() + " · " + folder.dimensionKey(), textWidth), x, y + 24, UiTheme.textMuted(), false);
 		}
 	}
 }

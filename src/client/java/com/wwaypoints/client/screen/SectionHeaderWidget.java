@@ -29,7 +29,7 @@ final class SectionHeaderWidget extends com.wwaypoints.client.compat.CompatAbstr
 			Component.literal(title).withStyle(Style.EMPTY.withBold(true)),
 			getX() + 10,
 			textY,
-			UiTheme.TEXT,
+			UiTheme.text(),
 			false
 		);
 	}

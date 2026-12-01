@@ -140,8 +140,8 @@ public final class RangeInputScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalContent(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-		guiGraphics.drawString(this.font, startPrompt, panelX + padding, panelY + 36, UiTheme.TEXT_MUTED, false);
-		guiGraphics.drawString(this.font, endPrompt, panelX + padding, panelY + 80, UiTheme.TEXT_MUTED, false);
+		guiGraphics.drawString(this.font, startPrompt, panelX + padding, panelY + 36, UiTheme.textMuted(), false);
+		guiGraphics.drawString(this.font, endPrompt, panelX + padding, panelY + 80, UiTheme.textMuted(), false);
 		if (error != null && !error.isBlank()) {
 			guiGraphics.drawString(this.font, Component.literal(error), panelX + padding, panelY + 124, 0xFFFF5555, false);
 		}

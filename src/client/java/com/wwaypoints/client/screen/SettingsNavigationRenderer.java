@@ -104,7 +104,7 @@ final class SettingsNavigationRenderer {
 		String previousGroup = "";
 		for (SettingsSidebarRow row : rows) {
 			if (!previousGroup.equals(row.group)) {
-				if (viewport.headingVisible(row)) guiGraphics.drawString(font, Component.literal(row.group), row.x + 12, row.y - 14, 0xFF969BA5, false);
+				if (viewport.headingVisible(row)) guiGraphics.drawString(font, Component.literal(row.group), row.x + 12, row.y - 14, UiTheme.themedColor(0xFF969BA5, UiTheme.textMuted()), false);
 				previousGroup = row.group;
 			}
 			if (!viewport.rowVisible(row)) continue;
@@ -127,7 +127,8 @@ final class SettingsNavigationRenderer {
 			int labelX = row.x + 12;
 			if (navIcon != null) {
 				int iconY = row.y + (row.h - 16) / 2;
-				int iconTint = UiRenderUtil.argbLerp(0xFF8A93A0, -11756801, tOverlap);
+				int iconTint = UiRenderUtil.argbLerp(UiTheme.themedColor(0xFF8A93A0, UiTheme.textMuted()),
+					UiTheme.themedColor(-11756801, UiTheme.accent()), tOverlap);
 				com.wwaypoints.client.compat.GuiCompat.blit(guiGraphics, navIcon, labelX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, iconTint);
 				labelX += 22;
 			}

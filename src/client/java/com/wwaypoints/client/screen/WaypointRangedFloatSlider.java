@@ -427,16 +427,16 @@ final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.Compa
 		int knobY = trackY - 2;
 		int fillX = knobX + knobWidth / 2;
 		if (fillX > trackStart) {
-			guiGraphics.fill(trackStart, trackY, Math.min(fillX, trackEnd), trackY + trackHeight, active ? UiTheme.ACCENT : 0x204C9AFF);
+			guiGraphics.fill(trackStart, trackY, Math.min(fillX, trackEnd), trackY + trackHeight, active ? UiTheme.accent() : 0x204C9AFF);
 		}
 
-		int knobColor = !active ? 0x40FFFFFF : hovered ? 0xFF69B0FF : UiTheme.ACCENT;
+		int knobColor = !active ? 0x40FFFFFF : hovered ? 0xFF69B0FF : UiTheme.accent();
 		guiGraphics.fill(knobX, knobY, knobX + knobWidth, knobY + knobHeight, knobColor);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, knobX, knobY, knobWidth, knobHeight, active ? 0x60FFFFFF : 0x20FFFFFF);
 
 		if (message != null) {
 			var font = Minecraft.getInstance().font;
-			guiGraphics.drawCenteredString(font, message, x + width / 2, UiSliderLayout.textY(y, height, font.lineHeight), active ? UiTheme.TEXT : 0xFF6C7A8B);
+			guiGraphics.drawCenteredString(font, message, x + width / 2, UiSliderLayout.textY(y, height, font.lineHeight), active ? UiTheme.text() : 0xFF6C7A8B);
 		}
 	}
 

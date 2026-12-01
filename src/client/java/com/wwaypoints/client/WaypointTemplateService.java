@@ -211,7 +211,7 @@ public final class WaypointTemplateService {
 		return anchorPos.offset(rotated.getX(), rotated.getY(), rotated.getZ());
 	}
 
-	private Waypoint.Type templateMemberType(WaypointTemplates.Member member) {
+	private static Waypoint.Type templateMemberType(WaypointTemplates.Member member) {
 		Waypoint.Type type = member.type != null ? member.type : Waypoint.Type.NORMAL;
 		return type == Waypoint.Type.GROUP ? Waypoint.Type.NORMAL : type;
 	}
@@ -229,7 +229,15 @@ public final class WaypointTemplateService {
 		addTemplateWaypointToContainer(container, waypoint, applyAsFolder);
 	}
 
-	private void applyTemplateMemberStyle(Waypoint waypoint, WaypointTemplates.Member member) {
+	/** Materializes the saved style without registering a waypoint or updating the live shape cache. */
+	public static Waypoint previewMember(WaypointTemplates.Member member, String id, BlockPos position) {
+		Waypoint waypoint = new Waypoint(id, position, member.name != null ? member.name : "",
+			member.colorRgb, member.iconId, member.locked, templateMemberType(member));
+		applyTemplateMemberStyle(waypoint, member);
+		return waypoint;
+	}
+
+	private static void applyTemplateMemberStyle(Waypoint waypoint, WaypointTemplates.Member member) {
 		waypoint.setColorHsv(member.hueDeg, member.saturation, member.value);
 		Waypoint.DisplayMode displayMode = member.displayMode != null
 			? member.displayMode
@@ -249,7 +257,7 @@ public final class WaypointTemplateService {
 		applyTemplateLabelStyle(waypoint, member.sourcePresetId, member.labelComposition, member.labelGlobals, member.pendingBlockIconResolution);
 	}
 
-	private Waypoint.LabelType safeTemplateLabelType(Waypoint.LabelType labelType, Waypoint.IconLabelMode iconLabelMode, Waypoint.DisplayMode displayMode) {
+	private static Waypoint.LabelType safeTemplateLabelType(Waypoint.LabelType labelType, Waypoint.IconLabelMode iconLabelMode, Waypoint.DisplayMode displayMode) {
 		Waypoint.LabelType result = labelType != null ? labelType : Waypoint.LabelType.INITIAL;
 		if (result == Waypoint.LabelType.ICON && iconLabelMode == Waypoint.IconLabelMode.FIRST_LETTER) {
 			result = Waypoint.LabelType.INITIAL;
@@ -311,7 +319,7 @@ public final class WaypointTemplateService {
 			manager.addMemberToGroup(container, waypoint);
 		}
 	}
-	private void applyTemplateLabelStyle(
+	private static void applyTemplateLabelStyle(
 		Waypoint waypoint,
 		String sourcePresetId,
 		com.wwaypoints.client.label.compose.LabelComposition labelComposition,

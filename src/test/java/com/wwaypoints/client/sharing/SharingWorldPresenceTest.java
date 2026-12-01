@@ -15,6 +15,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -215,14 +216,14 @@ class SharingWorldPresenceTest {
 		assertEquals(30, attempts.size(), "intentional closes must not spend the attempt budget");
 	}
 
-	@Test void paceSurvivesTheCloseAndGovernsTheReconnect() {
+	@Test void paceSurvivesTheClose() {
 		connect(OLD.replace("7000", "45000"));
 		now += 50_000;
 		presence.left(HOME);
 		assertEquals(45_000, live.pace().reconnectMillis());
 		long left = now;
 		awaitAttempt();
-		assertEquals(45_000, now - left);
+		assertTrue(now - left <= 3_000, "the pace must not govern an intentional close");
 	}
 
 	@Test void failuresAndBackoffSurviveTheClose() {
@@ -231,10 +232,12 @@ class SharingWorldPresenceTest {
 			socket.listener.onClose(socket, 1006, "");
 		}
 		connect(BARE);
-		long left = now;
 		presence.left(HOME);
+		Socket socket = connect(BARE);
+		socket.listener.onClose(socket, 1006, "");
+		long dropped = now;
 		awaitAttempt();
-		assertEquals(80_000, now - left, "four quick drops had doubled the 5 s wait four times");
+		assertEquals(80_000, now - dropped, "four quick drops had doubled the 5 s wait four times");
 	}
 
 	@Test void jitterSpreadsAServerRestart() {
@@ -244,12 +247,15 @@ class SharingWorldPresenceTest {
 		long left = now;
 		presence.left(HOME);
 		awaitAttempt();
-		assertTrue(now - left > 14_000);
+		assertTrue(now - left > 2_900 && now - left <= 3_050, "waited " + (now - left));
 	}
 
 	/** Leaving on every tick, whatever stage the connection has reached: six handshakes a minute. */
 	@Test void leavingOnEveryTickIsBoundedToSixHandshakesAMinute() {
-		for (int stage = 0; stage < 3; stage++) {
+		for (int run = 0; run < 18; run++) {
+			int stage = run % 3;
+			jitter = run < 9 ? 0 : 999;
+			String ready = ready(run / 3 % 3);
 			attempts.clear();
 			live.tick("");
 			now += 600_000;
@@ -259,17 +265,318 @@ class SharingWorldPresenceTest {
 				live.tick(token);
 				if (attempts.size() > before) times.add(now);
 				Attempt last = attempts.get(attempts.size() - 1);
-				if (stage == 0 && !last.opened) open(BARE);
+				if (stage == 0 && !last.opened) open(ready);
 				if (stage == 1 && !last.opened) open(null);
 				presence.left(HOME);
 				presence.joined(null);
 				if (stage == 2 && !last.opened) open(null);
 			}
-			assertTrue(times.size() > 30, "stopped reconnecting: " + times);
+			assertTrue(times.size() > 25, "stopped reconnecting: " + times);
 			for (long from : times) {
 				long minute = times.stream().filter(t -> t >= from && t < from + 60_000).count();
 				assertTrue(minute <= 6, "stage " + stage + ": " + minute + " handshakes in a minute");
 			}
+		}
+	}
+
+	@Test void anIsolatedLeaveIsBackWithinThreeSecondsAtEveryLevel() {
+		for (int run = 0; run < 6; run++) {
+			jitter = run < 3 ? 0 : 999;
+			connect(ready(run % 3));
+			now += 45_000;
+			long left = now;
+			presence.left(HOME);
+			presence.joined(null);
+			awaitAttempt();
+			assertTrue(now - left <= 3_000, "level " + run % 3 + " waited " + (now - left));
+			now += 600_000;
+			presence.left(HOME);
+			now += 600_000;
+		}
+	}
+
+	@Test void movingEveryFifteenSecondsForAnHourIsBackWithinThreeSecondsEachTime() {
+		for (int run = 0; run < 6; run++) {
+			jitter = run < 3 ? 0 : 999;
+			now += 600_000;
+			connect(ready(run % 3));
+			List<Long> times = new ArrayList<>(List.of(now));
+			for (int hop = 0; hop < 200; hop++) {
+				now += 15_000;
+				long left = now;
+				presence.left(HOME);
+				presence.joined(null);
+				awaitAttempt();
+				open(ready(run % 3));
+				times.add(now);
+				assertTrue(now - left <= 3_000, "level " + run % 3 + " waited " + (now - left));
+			}
+			assertBounded(times);
+		}
+	}
+
+	/** Fifteen seconds is the most an intentional close costs while six handshakes a minute are not spent. */
+	@Test void repeatedLeavesWaitAtMostFifteenSecondsAfterJitterAtEveryLevel() {
+		for (int run = 0; run < 6; run++) {
+			jitter = run < 3 ? 0 : 999;
+			now += 600_000;
+			List<Long> times = new ArrayList<>();
+			connect(ready(run % 3));
+			times.add(now);
+			// Every leave is measured, after staying for anything from no time to eleven seconds.
+			for (int hop = 0; hop < 240; hop++) {
+				now += hop < 120 ? 0 : (hop % 12) * 1_000L;
+				live.tick(token);
+				long left = now;
+				presence.left(HOME);
+				presence.joined(null);
+				awaitAttempt();
+				open(ready(run % 3));
+				times.add(now);
+				assertTrue(now - left <= 15_000, "level " + run % 3 + " hop " + hop + " waited " + (now - left));
+			}
+			assertBounded(times);
+		}
+	}
+
+	@Test void theSpacingOfRepeatedLeavesIsSpreadToo() {
+		jitter = 999;
+		connect(BARE);
+		presence.left(HOME);
+		connect(BARE);
+		long left = now;
+		presence.left(HOME);
+		awaitAttempt();
+		assertTrue(now - left > 14_900, "waited " + (now - left));
+	}
+
+	/** Nothing spaces account changes, so only the limit itself holds here. */
+	@Test void evenSessionsThatChangeOnEveryTickAreBoundedToSixHandshakesAMinute() {
+		List<Long> times = new ArrayList<>();
+		for (int i = 0; i < 12_000; i++, now += 50) {
+			int before = attempts.size();
+			live.tick(i % 2 == 0 ? "a" : "b");
+			if (attempts.size() > before) { times.add(now); open(BARE); }
+		}
+		assertBounded(times);
+		assertTrue(times.size() >= 55, "the limit must not cost more than it has to: " + times.size());
+	}
+
+	@Test void leavingASocketThatNeverBecameReadyDoesNotSkipTheOutagesBackoff() {
+		for (int drop = 0; drop < 4; drop++) {
+			Socket socket = connect(BARE);
+			socket.listener.onClose(socket, 1006, "");
+		}
+		connect(null);
+		long left = now;
+		presence.left(HOME);
+		awaitAttempt();
+		assertTrue(now - left >= 80_000, "waited only " + (now - left));
+	}
+
+	@Test void aHungHandshakesLateFailureDoesNotCountAgainstItsSuccessor() {
+		live.tick(token);
+		Attempt hung = attempts.get(0);
+		presence.left(HOME);
+		awaitAttempt();
+		hung.future.completeExceptionally(new java.io.IOException("offline"));
+		Socket socket = open(BARE);
+		assertTrue(live.connected());
+		socket.listener.onClose(socket, 1006, "");
+		long dropped = now;
+		awaitAttempt();
+		assertEquals(5_000, now - dropped);
+	}
+
+	@Test void noMixOfLeavesDropsFlickerAndRejoinsExceedsSixHandshakesAMinute() {
+		for (int seed = 0; seed < 60; seed++) {
+			var random = new java.util.Random(seed);
+			now += 600_000;
+			List<Long> times = new ArrayList<>();
+			for (long end = now + 900_000; now < end; now += 50) {
+				jitter = random.nextInt(1_000);
+				int before = attempts.size();
+				live.tick(token);
+				if (attempts.size() > before) times.add(now);
+				Attempt last = attempts.get(attempts.size() - 1);
+				int roll = random.nextInt(40);
+				if (!last.opened && roll < 20) open(roll < 2 ? null : ready(random.nextInt(3)));
+				else if (!last.opened && roll == 20) { last.opened = true; last.future.completeExceptionally(new java.io.IOException("refused")); }
+				if (roll < 10 + seed % 20) presence.left(HOME);
+				if (roll % 7 == 0) presence.joined(roll % 2 == 0 ? HOME : null);
+				if (roll == 39 && last.socket != null) last.socket.listener.onClose(last.socket, 1006, "");
+				if (roll % 5 == 0) presence.admitWorld(Assertions::unexpected);
+			}
+			assertBounded(times);
+		}
+	}
+
+	@Test void aLeaveDuringBackoffChangesNothing() {
+		for (int level = 0; level < 3; level++) {
+			Socket socket = connect(ready(level));
+			socket.listener.onClose(socket, 1006, "");
+			long dropped = now;
+			long expected = 0;
+			now += 1_000;
+			presence.left(HOME);
+			presence.joined(null);
+			awaitAttempt();
+			expected = now - dropped;
+			assertTrue(expected >= new long[]{5_000, 20_000, 60_000}[level], "level " + level + " waited only " + expected);
+			now += 600_000;
+			open(BARE);
+			now += 600_000;
+			live.tick("");
+		}
+	}
+
+	@Test void aLeaveNeverShortensAServedRetryAfter() {
+		live.tick(token);
+		refuse(429, "40");
+		long refused = now;
+		now += 100;
+		presence.left(HOME);
+		awaitAttempt();
+		assertTrue(now - refused >= 40_000);
+		Socket socket = open(BARE);
+		socket.text("{\"type\":\"retry\",\"after_ms\":45000}");
+		long asked = now;
+		presence.left(HOME);
+		awaitAttempt();
+		assertTrue(now - asked >= 45_000);
+	}
+
+	@Test void aRefusalOfTheHandshakeALeaveSupersededIsStillHonoured() {
+		live.tick(token);
+		now += 500;
+		presence.left(HOME);
+		now += 500;
+		refuse(429, "40");
+		long refused = now;
+		awaitAttempt();
+		assertTrue(now - refused >= 40_000, "a leave discarded the Retry-After: " + (now - refused));
+	}
+
+	@Test void aRetirementOfTheHandshakeALeaveSupersededIsStillHonoured() {
+		live.onRetired(() -> { });
+		live.tick(token);
+		presence.left(HOME);
+		refuse(426, "");
+		for (int i = 0; i < 1_000; i++) { now += 1_000; live.tick(token); }
+		assertEquals(1, attempts.size());
+	}
+
+	@Test void aRefusalOfAnotherAccountsHandshakeIsIgnored() {
+		live.tick("a");
+		live.tick("b");
+		refuse(429, "40");
+		live.tick("b");
+		assertEquals(2, attempts.size());
+	}
+
+	@Test void aRealOutageAfterALeaveStillBacksOffWhetherOrNotThePlayerKeepsLeaving() {
+		for (boolean leaving : new boolean[]{false, true}) {
+			live.tick("");
+			now += 600_000;
+			connect(BARE);
+			now += 120_000;
+			presence.left(HOME);
+			List<Long> gaps = new ArrayList<>();
+			long previous = 0;
+			for (int i = 0; i < 6; i++) {
+				awaitAttempt();
+				if (previous != 0) gaps.add(now - previous);
+				previous = now;
+				if (leaving) presence.left(HOME);
+				refuse(0, "");
+			}
+			assertTrue(gaps.get(4) >= 80_000, "leaving " + leaving + ": " + gaps);
+			for (int i = 1; i < gaps.size(); i++) assertTrue(gaps.get(i) >= gaps.get(i - 1), gaps.toString());
+		}
+	}
+
+	/**
+	 * The backend's row for this player, as a one-time send reads it: present only while a
+	 * report stands that no later disconnect for the same instance removed.
+	 */
+	@Test void aMoverStaysReachableThroughAHopInTheSameWorld() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		presence.joined(HOME);
+		SharingWorldContext next = place("home", "overworld", "i-2");
+		socket.sent.clear();
+		now += 50;
+		presence.admitAnywhere(Assertions::unexpected);
+		var report = presence.report(token, next);
+		assertTrue(departures.isEmpty(), "the row a sender looks up is deleted before the next one exists");
+		assertEquals(1, socket.sent.size(), "the next place's report waits for a departure");
+		socket.text("{\"type\":\"presence_ack\",\"seq\":2,\"roster_rev\":1}");
+		assertFalse(report.isCompletedExceptionally());
+		for (int i = 0; i < 200; i++) { awaitSettled(report); now += 50; presence.admitAnywhere(Assertions::unexpected); }
+		assertTrue(departures.isEmpty(), "the report replaced the old place, so there is nothing left to withdraw");
+	}
+
+	@Test void aMoverWhoseNextReportFailsIsStillWithdrawn() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		presence.joined(HOME);
+		var lost = withdrawal.report(token, place("lobby", "overworld", "i-2"), () -> CompletableFuture.failedFuture(new java.io.IOException("lost")));
+		assertTrue(lost.isCompletedExceptionally());
+		now += 2_000;
+		presence.admitAnywhere(Assertions::unexpected);
+		assertTrue(departures.contains(HOME));
+	}
+
+	@Test void aRealLeaveIsToldAtOnceEvenRightAfterAHop() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		SharingWorldContext next = place("lobby", "overworld", "i-2");
+		presence.joined(HOME);
+		presence.left(next);
+		assertTrue(departures.contains(next), "only a join waits");
+		now += 2_000;
+		presence.admitAnywhere(Assertions::unexpected);
+		assertTrue(departures.contains(HOME));
+	}
+
+	@Test void unacknowledgedPlacesAreBoundedAndNeverPushOutTheOneTheBackendHolds() {
+		Socket socket = connect(NEW);
+		acknowledge(socket, HOME);
+		for (int i = 0; i < 1_000; i++)
+			withdrawal.report(token, place("w" + i, "overworld", "x-" + i), () -> CompletableFuture.failedFuture(new java.io.IOException("lost")));
+		presence.left(place("last", "overworld", "x-last"));
+		assertTrue(departures.contains(HOME), "the acknowledged place was evicted: " + departures);
+		assertEquals(4, departures.size());
+	}
+
+	@Test void aReportThatThrowsOrReturnsNothingIsNotLeftInFlight() {
+		for (Supplier<CompletableFuture<Boolean>> broken : List.<Supplier<CompletableFuture<Boolean>>>of(
+			() -> { throw new IllegalArgumentException("broken"); }, () -> { throw new IllegalStateException("broken"); },
+			() -> { throw new NoClassDefFoundError("broken"); }, () -> null)) {
+			int before = departures.size();
+			try {
+				assertTrue(withdrawal.report(token, HOME, broken).isCompletedExceptionally());
+			} catch (Throwable escaped) { fail("escaped: " + escaped); }
+			withdrawal.leave(token, account, HOME);
+			assertEquals(before + 1, departures.size(), "the departure waits for a report that will never end");
+			departed.get(before).complete(null);
+		}
+	}
+
+	@Test void aDepartureThatThrowsOrReturnsNothingIsRetried() {
+		for (int kind = 0; kind < 3; kind++) {
+			int broken = kind;
+			AtomicInteger calls = new AtomicInteger();
+			var failing = new SharingPresenceWithdrawal((t, context) -> {
+				if (calls.incrementAndGet() > 1) return CompletableFuture.completedFuture(null);
+				if (broken == 0) throw new IllegalArgumentException("broken");
+				if (broken == 1) throw new NoClassDefFoundError("broken");
+				return null;
+			}, () -> now, () -> 0);
+			try { failing.leave(token, account, HOME); } catch (Throwable escaped) { fail("escaped: " + escaped); }
+			now += 2_000;
+			failing.tick(token, account);
+			assertEquals(2, calls.get());
 		}
 	}
 
@@ -379,7 +686,7 @@ class SharingWorldPresenceTest {
 	@Test void aHopWithNoDisconnectIntoAPlaceWithNoContextWithdrawsThePlaceStillHeld() {
 		Socket socket = connect(NEW);
 		acknowledge(socket, HOME);
-		presence.joined(HOME);
+		hop(HOME);
 		assertEquals(List.of(HOME), departures, "the player stays listed where they no longer are");
 		assertFalse(socket.aborted);
 		// The next place never resolves: only ticks follow.
@@ -392,7 +699,7 @@ class SharingWorldPresenceTest {
 	@Test void aHopWhoseDepartureIsLostIsRetriedInsideThePlaceWithNoContext() {
 		Socket socket = connect(NEW);
 		acknowledge(socket, HOME);
-		presence.joined(HOME);
+		hop(HOME);
 		departed.get(0).completeExceptionally(new java.io.IOException("lost"));
 		now += 2_000;
 		presence.admitAnywhere(Assertions::unexpected);
@@ -427,7 +734,7 @@ class SharingWorldPresenceTest {
 	@Test void aHopIntoAnotherPlaceReportsItOnlyAfterTheDepartureSettled() {
 		Socket socket = connect(NEW);
 		acknowledge(socket, HOME);
-		presence.joined(HOME);
+		hop(HOME);
 		socket.sent.clear();
 		SharingWorldContext next = place("lobby", "overworld", "i-2");
 		var report = presence.report(token, next);
@@ -444,7 +751,7 @@ class SharingWorldPresenceTest {
 	@Test void anotherPlacesReportIsNotHeldLongByASlowDeparture() {
 		Socket socket = connect(NEW);
 		acknowledge(socket, HOME);
-		presence.joined(HOME);
+		hop(HOME);
 		socket.sent.clear();
 		presence.report(token, place("lobby", "overworld", "i-2"));
 		now += 2_999;
@@ -458,7 +765,7 @@ class SharingWorldPresenceTest {
 	@Test void aDuplicateJoinInTheSamePlaceReportsItAgainAfterItsDeparture() {
 		Socket socket = connect(NEW);
 		acknowledge(socket, HOME);
-		presence.joined(HOME);
+		hop(HOME);
 		socket.sent.clear();
 		presence.report(token, HOME);
 		now += 10_000;
@@ -474,7 +781,7 @@ class SharingWorldPresenceTest {
 	@Test void hoppingBackEndsTheRetryBeforeTheOldPlaceIsReported() {
 		Socket socket = connect(NEW);
 		acknowledge(socket, HOME);
-		presence.joined(HOME);
+		hop(HOME);
 		departed.get(0).completeExceptionally(new java.io.IOException("lost"));
 		presence.joined(null);
 		presence.report(token, place("home", "overworld", "i-3"));
@@ -486,7 +793,7 @@ class SharingWorldPresenceTest {
 	@Test void aDepartureWaitsForTheReportInFlightThatCouldUndoIt() {
 		Socket socket = connect(NEW);
 		presence.report(token, HOME);
-		presence.joined(HOME);
+		hop(HOME);
 		assertTrue(departures.isEmpty(), "the report could arrive after the departure and list the player again");
 		socket.text("{\"type\":\"presence_ack\",\"seq\":1,\"roster_rev\":1}");
 		awaitDepartures(1);
@@ -495,7 +802,7 @@ class SharingWorldPresenceTest {
 	@Test void aRetryDoesNotRunWhileTheNextPlacesReportIsUnanswered() {
 		Socket socket = connect(NEW);
 		acknowledge(socket, HOME);
-		presence.joined(HOME);
+		hop(HOME);
 		departed.get(0).completeExceptionally(new java.io.IOException("lost"));
 		presence.report(token, place("lobby", "overworld", "i-2"));
 		now += 5_000;
@@ -521,14 +828,14 @@ class SharingWorldPresenceTest {
 		SharingWorldContext nether = place("home", "nether", "i-2");
 		var lost = withdrawal.report(token, nether, () -> CompletableFuture.failedFuture(new java.io.IOException("lost")));
 		assertTrue(lost.isCompletedExceptionally());
-		presence.joined(nether);
+		hop(nether);
 		assertEquals(java.util.Set.of(HOME, nether), java.util.Set.copyOf(departures));
 	}
 
 	@Test void anUnsentReportStillWithdrawsThePlaceTheBackendHolds() {
 		Socket socket = connect(NEW);
 		acknowledge(socket, HOME);
-		presence.joined(place("home", "nether", "i-2"));
+		hop(place("home", "nether", "i-2"));
 		assertTrue(departures.contains(HOME), "the backend ignores a departure from an instance it never heard of");
 	}
 
@@ -537,14 +844,14 @@ class SharingWorldPresenceTest {
 		acknowledge(socket, HOME);
 		SharingWorldContext nether = place("home", "nether", "i-2");
 		acknowledge(socket, nether);
-		presence.joined(nether);
+		hop(nether);
 		assertEquals(List.of(nether), departures);
 	}
 
 	@Test void aPlaceReportedButNoLongerSelectedIsStillWithdrawnOnAJoin() {
 		Socket socket = connect(NEW);
 		acknowledge(socket, HOME);
-		presence.joined(null);
+		hop(null);
 		assertEquals(List.of(HOME), departures);
 	}
 
@@ -557,7 +864,7 @@ class SharingWorldPresenceTest {
 		Socket theirs = open(OLD);
 		presence.joined(null);
 		assertFalse(theirs.aborted);
-		presence.joined(place("away", "overworld", "i-9"));
+		hop(place("away", "overworld", "i-9"));
 		assertEquals(1, departures.size(), "the previous player's place left with this session");
 		assertEquals("away", departures.get(0).worldKey());
 	}
@@ -611,6 +918,49 @@ class SharingWorldPresenceTest {
 			assertTrue(service.contains(wiring), wiring);
 		for (String bypass : List.of("api.disconnectPresence(token", "stream.leaveWorld", "stream.suspend", "stream.presence("))
 			assertFalse(service.contains(bypass), bypass);
+	}
+
+	/** A join with no disconnect into a place that reports nothing for longer than a join waits. */
+	private void hop(SharingWorldContext held) {
+		presence.joined(held);
+		now += 2_000;
+		presence.admitAnywhere(Assertions::unexpected);
+	}
+
+	private static String ready(int level) {
+		return OLD.replace("7000", List.of("5000", "20000", "60000").get(level));
+	}
+
+	private static void assertBounded(List<Long> times) {
+		for (long from : times) {
+			long minute = times.stream().filter(t -> t >= from && t < from + 60_000).count();
+			assertTrue(minute <= 6, minute + " handshakes in a minute from " + from + ": " + times);
+		}
+	}
+
+	private static void awaitSettled(CompletableFuture<?> future) {
+		try {
+			future.get(5, TimeUnit.SECONDS);
+		} catch (Exception error) { throw new AssertionError(error); }
+	}
+
+	private void refuse(int status, String retryAfter) {
+		Attempt attempt = attempts.get(attempts.size() - 1);
+		attempt.opened = true;
+		attempt.future.completeExceptionally(status == 0 ? new java.io.IOException("offline")
+			: new java.util.concurrent.CompletionException(new java.net.http.WebSocketHandshakeException(new Refusal(status, retryAfter))));
+	}
+
+	private record Refusal(int statusCode, String retryAfter) implements java.net.http.HttpResponse<Object> {
+		@Override public java.net.http.HttpRequest request() { return null; }
+		@Override public java.util.Optional<java.net.http.HttpResponse<Object>> previousResponse() { return java.util.Optional.empty(); }
+		@Override public java.net.http.HttpHeaders headers() {
+			return java.net.http.HttpHeaders.of(retryAfter.isEmpty() ? java.util.Map.of() : java.util.Map.of("Retry-After", List.of(retryAfter)), (a, b) -> true);
+		}
+		@Override public Object body() { return null; }
+		@Override public java.util.Optional<javax.net.ssl.SSLSession> sslSession() { return java.util.Optional.empty(); }
+		@Override public java.net.URI uri() { return java.net.URI.create("wss://backend.example/api/v3/stream"); }
+		@Override public java.net.http.HttpClient.Version version() { return java.net.http.HttpClient.Version.HTTP_1_1; }
 	}
 
 	private void awaitDepartures(int count) {

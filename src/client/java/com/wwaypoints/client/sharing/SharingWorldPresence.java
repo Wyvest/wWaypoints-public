@@ -39,7 +39,14 @@ final class SharingWorldPresence {
 	 * no valid context. After an ordinary leave nothing is held and nothing more is sent.
 	 */
 	void joined(SharingWorldContext held) {
-		if (held != null || withdrawal.holds(token.get())) left(held); else stream.worldChanged();
+		String current = token.get();
+		if (held == null && !withdrawal.holds(current)) {
+			stream.worldChanged();
+			return;
+		}
+		if (!current.isBlank())
+			withdrawal.leaveUnlessReplaced(current, account.get(), held != null && held.valid() ? held : null);
+		stream.leaveWorld();
 	}
 
 	/** A real world or server exit; a context that is merely invalid never comes here. */

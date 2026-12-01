@@ -23,6 +23,9 @@ final class SharingPresenceWithdrawal {
 	private static final int MAX_IN_FLIGHT = 8;
 	/** Longer than the transport's own timeouts; only a request that never completes reaches it. */
 	private static final long GIVE_UP_MS = 30_000L;
+	/** How long a join gives the next place to report itself, which makes the departure unnecessary. */
+	private static final long JOIN_GRACE_MS = 2_000L;
+	/** How long a report for another place holds back for a departure. */
 	private static final long YIELD_MS = 3_000L;
 	private static final long BASE_DELAY_MS = 2_000L;
 	private static final long MAX_DELAY_MS = 60_000L;
@@ -88,7 +91,18 @@ final class SharingPresenceWithdrawal {
 	 * was sent for since the last acknowledgement may be the one the backend still holds,
 	 * and it ignores a departure from anywhere else, so those are left too.
 	 */
-	void leave(String token, String account, SharingWorldContext place) {
+	void leave(String token, String account, SharingWorldContext place) { leave(token, account, place, 0L); }
+
+	/**
+	 * Leaves what is still held at a join that no disconnect came before, unless the next
+	 * place is reported first. That report replaces the old place on arrival, while a
+	 * departure would take the player off the backend until it did.
+	 */
+	void leaveUnlessReplaced(String token, String account, SharingWorldContext place) {
+		leave(token, account, place, JOIN_GRACE_MS);
+	}
+
+	private void leave(String token, String account, SharingWorldContext place, long graceMs) {
 		synchronized (this) {
 			epoch++;
 			List<SharingWorldContext> places = new ArrayList<>();
@@ -103,7 +117,9 @@ final class SharingPresenceWithdrawal {
 					Departure oldest = departures.get(0);
 					supersede(old -> old == oldest);
 				}
-				departures.add(new Departure(token, account, left));
+				Departure departure = new Departure(token, account, left);
+				departure.retryAt = clock.getAsLong() + graceMs;
+				departures.add(departure);
 			}
 		}
 		pump(departure -> departure.attempts == 0);
@@ -187,13 +203,16 @@ final class SharingPresenceWithdrawal {
 			report = new Held(token, place, clock.getAsLong());
 			reports.add(report);
 			held.removeIf(other -> !other.token.equals(token) || guards(other.place, place));
-			if (held.size() >= MAX_PLACES) held.remove(1);
+			// One fewer than can be departing: leaving adds the selected place, and must not push out
+			// the first of these, which is the one acknowledged.
+			if (held.size() >= MAX_PLACES - 1) held.remove(1);
 			held.add(report);
 		}
 		CompletableFuture<Boolean> answer;
 		try {
-			answer = send.get();
-		} catch (RuntimeException error) {
+			answer = java.util.Objects.requireNonNull(send.get());
+		} catch (Throwable error) {
+			// Whatever it was, the report must not stay in flight.
 			answer = CompletableFuture.failedFuture(error);
 		}
 		return answer.whenComplete((online, error) -> {
@@ -225,8 +244,8 @@ final class SharingPresenceWithdrawal {
 		synchronized (this) { attempt = departure.inFlight; }
 		CompletableFuture<Void> answer;
 		try {
-			answer = request.send(departure.token, departure.place);
-		} catch (RuntimeException error) {
+			answer = java.util.Objects.requireNonNull(request.send(departure.token, departure.place));
+		} catch (Throwable error) {
 			answer = CompletableFuture.failedFuture(error);
 		}
 		answer.whenComplete((ignored, error) -> finished(departure, attempt, error));

@@ -139,8 +139,19 @@ final class SharingLiveConnection {
 	void onBlocked(java.util.function.Consumer<SharingBlockReason> hook) { retire = hook == null ? SharingLaunchGate.SHARED::markBlocked : hook; }
 	/** Longest a presence report may wait for the backend's answer before it counts as failed. */
 	private static final long PRESENCE_ANSWER_MS = 10_000L;
-	/** Least gap between a handshake and the next after an intentional close: at most six a minute. */
-	private static final long LEAVE_SPACING_MS = 10_000L;
+	/** Handshakes in any minute, whatever the reason for them. */
+	private static final int MAX_HANDSHAKES = 6;
+	private static final long HANDSHAKE_WINDOW_MS = 60_000L;
+	/** Wait after an intentional close, before jitter adds up to twice as much again. */
+	private static final long LEAVE_WAIT_MS = 1_000L;
+	/**
+	 * Least gap from the last handshake after an intentional close, before up to LEAVE_JITTER_MS
+	 * more. A close therefore costs at most 15 s: five such handshakes fit a minute, and the
+	 * sixth is the one free of this gap when no more than one preceded it in that minute.
+	 */
+	private static final long LEAVE_SPACING_MS = 12_000L;
+	private static final long LEAVE_JITTER_MS = 3_000L;
+	private final java.util.ArrayDeque<Long> handshakes = new java.util.ArrayDeque<>();
 	/** Set from the ready frame of this connection: a REST disconnect is enough to withdraw the player. */
 	private boolean disconnectWithdraws;
 	/** Set from the ready frame: only a backend that says it takes presence frames is sent any. */
@@ -225,8 +236,12 @@ final class SharingLiveConnection {
 		if (socket != null || connecting || now < retryAt) return;
 		// Single flight: a superseded handshake still in progress blocks the next one.
 		if (handshake != null && !handshake.isDone() && now - handshakeAt < SUPERSEDED_HANDSHAKE_MS) return;
+		while (!handshakes.isEmpty() && now - handshakes.peekFirst() >= HANDSHAKE_WINDOW_MS) handshakes.removeFirst();
+		if (handshakes.size() >= MAX_HANDSHAKES) return;
+		handshakes.addLast(now);
 		connecting = true;
 		long attempt = ++generation;
+		String attemptToken = token;
 		try {
 			CompletableFuture<WebSocket> opening = connector.connect(token, new Listener(attempt));
 			handshake = opening;
@@ -237,20 +252,11 @@ final class SharingLiveConnection {
 					if (handshake == opening) handshake = null;
 					if (attempt != generation || !permitted()) {
 						if (opened != null) opened.abort();
+						// Leaving a world superseded it, but the backend's refusal, or its absence, still stands.
+						else if (error != null && permitted() && token.equals(attemptToken) && socket == null && !connecting)
+							failed(clock.getAsLong(), served(error), false);
 					} else if (error != null) {
-						Throwable cause = error instanceof java.util.concurrent.CompletionException ? error.getCause() : error;
-						long served = 0L;
-						if (cause instanceof java.net.http.WebSocketHandshakeException rejected) {
-							int status = rejected.getResponse().statusCode();
-							if (status == 401 || status == 403) refresh |= CLIENT;
-							// A refusal says how long to stay away. 0.8.1 ignored this and
-							// retried within seconds, which is what turned an overloaded
-							// backend into a connection storm.
-							served = SharingRetryBackoff.parseRetryAfter(
-								rejected.getResponse().headers().firstValue("Retry-After").orElse(""), System.currentTimeMillis());
-							if (status == SharingRetryBackoff.DEPRECATED) retireRelease(SharingBlockReason.fromResponse(rejected.getResponse()));
-						}
-						fail(attempt, served);
+						fail(attempt, served(error));
 					}
 				}
 			});
@@ -258,6 +264,19 @@ final class SharingLiveConnection {
 			com.wwaypoints.WaypointsMod.LOGGER.warn("wWaypoints stream: connect threw", error);
 			fail(attempt);
 		}
+	}
+
+	/** Acts on a refused handshake's status and returns how long it asked this client to stay away. */
+	private long served(Throwable error) {
+		Throwable cause = error instanceof java.util.concurrent.CompletionException ? error.getCause() : error;
+		if (!(cause instanceof java.net.http.WebSocketHandshakeException rejected)) return 0L;
+		int status = rejected.getResponse().statusCode();
+		if (status == 401 || status == 403) refresh |= CLIENT;
+		if (status == SharingRetryBackoff.DEPRECATED) retireRelease(SharingBlockReason.fromResponse(rejected.getResponse()));
+		// A refusal says how long to stay away. 0.8.1 ignored this and retried within seconds,
+		// which is what turned an overloaded backend into a connection storm.
+		return SharingRetryBackoff.parseRetryAfter(
+			rejected.getResponse().headers().firstValue("Retry-After").orElse(""), System.currentTimeMillis());
 	}
 
 	synchronized boolean connected() {
@@ -475,7 +494,9 @@ final class SharingLiveConnection {
 	 * The player left a world or server. A backend that does not withdraw a player on
 	 * request goes on listing them while this socket is open, so unless the current
 	 * connection said it does, the socket closes. Nothing is announced or counted as a
-	 * failure, backoff, budget and pace survive, and the next handshake is spaced out.
+	 * failure, and backoff, budget and pace survive. The player is off every pushed roster
+	 * until the next socket, so the wait for that follows LEAVE_WAIT_MS and not the pace,
+	 * unless the connection being closed never became ready and an outage is being backed off.
 	 * Aborted rather than closed in order, as every release has done: the server drops
 	 * the player either way, and an orderly close could wait behind a presence write.
 	 */
@@ -483,8 +504,14 @@ final class SharingLiveConnection {
 		worldChanged();
 		if (ready && disconnectWithdraws || socket == null && !connecting) return;
 		long now = clock.getAsLong();
+		boolean wasReady = ready;
 		close(now);
-		retryAt = Math.max(retryAt, Math.max(handshakeAt + LEAVE_SPACING_MS, now + reconnectWait()));
+		long until = now + spread(LEAVE_WAIT_MS);
+		long recent = handshakes.stream().filter(at -> now - at < HANDSHAKE_WINDOW_MS).count();
+		if (recent > 1) until = Math.max(until, handshakeAt + LEAVE_SPACING_MS
+			+ LEAVE_JITTER_MS * Math.max(0L, Math.min(999L, jitter.getAsLong())) / 1_000L);
+		if (!wasReady && failures > 0) until = Math.max(until, now + spread(baseWait()));
+		retryAt = Math.max(retryAt, until);
 	}
 
 	/** Ends the connection but not the account's reconnect state. */
@@ -532,8 +559,6 @@ final class SharingLiveConnection {
 		retryDelay = Math.min(SLOW_RETRY_MS, Math.max(retryDelay, pace.reconnectMillis()) * 2L);
 	}
 
-	private long reconnectWait() { return spread(baseWait()); }
-
 	/** After the budget the cadence stays at the slow ceiling: such a client tries again, but rarely. */
 	private long baseWait() {
 		return failures >= MAX_CONNECT_ATTEMPTS ? SLOW_RETRY_MS : Math.max(retryDelay, pace.reconnectMillis());
@@ -565,6 +590,12 @@ final class SharingLiveConnection {
 		// A dropped connection is not a resource change. Reconnect's baseline
 		// repairs missed events without switching to an HTTP polling fallback.
 		ready = false;
+		failed(now, servedDelayMs, wasReady);
+		if (previous != null) previous.abort();
+	}
+
+	/** Counts a failure, says so when it is worth saying, and schedules the next attempt. */
+	private void failed(long now, long servedDelayMs, boolean wasReady) {
 		failures++;
 		if (failures == MAX_CONNECT_ATTEMPTS) {
 			exhausted = true;
@@ -579,7 +610,6 @@ final class SharingLiveConnection {
 			announceDropped();
 		}
 		backOff(now, servedDelayMs);
-		if (previous != null) previous.abort();
 	}
 
 	/**

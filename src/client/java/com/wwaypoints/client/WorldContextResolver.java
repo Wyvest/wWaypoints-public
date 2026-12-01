@@ -112,7 +112,10 @@ public final class WorldContextResolver {
 			return null;
 		}
 		try {
-			Path root = client.getSingleplayerServer().getWorldPath(LevelResource.ROOT);
+			// getWorldPath fills an unsynchronized map owned by the server thread; racing it from the
+			// client thread during a join can fail the join. The icon path is immutable state.
+			Path root = client.getSingleplayerServer().getWorldScreenshotFile().map(Path::getParent).orElse(null);
+			if (root == null) root = client.getSingleplayerServer().getWorldPath(LevelResource.ROOT);
 			if (root == null) {
 				return null;
 			}

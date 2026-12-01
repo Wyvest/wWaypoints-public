@@ -25,11 +25,22 @@ public final class SettingsExtensions {
 	private SettingsExtensions() {
 	}
 
+	/** Sidebar group heading used when an extension does not name its own. */
+	public static final String DEFAULT_GROUP = "Integrations";
+
 	public static void register(Identifier id, String label, Identifier icon, PageBuilder builder) {
+		register(id, null, label, icon, builder);
+	}
+
+	/**
+	 * Registers an extension page under a named sidebar group. Pages sharing a group share one heading; a null or
+	 * blank group uses {@link #DEFAULT_GROUP}.
+	 */
+	public static void register(Identifier id, String group, String label, Identifier icon, PageBuilder builder) {
 		if (id == null || label == null || label.isBlank() || builder == null) {
 			return;
 		}
-		ENTRIES.put(id, new Entry(id, label, icon, builder));
+		ENTRIES.put(id, new Entry(id, group, label, icon, builder));
 	}
 
 	public static List<Entry> entries() {
@@ -38,8 +49,13 @@ public final class SettingsExtensions {
 
 	/** Creates the settings screen with the requested extension page selected. */
 	public static Screen createScreen(Screen parent, Identifier id) {
+		return createScreen(parent, id, true);
+	}
+
+	/** Creates the settings screen on an extension page, optionally skipping the opening animation. */
+	public static Screen createScreen(Screen parent, Identifier id, boolean animateOpen) {
 		Entry entry = ENTRIES.get(id);
-		SettingsScreen screen = new SettingsScreen(parent);
+		SettingsScreen screen = new SettingsScreen(parent, animateOpen);
 		if (entry != null) {
 			ACTIVE.put(screen, entry);
 		}
@@ -51,7 +67,15 @@ public final class SettingsExtensions {
 		void build(PageContext context);
 	}
 
-	public record Entry(Identifier id, String label, Identifier icon, PageBuilder builder) {
+	public record Entry(Identifier id, String group, String label, Identifier icon, PageBuilder builder) {
+		public Entry {
+			group = group == null || group.isBlank() ? DEFAULT_GROUP : group.trim();
+		}
+
+		public Entry(Identifier id, String label, Identifier icon, PageBuilder builder) {
+			this(id, null, label, icon, builder);
+		}
+
 		void build(PageContext context) {
 			builder.build(context);
 		}

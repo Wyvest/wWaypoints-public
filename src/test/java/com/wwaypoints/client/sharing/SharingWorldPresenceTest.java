@@ -35,6 +35,9 @@ class SharingWorldPresenceTest {
 	private String account = "uuid-a";
 	private boolean gate = true;
 	private boolean policy = true;
+	/** The connection's own gate, which a retired release or a closed launch gate shuts. */
+	private boolean liveGate = true;
+	private Supplier<CompletableFuture<Boolean>> restReply = () -> CompletableFuture.completedFuture(true);
 	private final List<String> notices = new ArrayList<>();
 	private final List<Attempt> attempts = new ArrayList<>();
 	private final List<SharingWorldContext> departures = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -44,7 +47,7 @@ class SharingWorldPresenceTest {
 		Attempt attempt = new Attempt(listener, new CompletableFuture<>());
 		attempts.add(attempt);
 		return attempt.future;
-	}, () -> now, () -> jitter);
+	}, () -> now, () -> jitter, () -> liveGate);
 	private final SharingAccountStream stream = new SharingAccountStream(null, live);
 	private final SharingPresenceWithdrawal withdrawal = new SharingPresenceWithdrawal((t, context) -> {
 		departures.add(context);
@@ -53,7 +56,7 @@ class SharingWorldPresenceTest {
 	}, () -> now, () -> 0);
 	private final SharingWorldPresence presence = new SharingWorldPresence(stream, withdrawal, (t, context) -> {
 		rest.add(context);
-		return CompletableFuture.completedFuture(true);
+		return restReply.get();
 	}, () -> token, () -> account, () -> gate, () -> policy);
 
 	@BeforeEach void listen() {
@@ -854,6 +857,68 @@ class SharingWorldPresenceTest {
 			now += 600_000;
 		}
 		assertEquals(List.of(), notices);
+	}
+
+	@Test void aConnectionThatNeverAdvertisedWithdrawalKeepsTheLegacyOrdering() {
+		connect(BARE);
+		assertLegacyOrdering();
+	}
+
+	@Test void aDroppedConnectionNoLongerVouchesForWithdrawal() {
+		Socket socket = connect(NEW);
+		socket.listener.onClose(socket, 1006, "");
+		assertLegacyOrdering();
+	}
+
+	@Test void anotherSessionsConnectionDoesNotVouchForWithdrawal() {
+		connect(NEW);
+		token = "a2"; // a refresh of the same player's session: its departures carry on
+		assertLegacyOrdering();
+	}
+
+	@Test void aConnectionWhoseOwnGateClosedDoesNotVouchForWithdrawal() {
+		connect(NEW);
+		liveGate = false;
+		assertLegacyOrdering();
+	}
+
+	@Test void aReadyConnectionThatAdvertisesWithdrawalOnlyWaitsBriefly() {
+		connect(NEW);
+		var older = new CompletableFuture<Boolean>();
+		restReply = () -> older;
+		withdrawal.report(token, place("lobby", "overworld", "i-2"), restReply);
+		now += 3_000;
+		presence.left(HOME);
+		presence.admitAnywhere(Assertions::unexpected);
+		awaitDepartures(1);
+		assertEquals(List.of(HOME), departures, "the control: withdrawal capable, so only the place reported waits");
+	}
+
+	/**
+	 * Without a ready connection of this session that advertises withdrawal, a departure from
+	 * one place waits for every report in flight for another, however old: an older backend
+	 * can discard that report along with the place left. Leaving, ticking and an answer to
+	 * one of two reports must each keep it waiting; the answer to the last releases it.
+	 */
+	private void assertLegacyOrdering() {
+		var older = new CompletableFuture<Boolean>();
+		var newer = new CompletableFuture<Boolean>();
+		SharingWorldContext lobby = place("lobby", "overworld", "i-2");
+		SharingWorldContext arena = place("arena", "overworld", "i-3");
+		withdrawal.report(token, lobby, () -> older);
+		now += 3_000; // past the grace a withdrawal-capable connection gives
+		withdrawal.report(token, arena, () -> newer);
+		now += 3_000;
+		presence.left(HOME);
+		assertEquals(List.of(), departures, "leaving sent a departure past a report in flight");
+		assertTrue(presence.admitAnywhere(Assertions::unexpected));
+		assertEquals(List.of(), departures, "the tick treated the connection as withdrawal capable");
+		newer.complete(true);
+		assertTrue(presence.admitAnywhere(Assertions::unexpected));
+		assertEquals(List.of(), departures, "one answer released the departure while another report was in flight");
+		older.complete(true);
+		awaitDepartures(3);
+		assertEquals(java.util.Set.of(HOME, lobby, arena), java.util.Set.copyOf(departures));
 	}
 
 	private void acknowledge(Socket socket, SharingWorldContext place) {

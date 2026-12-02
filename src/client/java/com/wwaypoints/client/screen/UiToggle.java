@@ -64,12 +64,12 @@ public final class UiToggle extends com.wwaypoints.client.compat.CompatAbstractW
 		}
 
 		int trackOff = active ? UiTheme.controlBg() : UiTheme.controlBgDisabled();
-		int trackOn = active ? UiTheme.themedColor(0xCC4C9AFF, UiTheme.accent())
-			: UiTheme.themedColor(0x805D7188, UiTheme.controlBgDisabled());
+		int trackOn = active ? 0xCC4C9AFF
+			: 0x805D7188;
 		int track = lerpArgb(trackOff, trackOn, anim);
 
 		int border = (isHovered || isFocused()) && active ? UiTheme.controlBorderHover() : UiTheme.controlBorder();
-		int knob = active ? UiTheme.controlThumb(on ? 0xFFEAF4FF : 0xFFE6E6E6) : 0xFF9AA6B2;
+		int knob = active ? on ? 0xFFEAF4FF : 0xFFE6E6E6 : 0xFF9AA6B2;
 
 		UiRenderUtil.renderControl(guiGraphics, x, y, w, h, track, border);
 

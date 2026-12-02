@@ -168,7 +168,6 @@ public final class OneConfigSettingsEntry {
 	}
 
 	public static void tick() {
-		UiTheme.refresh();
 		if (isEnabled == null) return;
 		try {
 			enabled = (boolean) isEnabled.invoke(null, ID);
@@ -181,7 +180,6 @@ public final class OneConfigSettingsEntry {
 
 	static void setFollowOneClient(boolean follow) {
 		WaypointsClient.getConfig().matchOneClientTheme = follow;
-		UiTheme.refresh();
 		WaypointsClient.saveConfig();
 	}
 

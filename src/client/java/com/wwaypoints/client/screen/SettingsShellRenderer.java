@@ -193,8 +193,8 @@ final class SettingsShellRenderer {
 		int w = settingsSearchBox.getWidth() + 8;
 		int h = settingsSearchBox.getHeight() + 4;
 		boolean active = settingsSearchBox.isFocused() || searchActive;
-		guiGraphics.fill(x, y, x + w, y + h, active ? UiTheme.themedColor(0x70101010, UiTheme.inputBgFocused())
-			: UiTheme.themedColor(0x58101010, UiTheme.inputBg()));
+		guiGraphics.fill(x, y, x + w, y + h, active ? 0x70101010
+			: 0x58101010);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, active ? -11756801 : UiTheme.panelBorder());
 	}
 }

@@ -107,7 +107,7 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 
 		UiRenderUtil.renderControl(guiGraphics, x, y, w, h, bg, border);
 		// Subtle highlight to avoid the "thin outlined box" look.
-		if (!UiTheme.followsOneClient()) guiGraphics.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
+		guiGraphics.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
 		if (pressedVisual && isHovered) {
 			guiGraphics.hLine(x + 1, x + w - 2, y + 1, 0x24000000);
 			guiGraphics.vLine(x + 1, y + 1, y + h - 2, 0x24000000);
@@ -125,14 +125,10 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 		String rawLabel = msg.getString();
 		boolean onOffToggle = "ON".equals(rawLabel) || "OFF".equals(rawLabel);
 		int textY = y + Math.max(0, (h - font.lineHeight) / 2) + (onOffToggle ? 4 : 2);
-		int normalText = style == Style.DEFAULT ? UiTheme.themedColor(0xFFFFFFFF, UiTheme.text()) : 0xFFFFFFFF;
+		int normalText = style == Style.DEFAULT ? 0xFFFFFFFF : 0xFFFFFFFF;
 		int baseColor = active ? normalText : disabledText();
 		if (font.width(msg) <= maxW && leadingIcon == null) {
-			if (UiTheme.followsOneClient()) {
-				guiGraphics.drawString(font, msg, x + w / 2 - font.width(msg) / 2, textY, baseColor, false);
-			} else {
-				guiGraphics.drawCenteredString(font, msg, x + w / 2, textY, baseColor);
-			}
+			guiGraphics.drawCenteredString(font, msg, x + w / 2, textY, baseColor);
 			return;
 		}
 
@@ -181,7 +177,7 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 			case MEMBERSHIP -> 0xFF963D34;
 			case PRIMARY -> strong ? 0x9A41648F : 0x80406078;
 			case DANGER -> strong ? 0x9A5A2A2A : 0x804A2424;
-			default -> strong ? UiTheme.controlBgStrongPressed() : UiTheme.themedColor(0x60202020, UiTheme.controlBgStrongPressed());
+			default -> strong ? UiTheme.controlBgStrongPressed() : 0x60202020;
 		};
 	}
 

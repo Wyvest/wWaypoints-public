@@ -57,7 +57,7 @@ final class WaypointListRowTransientRenderer {
 	}
 
 	static void renderEmptyMessage(GuiGraphics guiGraphics, Font font, int listLeft, int listTop) {
-		guiGraphics.drawString(font, Component.literal("No waypoints yet"), listLeft + 8, listTop + 6, UiTheme.themedColor(0xFFAAAAAA, UiTheme.textMuted()), false);
+		guiGraphics.drawString(font, Component.literal("No waypoints yet"), listLeft + 8, listTop + 6, 0xFFAAAAAA, false);
 	}
 
 	private static int scaleAlpha(int argb, float scale) {

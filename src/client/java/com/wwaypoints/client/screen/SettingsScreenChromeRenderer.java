@@ -149,7 +149,7 @@ final class SettingsScreenChromeRenderer {
 		guiGraphics.fill(panelX0, y0, panelX1, y1, UiTheme.popupPanelBg());
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
 		guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, UiTheme.popupHeaderBg());
-		guiGraphics.drawCenteredString(font, Component.literal("Label Editor"), panelLeft + panelWidth / 2, panelTop + 2, UiTheme.themedColor(-1381654, UiTheme.text()));
+		guiGraphics.drawCenteredString(font, Component.literal("Label Editor"), panelLeft + panelWidth / 2, panelTop + 2, -1381654);
 
 		for (GuiEventListener child : children) {
 			if (!(child instanceof AbstractWidget w && (contentBaseY.containsKey(w) || propertiesWidgets.contains(w))) && child instanceof Renderable r) {

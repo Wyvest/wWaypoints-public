@@ -78,7 +78,7 @@ final class SettingsContentRows {
 			screen.pendingSearchSectionHeader = text;
 			return y;
 		}
-		screen.headers.add(new SettingsHeader(y, text, null, UiTheme.themedColor(UiTheme.accent(), UiTheme.text())));
+		screen.headers.add(new SettingsHeader(y, text, null, UiTheme.accent()));
 		return y + headerBodyOffset(screen);
 	}
 
@@ -92,7 +92,7 @@ final class SettingsContentRows {
 			screen.pendingSearchSectionHeader = text;
 			return y;
 		}
-		screen.headers.add(new SettingsHeader(y, text, targetPage, UiTheme.themedColor(UiTheme.accent(), UiTheme.text())));
+		screen.headers.add(new SettingsHeader(y, text, targetPage, UiTheme.accent()));
 		return y + headerBodyOffset(screen);
 	}
 

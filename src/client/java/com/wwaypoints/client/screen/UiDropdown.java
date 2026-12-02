@@ -506,7 +506,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		float slideY = currentMenuSlideY();
 		double hoverMouseY = mouseY - slideY;
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(0.0f, slideY);
-		guiGraphics.fill(x, y, x + w, y + h, multiplyAlpha(UiTheme.themedColor(0xE0101010, UiTheme.popupPanelBg()), 0.76f + 0.24f * reveal));
+		guiGraphics.fill(x, y, x + w, y + h, multiplyAlpha(0xE0101010, 0.76f + 0.24f * reveal));
 		guiGraphics.fill(x + 1, y + 1, x + w - 1, y + 2, multiplyAlpha(0x30FFFFFF, 0.45f + 0.35f * reveal));
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, multiplyAlpha(UiTheme.panelBorderStrong(), 0.65f + 0.35f * reveal));
 
@@ -684,7 +684,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 			if (mc.font.width(label) > maxW && maxW > mc.font.width("...")) {
 				label = mc.font.plainSubstrByWidth(label, maxW - mc.font.width("...")) + "...";
 			}
-			guiGraphics.fill(segX, y, x + w, y + h, lerpArgb(0x18000000, UiTheme.themedColor(0x244C9AFF, UiTheme.rowSelectedBg()), openVisual * 0.55f));
+			guiGraphics.fill(segX, y, x + w, y + h, lerpArgb(0x18000000, 0x244C9AFF, openVisual * 0.55f));
 			guiGraphics.fill(segX + 1, y + 1, x + w - 1, y + 2, lerpArgb(0x18FFFFFF, 0x32FFFFFF, openVisual * 0.40f));
 			drawDropdownCaret(guiGraphics, segX, y, segW, h, active, openVisual);
 			int textY = y + Math.max(0, (h - mc.font.lineHeight) / 2);
@@ -855,7 +855,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		}
 		openAmount = Mth.clamp(openAmount, 0.0f, 1.0f);
 		int caret = active
-			? lerpArgb(UiTheme.themedColor(0xCCFFFFFF, UiTheme.textMuted()), UiTheme.accent(), openAmount * 0.30f)
+			? lerpArgb(0xCCFFFFFF, UiTheme.accent(), openAmount * 0.30f)
 			: 0x55FFFFFF;
 		int cx = x + w / 2;
 		int cy = y + h / 2 + Math.round(openAmount * 0.6f);

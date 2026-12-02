@@ -112,8 +112,8 @@ final class SettingsRowTextRenderer {
 		if (searchFilterMode && row.boxHeight > 0) {
 			int cardY = yy - searchCardTopInset();
 			int cardH = Math.max(64, Math.max(row.boxHeight, h));
-			UiRenderUtil.fillRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, UiTheme.themedColor(0x7621262D, UiTheme.controlBgStrong()));
-			UiRenderUtil.outlineRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, UiTheme.themedColor(0x55A8B2C0, UiTheme.panelBorder()));
+			UiRenderUtil.fillRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x7621262D);
+			UiRenderUtil.outlineRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x55A8B2C0);
 			Identifier icon = SettingsNavigationModel.sidebarIconForSearchMeta(row.meta);
 			if (icon != null) {
 				int iconSize = 32;
@@ -125,12 +125,12 @@ final class SettingsRowTextRenderer {
 			}
 		}
 		for (int i = 0; i < metaLines.size(); i++) {
-			guiGraphics.drawString(font, metaLines.get(i), x, cursorY + i * 10, disabledRow ? UiTheme.textSubtle() : (searchFilterMode ? UiTheme.themedColor(0xFF4FA4FF, UiTheme.accent()) : -4208688), false);
+			guiGraphics.drawString(font, metaLines.get(i), x, cursorY + i * 10, disabledRow ? UiTheme.textSubtle() : (searchFilterMode ? 0xFF4FA4FF : -4208688), false);
 		}
 		Component labelComponent = fitLabel(font, row.labelComponent != null ? row.labelComponent
 			: Component.literal(row.label != null ? row.label : ""), w);
 		SettingsSearchJumpTarget jumpTarget = searchFilterMode && jumpTargetForRow != null ? jumpTargetForRow.apply(row) : null;
-		int labelColor = disabledRow ? UiTheme.textSubtle() : (searchFilterMode && row.boxHeight > 0 ? UiTheme.themedColor(0xFFFFFFFF, UiTheme.text()) : (jumpTarget != null ? -1381654 : row.labelColor));
+		int labelColor = disabledRow ? UiTheme.textSubtle() : (searchFilterMode && row.boxHeight > 0 ? 0xFFFFFFFF : (jumpTarget != null ? -1381654 : row.labelColor));
 		guiGraphics.drawString(font, labelComponent, x, labelY, labelColor, false);
 
 		if (row.description != null && !row.description.isBlank()) {
@@ -138,7 +138,7 @@ final class SettingsRowTextRenderer {
 			List<FormattedCharSequence> lines = font.split(description, Math.max(1, w));
 			int ty = yy + descStartOff;
 			for (int i = 0; i < lines.size(); i++) {
-				guiGraphics.drawString(font, lines.get(i), x, ty + i * 10, disabledRow ? 0xFF687486 : (searchFilterMode && row.boxHeight > 0 ? UiTheme.themedColor(0xFFB8C0CC, UiTheme.textMuted()) : row.descColor), false);
+				guiGraphics.drawString(font, lines.get(i), x, ty + i * 10, disabledRow ? 0xFF687486 : (searchFilterMode && row.boxHeight > 0 ? 0xFFB8C0CC : row.descColor), false);
 			}
 		}
 	}

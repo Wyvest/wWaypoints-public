@@ -1,37 +1,14 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.WaypointsClient;
-import com.wwaypoints.client.compat.OneConfigThemeBridge;
-
+/**
+ * Colors of the classic wWaypoints screens. They always keep the wWaypoints palette; the
+ * Match OneClient theme uses OneConfig's own UI kit instead of recoloring these screens.
+ */
 public final class UiTheme {
-	private static OneConfigThemeBridge.Palette activePalette;
-	private static int[] oneClientColors;
-
 	private UiTheme() {}
 
-	public static void refresh() {
-		var config = WaypointsClient.getConfig();
-		var palette = config != null && config.matchOneClientTheme ? OneConfigThemeBridge.colors() : null;
-		if (palette == activePalette) return;
-		activePalette = palette;
-		oneClientColors = palette == null ? null : mappedColors(palette);
-	}
-
-	static boolean followsOneClient() {
-		return oneClientColors != null;
-	}
-
-	static int controlThumb(int original) {
-		return activePalette == null ? original : activePalette.thumb();
-	}
-
-	static int themedColor(int original, int themed) {
-		return followsOneClient() ? themed : original;
-	}
-
 	private static int color(Role role) {
-		int[] colors = oneClientColors;
-		return colors == null ? role.original : colors[role.ordinal()];
+		return role.original;
 	}
 
 	public static int overlayDim() { return color(Role.OVERLAY_DIM); }
@@ -68,38 +45,6 @@ public final class UiTheme {
 	public static int commandPrimaryBg() { return color(Role.COMMAND_PRIMARY_BG); }
 	public static int commandPrimaryBgHover() { return color(Role.COMMAND_PRIMARY_BG_HOVER); }
 	public static int commandPrimaryBgPressed() { return color(Role.COMMAND_PRIMARY_BG_PRESSED); }
-
-	private static int[] mappedColors(OneConfigThemeBridge.Palette palette) {
-		int[] colors = new int[Role.values().length];
-		int hover = palette.light() ? 0xFF000000 : 0xFFFFFFFF;
-		int controlHover = UiRenderUtil.argbLerp(palette.control(), hover, 0.08f);
-		int controlPressed = UiRenderUtil.argbLerp(palette.control(), hover, 0.14f);
-		for (Role role : Role.values()) {
-			colors[role.ordinal()] = switch (role) {
-				case OVERLAY_DIM -> palette.scrim();
-				case PANEL_BG -> palette.page();
-				case POPUP_PANEL_BG, POPUP_HEADER_BG -> palette.popup();
-				case POPUP_PANEL_SHADOW -> palette.shadowEnabled() ? palette.shadow() : 0;
-				case PANEL_HEADER_BG -> palette.sidebar();
-				case PANEL_BORDER, CONTROL_BORDER, CONTROL_BORDER_STRONG -> palette.border();
-				case PANEL_BORDER_STRONG, CONTROL_BORDER_HOVER -> UiRenderUtil.argbLerp(palette.border(), palette.text(), 0.25f);
-				case CONTROL_BORDER_STRONG_HOVER -> palette.accent();
-				case ROW_HOVER_BG -> (hover & 0xFFFFFF) | 0x14000000;
-				case ROW_SELECTED_BG -> (palette.accent() & 0xFFFFFF) | 0x29000000;
-				case ROW_SELECTED_STRIP, ACCENT -> palette.accent();
-				case TEXT -> palette.text();
-				case TEXT_MUTED, TEXT_SUBTLE -> palette.muted();
-				case ACCENT_DIM -> (palette.accent() & 0xFFFFFF) | 0x80000000;
-				case CONTROL_BG, INPUT_BG, COMMAND_BG -> palette.control();
-				case CONTROL_BG_HOVER, CONTROL_BG_STRONG_HOVER, COMMAND_BG_HOVER, COMMAND_PRIMARY_BG_HOVER -> controlHover;
-				case CONTROL_BG_DISABLED -> UiRenderUtil.argbLerp(palette.control(), palette.page(), 0.5f);
-				case CONTROL_BG_STRONG, COMMAND_PRIMARY_BG -> palette.card();
-				case CONTROL_BG_STRONG_PRESSED, COMMAND_BG_PRESSED, COMMAND_PRIMARY_BG_PRESSED -> controlPressed;
-				case INPUT_BG_FOCUSED -> UiRenderUtil.argbLerp(palette.control(), palette.accent(), 0.12f);
-			};
-		}
-		return colors;
-	}
 
 	private enum Role {
 		OVERLAY_DIM(0x8C000000),

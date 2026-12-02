@@ -69,6 +69,7 @@ public final class WaypointKeybindHandler {
 				continue;
 			}
 			try {
+				if (com.wwaypoints.client.screen.OneConfigSettingsEntry.openNativeSettings(null)) continue;
 				Screen parent = com.wwaypoints.client.compat.ClientScreenCompat.screen(client);
 				client.setScreen(new com.wwaypoints.client.screen.SettingsScreen(parent));
 			} catch (Exception e) {

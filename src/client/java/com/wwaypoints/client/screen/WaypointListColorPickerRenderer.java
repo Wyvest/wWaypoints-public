@@ -309,9 +309,11 @@ final class WaypointListColorPickerRenderer {
 	}
 
 	static OpacityRowLayout opacityRowLayout(int x, int y, int w, int percentW, boolean hasField) {
-		int sidePad = w >= 220 ? Math.max(12, Math.min(22, (w - 180) / 2)) : 8;
-		int contentX = x + Math.max(0, sidePad);
-		int contentW = Math.max(0, w - sidePad * 2);
+		// Match the Render Through Walls row: its label starts 10 px in and its switch ends 8 px in.
+		int leftPad = w >= 220 ? 10 : 8;
+		int rightPad = 8;
+		int contentX = x + leftPad;
+		int contentW = Math.max(0, w - leftPad - rightPad);
 		int effectivePercentW = hasField ? Math.max(0, percentW) : 0;
 		int valueW = hasField ? Math.min(46, Math.max(34, contentW / 5)) : 0;
 		int sliderGap = hasField ? Math.min(16, Math.max(8, contentW / 12)) : 0;
@@ -355,8 +357,8 @@ final class WaypointListColorPickerRenderer {
 		int w = throughWallsRow.getWidth();
 		int rowH = throughWallsRow.getHeight();
 		boolean tight = w < 260;
-		int startY = throughWallsRow.getY() + rowH + (tight ? 22 : 34);
-		int rowSpacing = tight ? 44 : 54;
+		int startY = throughWallsRow.getY() + rowH + (tight ? 10 : 14);
+		int rowSpacing = tight ? 44 : 50;
 		OpacityRowLayout fill = renderOpacityRow(guiGraphics, font, x, startY, w, "Fill Opacity", fillPercent, enabled, fillField != null);
 		OpacityRowLayout outline = renderOpacityRow(guiGraphics, font, x, startY + rowSpacing, w, "Outline Opacity", outlinePercent, enabled, outlineField != null);
 		return new OpacityRowsLayout(fill, outline);

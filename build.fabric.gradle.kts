@@ -125,7 +125,8 @@ tasks.register("prepareFastClient") {
         val payload = mapOf(
             "java" to runTask.javaLauncher.get().executablePath.asFile.absolutePath,
             "mainClass" to runTask.mainClass.get(),
-            "classpath" to runTask.classpath.asPath,
+            // Empty source sets (such as Kotlin main) have no output directory to launch from.
+            "classpath" to runTask.classpath.filter { it.exists() }.asPath,
             "jvmArgs" to portableJvmArgs,
             "programArgs" to runTask.args.orEmpty()
         )
@@ -133,6 +134,8 @@ tasks.register("prepareFastClient") {
         logger.lifecycle("Fast client launch cache written to {}", cacheFile)
     }
 }
+
+if (sc.current.project == "1.21.11-fabric") apply(from = rootProject.file("gradle/oneclient-compose.gradle.kts"))
 
 dependencies {
     minecraft("com.mojang:minecraft:${sc.current.version}")

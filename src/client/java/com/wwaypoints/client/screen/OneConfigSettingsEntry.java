@@ -7,6 +7,7 @@ import com.wwaypoints.client.ServerFeaturePolicy;
 import com.wwaypoints.client.compat.ClientScreenCompat;
 import com.wwaypoints.client.compat.LoaderPlatform;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -21,6 +22,9 @@ public final class OneConfigSettingsEntry {
 	private static Method open;
 	private static Object route;
 	private static Method isEnabled;
+	private static final String NATIVE_PAGES = "com.wwaypoints.client.screen.OneClientPages";
+	private static Method nativeOpen;
+	private static Method nativeOpenWaypoint;
 	private static volatile boolean enabled = true;
 
 	private OneConfigSettingsEntry() {}
@@ -32,6 +36,19 @@ public final class OneConfigSettingsEntry {
 			(Runnable) () -> openWaypoints(parent -> new SettingsScreen(parent, false)));
 
 		TreeBuilder tree = new TreeBuilder();
+		List<String[]> nativeLayout = registerNativePages();
+		if (nativeLayout != null) {
+			// Native tabs: each marker row is drawn by the wWaypoints Compose content.
+			for (String[] content : nativeLayout) tree.addNativeContent(content[0], content[1], content[2], content[3]);
+		} else {
+			addLegacyRows(tree);
+		}
+		tree.register();
+		registerOneClientRoute();
+		registerToggle();
+	}
+
+	private static void addLegacyRows(TreeBuilder tree) throws ReflectiveOperationException {
 		tree.addPreferenceSwitches();
 		for (SettingsSidebarEntry page : SettingsNavigationModel.sidebarEntries()) {
 			if (page.extension != null) {
@@ -46,9 +63,62 @@ public final class OneConfigSettingsEntry {
 					}));
 			}
 		}
-		tree.register();
-		registerOneClientRoute();
-		registerToggle();
+	}
+
+	/** Registers the Compose content drawn inside wWaypoints' OneClient mod page. */
+	@SuppressWarnings("unchecked")
+	private static List<String[]> registerNativePages() {
+		try {
+			Class<?> pages = Class.forName(NATIVE_PAGES);
+			pages.getMethod("register").invoke(null);
+			List<String[]> layout = (List<String[]>) pages.getMethod("layout").invoke(null);
+			nativeOpen = pages.getMethod("open", String.class);
+			nativeOpenWaypoint = pages.getMethod("openWaypoint", String.class);
+			return layout;
+		} catch (ReflectiveOperationException | LinkageError e) {
+			WaypointsMod.LOGGER.warn("Could not register the wWaypoints OneClient pages", e);
+			return null;
+		}
+	}
+
+	/** Native pages replace wWaypoints' own windows while the theme follows OneClient. */
+	static boolean nativeUi() {
+		return nativeOpen != null && WaypointsClient.getConfig().matchOneClientTheme;
+	}
+
+	public static boolean openNativeWaypoints(String selectedId) {
+		if (!nativeUi()) return false;
+		return invokeNative(nativeOpenWaypoint, selectedId);
+	}
+
+	public static boolean openNativeSettings(SettingsScreen.Page page) {
+		return nativeUi() && openNativePage(page);
+	}
+
+	private static boolean openNativePage(SettingsScreen.Page page) {
+		if (nativeOpen == null) return false;
+		String id = switch (page != null ? page : SettingsScreen.Page.GENERAL) {
+			case NOTIFICATIONS -> "wwaypoints:notifications";
+			case KEYBINDS -> "wwaypoints:keybinds";
+			case SHARING -> "wwaypoints:sharing";
+			case WAYPOINTS_LABEL_STYLIST -> "wwaypoints:presets";
+			case TEMPLATES -> "wwaypoints:templates";
+			case HOPLITE -> "wwaypoints:hoplite";
+			case HOPLITE_EXTRAS -> "wwaypoints:extras";
+			case IMPORT -> "wwaypoints:data";
+			default -> "wwaypoints:general";
+		};
+		return invokeNative(nativeOpen, id);
+	}
+
+	private static boolean invokeNative(Method method, String argument) {
+		try {
+			method.invoke(null, argument);
+			return true;
+		} catch (ReflectiveOperationException | LinkageError e) {
+			WaypointsMod.LOGGER.warn("Could not open the wWaypoints OneClient page", e);
+			return false;
+		}
 	}
 
 	private static void addExtension(TreeBuilder tree, SettingsExtensions.Entry entry) throws ReflectiveOperationException {
@@ -178,7 +248,14 @@ public final class OneConfigSettingsEntry {
 			metadata.invoke(property, "default", defaultValue);
 		}
 
-		void addPage(String id, String title, String group, Runnable opener) throws ReflectiveOperationException {
+		void addNativeContent(String key, String marker, String tab, String section) throws ReflectiveOperationException {
+			String title = section.isEmpty() ? tab : section;
+			Object property = properties.getMethod("dummy", String.class, String.class, String.class).invoke(null, key, title, null);
+			metadata.invoke(property, "wwaypoints_content", marker);
+			add(property, tab, section, "Button");
+		}
+
+				void addPage(String id, String title, String group, Runnable opener) throws ReflectiveOperationException {
 			Object property = properties.getMethod("dummy", String.class, String.class, String.class)
 				.invoke(null, id, title, "Open the " + title + " page in wWaypoints.");
 			metadata.invoke(property, "text", "Open");

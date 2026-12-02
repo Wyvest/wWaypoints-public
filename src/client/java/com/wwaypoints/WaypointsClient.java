@@ -394,7 +394,7 @@ public class WaypointsClient
 		BlockPos pos = interaction.pos();
 		Waypoint target = pos != null ? waypointManager.getWaypointAt(pos) : null;
 
-		WaypointListScreen screen;
+		WaypointListScreen screen; if ((target != null || !interaction.targeted() || pos == null) && com.wwaypoints.client.screen.OneConfigSettingsEntry.openNativeWaypoints(target != null ? target.getId() : null)) return;
 		if (target != null) {
 			screen = new WaypointListScreen(target.getId());
 		} else if (interaction.targeted() && pos != null) {

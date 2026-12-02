@@ -170,16 +170,26 @@ owns instance authorization. Previews must not grant auth, billing consent or ac
 
 ### OneConfig and OneClient
 
-On Fabric, \`OneConfigSettingsEntry\` registers the wWaypoints card through
-\`oneconfig:config\`. Its grouped links follow the Settings navigation model and open
-the corresponding wWaypoints page with OneConfig as the parent. The card also
-exposes theme, General and notification switches backed by the normal wWaypoints
-config file. PolyPlus/OneClient adds a link from Interface back to the native card.
-\`UiTheme\` resolves shared chrome and control colors from the active public
-OneConfig theme, including custom themes. Both built-in Minecraft themes use
-the original wWaypoints palette, as does choosing wWaypoints in Interface.
-Specialized editors retain their existing screen and input lifecycle.
+On Fabric, `OneConfigSettingsEntry` registers the wWaypoints mod tree through
+`oneconfig:config`. On `1.21.11-fabric`, Kotlin Compose sources in
+`src/oneclient/kotlin` (built by `gradle/oneclient-compose.gradle.kts`) are loaded
+reflectively only when OneConfig is present. `OneClientPages` lists one marker
+setting per settings section, and Mods > Waypoints shows them as tabs (General,
+Keybinds, Sharing, Presets, Hoplite, Data). A `SettingRowDecorator` replaces each
+marker with rows from OneConfig's UI kit (`OneClientRows`). OneClient draws each
+section's header and card, so these pages add nothing to the OneClient sidebar.
+Without the Compose classes the tree falls back to plain page links.
 
+With Match OneClient selected in Interface, the Waypoints key and window controls
+open `OneClientWaypointScreen` instead of `WaypointListScreen`. That screen is a
+`OneConfigComposeScreen` that uses OneClient's 1391x700 dp window and fit scale,
+blur and active theme, including custom and Minecraft pixel themes. Like the
+classic menu, it is a single page without scrolling: a list on the left; then
+name and coordinates, the Label and Block Display panels side by side, and the
+editor footer. Creating at a targeted block, label styling, templates, presets
+and folder arrangement still open the classic screens over OneClient. In those
+screens, `UiTheme` follows the public OneConfig palette; choosing wWaypoints keeps
+the original palette.
 
 wWorld Map consumes `SettingsExtensions`, `ScreenPopupHost`, `WaypointMapListPanel`,
 common public controls and the world-render surface. Keep

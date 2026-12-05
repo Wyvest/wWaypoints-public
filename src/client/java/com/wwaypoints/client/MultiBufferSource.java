@@ -3,10 +3,10 @@
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-//? if =26.2 {
 import net.minecraft.client.renderer.SubmitNodeCollection;
-//?}
+import net.minecraft.client.renderer.SubmitNodeCollector;
+//? if >=26.3
+import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderType;
 
 import java.util.ArrayList;
@@ -48,6 +48,14 @@ interface MultiBufferSource {
 			// Collect now; draw after clouds/composition while world depth remains intact.
 			if (submit.order(0) instanceof SubmitNodeCollection) {
 				WaypointLateWorldRenderer.submit(type, vertices);
+				return;
+			}
+			//?} else if >=26.3 {
+			// Improved Transparency uses the same phase for custom translucent geometry and OIT.
+			// Highlights use ordinary alpha blending, so submit them with the solid features in that mode.
+			if (submit.order(0) instanceof SubmitNodeCollection collection
+					&& collection.translucentCustomGeometry == collection.oitTranslucent) {
+				collection.solid.submit(new CustomFeatureRenderer.Submit(matrices.last().copy(), type, geometry));
 				return;
 			}
 			//?}

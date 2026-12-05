@@ -207,8 +207,8 @@ Version glue belongs in `compat`, native loader adapters, and narrow mixins:
 - `CompatVertex` finalizes legacy vertices; `WaypointBlockRenderTypes` resolves legacy
   line-render-type width versus modern per-vertex width.
 - `RenderPipelineBuilderCompat` supplies depth comparison/bias, including reversed depth.
-- `WaypointLateWorldRenderer` and `LevelRendererLateWaypointMixin` retain the 26.2 late
-  frame-graph geometry path; preserve submission timing and GPU buffer cleanup.
+- `LevelRendererLateWaypointMixin` hooks the 26.2 late pass; `WaypointLateWorldRenderer` owns GPU buffer cleanup.
+- In 26.3, `MultiBufferSource` routes highlights to the solid phase under Improved Transparency, retaining depth testing and alpha blending.
 - Fabric callbacks change across supported releases; registering a manager alone does
   not register a render hook. Forge pose contracts also vary by target.
 

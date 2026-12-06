@@ -231,19 +231,9 @@ final class WaypointBlockRenderTypes {
 		//return createRenderType(name, pipeline, OptionalDouble.empty());
 	}
 
-		//? if >=1.21.11 {
-	// 26.3 groups a render type with a translucent blend into the
-	// order-independent transparency pass, and that pass demands three further
-	// pipelines per type. We never registered them, so the first frame that drew
-	// a highlight died in PreparedRenderType with "Render type
-	// wwaypoints_depth_filled does not have OIT pipelines set up" -- an instant
-	// crash on joining a world (WWP-BR122).
-	//
-	// These are overlay highlights drawn in a late pass, already blended and
-	// writing no depth; they never needed order-independent compositing and did
-	// not get it before 26.3. Keeping them in the solid model phase is what they
-	// were written for, and it restores the behaviour every earlier version
-	// gives them.
+	//? if >=1.21.11 {
+	// The solid model flag applies to model submissions in 26.3. MultiBufferSource handles
+	// phase selection for custom geometry, which uses ordinary alpha blending without OIT pipelines.
 	private static RenderType createRenderType(String name, RenderPipeline pipeline) {
 		RenderSetup setup = RenderSetup.builder(pipeline)
 			.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)

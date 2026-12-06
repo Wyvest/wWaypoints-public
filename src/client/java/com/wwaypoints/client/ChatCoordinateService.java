@@ -2,14 +2,18 @@ package com.wwaypoints.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import com.wwaypoints.client.compat.ChatCompat;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSink;
+import net.minecraft.util.StringDecomposer;
 
 public final class ChatCoordinateService {
 	private static final Pattern XYZ_ONLY = Pattern.compile("^\\s*([+-]?\\d+)\\s+([+-]?\\d+)\\s+([+-]?\\d+)\\s*$");
@@ -18,6 +22,7 @@ public final class ChatCoordinateService {
 	private static final Pattern LABEL_Z = Pattern.compile("(?i)\\bz\\s*[:=]\\s*([+-]?\\d+)");
 	private static final Pattern TRIPLE_INT = Pattern.compile("([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)");
 	private static final Pattern DOUBLE_INT = Pattern.compile("([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)");
+	private static final Pattern GROUPED_NUMBER = Pattern.compile("(?<!\\d)(?<!\\d,)[+-]?\\d{1,3}(?:,\\d{3})+(?!\\d|,\\d)");
 
 	private ChatCoordinateService() {
 	}
@@ -32,16 +37,23 @@ public final class ChatCoordinateService {
 	}
 
 	public static Coordinates find(String raw) {
-		if (raw == null || raw.isBlank()) {
+		if (raw == null) {
 			return null;
 		}
-		String text = raw.trim().replaceAll("\u00a7.", "");
+		String text = raw.indexOf('\u00a7') < 0 ? raw : StringDecomposer.getPlainText(FormattedText.of(raw));
+		return findInVisibleText(text);
+	}
+
+	private static Coordinates findInVisibleText(String text) {
+		if (text.isBlank()) {
+			return null;
+		}
 		Matcher xyzOnly = XYZ_ONLY.matcher(text);
 		if (xyzOnly.matches()) {
 			Integer x = parseInteger(xyzOnly.group(1));
 			Integer y = parseInteger(xyzOnly.group(2));
 			Integer z = parseInteger(xyzOnly.group(3));
-			return x == null || y == null || z == null ? null : new Coordinates(x, y, z, 0, text.length());
+			return x == null || y == null || z == null ? null : new Coordinates(x, y, z, xyzOnly.start(1), xyzOnly.end(3));
 		}
 
 		IntMatch x = findLabeledInteger(text, LABEL_X);
@@ -60,7 +72,7 @@ public final class ChatCoordinateService {
 		}
 
 		Matcher triple = TRIPLE_INT.matcher(text);
-		if (triple.find()) {
+		if (findTuple(triple, text)) {
 			Integer tripleX = parseInteger(triple.group(1));
 			Integer tripleY = parseInteger(triple.group(2));
 			Integer tripleZ = parseInteger(triple.group(3));
@@ -70,7 +82,7 @@ public final class ChatCoordinateService {
 		}
 
 		Matcher pair = DOUBLE_INT.matcher(text);
-		if (pair.find()) {
+		if (findTuple(pair, text)) {
 			Integer pairX = parseInteger(pair.group(1));
 			Integer pairZ = parseInteger(pair.group(2));
 			return pairX == null || pairZ == null
@@ -80,12 +92,53 @@ public final class ChatCoordinateService {
 		return null;
 	}
 
+	private static boolean findTuple(Matcher tuple, String text) {
+		if (!tuple.find()) {
+			return false;
+		}
+		Matcher groupedNumber = GROUPED_NUMBER.matcher(text);
+		boolean hasGroupedNumber = groupedNumber.find();
+		int nextStart;
+		do {
+			while (hasGroupedNumber && groupedNumber.end() <= tuple.start()) {
+				hasGroupedNumber = groupedNumber.find();
+			}
+			while (hasGroupedNumber && groupedNumber.start() < tuple.end()) {
+				if (tuple.start() > groupedNumber.start() || tuple.end() < groupedNumber.end()) {
+					break;
+				}
+				// A bare or enclosed tuple may use compact commas even when it looks like a number.
+				if (tuple.start() == groupedNumber.start() && tuple.end() == groupedNumber.end()
+					&& !isExplicitTuple(text, tuple.start(), tuple.end())) {
+					break;
+				}
+				hasGroupedNumber = groupedNumber.find();
+			}
+			if (!hasGroupedNumber || groupedNumber.start() >= tuple.end()) {
+				return true;
+			}
+			nextStart = groupedNumber.end();
+		} while (tuple.find(nextStart));
+		return false;
+	}
+
+	private static boolean isExplicitTuple(String text, int start, int end) {
+		String before = text.substring(0, start).stripTrailing();
+		String after = text.substring(end).stripLeading();
+		return (before.isEmpty() && after.isEmpty())
+			|| (before.endsWith("(") && after.startsWith(")"))
+			|| (before.endsWith("[") && after.startsWith("]"));
+	}
+
 	public static Component withClickableCoordinates(Component message, String command) {
 		if (message == null) {
 			return null;
 		}
 		String plain = message.getString();
-		Coordinates coordinates = find(plain);
+		if (plain.indexOf('\u00a7') >= 0) {
+			plain = StringDecomposer.getPlainText(message);
+		}
+		Coordinates coordinates = findInVisibleText(plain);
 		if (coordinates == null) {
 			return message;
 		}
@@ -94,18 +147,23 @@ public final class ChatCoordinateService {
 			: "/" + command + " " + coordinates.x + " " + coordinates.z;
 		ClickEvent click = ChatCompat.runCommand(payload);
 		HoverEvent hover = ChatCompat.showText(Component.literal("Click to create a waypoint (opens menu)"));
-		int start = Math.max(0, Math.min(coordinates.start, plain.length()));
-		int end = Math.max(start, Math.min(coordinates.end, plain.length()));
-		return start == end ? message : applyEvents(message, start, end, click, hover);
+		return applyEvents(message, coordinates.start, coordinates.end, click, hover);
 	}
 
 	private static Component applyEvents(Component message, int start, int end, ClickEvent click, HoverEvent hover) {
 		List<StyledRun> runs = new ArrayList<>();
 		message.visit((style, text) -> {
-			if (text != null && !text.isEmpty()) {
+			if (text == null || text.isEmpty()) {
+				return Optional.empty();
+			}
+			if (text.indexOf('\u00a7') >= 0) {
+				LegacyRunCollector collector = new LegacyRunCollector(runs, style);
+				StringDecomposer.iterateFormatted(text, style, collector);
+				collector.flush();
+			} else {
 				runs.add(new StyledRun(text, style));
 			}
-			return java.util.Optional.empty();
+			return Optional.empty();
 		}, Style.EMPTY);
 
 		int cursor = 0;
@@ -137,6 +195,34 @@ public final class ChatCoordinateService {
 			cursor = runEnd;
 		}
 		return output;
+	}
+
+	private static final class LegacyRunCollector implements FormattedCharSink {
+		private final List<StyledRun> runs;
+		private final StringBuilder text = new StringBuilder();
+		private Style style;
+
+		private LegacyRunCollector(List<StyledRun> runs, Style style) {
+			this.runs = runs;
+			this.style = style;
+		}
+
+		@Override
+		public boolean accept(int index, Style currentStyle, int codePoint) {
+			if (!style.equals(currentStyle)) {
+				flush();
+				style = currentStyle;
+			}
+			text.appendCodePoint(codePoint);
+			return true;
+		}
+
+		private void flush() {
+			if (!text.isEmpty()) {
+				runs.add(new StyledRun(text.toString(), style));
+				text.setLength(0);
+			}
+		}
 	}
 
 	private static Integer parseInteger(String raw) {

@@ -82,3 +82,4 @@ jobs:
         with:
           name: wWaypoints-${{ matrix.target }}
           path: versions/${{ matrix.target }}/build/libs/
+          retention-days: 7

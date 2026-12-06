@@ -42,7 +42,7 @@ permits. `SharingStreamPace` holds the backend pace (clamped): tab-list-only pre
 and suppress/clear backend notices and operator messages, including late callbacks. Ordinary 429/503 stays retryable.
 Local data/preferences stay usable; restart rechecks the release. No cutoff flag or player override is persisted.
 The account socket runs in menus and worlds with an existing token; only a token change/sign-out resets it.
-`SharingWorldPresence` closes it on a real leave unless its ready frame has `disconnect_withdraws` (back in 1-6 s, 15 s at most when repeated, six handshakes a minute); invalid contexts skip sharing but keep ticking it;
+`SharingWorldPresence` closes it on a real leave unless its ready frame has `disconnect_withdraws` (server switch `REALTIME_DISCONNECT_WITHDRAWS`, off by default) (back in 1-6 s, 15 s at most when repeated, six handshakes a minute); invalid contexts skip sharing but keep ticking it;
 a closed gate `suspend`s it, a forbidding server blocks it. LAN publication or an Essential-hosted session supplies an eligible context later.
 Ready frames establish revisions; later signals coalesce on the game thread. Already-held revisions
 cause no read. `presence` hashes compare equality, not order; network/world scopes distinguish

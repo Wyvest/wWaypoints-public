@@ -1,45 +1,53 @@
 # wWaypoints
 
-In-world waypoints with clumps, groups, and a clean editor.
+Client-side Minecraft waypoints mod for Fabric, Quilt, NeoForge, and Forge.
 
-Sharing automatically verifies the signed-in Minecraft account and works on the
-free plan without Patreon. Optional paid Patreon membership unlocks durable
-shared folders, Party Folder hosting, and the full one-time sharing matrix.
+- **Downloads:** [Modrinth](https://modrinth.com/mod/wwaypoints)
+- **Support & Issues:** [Discord](https://discord.gg/xpWYbftpgk)
+- **Patreon:** [wSmoothie](https://www.patreon.com/cw/wSmoothie)
 
-Each durable shared folder supports 100 items, including its root folder,
-subfolders and groups (a simple folder can contain 99 ordinary waypoints).
-Clumps count as one item and remain subject to the payload size limit.
-Existing larger shared folders keep all their contents and can shrink in steps;
-updates still above 100 must reduce the item count. Oversized local edits are
-kept locally with a sync warning. One-time sends and Party Folders use their
-existing separate limits.
+## Features
 
-Native client integrations are built for Fabric/Quilt, NeoForge, and Forge across
-the supported Minecraft compatibility cohorts. Use `./gradlew buildCohorts` to
-produce the complete distribution matrix.
+- **Waypoints & organization:** Single-block waypoints, multi-block clumps, groups, and two-level folders, managed in a dedicated editor with search, undo, and import/export.
+- **Custom labels:** Per-waypoint and preset-based label styling via the Label Stylist.
+- **Creation tools:** Quick-create painting, templates, death waypoints, and chat coordinate capture.
+- **Sharing:** Automatic account verification using your signed-in Minecraft account (no Patreon required for basic sharing). Optional Patreon membership unlocks durable shared folders, Party Folder hosting, and expanded one-time sharing.
+- **Server policies:** Honors connection-scoped `wwaypoints:policy` restrictions from servers running `wUtilities` (entire mod, sneak modifications, and sign-editor modifications) without overwriting local preferences.
 
-Minecraft 26.3 uses the shared Fabric/Quilt artifact and Java 25. Quilt requires
-Loader 0.30.1 or newer. Forge and NeoForge 26.3 targets are pending published
-loader builds; their existing Minecraft targets remain supported.
+## Supported Platforms
 
-Servers running wUtilities can advertise a connection-scoped
-`wwaypoints:policy` bitmask. Clients honor controls for the entire mod,
-container toggle-sneak behavior, and sign-editor popup suppression. Death
-waypoints, chat coordinate capture, and Hoplite automation have no separate block.
-The policy resets on disconnect and does not change the player's saved preferences.
+| Loader | Minecraft versions |
+| --- | --- |
+| Fabric / Quilt | 1.20 – 1.21.11, 26.1 – 26.3 (shared Fabric/Quilt artifact) |
+| NeoForge | 1.20.1 – 1.21.11, 26.1 – 26.3 |
+| Forge | 1.20 – 1.20.4, 1.20.6, 1.21 – 1.21.1, 1.21.3 – 1.21.11, 26.1 – 26.3 |
 
-## Development
+Java requirements follow Minecraft: Java 17 (`1.20`–`1.20.4`), Java 21 (`1.20.5`–`1.21.11`), and Java 25 (`26.1`+).
 
-On Windows, `runClient.bat` starts the default Minecraft 1.21.11 Fabric client.
-Pass a profile name, such as `runClient.bat test-a`, to keep game and DevAuth
-data isolated. The first run or a run after source/build changes refreshes a
-local launch cache; repeated runs skip Gradle and start Java directly. Use
-`runClient.bat test-a -Refresh` to force regeneration. Machine-specific
-classpath data, mods, settings, worlds, and account credentials remain in the
-ignored `build/` and `run/` directories.
+## Building & Development
 
-See [Developer tooling](dev/README.md) for local-only diagnostics and party timing.
+This project uses a unified [Stonecutter](https://stonecutter.kikugie.dev/) matrix (default development target: `1.21.11-fabric`). Pass `-Pwwaypoints.targets=<target>` to avoid configuring the full matrix for local builds:
+
+```powershell
+# Run tests or build a single target
+.\gradlew.bat '-Pwwaypoints.targets=1.21.11-fabric' ':1.21.11-fabric:test'
+.\gradlew.bat '-Pwwaypoints.targets=1.21.11-fabric' ':1.21.11-fabric:build'
+
+# Build all distribution cohort JARs into build/cohorts
+.\gradlew.bat buildCohorts
+```
+
+On Windows, launch the default `1.21.11-fabric` dev client with `runClient.bat`:
+
+```powershell
+.\runClient.bat test-a
+.\runClient.bat test-a -Refresh
+```
+
+Profiles keep worlds, configs, and DevAuth credentials isolated under `run/`. Subsequent runs reuse a cached launch classpath until source/build files change or `-Refresh` is passed.
+
+See [CODEBASE.md](CODEBASE.md) for architecture and build details, and [dev/README.md](dev/README.md) for local developer diagnostics.
 
 ## License
 
-All Rights Reserved. See `LICENSE`.
+All Rights Reserved. See [LICENSE](LICENSE).

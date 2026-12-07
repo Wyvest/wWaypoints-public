@@ -28,6 +28,9 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		this.folder = folder;
 		picker.directUsernameSubmit(this::sendUsername).partyFilters(SharedFolderModeService.mode(folder) == SharedFolderModeService.Mode.PARTY);
 	}
+	/** Read by the OneClient-native invite window. */
+	WaypointListScreen editor() { return editor; }
+	Waypoint folder() { return folder; }
 	@Override protected void initModal() {
         if (SharingUnavailableUi.buildIfBlocked(this, "Send Invite", "You cannot invite players to shared or Party Folders while sharing is disabled.")) return;
 		inviteAllowed = canInvite();

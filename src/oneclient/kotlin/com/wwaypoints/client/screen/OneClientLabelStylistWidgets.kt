@@ -64,7 +64,8 @@ internal fun StylistGeom.ClassicWidgets(ui: StylistUiState) {
     val counts = HashMap<String, Int>()
     for (child in c.children()) {
         val w = child as? AbstractWidget ?: continue
-        if (!w.visible || w in c.fixedWidgets) continue
+        // Classic registers property rows as fixed (content scroll skips them); they still draw here.
+        if (!w.visible || (w in c.fixedWidgets && w !in props)) continue
         val base = c.composerPropsScrollBaseYByWidget[w] ?: c.contentBaseY[w] ?: w.y
         val id = "${w.javaClass.name}:${w.x}:$base:${w.width}"
         val n = counts.merge(id, 1, Int::plus)!!
@@ -153,11 +154,16 @@ private fun StylistGeom.WidgetVisual(ui: StylistUiState, w: AbstractWidget, id: 
                 }
             }
         }
-        is ComposerResetButton -> VisualOnly(Modifier.align(Alignment.Center)) { source ->
+        is ComposerResetButton -> VisualOnly(Modifier.fillMaxSize()) { source ->
+            // Classic draws these as full-width labeled buttons ("Apply Changes to Preset", "Restore Preset").
             val label = w.message.string
-            IconButton(
-                if (label.contains("apply", ignoreCase = true)) "copy-plus" else "undo", label, {},
-                enabled = w.active, size = size, interactionSource = source, tooltip = null,
+            val orange = w.classicField<Boolean>("orange") == true
+            TextButton(
+                label, {}, Modifier.fillMaxSize(), size = size, enabled = w.active, interactionSource = source, sound = null,
+                style = if (orange || label.contains("apply", ignoreCase = true)) ControlStyle.Secondary else ControlStyle.Danger,
+                leading = {
+                    Icon(if (label.contains("apply", ignoreCase = true)) "copy-plus" else "undo", null, Modifier.size(16.dp))
+                },
             )
         }
         is UiButton -> VisualOnly(Modifier.fillMaxSize()) { source ->

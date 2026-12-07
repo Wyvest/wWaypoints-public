@@ -75,7 +75,7 @@ internal fun templateEditorUnits(): Pair<Int, Int> {
     val base = menuScale()
     val fit = min(1f, min(guiW / 760f, guiH / 560f))
     var scale = min(base, fit).coerceIn(0.25f, max(0.25f, base))
-    val guiScale = mc.window.guiScale
+    val guiScale = mc.window.guiScale.toDouble() // an Int in 1.21.11: integer division snapped the scale to 0
     if (guiScale > 0.0) {
         val snapped = (max(1, floor(scale * guiScale).toInt()) / guiScale).toFloat()
         if (snapped <= scale) scale = snapped

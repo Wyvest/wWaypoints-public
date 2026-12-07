@@ -18,6 +18,10 @@ final class CreditSendConfirmScreen extends ScaledModalScreen {
 		this.send = send;
 	}
 
+	/** Read by the OneClient-native confirmation window. */
+	SharingCreditService.Plan plan() { return plan; }
+	Runnable send() { return send; }
+
 	private List<String> details() {
 		if (plan.retrying()) return List.of(plan.confirmation());
 		List<String> lines = new ArrayList<>();

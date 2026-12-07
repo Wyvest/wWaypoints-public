@@ -72,6 +72,9 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		}
 	}
 
+	/** Read by the OneClient-native share window. */
+	List<Waypoint> selection() { return selection; }
+
 	@Override
 	protected void initModal() {
         if (SharingUnavailableUi.buildIfBlocked(this, "Send", "Sending waypoints and shared-folder changes is disabled.")) return;

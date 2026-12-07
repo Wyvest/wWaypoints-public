@@ -27,6 +27,13 @@ internal object OneClientRoutes {
         registerPresetRoutes()
         registerStylistRoutes()
         registerPickerRoutes()
-        NativeScreenRoutes.install { screen -> factories[screen.javaClass]?.invoke(screen) }
+        NativeScreenRoutes.install { screen ->
+            factories[screen.javaClass]?.invoke(screen)
+                // Classic popups arrive wrapped in ScreenPopupHost; route the popup itself.
+                ?: (screen as? ScreenPopupHost)?.let { host ->
+                    val popup = ScreenPopupHost.activeContent(host)
+                    if (popup === host) null else factories[popup.javaClass]?.invoke(popup)
+                }
+        }
     }
 }

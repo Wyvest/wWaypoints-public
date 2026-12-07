@@ -1,292 +1,300 @@
 package com.wwaypoints.client.screen
 
-import androidx.compose.foundation.background
-import org.polyfrost.design.ui.components.cardSurface
-import org.polyfrost.design.ui.components.Switch
-import org.polyfrost.design.ui.components.Slider
-import org.polyfrost.design.ui.components.Divider
-import org.polyfrost.design.ui.components.CardBorder
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
-import com.wwaypoints.WaypointsClient
-import com.wwaypoints.client.ColorUtil
 import com.wwaypoints.client.Waypoint
-import com.wwaypoints.client.WaypointColors
-import com.wwaypoints.client.WaypointCreationStyle
-import com.wwaypoints.client.WaypointLabelPresetService
-import com.wwaypoints.client.label.preset.LabelPresetStore
-import com.wwaypoints.client.sharing.PartyNewWaypointPlacement
+import com.wwaypoints.client.sharing.PartySyncService
+import com.wwaypoints.client.sharing.SharingAvailability
 import kotlinx.coroutines.delay
-import net.minecraft.client.Minecraft
-import net.minecraft.core.BlockPos
+import net.minecraft.client.gui.components.EditBox
 import org.polyfrost.design.ui.components.ControlStyle
 import org.polyfrost.design.ui.components.EmptyState
-import org.polyfrost.design.ui.components.IconButton
-import org.polyfrost.design.ui.components.IconButtonStyle
-import org.polyfrost.design.ui.components.MasterDetailLayout
-import org.polyfrost.design.ui.components.NavItem
-import org.polyfrost.design.ui.components.NumberField
-import org.polyfrost.design.ui.components.PanelHeader
 import org.polyfrost.design.ui.components.ScrollContainer
-import org.polyfrost.design.ui.components.SearchField
-import org.polyfrost.design.ui.components.Select
 import org.polyfrost.design.ui.components.Text
 import org.polyfrost.design.ui.components.TextButton
 import org.polyfrost.design.ui.components.TextField
 import org.polyfrost.design.ui.theme.PolyTheme
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
-// Right pane of the OneClient Waypoints window: create and edit forms.
+// Right pane of the OneClient Waypoints window: the classic details panel, drawn natively.
+// Every control reads and writes the classic panel's state through [OneClientEditor], so
+// validation, undo, saving and sharing sync are the classic code paths.
+
+/** The classic create form, shown when nothing is selected. */
+@Composable
+internal fun NoSelection() = EditorHost(null)
+
+/** The classic details panel for one waypoint, clump, group or folder. */
+@Composable
+internal fun WaypointEditor(waypoint: Waypoint) = EditorHost(setOf(waypoint.id))
+
+/** The classic bulk editor for several selected items (two or more ids). */
+@Composable
+internal fun WaypointMultiEditor(ids: Set<String>) = EditorHost(ids)
+
+/** Kept for callers of the earlier editor: deletes through the classic Delete action. */
+internal fun delete(waypoint: Waypoint) {
+    val e = OneClientEditor.engine() ?: return
+    OneClientEditor.bindSingle(e, waypoint.id)
+    OneClientEditor.act { it.deleteSelected() }
+}
 
 @Composable
-internal fun NoSelection() {
-    if (live { Minecraft.getInstance().level == null }) {
+private fun EditorHost(ids: Set<String>?) {
+    val e = live { OneClientEditor.engine() }
+    if (e == null) {
         EmptyState("Join a world first", Modifier.fillMaxSize(), icon = "list", text = "Waypoints belong to a world or server.")
         return
     }
-    EmptyState(
-        "Select a waypoint",
-        Modifier.fillMaxSize(),
-        icon = "list",
-        text = "Pick a waypoint to edit it, or create one where you stand.",
-        action = { TextButton("New waypoint here", ::createAtPlayer, style = ControlStyle.Primary) },
-    )
+    remember(e, ids) {
+        when {
+            ids == null -> OneClientEditor.bindSingle(e, null)
+            ids.size <= 1 -> OneClientEditor.bindSingle(e, ids.first())
+            else -> OneClientEditor.bindMulti(e, ids)
+        }
+        e
+    }
+    LaunchedEffect(e) {
+        var ticks = 0
+        while (true) {
+            delay(50)
+            OneClientEditor.tick()
+            if (++ticks % 10 == 0) OneClientEditor.refresh()
+        }
+    }
+    DisposableEffect(e) { onDispose { OneClientEditor.flush(e) } }
+    DetailsPanel(e)
+}
+
+@Composable
+private fun DetailsPanel(e: OneClientEditorEngine) {
+    val spacing = PolyTheme.current.spacing
+    live { }
+    val multiOnly = e.multiSelectedIds.size > 1 && e.currentBulkEditCollection() == null
+    val shared = e.sharedFolderEditor?.active() == true
+    val pickers = remember(e) { EditorPickers() }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing.l)) {
+            if (!multiOnly) {
+                ModeHeader(e)
+                TopCard(e, pickers)
+            }
+            ScrollContainer(rememberScrollState(), Modifier.weight(1f).fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.l)) {
+                    when {
+                        multiOnly -> Unit
+                        shared -> SharedFolderSections(e)
+                        else -> PropertySections(e, pickers)
+                    }
+                }
+            }
+            Footer(e)
+        }
+        EditorPickerPopups(e, pickers)
+    }
+}
+
+/** Label and Block Display side by side, then the Advanced card, like the classic columns. */
+@Composable
+private fun PropertySections(e: OneClientEditorEngine, pickers: EditorPickers) {
+    val spacing = PolyTheme.current.spacing
+    val label = e.shown(e.labelHeaderWidget)
+    val block = e.shown(e.blockHeaderWidget)
+    if (label || block) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.l)) {
+            if (label) LabelCard(e, pickers, Modifier.weight(1f).fillMaxHeight())
+            if (block) BlockCard(e, Modifier.weight(1f).fillMaxHeight())
+        }
+    }
+    AdvancedCard(e)
+}
+
+/** "Create waypoint" / "Edit folder" with its helper line and the Visible toggle at the right. */
+@Composable
+private fun ModeHeader(e: OneClientEditorEngine) {
+    val spacing = PolyTheme.current.spacing
+    val partyFolder = WaypointPartyFolderActions.isPartyFolder(e.selected, PartySyncService.get().snapshot())
+    val state = WaypointListModeHeaderRenderer.state(e.multiSelectedIds.size, e.currentBulkEditCollection(), e.selected, partyFolder)
+    if (!state.visible()) return
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
+        Column(Modifier.weight(1f)) {
+            Text(state.title(), style = PolyTheme.typography.titleMedium, maxLines = 1)
+            Text(state.helperText(), color = PolyTheme.current.textColorSecondary, style = PolyTheme.typography.small, maxLines = 1)
+        }
+        val toggle = e.waypointVisibleToggle
+        if (toggle != null && toggle.visible) {
+            val visible = e.isCurrentWaypointVisible()
+            EditorToggle("Visible", visible, toggle.active, icon = if (visible) "eye" else "eye-off", tooltip = lockTip(e)) {
+                OneClientEditor.act { it.toggleCurrentWaypointVisible() }
+            }
+        }
+    }
+}
+
+/** Name, coordinates and Copy Coords; folders and common bulk edits also carry their color row here. */
+@Composable
+private fun TopCard(e: OneClientEditorEngine, pickers: EditorPickers) {
+    val spacing = PolyTheme.current.spacing
+    val nameField = e.nameField ?: return
+    val coords = e.xField?.visible == true
+    val folderLike = WaypointListDetailsStateController.folderEditorActive(e) || e.commonBulkFieldsEditorActive()
+    EditorCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
+            if (nameField.visible) {
+                Column(Modifier.weight(1f)) {
+                    EditorCaption("Name")
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+                        SharingAttribution(e)
+                        val mixed = WaypointListDetailsStateController.bulkNameFieldHasMixedNames(e)
+                        EngineField(e, { it.nameField }, Modifier.weight(1f), if (mixed) "Multiple names" else "Name") { field, _, next ->
+                            OneClientEditor.act { field.setValue(next) }
+                        }
+                    }
+                }
+            }
+            if (coords) CoordinateFields(e)
+            val copy = e.copyCoordsButton
+            if (copy != null && copy.visible) {
+                TextButton("Copy Coords", "copy", { OneClientEditor.act { it.copySelectedCoordsToClipboard() } }, enabled = copy.active)
+            }
+        }
+        if (folderLike && e.shown(e.colorEyedropperButton)) ColorRow(e, pickers, caption = false)
+    }
+}
+
+@Composable
+private fun CoordinateFields(e: OneClientEditorEngine) {
+    val focus = remember { List(3) { FocusRequester() } }
+    val fields: List<(OneClientEditorEngine) -> EditBox?> = listOf({ it.xField }, { it.yField }, { it.zField })
+    val hints = listOf(e.createHintX, e.createHintY, e.createHintZ)
+    val hinted = e.selected == null && e.createHintsActive
+    for (axis in 0..2) {
+        Column(Modifier.width(84.dp)) {
+            EditorCaption(listOf("X", "Y", "Z")[axis])
+            val placeholder = if (hinted) hints[axis] else null
+            EngineField(e, fields[axis], Modifier.fillMaxWidth(), placeholder, focus[axis]) { field, old, next ->
+                editCoordinate(e, field, old, next, axis == 1, focus.getOrNull(axis + 1))
+            }
+        }
+    }
+}
+
+/** Mirrors the classic coordinate key handling: Space moves on, '~' makes Y dynamic, paste fills all three. */
+private fun editCoordinate(e: OneClientEditorEngine, field: EditBox, old: String, next: String, y: Boolean, nextField: FocusRequester?) {
+    val added = next.length - old.length
+    when {
+        added == 1 && next.count { it == ' ' } > old.count { it == ' ' } -> nextField?.requestFocus()
+        added == 1 && y && next.count { it == '~' } > old.count { it == '~' } ->
+            OneClientEditor.act { WaypointListCoordinateFields.setFocusedYFieldDynamic(it) }
+        added > 1 -> OneClientEditor.act { WaypointListCoordinateFields.tryPasteIntoFocusedCoordinateField(it) }
+        else -> OneClientEditor.act { field.setValue(next) }
+    }
 }
 
 /**
- * One page with no scrolling, laid out like the classic wWaypoints editor: name and
- * coordinates across the top, Label and Block Display side by side, actions in the footer.
+ * A native text field backed by one of the engine's EditBoxes. Focus is mirrored onto the
+ * EditBox so classic rules that look at the focused field (bulk name sync, coordinate paste)
+ * behave the same; the EditBox's filter and responder validate and apply every change.
  */
 @Composable
-internal fun WaypointEditor(waypoint: Waypoint) {
-    val spacing = PolyTheme.current.spacing
-    val permission = live { WaypointListMutationPolicy.canMutate(manager, listOf(waypoint), waypoint.type == Waypoint.Type.FOLDER) }
-    val editable = permission.allowed() && !live { waypoint.isLocked }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing.l)) {
-        PanelHeader(
-            displayName(waypoint),
-            subtitle = permission.reason()?.takeIf { !permission.allowed() } ?: subtitle(waypoint),
-            icon = typeIcon(waypoint),
-            actions = {
-                IconButton("external-link", "More options in the classic editor", { openClassic { WaypointListScreen(waypoint.id) } })
-            },
-        )
-        Panel {
-            NameAndCoordinates(waypoint, editable)
-        }
-        if (waypoint.type == Waypoint.Type.FOLDER) {
-            EmptyState(
-                "Folder", Modifier.weight(1f).fillMaxWidth(), icon = "folder",
-                text = "Rename the folder above. Arrange its contents in the classic editor.",
-                action = { TextButton("Open classic editor", { openClassic { WaypointListScreen(waypoint.id) } }) },
-            )
-        } else {
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.l)) {
-                LabelPanel(waypoint, editable, Modifier.weight(1f).fillMaxHeight())
-                BlockPanel(waypoint, editable, Modifier.weight(1f).fillMaxHeight())
-            }
-        }
-        Toolbar {
-            LabeledSwitch("Locked", live { waypoint.isLocked }, permission.allowed()) { edit { waypoint.isLocked = it } }
-            LabeledSwitch("Visible", live { !waypoint.isHidden }, permission.allowed()) { edit { waypoint.isHidden = !it } }
-            Box(Modifier.weight(1f))
-            TextButton("Delete Waypoint", "trash", { delete(waypoint) }, enabled = editable, style = ControlStyle.Danger)
-        }
-    }
-}
-
-/** A card holding one group of controls, titled like the classic editor's panels. */
-@Composable
-internal fun Panel(
-    modifier: Modifier = Modifier,
-    title: String? = null,
-    enabled: Boolean? = null,
-    onEnabled: (Boolean) -> Unit = {},
-    content: @Composable ColumnScope.() -> Unit,
+private fun EngineField(
+    e: OneClientEditorEngine,
+    field: (OneClientEditorEngine) -> EditBox?,
+    modifier: Modifier,
+    placeholder: String?,
+    focusRequester: FocusRequester? = null,
+    onEdit: (EditBox, String, String) -> Unit,
 ) {
-    val spacing = PolyTheme.current.spacing
-    Column(
-        modifier.fillMaxWidth().cardSurface(hoverGlow = false, border = CardBorder.Solid).padding(spacing.l),
-        verticalArrangement = Arrangement.spacedBy(spacing.m),
-    ) {
-        if (title != null) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f), style = PolyTheme.typography.titleSmall)
-                if (enabled != null) Switch(enabled, onEnabled, stateLabel = false)
-            }
-            Divider()
-        }
-        content()
-    }
-}
-
-@Composable
-internal fun Caption(text: String) = Muted(text)
-
-@Composable
-internal fun LabeledSwitch(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PolyTheme.current.spacing.s)) {
-        Switch(checked, onChange, enabled = enabled, stateLabel = false)
-        Text(label, style = PolyTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
-internal fun NameAndCoordinates(waypoint: Waypoint, editable: Boolean) {
-    val spacing = PolyTheme.current.spacing
-    var name by remember(waypoint.id) { mutableStateOf(waypoint.name) }
-    val coordinates = waypoint.type == Waypoint.Type.NORMAL && editable
-    val showCoordinates = waypoint.type == Waypoint.Type.NORMAL || waypoint.type == Waypoint.Type.CLUMP
-    val pos = live { waypoint.position }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-            Caption("Name")
-            TextField(name, {
-                name = it
-                edit { waypoint.name = it.trim() }
-            }, Modifier.fillMaxWidth(), placeholder = "Unnamed waypoint", enabled = editable, maxLength = 64)
-        }
-        if (!showCoordinates) return@Row
-        val move = { x: Int, y: Int, z: Int -> edit { waypoint.position = BlockPos(x, y, z) } }
-        Coordinate("X", pos.x, coordinates) { move(it, pos.y, pos.z) }
-        Coordinate("Y", pos.y, coordinates) { move(pos.x, it, pos.z) }
-        Coordinate("Z", pos.z, coordinates) { move(pos.x, pos.y, it) }
-        TextButton("Copy Coords", "copy", { copyCoords(waypoint) })
-    }
-}
-
-@Composable
-internal fun Coordinate(axis: String, value: Int, enabled: Boolean, onChange: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(PolyTheme.current.spacing.xs)) {
-        Caption(axis)
-        NumberField(value.toFloat(), { onChange(it.roundToInt()) }, enabled = enabled, width = 96.dp)
-    }
-}
-
-@Composable
-internal fun LabelPanel(waypoint: Waypoint, editable: Boolean, modifier: Modifier) {
-    val spacing = PolyTheme.current.spacing
-    val mode = live { waypoint.displayMode ?: Waypoint.DisplayMode.BOTH }
-    val presets = live { LabelPresetStore.myPresets().filterNotNull() }
-    val current = live { presets.firstOrNull { it.id == waypoint.sourcePresetId } }
-    Panel(modifier, "Label", mode.includesLabel(), { label -> if (editable) edit { waypoint.displayMode = displayMode(label, mode.includesBlock()) } }) {
-        Caption("Waypoint Color")
-        Swatches(waypoint, editable)
-        Caption("Preset")
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
-            Select(
-                current, presets, { preset ->
-                    edit { if (preset != null) WaypointLabelPresetService.applyCreationPreset(waypoint, WaypointCreationStyle.fromPreset(preset)) }
-                },
-                Modifier.weight(1f), label = { it?.let(LabelPresetStore::displayName) ?: "Custom" },
-                enabled = editable && presets.isNotEmpty(), placeholder = "Custom",
-            )
-            TextButton("Manage Presets", { openClassic { PresetLibraryScreen(it) } })
-        }
-        TextButton("Edit Label", "external-link", {
-            openPopup { SettingsScreen.waypointLabelStylist(it, waypoint) { WaypointsClient.saveWaypoints(); OneClientPages.changed() } }
-        }, enabled = editable && mode.includesLabel())
-    }
-}
-
-@Composable
-internal fun BlockPanel(waypoint: Waypoint, editable: Boolean, modifier: Modifier) {
-    val cfg = config()
-    val mode = live { waypoint.displayMode ?: Waypoint.DisplayMode.BOTH }
-    val block = editable && mode.includesBlock()
-    Panel(modifier, "Block Display", mode.includesBlock(), { on -> if (editable) edit { waypoint.displayMode = displayMode(mode.includesLabel(), on) } }) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Render Through Walls", Modifier.weight(1f), style = PolyTheme.typography.bodyMedium)
-            Switch(live { waypoint.renderThroughWallsOverride ?: cfg.renderThroughWalls }, { edit { waypoint.renderThroughWallsOverride = it } }, enabled = block, stateLabel = false)
-        }
-        OpacitySlider("Fill Opacity", live { if (waypoint.hasFillOpacityPercentOverride()) waypoint.fillOpacityPercentOverride else cfg.fillOpacityPercent }, block) {
-            edit { waypoint.fillOpacityPercentOverride = it }
-        }
-        OpacitySlider("Outline Opacity", live { if (waypoint.hasOutlineOpacityPercentOverride()) waypoint.outlineOpacityPercentOverride else cfg.outlineOpacityPercent }, block) {
-            edit { waypoint.outlineOpacityPercentOverride = it }
+    val box = field(e) ?: return
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    var text by remember { mutableStateOf(box.value) }
+    LaunchedEffect(focused) {
+        field(e)?.let {
+            text = it.value
+            if (it.isFocused != focused) it.isFocused = focused
         }
     }
-}
-
-@Composable
-internal fun OpacitySlider(label: String, value: Int, enabled: Boolean, onChange: (Int) -> Unit) {
-    Caption(label)
-    Slider(
-        value.toFloat(), { onChange(it.toInt()) }, Modifier.fillMaxWidth(),
-        range = 0f..100f, step = 1f, enabled = enabled, valueText = { "${it.toInt()}%" },
+    TextField(
+        if (focused) text else box.value,
+        { next ->
+            val current = field(e) ?: return@TextField
+            if (!current.isFocused) current.isFocused = true
+            onEdit(current, current.value, next)
+            text = field(e)?.value ?: next
+        },
+        modifier,
+        placeholder = placeholder,
+        enabled = box.active,
+        focusRequester = focusRequester,
+        interactionSource = source,
     )
 }
 
+/** The editor face shown before the name of a shared item, with "editor — action" on hover. */
 @Composable
-internal fun Swatches(waypoint: Waypoint, editable: Boolean) {
-    val spacing = PolyTheme.current.spacing
-    val folder = waypoint.type == Waypoint.Type.FOLDER
-    val current = live { waypoint.color and 0xFFFFFF }
-    Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        for (index in 0 until WaypointListScreen.QUICK_COLOR_SWATCH_COUNT) {
-            val rgb = WaypointColors.presetRgb(folder, index) and 0xFFFFFF
-            val selected = rgb == current
-            Box(
-                Modifier.size(22.dp)
-                    .background(Color(0xFF000000.toInt() or rgb), RoundedCornerShape(5.dp))
-                    .border(
-                        if (selected) 2.dp else 1.dp,
-                        if (selected) PolyTheme.accent else PolyTheme.current.borderColor,
-                        RoundedCornerShape(5.dp),
-                    )
-                    .then(if (editable) Modifier.clickable {
-                        val hsv = ColorUtil.rgbToHsv(rgb)
-                        edit { waypoint.setColorHsv(hsv[0], hsv[1], hsv[2]) }
-                    } else Modifier),
-            )
-        }
+private fun SharingAttribution(e: OneClientEditorEngine) {
+    val attribution = live { OneClientEditorSharing.attribution(e) } ?: return
+    LockTip("${attribution.editor()} — ${attribution.action()}") {
+        org.polyfrost.design.ui.components.Icon("profiles", attribution.editor(), tint = PolyTheme.current.textColorSecondary)
     }
 }
 
-internal fun delete(waypoint: Waypoint) {
-    openPopup {
-        StyledConfirmPopupScreen(
-            it, net.minecraft.network.chat.Component.literal("Delete waypoint?"),
-            net.minecraft.network.chat.Component.literal("Delete \"${displayName(waypoint)}\"?"),
-            { confirmed ->
-                if (confirmed) {
-                    manager.removeWaypoint(waypoint)
-                    if (selectedId.value == waypoint.id) selectedId.value = null
-                    WaypointsClient.saveWaypoints()
-                    OneClientPages.changed()
-                }
-            },
-            net.minecraft.network.chat.Component.literal("Delete"), net.minecraft.network.chat.Component.literal("Cancel"),
-        )
+/** The classic footer: Warp, Send/Invite, Delete (or Disband/Leave/Stop Sharing) and Done, or Create and Cancel. */
+@Composable
+private fun Footer(e: OneClientEditorEngine) {
+    val spacing = PolyTheme.current.spacing
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
+        val create = e.createButton
+        if (create != null && create.visible) {
+            TextButton(create.message.string, "plus", { OneClientEditor.act { it.primaryAction() } }, Modifier.weight(1f),
+                style = ControlStyle.Primary, enabled = create.active, fillWidth = true)
+        } else {
+            Box(Modifier.weight(1f))
+        }
+        WarpButton(e)
+        val share = e.shareButton
+        if (share != null && share.visible) {
+            val blocked = (share as? UiButton)?.sharingBlocked() == true
+            val tip = if (blocked) SharingAvailability.hint() else OneClientEditorSharing.shareTooltip(e)
+            LockTip(tip) {
+                TextButton(share.message.string, "upload", { OneClientEditor.act { it.openSharing() } },
+                    style = ControlStyle.Primary, enabled = share.active && !blocked)
+            }
+        }
+        val delete = e.deleteButton
+        if (delete != null && delete.visible) {
+            val blocked = (delete as? UiButton)?.sharingBlocked() == true
+            val label = delete.message.string
+            LockTip(if (blocked) SharingAvailability.hint() else null) {
+                TextButton(label, if (label == "Delete") "trash" else "x-circle", { OneClientEditor.act { it.deleteSelected() } },
+                    style = ControlStyle.Danger, enabled = delete.active && !blocked)
+            }
+        }
+        val close = e.closeButton
+        if (close != null) TextButton(close.message.string, { OneClientEditor.act { it.closeScreen() } })
     }
 }
+
+/** The classic locked-edit tooltip, shown over controls a lock disables. */
+internal fun lockTip(e: OneClientEditorEngine): String? =
+    if (e.selected != null && e.isCurrentEditLocked()) e.lockedEditTooltip().string else null

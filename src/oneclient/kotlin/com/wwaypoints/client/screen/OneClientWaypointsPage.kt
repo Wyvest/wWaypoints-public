@@ -47,10 +47,15 @@ internal fun OneClientWaypointsMenu(backend: OneClientWaypointListBackend, modif
                 DeleteUnlockedButton(backend, Modifier.fillMaxWidth())
             }
             Column(Modifier.weight(detailsWeight).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(spacing.s)) {
-                WaypointModeHeader(backend)
+                // The editor draws the classic mode header itself (title, helper line, Visible toggle).
                 Box(Modifier.weight(1f).fillMaxWidth()) {
+                    val multi = live { selectedIds.value }
                     val selected = live { selectedId.value?.let { manager.getById(it) } }
-                    if (selected == null) NoSelection() else WaypointEditor(selected)
+                    when {
+                        multi.size > 1 -> WaypointMultiEditor(multi)
+                        selected == null -> NoSelection()
+                        else -> WaypointEditor(selected)
+                    }
                 }
             }
         }

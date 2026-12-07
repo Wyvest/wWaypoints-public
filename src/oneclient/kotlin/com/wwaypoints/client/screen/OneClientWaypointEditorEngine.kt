@@ -17,7 +17,8 @@ import org.polyfrost.design.ui.components.Toasts
  * stylist) draw the native [window] behind them, and when they return here the engine hands the
  * screen straight back to [window].
  */
-internal class OneClientEditorEngine(val window: Screen, val contextKey: String) : WaypointListScreen(null as String?) {
+internal class OneClientEditorEngine(val window: Screen, val contextKey: String, initialSelectedId: String? = null) :
+    WaypointListScreen(initialSelectedId) {
     override fun render(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         GuiCompat.renderScreen(window, guiGraphics, mouseX, mouseY, delta)
     }
@@ -42,6 +43,17 @@ internal object OneClientEditor {
 
     /** The engine for the open window, created on first use and replaced when the world changes. */
     fun engine(): OneClientEditorEngine? {
+        // The open window's list already runs the classic screen; edit through that same instance
+        // so selection, undo and drag state are shared instead of kept in two copies.
+        val shared = OneClientWaypointListBackend.current?.takeIf { it.ready() }?.screen as? OneClientEditorEngine
+        if (shared != null) {
+            if (engine !== shared) {
+                engine = shared
+                boundId = null
+                boundMulti = emptySet()
+            }
+            return shared
+        }
         val client = Minecraft.getInstance()
         if (client.level == null || WaypointsClient.waypointManager == null) return null
         val key = contextKey()
@@ -65,7 +77,7 @@ internal object OneClientEditor {
         return current?.window ?: screen
     }
 
-    private fun contextKey(): String = "${WaypointsClient.getCurrentWorldId()}|${WaypointsClient.getActiveDimensionId()}"
+    fun contextKey(): String = "${WaypointsClient.getCurrentWorldId()}|${WaypointsClient.getActiveDimensionId()}"
 
     /** Edits one waypoint, or the create draft when [id] is null, like a click in the classic list. */
     fun bindSingle(e: OneClientEditorEngine, id: String?) {

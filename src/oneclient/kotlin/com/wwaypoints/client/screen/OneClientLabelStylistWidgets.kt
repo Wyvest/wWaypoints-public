@@ -187,7 +187,7 @@ private fun StylistGeom.AnonymousWidget(ui: StylistUiState, w: AbstractWidget) {
         }
         w.x == swatch[0] && w.y == swatch[1] && w.width == swatch[2] && w.height == swatch[3] -> {
             val rgb = ColorUtil.hsvToRgb(c.stylistPreviewHueDeg, c.stylistPreviewS, c.stylistPreviewV) and 0xFFFFFF
-            Box(Modifier.fillMaxSize().background(argb(rgb), theme.checkBoxShape).border(1.dp, theme.borderColor, theme.checkBoxShape))
+            Box(Modifier.fillMaxSize().background(opaqueColor(rgb), theme.checkBoxShape).border(1.dp, theme.borderColor, theme.checkBoxShape))
         }
         w.x == overlay[0] && w.width == overlay[2] && w.height == overlay[3] && w.height > 40 -> {
             if (c.composerPreviewColorPickerOpen) PreviewHsvOverlay(c, w)
@@ -199,7 +199,7 @@ private fun StylistGeom.AnonymousWidget(ui: StylistUiState, w: AbstractWidget) {
     } }
 }
 
-internal fun argb(rgb: Int): Color = Color(0xFF000000.toInt() or (rgb and 0xFFFFFF))
+internal fun opaqueColor(rgb: Int): Color = Color(0xFF000000.toInt() or (rgb and 0xFFFFFF))
 
 /** The preview color HSV square and hue strip, same geometry as the classic overlay. */
 @Composable
@@ -211,7 +211,7 @@ private fun StylistGeom.PreviewHsvOverlay(c: LabelStylistController, w: Abstract
     val gap = 6
     val inner = StylistGeom(u, w.x, w.y)
     Box(Modifier.fillMaxSize().themedSurface(SurfaceKind.Popup)) {
-        val hueColor = argb(ColorUtil.hsvToRgb(c.stylistPreviewHueDeg, 1f, 1f))
+        val hueColor = opaqueColor(ColorUtil.hsvToRgb(c.stylistPreviewHueDeg, 1f, 1f))
         inner.Place(
             w.x + pad, w.y + pad, svSize, svSize,
             Modifier.background(Brush.horizontalGradient(listOf(Color.White, hueColor)))
@@ -222,7 +222,7 @@ private fun StylistGeom.PreviewHsvOverlay(c: LabelStylistController, w: Abstract
         val selY = w.y + pad + ((1f - c.stylistPreviewV).coerceIn(0f, 1f) * (svSize - 1)).toInt()
         inner.Place(selX - 3, selY - 3, 7, 7, Modifier.border(1.dp, theme.textColor).border(2.dp, theme.pageBackground)) {}
         val hueX = w.x + pad + svSize + gap
-        val hues = (0..6).map { argb(ColorUtil.hsvToRgb(it * 60f, 1f, 1f)) }
+        val hues = (0..6).map { opaqueColor(ColorUtil.hsvToRgb(it * 60f, 1f, 1f)) }
         inner.Place(hueX, w.y + pad, hueW, svSize, Modifier.background(Brush.verticalGradient(hues)).border(1.dp, theme.borderColor)) {}
         val hueSelY = w.y + pad + ((c.stylistPreviewHueDeg / 360f).coerceIn(0f, 1f) * (svSize - 1)).toInt()
         inner.Place(hueX - 2, hueSelY - 1, hueW + 4, 3, Modifier.background(theme.textColor).border(1.dp, theme.pageBackground)) {}
@@ -346,7 +346,7 @@ private fun StylistGeom.StylistPalette(w: PresetColorPaletteWidget) {
 private fun StylistGeom.Swatch(x: Int, y: Int, size: Int, rgb: Int, selected: Boolean, icon: String?) {
     val theme = PolyTheme.current
     val border = if (selected) Modifier.border(2.dp, PolyTheme.accent, theme.checkBoxShape) else Modifier.border(1.dp, theme.borderColor, theme.checkBoxShape)
-    Place(x, y, size, size, Modifier.background(argb(rgb), theme.checkBoxShape).then(border)) {
+    Place(x, y, size, size, Modifier.background(opaqueColor(rgb), theme.checkBoxShape).then(border)) {
         if (icon != null) {
             val luminance = ((rgb shr 16 and 0xFF) * 299 + (rgb shr 8 and 0xFF) * 587 + (rgb and 0xFF) * 114) / 1000
             Icon(icon, null, Modifier.align(Alignment.Center).size(dp(size * 0.6f)), tint = if (luminance > 140) Color.Black else Color.White)

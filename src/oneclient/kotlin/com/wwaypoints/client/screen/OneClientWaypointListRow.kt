@@ -51,7 +51,7 @@ internal fun OneClientWaypointListBackend.dp(units: Number): Dp = with(LocalDens
 internal fun waypointColor(rgb: Int, alpha: Float = 1f): Color =
     Color(0xFF000000.toInt() or (rgb and 0xFFFFFF)).copy(alpha = alpha.coerceIn(0f, 1f))
 
-internal fun argb(rgb: Int, alpha: Float = 1f): Int =
+internal fun listArgb(rgb: Int, alpha: Float = 1f): Int =
     ((255 * alpha.coerceIn(0f, 1f)).toInt() shl 24) or (rgb and 0xFFFFFF)
 
 @Composable
@@ -227,7 +227,7 @@ private fun ContainerPrefix(backend: OneClientWaypointListBackend, entry: ListEn
     if (entry.folderHeader) {
         val id = waypoint.id
         val folded = (!filterActive && (screen.foldedFolderIds.contains(id) || screen.closingFolderIds.contains(id))) || WaypointListRules.isHiddenInList(waypoint)
-        var tint = argb(waypoint.color)
+        var tint = listArgb(waypoint.color)
         if (dropInto) tint = WaypointListRules.brightenColor(tint, 0.35f)
         TextureIcon(screen.folderIconTexture(id, folded), backend.dp(WaypointListScreen.FOLDER_FOLD_BUTTON_W), tint)
         Spacer(Modifier.width(backend.dp(WaypointListScreen.FOLDER_ICON_TEXT_GAP)))
@@ -257,7 +257,7 @@ internal fun RowIcon(backend: OneClientWaypointListBackend, waypoint: Waypoint, 
                 val eased = UiAnimations.easeOutCubic(entryAnim.coerceIn(0f, 1f))
                 val scale = 0.88f + 0.12f * eased
                 Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
-                    BlockIcon(WaypointListStyleEditingController.rowBlockIconId(screen, waypoint), size)
+                    ListBlockIcon(WaypointListStyleEditingController.rowBlockIconId(screen, waypoint), size)
                 }
             }
             IconElement.Source.CUSTOM -> CustomIcon(WaypointListStyleEditingController.rowCustomIconFile(waypoint), size)
@@ -280,7 +280,7 @@ private fun InitialBox(waypoint: Waypoint, size: Dp) {
 
 /** A block or item icon, or one of wWaypoints' own icon textures, as the classic list renders it. */
 @Composable
-internal fun BlockIcon(iconId: String?, size: Dp) {
+internal fun ListBlockIcon(iconId: String?, size: Dp) {
     val texture = WaypointIcons.texture(iconId)
     if (texture != null) {
         TextureIcon(texture, size, -1)
@@ -317,7 +317,7 @@ private fun RowMarker(backend: OneClientWaypointListBackend, waypoint: Waypoint)
             val icon = if (access == SharedFolderVisuals.Access.OWNER) SharedFolderVisuals.OWNER_ICON
             else SharingPeopleRow.permissionIcon(if (access == SharedFolderVisuals.Access.EDITOR) "Editor" else "Viewer")
             Box(Modifier.padding(start = backend.dp(6)).size(size), contentAlignment = Alignment.Center) {
-                TextureIcon(icon, size, argb(waypoint.color))
+                TextureIcon(icon, size, listArgb(waypoint.color))
             }
         }
         waypoint.isLocked -> Icon("lock", "Locked", Modifier.padding(start = backend.dp(6)).size(size), tint = waypointColor(waypoint.color))

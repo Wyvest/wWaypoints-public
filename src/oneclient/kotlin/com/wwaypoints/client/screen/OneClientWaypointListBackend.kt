@@ -33,7 +33,8 @@ import kotlin.math.roundToInt
  */
 internal class OneClientWaypointListBackend(front: Screen) {
     private val frontRef = WeakReference(front)
-    val screen: WaypointListScreen = WaypointListScreen(selectedId.value)
+    /** Shared with the editor through [OneClientEditor.engine]. */
+    val screen: WaypointListScreen = OneClientEditorEngine(front, OneClientEditor.contextKey(), selectedId.value)
 
     /** Bumped whenever the list must re-read the classic state. */
     val revision = mutableIntStateOf(0)

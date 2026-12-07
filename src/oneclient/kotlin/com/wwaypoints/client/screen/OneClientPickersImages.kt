@@ -48,7 +48,7 @@ internal fun ItemIconImage(iconId: String, modifier: Modifier = Modifier) {
 
 /** A tile showing a file of the custom icon folder (or a bundled custom icon). */
 @Composable
-internal fun CustomIconImage(filename: String, modifier: Modifier = Modifier) {
+internal fun PickerCustomIconImage(filename: String, modifier: Modifier = Modifier) {
     val image by produceState<ImageBitmap?>(null, filename) {
         value = withContext(Dispatchers.IO) { loadCustomImage(filename) }
     }

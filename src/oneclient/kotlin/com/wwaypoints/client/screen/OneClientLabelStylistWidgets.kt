@@ -1,0 +1,355 @@
+package com.wwaypoints.client.screen
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.wwaypoints.client.ColorUtil
+import com.wwaypoints.client.WaypointIcons
+import com.wwaypoints.client.compat.CompatSliderButton
+import net.minecraft.client.gui.components.AbstractWidget
+import net.minecraft.client.gui.components.EditBox
+import org.polyfrost.compose.minecraft.mc.McItemIcon
+import org.polyfrost.design.ui.components.Checkbox
+import org.polyfrost.design.ui.components.ControlSize
+import org.polyfrost.design.ui.components.ControlStyle
+import org.polyfrost.design.ui.components.Divider
+import org.polyfrost.design.ui.components.DropdownMenu
+import org.polyfrost.design.ui.components.Icon
+import org.polyfrost.design.ui.components.IconButton
+import org.polyfrost.design.ui.components.MenuAction
+import org.polyfrost.design.ui.components.RangeSlider
+import org.polyfrost.design.ui.components.Slider
+import org.polyfrost.design.ui.components.SurfaceKind
+import org.polyfrost.design.ui.components.Text
+import org.polyfrost.design.ui.components.TextButton
+import org.polyfrost.design.ui.components.TextField
+import org.polyfrost.design.ui.components.TooltipBox
+import org.polyfrost.design.ui.components.themedSurface
+import org.polyfrost.design.ui.theme.PolyTheme
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Draws every classic widget the composer built (preset bars, property rows, toggles, sliders,
+ * dropdowns, text fields, palettes) as its design-ui counterpart at the classic rectangle.
+ */
+@Composable
+internal fun StylistGeom.ClassicWidgets(ui: StylistUiState) {
+    val c = ui.classic
+    val props = c.composerPropsScrollWidgets.toHashSet()
+    val counts = HashMap<String, Int>()
+    for (child in c.children()) {
+        val w = child as? AbstractWidget ?: continue
+        if (!w.visible || w in c.fixedWidgets) continue
+        val base = c.composerPropsScrollBaseYByWidget[w] ?: c.contentBaseY[w] ?: w.y
+        val id = "${w.javaClass.name}:${w.x}:$base:${w.width}"
+        val n = counts.merge(id, 1, Int::plus)!!
+        key("$id#$n") {
+            if (w in props) {
+                var clipTop = c.composerPropsScrollTop
+                var clipBottom = c.composerPropsScrollBottom
+                val disclosure = c.composerPropsDisclosureKeyByWidget[w]
+                val clip = disclosure?.let { c.composerDisclosureClips[it] }
+                if (disclosure == null || clip != null) {
+                    if (clip != null) {
+                        clipTop = max(clipTop, Math.round(clip.startY - c.composerPropsScroll).toInt())
+                        clipBottom = min(clipBottom, Math.round(clip.animatedBottom - c.composerPropsScroll).toInt())
+                    }
+                    if (clipBottom > clipTop && w.y + w.height > clipTop && w.y < clipBottom) {
+                        ClipRegion(c.composerPropsPanelX, clipTop, c.composerPropsPanelW, clipBottom - clipTop) {
+                            ClassicWidget(ui, w, "$id#$n")
+                        }
+                    }
+                }
+            } else {
+                ClassicWidget(ui, w, "$id#$n")
+            }
+        }
+    }
+}
+
+/** Registers a window-pixel rectangle whose clicks stay with the native control. */
+@Composable
+private fun Modifier.nativeZone(ui: StylistUiState, key: Any): Modifier {
+    DisposableEffect(key) { onDispose { ui.nativeZones.remove(key) } }
+    return this.onGloballyPositioned { ui.nativeZones[key] = it.boundsInWindow() }
+}
+
+private fun tooltipText(ui: StylistUiState, w: AbstractWidget): String? =
+    ui.classic.tooltips.nativeLines(w)?.joinToString("\n") { it.string }?.takeIf { it.isNotBlank() }
+
+@Composable
+private fun StylistGeom.ClassicWidget(ui: StylistUiState, w: AbstractWidget, id: String) {
+    val tip = tooltipText(ui, w)
+    Place(w.x, w.y, w.width, w.height) {
+        TooltipBox(tip, Modifier.fillMaxSize()) {
+            WidgetVisual(ui, w, id)
+        }
+    }
+}
+
+@Composable
+private fun StylistGeom.WidgetVisual(ui: StylistUiState, w: AbstractWidget, id: String) {
+    val c = ui.classic
+    val theme = PolyTheme.current
+    val size = if (dp(w.height) < 31.dp) ControlSize.Compact else ControlSize.Regular
+    Box(Modifier.fillMaxSize()) { when (w) {
+        is EditBox -> StylistTextField(ui, w, id, size)
+        is UiDropdown<*> -> StylistDropdown(ui, w, id, size)
+        is UiRangeSlider -> StylistRangeSlider(w)
+        is CompatSliderButton -> {
+            VisualOnly(Modifier.fillMaxSize()) { source ->
+                Text(
+                    w.message.string, Modifier.align(Alignment.TopStart), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (w.active) theme.textColor else theme.textColorSecondary,
+                )
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().wrapContentHeight(Alignment.Bottom, unbounded = true)) {
+                    Slider(
+                        w.nativeSliderValue().toFloat(), {}, Modifier.fillMaxWidth(), enabled = w.active,
+                        interactionSource = source, size = ControlSize.Compact, sound = null,
+                    )
+                }
+            }
+        }
+        is UiFillBox -> VisualOnly(Modifier.align(Alignment.Center)) { Checkbox(w.nativeChecked(), null, enabled = w.active) }
+        is UiIconButton -> VisualOnly(Modifier.fillMaxSize()) { source ->
+            TextButton(
+                w.nativeLabel().string, {}, Modifier.fillMaxSize(), size = size, enabled = w.active,
+                interactionSource = source, sound = null,
+                leading = { McItemIcon(WaypointIcons.stack(w.nativeIconId()), Modifier.size(16.dp)) },
+            )
+        }
+        is UiTextureButton -> VisualOnly(Modifier.align(Alignment.Center)) { source ->
+            IconButton("refresh", w.message.string, {}, enabled = w.active, size = size, interactionSource = source)
+        }
+        is SettingsRevertButton -> {
+            if (w.isMouseOver(w.x + w.width / 2.0, w.y + w.height / 2.0)) {
+                VisualOnly(Modifier.align(Alignment.Center)) { source ->
+                    IconButton("undo", w.message.string, {}, size = ControlSize.Compact, interactionSource = source, tooltip = null)
+                }
+            }
+        }
+        is ComposerResetButton -> VisualOnly(Modifier.align(Alignment.Center)) { source ->
+            val label = w.message.string
+            IconButton(
+                if (label.contains("apply", ignoreCase = true)) "copy-plus" else "undo", label, {},
+                enabled = w.active, size = size, interactionSource = source, tooltip = null,
+            )
+        }
+        is UiButton -> VisualOnly(Modifier.fillMaxSize()) { source ->
+            TextButton(
+                w.message.string, {}, Modifier.fillMaxSize(), size = size, enabled = w.active,
+                interactionSource = source, sound = null,
+            )
+        }
+        is PresetColorPaletteWidget -> StylistPalette(w)
+        else -> AnonymousWidget(ui, w)
+    } }
+}
+
+/** Classic anonymous widgets: dividers, notices, the preview color swatch and its HSV picker. */
+@Composable
+private fun StylistGeom.AnonymousWidget(ui: StylistUiState, w: AbstractWidget) {
+    val c = ui.classic
+    val theme = PolyTheme.current
+    val swatch = c.composerPreviewColorSwatchRect
+    val overlay = c.composerPreviewColorOverlayRect
+    Box(Modifier.fillMaxSize()) { when {
+        w.javaClass.enclosingClass == SettingsComposerDisabledLayerControls::class.java -> Box(Modifier.fillMaxSize()) {
+            Text(
+                "Enable this layer to edit its properties.", Modifier.align(Alignment.Center),
+                color = theme.textColorSecondary, style = PolyTheme.typography.small,
+            )
+        }
+        w.x == swatch[0] && w.y == swatch[1] && w.width == swatch[2] && w.height == swatch[3] -> {
+            val rgb = ColorUtil.hsvToRgb(c.stylistPreviewHueDeg, c.stylistPreviewS, c.stylistPreviewV) and 0xFFFFFF
+            Box(Modifier.fillMaxSize().background(argb(rgb), theme.checkBoxShape).border(1.dp, theme.borderColor, theme.checkBoxShape))
+        }
+        w.x == overlay[0] && w.width == overlay[2] && w.height == overlay[3] && w.height > 40 -> {
+            if (c.composerPreviewColorPickerOpen) PreviewHsvOverlay(c, w)
+        }
+        w.message.string.isBlank() -> Divider(Modifier.align(Alignment.Center).fillMaxWidth())
+        else -> Box(Modifier.fillMaxSize()) {
+            Text(w.message.string, Modifier.align(Alignment.CenterStart), color = theme.textColorSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    } }
+}
+
+internal fun argb(rgb: Int): Color = Color(0xFF000000.toInt() or (rgb and 0xFFFFFF))
+
+/** The preview color HSV square and hue strip, same geometry as the classic overlay. */
+@Composable
+private fun StylistGeom.PreviewHsvOverlay(c: LabelStylistController, w: AbstractWidget) {
+    val theme = PolyTheme.current
+    val pad = 8
+    val svSize = w.height - pad * 2
+    val hueW = 12
+    val gap = 6
+    val inner = StylistGeom(u, w.x, w.y)
+    Box(Modifier.fillMaxSize().themedSurface(SurfaceKind.Popup)) {
+        val hueColor = argb(ColorUtil.hsvToRgb(c.stylistPreviewHueDeg, 1f, 1f))
+        inner.Place(
+            w.x + pad, w.y + pad, svSize, svSize,
+            Modifier.background(Brush.horizontalGradient(listOf(Color.White, hueColor)))
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+                .border(1.dp, theme.borderColor),
+        ) {}
+        val selX = w.x + pad + (c.stylistPreviewS.coerceIn(0f, 1f) * (svSize - 1)).toInt()
+        val selY = w.y + pad + ((1f - c.stylistPreviewV).coerceIn(0f, 1f) * (svSize - 1)).toInt()
+        inner.Place(selX - 3, selY - 3, 7, 7, Modifier.border(1.dp, theme.textColor).border(2.dp, theme.pageBackground)) {}
+        val hueX = w.x + pad + svSize + gap
+        val hues = (0..6).map { argb(ColorUtil.hsvToRgb(it * 60f, 1f, 1f)) }
+        inner.Place(hueX, w.y + pad, hueW, svSize, Modifier.background(Brush.verticalGradient(hues)).border(1.dp, theme.borderColor)) {}
+        val hueSelY = w.y + pad + ((c.stylistPreviewHueDeg / 360f).coerceIn(0f, 1f) * (svSize - 1)).toInt()
+        inner.Place(hueX - 2, hueSelY - 1, hueW + 4, 3, Modifier.background(theme.textColor).border(1.dp, theme.pageBackground)) {}
+    }
+}
+
+/** A classic text box as a design-ui field; edits go through the box's own filter and responder. */
+@Composable
+private fun StylistGeom.StylistTextField(ui: StylistUiState, box: EditBox, id: String, size: ControlSize) {
+    val c = ui.classic
+    var text by remember(id) { mutableStateOf(box.value) }
+    var focused by remember(id) { mutableStateOf(false) }
+    val focus = remember(id) { FocusRequester() }
+    val rename = c.composerPresetRenameActive && box === c.composerPresetRenameBox
+    LaunchedEffect(id, rename) { if (rename) runCatching { focus.requestFocus() } }
+    if (!focused && text != box.value) text = box.value
+    DisposableEffect(id) { onDispose { if (focused) ui.textFieldFocused = false } }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TextField(
+        text,
+        { v ->
+            box.value = v
+            text = box.value
+        },
+        Modifier.fillMaxWidth().nativeZone(ui, id).focusRequester(focus).onFocusChanged {
+            focused = it.hasFocus
+            ui.textFieldFocused = it.hasFocus
+        },
+        enabled = box.isActive,
+        size = size,
+        onSubmit = {
+            if (c.composerPresetRenameActive && box === c.composerPresetRenameBox) c.composerExitPresetRename(true)
+        },
+    ) }
+}
+
+/** A classic dropdown as a design-ui menu; choices go through the dropdown's own handler. */
+@Composable
+private fun StylistGeom.StylistDropdown(ui: StylistUiState, raw: UiDropdown<*>, id: String, size: ControlSize) {
+    @Suppress("UNCHECKED_CAST")
+    val dropdown = raw as UiDropdown<Any?>
+    val expanded = ui.openDropdown.value == id
+    var lastClick by remember(id) { mutableLongStateOf(0L) }
+    val header = dropdown.nativeHeaderLabel() ?: ""
+    Box(Modifier.fillMaxSize().nativeZone(ui, id)) {
+        TextButton(
+            header,
+            {
+                val now = System.currentTimeMillis()
+                if (now - lastClick < 350L && dropdown.nativeHeaderDoubleClick()) {
+                    ui.openDropdown.value = null
+                    lastClick = 0L
+                } else {
+                    lastClick = now
+                    ui.openDropdown.value = if (expanded) null else id
+                }
+            },
+            Modifier.fillMaxSize(), style = ControlStyle.Secondary, size = size, enabled = dropdown.active,
+            trailing = { Icon("down", null, Modifier.size(14.dp)) },
+        )
+        if (expanded) {
+            DisposableEffect(id) { onDispose { ui.occluders.remove(id) } }
+            DropdownMenu(
+                true,
+                { if (ui.openDropdown.value == id) ui.openDropdown.value = null },
+                dropdown.nativeOptions().map { option ->
+                    val label = dropdown.nativeOptionLabel(option) ?: ""
+                    MenuAction(label, {
+                        ui.openDropdown.value = null
+                        dropdown.nativeChoose(option)
+                    }, checked = label == header)
+                },
+                Modifier.onGloballyPositioned { ui.occluders[id] = it.boundsInWindow() },
+                matchAnchorWidth = true,
+            )
+        }
+    }
+}
+
+/** `UiRangeSlider`: the two value boxes and the track with both handles. */
+@Composable
+private fun StylistGeom.StylistRangeSlider(w: UiRangeSlider) {
+    val inner = StylistGeom(u, w.x, w.y)
+    for (start in listOf(true, false)) {
+        val r = w.nativeValueBox(start)
+        inner.Place(r[0], r[1], r[2], r[3], Modifier.themedSurface(SurfaceKind.Field)) {
+            Text(w.nativeValueText(start), Modifier.align(Alignment.Center), style = PolyTheme.typography.small, maxLines = 1)
+        }
+    }
+    val track = w.nativeTrack()
+    val trackW = max(1, track[2])
+    val s = ((w.nativeHandleX(true) - track[0]).toFloat() / trackW).coerceIn(0f, 1f)
+    val e = ((w.nativeHandleX(false) - track[0]).toFloat() / trackW).coerceIn(0f, 1f)
+    inner.Place(track[0], track[1] - 6, trackW, 12) {
+        VisualOnly(Modifier.fillMaxSize()) { source ->
+            Box(Modifier.fillMaxWidth().align(Alignment.Center).wrapContentHeight(Alignment.CenterVertically, unbounded = true)) {
+                RangeSlider(s, e, { _, _ -> }, Modifier.fillMaxWidth(), enabled = w.active, interactionSource = source, size = ControlSize.Compact)
+            }
+        }
+    }
+}
+
+/** The fixed color palette: nine preset swatches plus the custom color slot. */
+@Composable
+private fun StylistGeom.StylistPalette(w: PresetColorPaletteWidget) {
+    val theme = PolyTheme.current
+    val layout = PresetColorPaletteWidget.layout(w.x, w.y, w.width, w.height)
+    val inner = StylistGeom(u, w.x, w.y)
+    val selected = w.nativeSelectedColor()
+    var presetSelected = false
+    for (i in 0 until PresetColorPaletteWidget.PRESET_COLOR_COUNT) {
+        val rgb = w.nativePresetColor(i)
+        val isSel = WaypointListColorPickerRenderer.swatchMatches(selected, rgb)
+        presetSelected = presetSelected || isSel
+        inner.Swatch(layout.startX() + i * (layout.size() + layout.gap()), layout.startY(), layout.size(), rgb, isSel, null)
+    }
+    val customX = layout.startX() + PresetColorPaletteWidget.PRESET_COLOR_COUNT * (layout.size() + layout.gap())
+    inner.Swatch(customX, layout.startY(), layout.size(), selected, !presetSelected, "paintbrush")
+}
+
+@Composable
+private fun StylistGeom.Swatch(x: Int, y: Int, size: Int, rgb: Int, selected: Boolean, icon: String?) {
+    val theme = PolyTheme.current
+    val border = if (selected) Modifier.border(2.dp, PolyTheme.accent, theme.checkBoxShape) else Modifier.border(1.dp, theme.borderColor, theme.checkBoxShape)
+    Place(x, y, size, size, Modifier.background(argb(rgb), theme.checkBoxShape).then(border)) {
+        if (icon != null) {
+            val luminance = ((rgb shr 16 and 0xFF) * 299 + (rgb shr 8 and 0xFF) * 587 + (rgb and 0xFF) * 114) / 1000
+            Icon(icon, null, Modifier.align(Alignment.Center).size(dp(size * 0.6f)), tint = if (luminance > 140) Color.Black else Color.White)
+        }
+    }
+}

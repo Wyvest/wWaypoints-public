@@ -14,7 +14,7 @@ import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
 @Environment(EnvType.CLIENT)
-final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderButton implements DefaultSetting {
+final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderButton implements DefaultSetting, NativeInlineEdit {
    private final IntSupplier getter;
    final IntConsumer setter;
    final int min;
@@ -285,4 +285,17 @@ final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderBut
       }
       return super.keyPressed(event);
    }
+
+	@Override public boolean nativeInlineEditing() { return inlineEditing; }
+	@Override public String nativeInlineText() { return inlineText; }
+	@Override public void nativeCommitInline(String text) {
+		if (!inlineEditing) return;
+		inlineText = text != null ? text : "";
+		commitInlineEdit();
+	}
+	@Override public void nativeCancelInline() {
+		inlineEditing = false;
+		inlineSelectionAll = false;
+		setFocused(false);
+	}
 }

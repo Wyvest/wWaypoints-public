@@ -279,4 +279,10 @@ public final class HsvColorPickerScreen extends com.wwaypoints.client.compat.Com
 	private static Integer parseRgb(String hex) {
 		return HexColorText.parseFlexible(hex);
 	}
+
+	/** Native front ends: the starting color and the Done callback, without classic navigation. */
+	public int nativeInitialRgb() { return rgb & 0xFFFFFF; }
+	public void nativeAccept(int pickedRgb) {
+		if (onPicked != null) onPicked.accept(pickedRgb & 0xFFFFFF);
+	}
 }

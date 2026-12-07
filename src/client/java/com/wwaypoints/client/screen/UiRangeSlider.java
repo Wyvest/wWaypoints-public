@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
-public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbstractWidget implements DefaultSetting {
+public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbstractWidget implements DefaultSetting, NativeInlineEdit {
 	private enum Handle {
 		START,
 		END
@@ -522,4 +522,26 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
             || !Objects.equals(endGetter.get(), defaultEndGetter.get()));
     }
     public void revertToDefault() { setter.accept(defaultStartGetter.get(), defaultEndGetter.get()); }
+
+	@Override public boolean nativeInlineEditing() { return editingHandle != null; }
+	@Override public String nativeInlineText() { return inlineText; }
+	@Override public void nativeCommitInline(String text) {
+		if (editingHandle == null) return;
+		inlineText = text != null ? text : "";
+		commitInlineEdit();
+	}
+	@Override public void nativeCancelInline() {
+		editingHandle = null;
+		inlineSelectionAll = false;
+		setFocused(false);
+	}
+	/** Native front ends: true while the start value is typed, false for the end value, null otherwise. */
+	public Boolean nativeEditingStart() { return editingHandle == null ? null : editingHandle == Handle.START; }
+	public int nativeHandleX(boolean start) { return Mth.clamp(handleXForValue(start ? getStart() : getEnd()), trackX(), trackX() + trackW()); }
+	public int[] nativeTrack() { return new int[] { trackX(), UiSliderLayout.trackY(getY(), getHeight()), trackW() }; }
+	public int[] nativeValueBox(boolean start) {
+		Handle handle = start ? Handle.START : Handle.END;
+		return new int[] { valueBoxX(handle), valueBoxY(), valueBoxWidth(), valueBoxHeight() };
+	}
+	public String nativeValueText(boolean start) { return valueText(start ? Handle.START : Handle.END); }
 }

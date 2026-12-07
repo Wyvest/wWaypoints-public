@@ -15,7 +15,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 @Environment(EnvType.CLIENT)
-final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderButton implements DefaultSetting {
+final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderButton implements DefaultSetting, NativeInlineEdit {
    private final Supplier<Float> getter;
    final Consumer<Float> setter;
    final float min;
@@ -350,4 +350,17 @@ final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderB
       }
    }
 
+
+	@Override public boolean nativeInlineEditing() { return inlineEditing; }
+	@Override public String nativeInlineText() { return inlineText; }
+	@Override public void nativeCommitInline(String text) {
+		if (!inlineEditing) return;
+		inlineText = text != null ? text : "";
+		commitInlineEdit();
+	}
+	@Override public void nativeCancelInline() {
+		inlineEditing = false;
+		inlineSelectionAll = false;
+		setFocused(false);
+	}
 }

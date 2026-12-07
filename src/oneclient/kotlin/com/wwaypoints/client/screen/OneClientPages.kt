@@ -77,6 +77,7 @@ object OneClientPages {
     fun register() {
         if (registered) return
         registered = true
+        OneClientRoutes.install()
         SettingRowDecorators.register(object : SettingRowDecorator() {
             @Composable
             override fun Decorate(property: Property<*>, content: @Composable () -> Unit) {

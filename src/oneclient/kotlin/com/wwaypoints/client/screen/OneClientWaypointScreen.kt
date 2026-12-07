@@ -1,35 +1,125 @@
 package com.wwaypoints.client.screen
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.wwaypoints.WaypointsClient
+import com.wwaypoints.client.UiScale
+import com.wwaypoints.client.sharing.PresetInvitations
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.input.KeyEvent
+import net.minecraft.client.input.MouseButtonEvent
+import org.lwjgl.glfw.GLFW
+import org.polyfrost.design.ui.components.Badge
+import org.polyfrost.design.ui.components.BadgeTone
+import org.polyfrost.design.ui.components.Divider
 import org.polyfrost.design.ui.components.IconButton
+import org.polyfrost.design.ui.components.Text
+import org.polyfrost.design.ui.theme.PolyTheme
 
 /**
- * The wWaypoints menu as its own window in the active OneClient theme, at the classic
- * menu's size. It keeps the classic role (pick a waypoint on the left, edit it on the
- * right) while every surface, control and icon comes from OneConfig's UI kit.
+ * The wWaypoints menu as its own window in the active OneClient theme, at the classic menu's
+ * size and in the classic arrangement: a title bar with settings and close, the waypoint list
+ * on the left and the details panel on the right. The list is driven by a hidden classic
+ * [WaypointListScreen] (see [OneClientWaypointListBackend]) so every list rule matches.
  */
 internal class OneClientWaypointScreen(parent: Screen?) : OneClientWindowScreen("Waypoints", parent, "list") {
-    @Composable
-    override fun subtitle(): String = live { worldName() }
+    private val backend = OneClientWaypointListBackend(this)
 
-    @Composable
-    override fun RowScope.HeaderActions() {
-        IconButton("settings", "wWaypoints settings", { OneClientPages.open(OneClientPages.GENERAL) })
+    override val showHeader: Boolean get() = false
+
+    override fun classicSize(layoutWidth: Int, layoutHeight: Int): Pair<Int, Int> {
+        val frame = WaypointListInitLayout.frame(
+            layoutWidth, layoutHeight, 1f,
+            UiScale.usesLargeMenuLayout(Minecraft.getInstance(), WaypointsClient.getConfig()),
+        )
+        return frame.windowWidth() to frame.windowHeight()
+    }
+
+    override fun init() {
+        super.init()
+        backend.init()
+    }
+
+    override fun tick() {
+        super.tick()
+        backend.tick()
+    }
+
+    override fun handleKeyPressed(key: Int, modifiers: Int): Boolean {
+        if (backend.keyPressed(key, modifiers)) return true
+        return super.handleKeyPressed(key, modifiers)
+    }
+
+    override fun keyReleased(event: KeyEvent): Boolean {
+        backend.keyReleased(event.key(), event.modifiers())
+        return super.keyReleased(event)
+    }
+
+    override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
+        // Mouse back/forward buttons walk the folder navigation, as in the classic menu.
+        val button = event.button()
+        if ((button == GLFW.GLFW_MOUSE_BUTTON_4 || button == GLFW.GLFW_MOUSE_BUTTON_5) && backend.navigationButton(button)) return true
+        return super.mouseClicked(event, doubleClick)
+    }
+
+    override fun removed() {
+        backend.persist()
+        super.removed()
+    }
+
+    override fun onClosed() {
+        super.onClosed()
+        backend.closeIfLeft()
     }
 
     @Composable
     override fun ColumnScope.Body() {
-        OneClientWaypointsMenu(Modifier.weight(1f))
+        TitleBar()
+        Divider()
+        OneClientWaypointsMenu(backend, Modifier.weight(1f))
     }
 
-    private fun worldName(): String {
-        val client = Minecraft.getInstance()
-        client.currentServer?.let { return it.name }
-        return client.singleplayerServer?.worldData?.levelName ?: "No world loaded"
+    /** Classic title bar: centred "wWaypoints", settings (with preset invitation badge) and close. */
+    @Composable
+    private fun TitleBar() {
+        val theme = PolyTheme.current
+        val invites = live { PresetInvitations.get().count() }
+        Box(Modifier.fillMaxWidth()) {
+            Text(
+                "wWaypoints",
+                Modifier.align(Alignment.Center),
+                color = theme.textColor,
+                style = PolyTheme.typography.titleSmall,
+                maxLines = 1,
+                legacyFormatting = false,
+            )
+            Row(
+                Modifier.align(Alignment.CenterEnd),
+                horizontalArrangement = Arrangement.spacedBy(theme.spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box {
+                    IconButton("settings", "Settings", ::openSettings)
+                    if (invites > 0) {
+                        Badge(invites.toString(), Modifier.align(Alignment.TopStart).offset(x = (-4).dp, y = (-2).dp), tone = BadgeTone.Danger)
+                    }
+                }
+                IconButton("close", "Close wWaypoints", ::dismiss)
+            }
+        }
+    }
+
+    private fun openSettings() {
+        if (backend.ready()) WaypointListTickController.flushPendingConfig(backend.screen)
+        OneClientPages.open(OneClientPages.GENERAL)
     }
 }

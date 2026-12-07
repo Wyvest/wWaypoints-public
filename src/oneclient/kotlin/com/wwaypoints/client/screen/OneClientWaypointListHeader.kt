@@ -1,0 +1,230 @@
+package com.wwaypoints.client.screen
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.wwaypoints.client.WaypointMenuNavigation
+import net.minecraft.world.item.ItemStack
+import org.polyfrost.compose.minecraft.mc.McItemIcon
+import org.polyfrost.design.ui.components.Badge
+import org.polyfrost.design.ui.components.BadgeTone
+import org.polyfrost.design.ui.components.ControlSize
+import org.polyfrost.design.ui.components.DropdownMenu
+import org.polyfrost.design.ui.components.Icon
+import org.polyfrost.design.ui.components.IconButton
+import org.polyfrost.design.ui.components.IconButtonStyle
+import org.polyfrost.design.ui.components.MenuAction
+import org.polyfrost.design.ui.components.MenuItemSize
+import org.polyfrost.design.ui.components.SearchField
+import org.polyfrost.design.ui.components.Text
+import org.polyfrost.design.ui.components.TextButton
+import org.polyfrost.design.ui.theme.PolyTheme
+
+// Title, breadcrumb and control row above the OneClient waypoint list, mirroring the classic
+// header: back, fold-all, create, search, dimension and invitations.
+
+@Composable
+internal fun WaypointListHeader(backend: OneClientWaypointListBackend) {
+    backend.observe()
+    val screen = backend.screen
+    val spacing = PolyTheme.current.spacing
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        Text("wWaypoints", style = PolyTheme.typography.titleSmall, maxLines = 1, legacyFormatting = false)
+        val crumb = if (backend.ready()) screen.navigationCrumbText() else ""
+        Muted(crumb.ifBlank { " " })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            if (backend.ready()) HeaderControls(backend)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.HeaderControls(backend: OneClientWaypointListBackend) {
+    backend.observe()
+    val screen = backend.screen
+    val pointer = backend.dragPointer
+    val dragX = backend.classicX(pointer.x)
+    val dragY = backend.classicY(pointer.y)
+    val back = screen.backButton
+    if (back != null && back.visible) {
+        val overBack = screen.draggingActive && screen.isBackDropTarget(dragX, dragY)
+        IconButton(
+            "left-arrow",
+            if (screen.draggingActive) "Move back" else "Back",
+            { screen.goBackNavigation(); backend.changed() },
+            Modifier.onGloballyPositioned { backend.alignWidget(back, it.boundsInWindow()) },
+            enabled = back.active,
+            style = IconButtonStyle.Framed,
+            size = ControlSize.Compact,
+            selected = overBack,
+        )
+    }
+    val toggle = screen.folderToggleButton
+    if (toggle != null && toggle.visible) {
+        val open = screen.isFolderToggleOpen
+        val tooltip = when {
+            toggle.active -> if (open) "Collapse all" else "Expand all"
+            screen.hasFolderToggleTargets() -> "Search is active"
+            else -> "No folders or groups"
+        }
+        IconButton(
+            tooltip,
+            { screen.toggleAllFoldersFolded(); backend.changed() },
+            enabled = toggle.active,
+            style = IconButtonStyle.Framed,
+            size = ControlSize.Compact,
+        ) { _ ->
+            TextureIcon(screen.folderToggleIconTexture(), 16.dp, -1)
+        }
+    }
+    CreateMenuButton(backend)
+    SearchField(
+        backend.query,
+        backend::search,
+        Modifier.weight(1f),
+        placeholder = "Search...",
+        size = ControlSize.Compact,
+    )
+    DimensionButton(backend, dragX, dragY)
+    val invitations = screen.invitationButton
+    if (invitations != null && invitations.visible) {
+        val incoming = screen.renderedIncomingInvitationCount
+        Box {
+            IconButton(
+                if (incoming > 0) "Invitations" else "Sent invitations",
+                { screen.openInvitationInbox(); backend.changed() },
+                style = IconButtonStyle.Framed,
+                size = ControlSize.Compact,
+            ) { _ ->
+                TextureIcon(
+                    if (incoming > 0) INVITATION_ICON else SharingInvitationButton.OUTGOING_ICON,
+                    16.dp,
+                    -1,
+                )
+            }
+            if (incoming > 0) {
+                Badge(incoming.toString(), Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp), tone = BadgeTone.Danger)
+            }
+        }
+    }
+}
+
+/** "+" opens the classic create choices: waypoint, folder, shared folder, group, template. */
+@Composable
+private fun CreateMenuButton(backend: OneClientWaypointListBackend) {
+    backend.observe()
+    val screen = backend.screen
+    var open by remember { mutableStateOf(false) }
+    val nav = screen.nav()
+    val rootScope = nav == null || nav.activeType() == WaypointMenuNavigation.ScopeType.ROOT
+    val folderScope = nav != null && nav.activeType() == WaypointMenuNavigation.ScopeType.FOLDER
+    fun run(action: () -> Unit): () -> Unit = {
+        action()
+        backend.changed()
+    }
+    Box {
+        IconButton("plus", "Create…", { open = !open }, style = IconButtonStyle.Framed, size = ControlSize.Compact, selected = open)
+        DropdownMenu(
+            expanded = open,
+            onDismiss = { open = false },
+            entries = listOf(
+                MenuAction("Create Waypoint", run(::createAtPlayer), icon = "plus", detail = "Place a waypoint at the selected location.", size = MenuItemSize.Regular),
+                MenuAction("New Folder", run(screen::createFolderFromContext), icon = "folder", detail = "Organize waypoints inside a folder.", enabled = rootScope || folderScope, size = MenuItemSize.Regular),
+                MenuAction("New Shared Folder", run(screen::createSharedFolderFromContext), icon = "profiles", detail = "Keep a folder live with other players.", enabled = rootScope, size = MenuItemSize.Regular),
+                MenuAction("Create Group", run(screen::createGroupFromContext), icon = "group", detail = "Organize nearby waypoints into a collapsible group.", enabled = rootScope || folderScope, size = MenuItemSize.Regular),
+                MenuAction("Use Template", run(screen::openTemplatePicker), icon = "layers", detail = "Create from a saved waypoint template.", size = MenuItemSize.Regular),
+            ),
+        )
+    }
+}
+
+/** Dimension switcher; also the drop target that copies a dragged waypoint to the converted dimension. */
+@Composable
+private fun DimensionButton(backend: OneClientWaypointListBackend, dragX: Double, dragY: Double) {
+    backend.observe()
+    val screen = backend.screen
+    val dropdown = screen.dimensionButton ?: return
+    if (!dropdown.visible) return
+    var open by remember { mutableStateOf(false) }
+    val current = screen.menuDimension ?: DimensionOption.OVERWORLD
+    val dropTarget = screen.isDragEligibleForDimensionDrop && screen.isDragOverDimensionButton(dragX, dragY)
+    Box(Modifier.onGloballyPositioned { backend.alignWidget(dropdown, it.boundsInWindow()) }) {
+        TextButton(
+            current.label,
+            { open = !open },
+            Modifier.width(112.dp),
+            size = ControlSize.Compact,
+            enabled = dropdown.active,
+            active = open || dropTarget,
+            leading = { DimensionIcon(current.icon) },
+            trailing = { Icon("down", null, Modifier.size(12.dp)) },
+        )
+        DropdownMenu(
+            expanded = open,
+            onDismiss = { open = false },
+            entries = DimensionOption.valuesList().map { option ->
+                MenuAction(
+                    option.label,
+                    {
+                        dropdown.withDefault(option).revertToDefault()
+                        backend.changed()
+                    },
+                    checked = option.dimensionId == current.dimensionId,
+                    leading = { DimensionIcon(option.icon) },
+                )
+            },
+        )
+    }
+}
+
+@Composable
+private fun DimensionIcon(stack: ItemStack?) {
+    if (stack == null || stack.isEmpty) return
+    McItemIcon(stack, Modifier.size(16.dp), size = 16.dp)
+}
+
+/** The classic mode header above the editor: "Create waypoint", "Edit waypoint", bulk edits. */
+@Composable
+internal fun WaypointModeHeader(backend: OneClientWaypointListBackend, modifier: Modifier = Modifier) {
+    backend.observe()
+    if (!backend.ready()) return
+    val screen = backend.screen
+    val state = WaypointListModeHeaderRenderer.state(
+        screen.multiSelectedIds.size,
+        screen.currentBulkEditCollection(),
+        screen.selected,
+        WaypointPartyFolderActions.isPartyFolder(screen.selected, com.wwaypoints.client.sharing.PartySyncService.get().snapshot()),
+    )
+    if (!state.visible()) return
+    val theme = PolyTheme.current
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            state.title(),
+            color = if (state.createMode()) theme.info else theme.warning,
+            style = PolyTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            legacyFormatting = false,
+        )
+        if (state.helperText().isNotBlank()) Muted(state.helperText())
+    }
+}
+
+private val INVITATION_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/invitation.png")

@@ -85,9 +85,16 @@ internal fun displayMode(label: Boolean, block: Boolean) = when {
     else -> Waypoint.DisplayMode.HIDDEN
 }
 
+/**
+ * Applies an editor change. With the Waypoints window open, the list records one undo step
+ * per edited waypoint (Ctrl+Z works as in the classic menu) and re-sorts and refreshes after.
+ */
 internal fun edit(change: () -> Unit) {
+    val list = OneClientWaypointListBackend.current
+    list?.beforeEdit()
     change()
     WaypointsClient.saveWaypoints()
+    list?.afterEdit()
     OneClientPages.changed()
 }
 

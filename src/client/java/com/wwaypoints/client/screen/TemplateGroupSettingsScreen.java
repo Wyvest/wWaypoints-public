@@ -48,6 +48,11 @@ public final class TemplateGroupSettingsScreen extends com.wwaypoints.client.com
 		this.onClose = onClose;
 	}
 
+	/** Constructor arguments, read by the OneClient-native window. */
+	Screen nativeParent() { return parent; }
+	String nativeTemplateName() { return templateName; }
+	Runnable nativeOnClose() { return onClose; }
+
 	@Override
 	protected void init() {
 		clearWidgets();

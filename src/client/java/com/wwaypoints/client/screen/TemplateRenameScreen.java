@@ -19,6 +19,11 @@ public final class TemplateRenameScreen extends ScaledModalScreen {
 		this.onRename = onRename;
 	}
 
+	/** Constructor arguments, read by the OneClient-native window. */
+	Screen nativeParent() { return parent; }
+	String nativeCurrentName() { return currentName; }
+	Consumer<String> nativeOnRename() { return onRename; }
+
 	@Override
 	protected void initModal() {
 		int fieldH = buttonHeight;

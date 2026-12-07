@@ -39,6 +39,12 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 		if (minecraft == null || popup == null) {
 			return;
 		}
+		Screen nativeWindow = NativeScreenRoutes.route(popup);
+		if (nativeWindow != popup) {
+			// A OneClient-native window replaces the classic popup and draws its own frame.
+			minecraft.setScreen(nativeWindow);
+			return;
+		}
 		parent = parentRedirect.apply(parent);
 		if (parent == null) {
 			minecraft.setScreen(popup);

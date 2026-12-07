@@ -57,7 +57,7 @@ internal class OneClientPartyCloudFoldersWindow(previousScreen: Screen?) :
         busy = true
         notice = "Loading…"
         sharing.cloudFolders { result ->
-            onClient {
+            partyOnClient {
                 busy = false
                 loaded = true
                 if (result.successful()) {
@@ -77,7 +77,7 @@ internal class OneClientPartyCloudFoldersWindow(previousScreen: Screen?) :
         ) {
             busy = true
             sharing.stopCloudFolder(folder) { result ->
-                onClient {
+                partyOnClient {
                     busy = false
                     if (result.successful()) load() else notice = result.error()
                 }
@@ -88,7 +88,7 @@ internal class OneClientPartyCloudFoldersWindow(previousScreen: Screen?) :
     @Composable
     override fun ColumnScope.Body() {
         if (blocked) {
-            SharingBlockedBody(this@OneClientPartyCloudFoldersWindow, null, CLOUD_BLOCKED)
+            PartySharingBlockedBody(this@OneClientPartyCloudFoldersWindow, null, CLOUD_BLOCKED)
             return
         }
         val theme = PolyTheme.current

@@ -44,7 +44,7 @@ import org.polyfrost.design.ui.theme.PolyTheme
 @Composable
 internal fun ColumnScope.PartySyncBody(w: OneClientPartySyncWindow) {
     if (w.blocked) {
-        SharingBlockedBody(w, "Invite", PARTY_BLOCKED)
+        PartySharingBlockedBody(w, "Invite", PARTY_BLOCKED)
         return
     }
     val theme = PolyTheme.current

@@ -155,7 +155,7 @@ internal class OneClientPartySyncWindow(previousScreen: Screen?) :
         loading = true
         notice = "Inviting $target…"
         party.invite(target) { result ->
-            onClient {
+            partyOnClient {
                 loading = false
                 notice = if (result.successful()) result.value() else result.error()
                 if (result.successful()) {
@@ -173,7 +173,7 @@ internal class OneClientPartySyncWindow(previousScreen: Screen?) :
         if (loading || invitation == null) return
         loading = true
         sharing.cancelInvitation(invitation) { result ->
-            onClient {
+            partyOnClient {
                 loading = false
                 notice = if (result.successful()) result.value() else result.error()
                 if (result.successful()) sharing.requestSync()
@@ -191,7 +191,7 @@ internal class OneClientPartySyncWindow(previousScreen: Screen?) :
         if (loading) return
         loading = true
         call(java.util.function.Consumer { result ->
-            onClient {
+            partyOnClient {
                 loading = false
                 notice = if (result.successful()) result.value() else result.error()
                 refreshFromServices()
@@ -212,7 +212,7 @@ internal class OneClientPartySyncWindow(previousScreen: Screen?) :
         ) {
             loading = true
             val done = java.util.function.Consumer<WaypointSharingService.Result<String>> { result ->
-                onClient {
+                partyOnClient {
                     loading = false
                     notice = if (result.successful()) result.value() else result.error()
                     if (result.successful()) close() else refreshFromServices()
@@ -242,7 +242,7 @@ internal class OneClientPartySyncWindow(previousScreen: Screen?) :
         warpPending = true
         updateWarp()
         PartyWarpService.get().request { result ->
-            onClient {
+            partyOnClient {
                 warpPending = false
                 notice = if (result.successful()) result.value() else result.error()
                 updateWarp()
@@ -262,10 +262,10 @@ internal class OneClientPartySyncWindow(previousScreen: Screen?) :
     }
 
     private fun finishPlayerLoad(result: WaypointSharingService.Result<List<WaypointSharingService.Player>>) {
-        onClient {
+        partyOnClient {
             recipientRefresh.finished(result)
             discovering = false
-            if (ShareRecipientDiscovery.superseded(result)) return@onClient
+            if (ShareRecipientDiscovery.superseded(result)) return@partyOnClient
             playersLoaded = true
             playerLoadFailed = !result.successful()
             if (result.successful()) {

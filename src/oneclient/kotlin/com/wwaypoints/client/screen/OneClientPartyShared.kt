@@ -108,13 +108,13 @@ internal abstract class OneClientPartyWindow(
 }
 
 /** Runs [action] on the client thread (service callbacks may complete elsewhere). */
-internal fun onClient(action: () -> Unit) {
+internal fun partyOnClient(action: () -> Unit) {
     Minecraft.getInstance().execute(action)
 }
 
 /** The classic retired-release body (`SharingUnavailableUi`): explanation, Get update, Close and the gated action. */
 @Composable
-internal fun ColumnScope.SharingBlockedBody(window: OneClientPartyWindow, action: String?, context: String?) {
+internal fun ColumnScope.PartySharingBlockedBody(window: OneClientPartyWindow, action: String?, context: String?) {
     val theme = PolyTheme.current
     val spacing = theme.spacing
     Column(

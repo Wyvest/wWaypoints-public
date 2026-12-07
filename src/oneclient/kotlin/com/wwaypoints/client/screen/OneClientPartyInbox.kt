@@ -80,7 +80,7 @@ internal class OneClientPartyInboxWindow(previousScreen: Screen?, private val di
         if (SharingAvailability.blocked()) return
         status = if (accept) "Accepting..." else "Declining..."
         sharing.respondToInvitation(invitation, accept) { result ->
-            onClient { status = if (result.successful()) result.value() else result.error(); reload() }
+            partyOnClient { status = if (result.successful()) result.value() else result.error(); reload() }
         }
     }
 
@@ -88,14 +88,14 @@ internal class OneClientPartyInboxWindow(previousScreen: Screen?, private val di
         if (SharingAvailability.blocked()) return
         status = "Cancelling..."
         sharing.cancelInvitation(invitation) { result ->
-            onClient { status = if (result.successful()) result.value() else result.error(); reload() }
+            partyOnClient { status = if (result.successful()) result.value() else result.error(); reload() }
         }
     }
 
     @Composable
     override fun ColumnScope.Body() {
         if (blocked) {
-            SharingBlockedBody(this@OneClientPartyInboxWindow, null, INBOX_BLOCKED)
+            PartySharingBlockedBody(this@OneClientPartyInboxWindow, null, INBOX_BLOCKED)
             return
         }
         val spacing = PolyTheme.current.spacing

@@ -164,7 +164,7 @@ internal class OneClientPartyReceivePolicyWindow(previousScreen: Screen?) :
     @Composable
     override fun ColumnScope.Body() {
         if (blocked) {
-            SharingBlockedBody(this@OneClientPartyReceivePolicyWindow, null, POLICY_BLOCKED)
+            PartySharingBlockedBody(this@OneClientPartyReceivePolicyWindow, null, POLICY_BLOCKED)
             return
         }
         val theme = PolyTheme.current

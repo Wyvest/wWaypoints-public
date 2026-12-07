@@ -59,6 +59,10 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 		this.onDismissed = onDismissed;
 	}
 
+	/** Read by the OneClient-native window that replaces this screen. */
+	ClientMessage message() { return message; }
+	Runnable onDismissed() { return onDismissed; }
+
 	private static Component title(ClientMessage message) {
 		if (message == null) return Component.empty();
 		return message.kind() == ClientMessage.Kind.UPDATE ? UPDATE_TITLE : MessageMarkdown.render(message.title());

@@ -40,6 +40,9 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		this.dimensionKey = dimensionKey;
 	}
 
+	/** Read by the OneClient-native window that replaces this screen. */
+	String dimensionKey() { return dimensionKey; }
+
 	@Override
 	protected void initModal() {
         if (SharingUnavailableUi.buildIfBlocked(this, null, "Sharing requests cannot be accepted, declined or cancelled while sharing is disabled.")) return;

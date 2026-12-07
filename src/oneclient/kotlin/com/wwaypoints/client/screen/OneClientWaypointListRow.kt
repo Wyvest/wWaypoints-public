@@ -229,7 +229,13 @@ private fun ContainerPrefix(backend: OneClientWaypointListBackend, entry: ListEn
         val folded = (!filterActive && (screen.foldedFolderIds.contains(id) || screen.closingFolderIds.contains(id))) || WaypointListRules.isHiddenInList(waypoint)
         var tint = listArgb(waypoint.color)
         if (dropInto) tint = WaypointListRules.brightenColor(tint, 0.35f)
-        TextureIcon(screen.folderIconTexture(id, folded), backend.dp(WaypointListScreen.FOLDER_FOLD_BUTTON_W), tint)
+        // OneClient-style folder in the folder's colour, closed or open as the classic texture would be.
+        Icon(
+            OneClientIcons.folder(screen.folderIconTexture(id, folded)),
+            null,
+            Modifier.size(backend.dp(WaypointListScreen.FOLDER_FOLD_BUTTON_W)),
+            tint = Color(tint),
+        )
         Spacer(Modifier.width(backend.dp(WaypointListScreen.FOLDER_ICON_TEXT_GAP)))
     } else if (entry.groupHeader) {
         val id = waypoint.id

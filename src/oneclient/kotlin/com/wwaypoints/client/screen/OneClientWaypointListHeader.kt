@@ -97,7 +97,7 @@ private fun RowScope.HeaderControls(backend: OneClientWaypointListBackend) {
             style = IconButtonStyle.Framed,
             size = ControlSize.Compact,
         ) { _ ->
-            TextureIcon(screen.folderToggleIconTexture(), 16.dp, -1)
+            Icon(OneClientIcons.folder(screen.folderToggleIconTexture()), null, Modifier.size(16.dp))
         }
     }
     CreateMenuButton(backend)
@@ -179,7 +179,7 @@ private fun DimensionButton(backend: OneClientWaypointListBackend, dragX: Double
             size = ControlSize.Compact,
             enabled = dropdown.active,
             active = open || dropTarget,
-            leading = { DimensionIcon(current.icon) },
+            leading = { DimensionIcon(current) },
             trailing = { Icon("down", null, Modifier.size(12.dp)) },
         )
         DropdownMenu(
@@ -193,7 +193,7 @@ private fun DimensionButton(backend: OneClientWaypointListBackend, dragX: Double
                         backend.changed()
                     },
                     checked = option.dimensionId == current.dimensionId,
-                    leading = { DimensionIcon(option.icon) },
+                    leading = { DimensionIcon(option) },
                 )
             },
         )
@@ -201,9 +201,8 @@ private fun DimensionButton(backend: OneClientWaypointListBackend, dragX: Double
 }
 
 @Composable
-private fun DimensionIcon(stack: ItemStack?) {
-    if (stack == null || stack.isEmpty) return
-    McItemIcon(stack, Modifier.size(16.dp), size = 16.dp)
+private fun DimensionIcon(option: DimensionOption) {
+    Icon(OneClientIcons.dimension(option.dimensionId), null, Modifier.size(16.dp))
 }
 
 /** The classic mode header above the editor: "Create waypoint", "Edit waypoint", bulk edits. */

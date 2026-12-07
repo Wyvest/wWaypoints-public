@@ -1,11 +1,11 @@
 package com.wwaypoints.client.screen
 
 import androidx.compose.foundation.background
-import org.polyfrost.oneconfig.api.ui.v1.components.cardSurface
-import org.polyfrost.oneconfig.api.ui.v1.components.Switch
-import org.polyfrost.oneconfig.api.ui.v1.components.Slider
-import org.polyfrost.oneconfig.api.ui.v1.components.Divider
-import org.polyfrost.oneconfig.api.ui.v1.components.CardBorder
+import org.polyfrost.design.ui.components.cardSurface
+import org.polyfrost.design.ui.components.Switch
+import org.polyfrost.design.ui.components.Slider
+import org.polyfrost.design.ui.components.Divider
+import org.polyfrost.design.ui.components.CardBorder
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.border
@@ -48,21 +48,21 @@ import com.wwaypoints.client.sharing.PartyNewWaypointPlacement
 import kotlinx.coroutines.delay
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
-import org.polyfrost.oneconfig.api.ui.v1.components.ControlStyle
-import org.polyfrost.oneconfig.api.ui.v1.components.EmptyState
-import org.polyfrost.oneconfig.api.ui.v1.components.IconButton
-import org.polyfrost.oneconfig.api.ui.v1.components.IconButtonStyle
-import org.polyfrost.oneconfig.api.ui.v1.components.MasterDetailLayout
-import org.polyfrost.oneconfig.api.ui.v1.components.NavItem
-import org.polyfrost.oneconfig.api.ui.v1.components.NumberField
-import org.polyfrost.oneconfig.api.ui.v1.components.PanelHeader
-import org.polyfrost.oneconfig.api.ui.v1.components.ScrollContainer
-import org.polyfrost.oneconfig.api.ui.v1.components.SearchField
-import org.polyfrost.oneconfig.api.ui.v1.components.Select
-import org.polyfrost.oneconfig.api.ui.v1.components.Text
-import org.polyfrost.oneconfig.api.ui.v1.components.TextButton
-import org.polyfrost.oneconfig.api.ui.v1.components.TextField
-import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
+import org.polyfrost.design.ui.components.ControlStyle
+import org.polyfrost.design.ui.components.EmptyState
+import org.polyfrost.design.ui.components.IconButton
+import org.polyfrost.design.ui.components.IconButtonStyle
+import org.polyfrost.design.ui.components.MasterDetailLayout
+import org.polyfrost.design.ui.components.NavItem
+import org.polyfrost.design.ui.components.NumberField
+import org.polyfrost.design.ui.components.PanelHeader
+import org.polyfrost.design.ui.components.ScrollContainer
+import org.polyfrost.design.ui.components.SearchField
+import org.polyfrost.design.ui.components.Select
+import org.polyfrost.design.ui.components.Text
+import org.polyfrost.design.ui.components.TextButton
+import org.polyfrost.design.ui.components.TextField
+import org.polyfrost.design.ui.theme.PolyTheme
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -89,7 +89,7 @@ internal fun NoSelection() {
  */
 @Composable
 internal fun WaypointEditor(waypoint: Waypoint) {
-    val spacing = OneConfigTheme.current.spacing
+    val spacing = PolyTheme.current.spacing
     val permission = live { WaypointListMutationPolicy.canMutate(manager, listOf(waypoint), waypoint.type == Waypoint.Type.FOLDER) }
     val editable = permission.allowed() && !live { waypoint.isLocked }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing.l)) {
@@ -134,14 +134,14 @@ internal fun Panel(
     onEnabled: (Boolean) -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val spacing = OneConfigTheme.current.spacing
+    val spacing = PolyTheme.current.spacing
     Column(
         modifier.fillMaxWidth().cardSurface(hoverGlow = false, border = CardBorder.Solid).padding(spacing.l),
         verticalArrangement = Arrangement.spacedBy(spacing.m),
     ) {
         if (title != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f), style = OneConfigTheme.typography.titleSmall)
+                Text(title, Modifier.weight(1f), style = PolyTheme.typography.titleSmall)
                 if (enabled != null) Switch(enabled, onEnabled, stateLabel = false)
             }
             Divider()
@@ -155,15 +155,15 @@ internal fun Caption(text: String) = Muted(text)
 
 @Composable
 internal fun LabeledSwitch(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OneConfigTheme.current.spacing.s)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PolyTheme.current.spacing.s)) {
         Switch(checked, onChange, enabled = enabled, stateLabel = false)
-        Text(label, style = OneConfigTheme.typography.bodyMedium)
+        Text(label, style = PolyTheme.typography.bodyMedium)
     }
 }
 
 @Composable
 internal fun NameAndCoordinates(waypoint: Waypoint, editable: Boolean) {
-    val spacing = OneConfigTheme.current.spacing
+    val spacing = PolyTheme.current.spacing
     var name by remember(waypoint.id) { mutableStateOf(waypoint.name) }
     val coordinates = waypoint.type == Waypoint.Type.NORMAL && editable
     val showCoordinates = waypoint.type == Waypoint.Type.NORMAL || waypoint.type == Waypoint.Type.CLUMP
@@ -187,7 +187,7 @@ internal fun NameAndCoordinates(waypoint: Waypoint, editable: Boolean) {
 
 @Composable
 internal fun Coordinate(axis: String, value: Int, enabled: Boolean, onChange: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(OneConfigTheme.current.spacing.xs)) {
+    Column(verticalArrangement = Arrangement.spacedBy(PolyTheme.current.spacing.xs)) {
         Caption(axis)
         NumberField(value.toFloat(), { onChange(it.roundToInt()) }, enabled = enabled, width = 96.dp)
     }
@@ -195,7 +195,7 @@ internal fun Coordinate(axis: String, value: Int, enabled: Boolean, onChange: (I
 
 @Composable
 internal fun LabelPanel(waypoint: Waypoint, editable: Boolean, modifier: Modifier) {
-    val spacing = OneConfigTheme.current.spacing
+    val spacing = PolyTheme.current.spacing
     val mode = live { waypoint.displayMode ?: Waypoint.DisplayMode.BOTH }
     val presets = live { LabelPresetStore.myPresets().filterNotNull() }
     val current = live { presets.firstOrNull { it.id == waypoint.sourcePresetId } }
@@ -226,7 +226,7 @@ internal fun BlockPanel(waypoint: Waypoint, editable: Boolean, modifier: Modifie
     val block = editable && mode.includesBlock()
     Panel(modifier, "Block Display", mode.includesBlock(), { on -> if (editable) edit { waypoint.displayMode = displayMode(mode.includesLabel(), on) } }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Render Through Walls", Modifier.weight(1f), style = OneConfigTheme.typography.bodyMedium)
+            Text("Render Through Walls", Modifier.weight(1f), style = PolyTheme.typography.bodyMedium)
             Switch(live { waypoint.renderThroughWallsOverride ?: cfg.renderThroughWalls }, { edit { waypoint.renderThroughWallsOverride = it } }, enabled = block, stateLabel = false)
         }
         OpacitySlider("Fill Opacity", live { if (waypoint.hasFillOpacityPercentOverride()) waypoint.fillOpacityPercentOverride else cfg.fillOpacityPercent }, block) {
@@ -249,7 +249,7 @@ internal fun OpacitySlider(label: String, value: Int, enabled: Boolean, onChange
 
 @Composable
 internal fun Swatches(waypoint: Waypoint, editable: Boolean) {
-    val spacing = OneConfigTheme.current.spacing
+    val spacing = PolyTheme.current.spacing
     val folder = waypoint.type == Waypoint.Type.FOLDER
     val current = live { waypoint.color and 0xFFFFFF }
     Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
@@ -261,7 +261,7 @@ internal fun Swatches(waypoint: Waypoint, editable: Boolean) {
                     .background(Color(0xFF000000.toInt() or rgb), RoundedCornerShape(5.dp))
                     .border(
                         if (selected) 2.dp else 1.dp,
-                        if (selected) OneConfigTheme.accent else OneConfigTheme.current.borderColor,
+                        if (selected) PolyTheme.accent else PolyTheme.current.borderColor,
                         RoundedCornerShape(5.dp),
                     )
                     .then(if (editable) Modifier.clickable {

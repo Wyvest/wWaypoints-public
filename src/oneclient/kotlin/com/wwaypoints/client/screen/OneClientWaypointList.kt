@@ -1,11 +1,11 @@
 package com.wwaypoints.client.screen
 
 import androidx.compose.foundation.background
-import org.polyfrost.oneconfig.api.ui.v1.components.cardSurface
-import org.polyfrost.oneconfig.api.ui.v1.components.Switch
-import org.polyfrost.oneconfig.api.ui.v1.components.Slider
-import org.polyfrost.oneconfig.api.ui.v1.components.Divider
-import org.polyfrost.oneconfig.api.ui.v1.components.CardBorder
+import org.polyfrost.design.ui.components.cardSurface
+import org.polyfrost.design.ui.components.Switch
+import org.polyfrost.design.ui.components.Slider
+import org.polyfrost.design.ui.components.Divider
+import org.polyfrost.design.ui.components.CardBorder
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.border
@@ -48,21 +48,21 @@ import com.wwaypoints.client.sharing.PartyNewWaypointPlacement
 import kotlinx.coroutines.delay
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
-import org.polyfrost.oneconfig.api.ui.v1.components.ControlStyle
-import org.polyfrost.oneconfig.api.ui.v1.components.EmptyState
-import org.polyfrost.oneconfig.api.ui.v1.components.IconButton
-import org.polyfrost.oneconfig.api.ui.v1.components.IconButtonStyle
-import org.polyfrost.oneconfig.api.ui.v1.components.MasterDetailLayout
-import org.polyfrost.oneconfig.api.ui.v1.components.NavItem
-import org.polyfrost.oneconfig.api.ui.v1.components.NumberField
-import org.polyfrost.oneconfig.api.ui.v1.components.PanelHeader
-import org.polyfrost.oneconfig.api.ui.v1.components.ScrollContainer
-import org.polyfrost.oneconfig.api.ui.v1.components.SearchField
-import org.polyfrost.oneconfig.api.ui.v1.components.Select
-import org.polyfrost.oneconfig.api.ui.v1.components.Text
-import org.polyfrost.oneconfig.api.ui.v1.components.TextButton
-import org.polyfrost.oneconfig.api.ui.v1.components.TextField
-import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
+import org.polyfrost.design.ui.components.ControlStyle
+import org.polyfrost.design.ui.components.EmptyState
+import org.polyfrost.design.ui.components.IconButton
+import org.polyfrost.design.ui.components.IconButtonStyle
+import org.polyfrost.design.ui.components.MasterDetailLayout
+import org.polyfrost.design.ui.components.NavItem
+import org.polyfrost.design.ui.components.NumberField
+import org.polyfrost.design.ui.components.PanelHeader
+import org.polyfrost.design.ui.components.ScrollContainer
+import org.polyfrost.design.ui.components.SearchField
+import org.polyfrost.design.ui.components.Select
+import org.polyfrost.design.ui.components.Text
+import org.polyfrost.design.ui.components.TextButton
+import org.polyfrost.design.ui.components.TextField
+import org.polyfrost.design.ui.theme.PolyTheme
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -70,7 +70,7 @@ import kotlin.math.sqrt
 
 @Composable
 internal fun WaypointList() {
-    val spacing = OneConfigTheme.current.spacing
+    val spacing = PolyTheme.current.spacing
     var query by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
         Toolbar {
@@ -104,7 +104,7 @@ internal fun WaypointList() {
                         trailing = {
                             // Muted text disappears on the accent fill of a selected row.
                             if (distance != null) {
-                                if (selected) Text("${distance}m", style = OneConfigTheme.typography.small) else Muted("${distance}m")
+                                if (selected) Text("${distance}m", style = PolyTheme.typography.small) else Muted("${distance}m")
                             }
                             ColorDot(waypoint.color, Modifier.padding(start = spacing.s))
                         },

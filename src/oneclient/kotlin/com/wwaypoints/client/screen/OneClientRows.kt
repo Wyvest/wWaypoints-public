@@ -21,21 +21,21 @@ import com.wwaypoints.client.ServerFeaturePolicy
 import kotlinx.coroutines.delay
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
-import org.polyfrost.oneconfig.api.ui.v1.components.CardBorder
-import org.polyfrost.oneconfig.api.ui.v1.components.ControlRow
-import org.polyfrost.oneconfig.api.ui.v1.components.ControlStyle
-import org.polyfrost.oneconfig.api.ui.v1.components.Divider
+import org.polyfrost.design.ui.components.CardBorder
+import org.polyfrost.design.ui.components.ControlRow
+import org.polyfrost.design.ui.components.ControlStyle
+import org.polyfrost.design.ui.components.Divider
 import org.polyfrost.oneconfig.api.ui.v1.components.KeybindField
-import org.polyfrost.oneconfig.api.ui.v1.components.SectionHeader
-import org.polyfrost.oneconfig.api.ui.v1.components.Select
-import org.polyfrost.oneconfig.api.ui.v1.components.Slider
-import org.polyfrost.oneconfig.api.ui.v1.components.Text
-import org.polyfrost.oneconfig.api.ui.v1.components.TextButton
-import org.polyfrost.oneconfig.api.ui.v1.components.ToggleControl
-import org.polyfrost.oneconfig.api.ui.v1.components.ToggleRow
-import org.polyfrost.oneconfig.api.ui.v1.components.cardSurface
+import org.polyfrost.design.ui.components.SectionHeader
+import org.polyfrost.design.ui.components.Select
+import org.polyfrost.design.ui.components.Slider
+import org.polyfrost.design.ui.components.Text
+import org.polyfrost.design.ui.components.TextButton
+import org.polyfrost.design.ui.components.ToggleControl
+import org.polyfrost.design.ui.components.ToggleRow
+import org.polyfrost.design.ui.components.cardSurface
 import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
-import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
+import org.polyfrost.design.ui.theme.PolyTheme
 
 internal fun config(): ModConfig = WaypointsClient.getConfig()
 
@@ -66,8 +66,8 @@ internal fun OneClientPage(refreshMillis: Long = 1000L, content: @Composable Col
     }
     val inSegment = LocalSection.current != null
     Column(
-        Modifier.fillMaxWidth().padding(bottom = if (inSegment) 0.dp else OneConfigTheme.current.spacing.l),
-        verticalArrangement = Arrangement.spacedBy(OneConfigTheme.current.spacing.xl),
+        Modifier.fillMaxWidth().padding(bottom = if (inSegment) 0.dp else PolyTheme.current.spacing.l),
+        verticalArrangement = Arrangement.spacedBy(PolyTheme.current.spacing.xl),
         content = content,
     )
 }
@@ -90,9 +90,9 @@ internal fun Section(title: String, trailing: (@Composable RowScope.() -> Unit)?
         if (only == title) Column(Modifier.fillMaxWidth()) { SectionScope(this).content() }
         return
     }
-    val spacing = OneConfigTheme.current.spacing
+    val spacing = PolyTheme.current.spacing
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
-        SectionHeader(title, eyebrow = false, textStyle = OneConfigTheme.typography.titleMedium, trailing = trailing)
+        SectionHeader(title, eyebrow = false, textStyle = PolyTheme.typography.titleMedium, trailing = trailing)
         Column(Modifier.fillMaxWidth().cardSurface(hoverGlow = false, border = CardBorder.Solid)) {
             SectionScope(this).content()
         }
@@ -101,7 +101,7 @@ internal fun Section(title: String, trailing: (@Composable RowScope.() -> Unit)?
 
 @Composable
 private fun SectionScope.separator() {
-    if (rows++ > 0) Divider(Modifier.padding(horizontal = OneConfigTheme.current.spacing.l))
+    if (rows++ > 0) Divider(Modifier.padding(horizontal = PolyTheme.current.spacing.l))
 }
 
 @Composable
@@ -201,14 +201,14 @@ internal fun SectionScope.KeyRow(label: String, description: String?, mapping: K
 
 @Composable
 internal fun Muted(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, color = OneConfigTheme.current.mutedText, style = OneConfigTheme.typography.small)
+    Text(text, modifier, color = PolyTheme.current.mutedText, style = PolyTheme.typography.small)
 }
 
 @Composable
 internal fun Toolbar(content: @Composable RowScope.() -> Unit) {
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(OneConfigTheme.current.spacing.m),
+        horizontalArrangement = Arrangement.spacedBy(PolyTheme.current.spacing.m),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )

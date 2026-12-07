@@ -12,8 +12,8 @@ import com.wwaypoints.client.UiScale
 import com.wwaypoints.client.compat.OneConfigThemeBridge
 import com.wwaypoints.client.label.preset.LabelPresetStore
 import net.minecraft.client.Minecraft
-import org.polyfrost.oneconfig.api.ui.v1.components.Switch
-import org.polyfrost.oneconfig.api.ui.v1.components.TextButton
+import org.polyfrost.design.ui.components.Switch
+import org.polyfrost.design.ui.components.TextButton
 
 @Composable
 internal fun OneClientGeneralPage() = OneClientPage {
@@ -220,7 +220,7 @@ internal fun OneClientDataPage() = OneClientPage {
         }
         ButtonRow(
             "Factory Reset wWaypoints", "Deletes all wWaypoints save data, settings, presets, templates, custom icons, and backups.",
-            "Factory Reset", style = org.polyfrost.oneconfig.api.ui.v1.components.ControlStyle.Danger,
+            "Factory Reset", style = org.polyfrost.design.ui.components.ControlStyle.Danger,
         ) { openClassicSettings(SettingsScreen.Page.IMPORT) }
     }
 }

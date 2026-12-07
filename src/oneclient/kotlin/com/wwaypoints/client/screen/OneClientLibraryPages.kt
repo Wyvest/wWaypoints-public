@@ -7,10 +7,10 @@ import com.wwaypoints.client.sharing.ReceivedLabelAppearance
 import com.wwaypoints.client.sharing.SharingAuthService
 import com.wwaypoints.client.sharing.SharingAvailability
 import net.minecraft.network.chat.Component
-import org.polyfrost.oneconfig.api.ui.v1.components.Badge
-import org.polyfrost.oneconfig.api.ui.v1.components.BadgeTone
-import org.polyfrost.oneconfig.api.ui.v1.components.ControlStyle
-import org.polyfrost.oneconfig.api.ui.v1.components.TextButton
+import org.polyfrost.design.ui.components.Badge
+import org.polyfrost.design.ui.components.BadgeTone
+import org.polyfrost.design.ui.components.ControlStyle
+import org.polyfrost.design.ui.components.TextButton
 
 @Composable
 internal fun OneClientSharingPage() = OneClientPage {

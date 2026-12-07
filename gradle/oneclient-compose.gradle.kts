@@ -16,7 +16,8 @@ repositories {
     google()
 }
 
-val oneClientUiVersion = "1.10.1"
+val oneClientUiVersion = "1.11.1"
+val designUiVersion = "0.1.0"
 val sourceSets = extensions.getByType<SourceSetContainer>()
 
 extensions.configure<KotlinJvmProjectExtension> {
@@ -33,10 +34,14 @@ dependencies {
         exclude(group = "net.kyori")
         exclude(group = "net.hypixel")
     }
+    // design-ui is the Polyfrost UI kit OneConfig 1.11+ bundles; its components follow OneClient's theme.
+    "clientCompileOnly"("org.polyfrost.design:design-ui:$designUiVersion") {
+        exclude(group = "net.kyori")
+    }
     "clientCompileOnly"("org.jetbrains.kotlin:kotlin-stdlib:2.4.21")
     // OneConfigComposeScreen (on PolyCompose's ComposeScreen) hosts the standalone wWaypoints windows.
-    "modCompileOnly"(files(compileOnlyMod("org.polyfrost:polycompose-1.21.11-fabric:3.1.1", "polycompose")))
-    "modCompileOnly"(files(compileOnlyMod("org.polyfrost.oneconfig:1.21.11-fabric:1.10.1", "oneconfig")))
+    "modCompileOnly"(files(compileOnlyMod("org.polyfrost:polycompose-1.21.11-fabric:3.1.4", "polycompose")))
+    "modCompileOnly"(files(compileOnlyMod("org.polyfrost.oneconfig:1.21.11-fabric:$oneClientUiVersion", "oneconfig")))
 }
 
 /**
@@ -74,5 +79,6 @@ tasks.withType<KotlinCompile>().configureEach {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
         optIn.add("org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi")
+        optIn.add("org.polyfrost.design.ui.ExperimentalDesignUiApi")
     }
 }

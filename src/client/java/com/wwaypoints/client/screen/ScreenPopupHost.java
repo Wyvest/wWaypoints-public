@@ -47,7 +47,9 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 		Screen visualParent = com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) instanceof ScreenPopupHost host && host.popup == parent ? host : parent;
 		openingOver = parent;
 		try {
-			minecraft.setScreen(new ScreenPopupHost(visualParent, popup));
+			// A OneClient-native replacement for the popup opens by itself, over the same parent.
+			Screen routed = NativeScreenRoutes.route(popup);
+			minecraft.setScreen(routed != popup ? routed : new ScreenPopupHost(visualParent, popup));
 		} finally {
 			openingOver = null;
 		}

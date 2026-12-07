@@ -1,16 +1,24 @@
 package com.wwaypoints.client.screen
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.wwaypoints.WaypointsClient
+import net.minecraft.client.Minecraft
 
 // Pickers shared by the OneClient Waypoints window and later ported editors.
 // These signatures are the contract the editor calls; the pickers port fills them in.
 
 /**
- * The HSV color picker shown over the window, with the eyedropper and the quick swatches
- * of the classic picker. [onPick] receives an RGB color (no alpha); [onDismiss] closes it.
+ * The HSV color picker shown over the window, with the quick swatches of the classic picker.
+ * [onPick] receives an RGB color (no alpha); [onDismiss] closes it. The classic "eyedropper"
+ * button only toggles the expanded picker (it never samples the screen), so the picker itself
+ * is the dialog: S/V square, hue rail, hex field and editable quick swatches.
  */
 @Composable
 internal fun ColorPickerPopup(initialRgb: Int, folder: Boolean, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    OneClientColorPicker(initialRgb, folder, onPick, onDismiss)
 }
 
 /**
@@ -19,4 +27,24 @@ internal fun ColorPickerPopup(initialRgb: Int, folder: Boolean, onPick: (Int) ->
  */
 @Composable
 internal fun IconPickerPopup(currentIconId: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    OneClientIconPicker(currentIconId, onPick, onDismiss)
 }
+
+/** Converts a length in classic layout units to dp so pickers match the classic physical size. */
+@Composable
+internal fun classicDp(units: Float): Dp {
+    val mc = Minecraft.getInstance()
+    val gui = mc.window.guiScale.toFloat().coerceAtLeast(1f)
+    val guiWidth = (mc.window.width / gui).toInt()
+    val guiHeight = (mc.window.height / gui).toInt()
+    val menuScale = UiMenuFrameLayout.scale(mc, WaypointsClient.getConfig(), guiWidth, guiHeight).coerceAtLeast(0.25f)
+    val density = LocalDensity.current.density
+    return (units * menuScale * gui / density).dp
+}
+
+@Composable
+internal fun classicDp(units: Int): Dp = classicDp(units.toFloat())
+
+/** The physical window width in dp, to cap pickers on small screens. */
+@Composable
+internal fun windowDp(): Dp = (Minecraft.getInstance().window.width / LocalDensity.current.density).dp

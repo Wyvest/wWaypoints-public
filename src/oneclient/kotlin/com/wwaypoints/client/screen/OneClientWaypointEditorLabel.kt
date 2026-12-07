@@ -1,0 +1,331 @@
+package com.wwaypoints.client.screen
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.wwaypoints.client.WaypointColors
+import com.wwaypoints.client.label.compose.IconElement
+import com.wwaypoints.client.label.preset.LabelPreset
+import net.minecraft.client.Minecraft
+import org.polyfrost.design.ui.components.IconButton
+import org.polyfrost.design.ui.components.MenuAction
+import org.polyfrost.design.ui.components.RangeSlider
+import org.polyfrost.design.ui.components.Select
+import org.polyfrost.design.ui.components.TextButton
+import org.polyfrost.design.ui.components.contextMenu
+import org.polyfrost.design.ui.theme.PolyTheme
+
+// The classic Label column: label switch, color swatches, preset, label editor, fade range,
+// icon type and the icon value with its preview.
+
+/** Which picker popup the editor shows over the window. */
+internal class EditorPickers {
+    /** Open color picker: -1 edits the current color, 0..8 edits that quick swatch. */
+    var colorSlot by mutableIntStateOf(NONE)
+    var iconPicker by mutableStateOf(false)
+    var lastSwatchClick = 0L
+    var lastSwatchIndex = -1
+
+    companion object {
+        const val NONE = -2
+        const val CURRENT = -1
+    }
+}
+
+/** Shows the hand-off pickers (owned by the pickers port) for the open request. */
+@Composable
+internal fun EditorPickerPopups(e: OneClientEditorEngine, pickers: EditorPickers) {
+    val slot = pickers.colorSlot
+    if (slot != EditorPickers.NONE) {
+        val folder = WaypointListDetailsStateController.folderEditorActive(e)
+        val initial = if (slot >= 0) WaypointColors.presetRgb(folder, slot) and 0xFFFFFF else e.currentColorRgb and 0xFFFFFF
+        ColorPickerPopup(initial, folder, { rgb ->
+            OneClientEditor.act { WaypointListColorPickerController.applyHexColorIfValid(it, "%06X".format(rgb and 0xFFFFFF)) }
+        }, {
+            pickers.colorSlot = EditorPickers.NONE
+            OneClientEditor.act {
+                WaypointListColorPickerController.closeColorPresetEditor(it)
+                WaypointListColorPickerController.closeExpandedColorPicker(it)
+            }
+        })
+    }
+    if (pickers.iconPicker) {
+        val source = WaypointListIconDropdownState.currentQuickIconSource(e)
+        val current = if (source == IconElement.Source.CUSTOM) {
+            WaypointListIconDropdownState.currentCustomIconPreviewFile(e)
+        } else {
+            WaypointListIconDropdownState.currentBlockIconId(e)
+        }
+        IconPickerPopup(current, { id ->
+            pickers.iconPicker = false
+            OneClientEditor.act {
+                if (WaypointListIconDropdownState.currentQuickIconSource(it) == IconElement.Source.CUSTOM) {
+                    WaypointListLabelStyleActions.setQuickCustomIconFile(it, id)
+                } else {
+                    WaypointListLabelStyleActions.setQuickBlockIconId(it, id)
+                }
+            }
+        }, { pickers.iconPicker = false })
+    }
+}
+
+@Composable
+internal fun LabelCard(e: OneClientEditorEngine, pickers: EditorPickers, modifier: Modifier) {
+    val spacing = PolyTheme.current.spacing
+    val tip = lockTip(e)
+    EditorCard(modifier, "Label", toggle = {
+        val row = e.labelToggleRow
+        val on = WaypointListBlockLabelEditActions.isLabelEnabled(e)
+        LockTip(tip) {
+            org.polyfrost.design.ui.components.Switch(on, { OneClientEditor.act { WaypointListBlockLabelEditActions.toggleLabelEnabled(it) } },
+                enabled = e.usable(row), stateLabel = false)
+        }
+    }) {
+        val folderLike = WaypointListDetailsStateController.folderEditorActive(e) || e.commonBulkFieldsEditorActive()
+        if (!folderLike && e.shown(e.colorEyedropperButton)) ColorRow(e, pickers, caption = e.shown(e.colorCaptionWidget))
+        if (e.shown(e.labelPresetDropdown)) PresetRow(e, tip)
+        val customize = e.labelCustomizeButton
+        if (e.shown(customize)) {
+            LockTip(tip) {
+                TextButton("Edit Label", "paintbrush", { openLabelEditor(e) }, Modifier.fillMaxWidth(),
+                    enabled = e.usable(customize), fillWidth = true)
+            }
+        }
+        if (e.shown(e.labelFadeRangeSlider)) FadeRange(e, tip)
+        if (e.shown(e.labelIconTypeDropdown)) IconRows(e, pickers, tip)
+    }
+}
+
+/** The nine quick swatches, the current color and the full picker; double-click edits a swatch. */
+@Composable
+internal fun ColorRow(e: OneClientEditorEngine, pickers: EditorPickers, caption: Boolean) {
+    val spacing = PolyTheme.current.spacing
+    val enabled = e.usable(e.colorEyedropperButton) && !e.isCurrentEditLocked()
+    val folder = WaypointListDetailsStateController.folderEditorActive(e)
+    val current = e.currentColorRgb and 0xFFFFFF
+    Column {
+        if (caption) EditorCaption("Waypoint Color")
+        LockTip(lockTip(e)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                for (index in 0 until WaypointListScreen.QUICK_COLOR_SWATCH_COUNT) {
+                    val rgb = WaypointListColorPickerController.quickColorSwatchRgb(e, index) and 0xFFFFFF
+                    Swatch(rgb, rgb == current, enabled, Modifier.contextMenu {
+                        listOf(
+                            MenuAction("Edit swatch", { editSwatch(pickers, index) }, icon = "paintbrush", enabled = enabled),
+                            MenuAction("Reset swatch", {
+                                OneClientEditor.act {
+                                    WaypointListColorPickerController.openColorPresetEditor(it, index)
+                                    WaypointListColorPickerController.resetColorPresetEditSlot(it)
+                                    WaypointListColorPickerController.closeColorPresetEditor(it)
+                                    WaypointListColorPickerController.closeExpandedColorPicker(it)
+                                }
+                            }, icon = "refresh", enabled = enabled && !WaypointColors.presetMatchesDefault(folder, index)),
+                        )
+                    }) { clickSwatch(e, pickers, index) }
+                }
+                IconButton("paintbrush", "More colors", { pickers.colorSlot = EditorPickers.CURRENT }, enabled = enabled)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Swatch(rgb: Int, selected: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(5.dp)
+    Box(
+        modifier.size(22.dp)
+            .background(Color(0xFF000000.toInt() or rgb), shape)
+            .border(if (selected) 2.dp else 1.dp, if (selected) PolyTheme.accent else PolyTheme.current.borderColor, shape)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+    )
+}
+
+/** Click applies the swatch; a second click on the same swatch opens it for editing, like the classic double-click. */
+private fun clickSwatch(e: OneClientEditorEngine, pickers: EditorPickers, index: Int) {
+    val now = System.currentTimeMillis()
+    val double = pickers.lastSwatchIndex == index && now - pickers.lastSwatchClick < 400L
+    pickers.lastSwatchClick = now
+    pickers.lastSwatchIndex = index
+    if (double) {
+        editSwatch(pickers, index)
+        return
+    }
+    OneClientEditor.act {
+        val hsv = com.wwaypoints.client.ColorUtil.rgbToHsv(WaypointListColorPickerController.quickColorSwatchRgb(it, index))
+        WaypointListColorPickerController.setCurrentHsv(it, hsv[0], hsv[1], hsv[2], it.selected != null || it.isBulkEditActive())
+        if (it.selected == null && !it.isBulkEditActive()) it.createDraftTouched = true
+    }
+}
+
+private fun editSwatch(pickers: EditorPickers, index: Int) {
+    OneClientEditor.act { WaypointListColorPickerController.openColorPresetEditor(it, index) }
+    pickers.colorSlot = index
+}
+
+@Composable
+private fun PresetRow(e: OneClientEditorEngine, tip: String?) {
+    val spacing = PolyTheme.current.spacing
+    val dropdown = e.labelPresetDropdown ?: return
+    val multiple = WaypointListStyleEditingController.currentBulkWaypointStyleStatus(e) == "Multiple presets"
+    val options: List<LabelPreset?> = WaypointListStyleEditingController.visibleLabelPresetChoices()
+    val current = if (multiple) MISSING else WaypointListStyleEditingController.currentSourcePreset(e)
+    Column {
+        EditorCaption("Preset")
+        LockTip(tip) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
+                Select(
+                    current, options, { preset ->
+                        if (preset != null) OneClientEditor.act { WaypointListStylistPresetActions.applyPresetToCurrentSelection(it, preset) }
+                    },
+                    Modifier.weight(1f),
+                    label = { WaypointListStyleEditingController.labelPresetDropdownText(e, it) },
+                    enabled = e.usable(dropdown),
+                    placeholder = if (multiple) "Multiple presets" else WaypointListStyleEditingController.labelPresetDropdownText(e, null),
+                )
+                val manage = e.managePresetsButton
+                if (e.shown(manage)) TextButton("Manage Presets", "layers", { openPresets(e) }, enabled = e.usable(manage))
+            }
+        }
+    }
+}
+
+private val MISSING: LabelPreset? = LabelPreset()
+
+@Composable
+private fun FadeRange(e: OneClientEditorEngine, tip: String?) {
+    val slider = e.labelFadeRangeSlider
+    val start = WaypointListBlockLabelEditActions.getCurrentEditLabelFadeStartEffective(e)
+        ?: WaypointListBlockLabelEditActions.defaultLabelFadeStartForSelected(e)
+    val end = WaypointListBlockLabelEditActions.getCurrentEditLabelFadeEndEffective(e)
+        ?: WaypointListBlockLabelEditActions.defaultLabelFadeEndForSelected(e)
+    LockTip(tip) {
+        Column(Modifier.contextMenu {
+            listOf(MenuAction("Reset to default", {
+                OneClientEditor.act { WaypointListBlockLabelEditActions.setCurrentEditLabelFadeRange(it, null, null) }
+            }, icon = "refresh", enabled = e.usable(slider)))
+        }) {
+            EditorCaption(WaypointListBlockLabelEditActions.labelFadeRangeLabel(e).string)
+            RangeSlider(
+                start, end, { s, t -> OneClientEditor.act { WaypointListBlockLabelEditActions.setCurrentEditLabelFadeRange(it, s, t) } },
+                Modifier.fillMaxWidth(), range = 0f..10f, step = 0.1f, enabled = e.usable(slider),
+                valueText = { "%.1f".format(it) },
+            )
+        }
+    }
+}
+
+/** Icon Type, then the block / image / initial value with its preview, at the bottom of the card. */
+@Composable
+private fun IconRows(e: OneClientEditorEngine, pickers: EditorPickers, tip: String?) {
+    val spacing = PolyTheme.current.spacing
+    val typeDropdown = e.labelIconTypeDropdown ?: return
+    val multipleTypes = WaypointListIconDropdownState.bulkHasMultipleIconTypes(e)
+    val source = WaypointListIconDropdownState.currentQuickIconSource(e)
+    val sources = listOf(IconElement.Source.BLOCK, IconElement.Source.FIRST_LETTER, IconElement.Source.CUSTOM)
+    LockTip(tip) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+            EditorCaption("Icon Type")
+            Select(
+                if (multipleTypes) null else source, sources,
+                { picked -> if (picked != null) OneClientEditor.act { WaypointListLabelStyleActions.setQuickIconSource(it, picked) } },
+                Modifier.fillMaxWidth(), label = ::sourceLabel, enabled = e.usable(typeDropdown), placeholder = "Multiple",
+            )
+            val block = e.shown(e.blockIconDropdown)
+            val custom = e.shown(e.customIconDropdown)
+            val initial = e.shown(e.initialIconPreviewAnchor)
+            if (!block && !custom && !initial) return@Column
+            EditorCaption(iconCaption(e, multipleTypes, source, initial))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
+                EditorIconPreview(e, block, custom)
+                when {
+                    block -> BlockSelect(e, Modifier.weight(1f))
+                    custom -> CustomSelect(e, Modifier.weight(1f))
+                    else -> Box(Modifier.weight(1f))
+                }
+                val browse = e.labelIconValueButton
+                if (e.shown(browse)) TextButton("Browse", { browseIcon(e, pickers) }, enabled = e.usable(browse))
+            }
+        }
+    }
+}
+
+private fun sourceLabel(source: IconElement.Source?): String = when (source) {
+    IconElement.Source.BLOCK -> "Block"
+    IconElement.Source.CUSTOM -> "Custom"
+    else -> "Initial"
+}
+
+private fun iconCaption(e: OneClientEditorEngine, multipleTypes: Boolean, source: IconElement.Source, initial: Boolean): String {
+    if (multipleTypes || (e.isBulkEditActive() && initial)) return "Preview"
+    return when (source) {
+        IconElement.Source.CUSTOM -> "Image"
+        IconElement.Source.FIRST_LETTER -> "Initial Preview"
+        else -> "Block"
+    }
+}
+
+@Composable
+private fun BlockSelect(e: OneClientEditorEngine, modifier: Modifier) {
+    val values = WaypointListIconDropdownState.pinnedBlockIconValues(e)
+    Select(
+        WaypointListIconDropdownState.currentBlockIconDropdownValue(e), values,
+        { id -> OneClientEditor.act { WaypointListLabelStyleActions.setQuickBlockIconId(it, id) } },
+        modifier, label = { WaypointListIconDropdownState.blockIconDropdownLabel(e, it) }, enabled = e.usable(e.blockIconDropdown),
+    )
+}
+
+@Composable
+private fun CustomSelect(e: OneClientEditorEngine, modifier: Modifier) {
+    val values = WaypointListIconDropdownState.pinnedCustomIconValues(e)
+    Select(
+        WaypointListIconDropdownState.currentCustomIconDropdownValue(e), values,
+        { name -> OneClientEditor.act { WaypointListLabelStyleActions.setQuickCustomIconFile(it, name) } },
+        modifier, label = { WaypointListIconDropdownState.customIconDropdownLabel(it) }, enabled = e.usable(e.customIconDropdown),
+    )
+}
+
+/** Browse: snapshot the waypoint's style like the classic picker does, then open the shared icon picker. */
+private fun browseIcon(e: OneClientEditorEngine, pickers: EditorPickers) {
+    if (e.selected != null || e.isBulkEditActive()) {
+        OneClientEditor.act {
+            val waypoint = WaypointListLabelStyleActions.ensureWaypointCustomStyleSnapshot(it)
+            WaypointListLabelStyleActions.ensureWaypointCustomIconElement(it, waypoint)
+        }
+    }
+    pickers.iconPicker = true
+}
+
+/** Edit Label: the native Label Stylist when available, otherwise the classic stylist exactly as the classic panel opens it. */
+private fun openLabelEditor(e: OneClientEditorEngine) {
+    val single = e.selected != null && !e.isBulkEditActive()
+    if (single) {
+        OneClientEditor.act {
+            WaypointListLabelStyleActions.ensureWaypointCustomStyleSnapshot(it)
+            WaypointListLabelStyleActions.saveWaypointCustomStyleChange(it)
+        }
+        if (openNativeLabelStylist(Minecraft.getInstance().screen, e.selected?.id)) return
+    }
+    OneClientEditor.act { WaypointListLabelStyleActions.openWaypointLabelCustomize(it) }
+}
+
+/** Manage Presets: the native Preset Library when available, otherwise the classic one. */
+private fun openPresets(e: OneClientEditorEngine) {
+    if (openNativePresetLibrary(Minecraft.getInstance().screen, e.selected?.id)) return
+    OneClientEditor.act { WaypointListStyleEditingController.openPresetLibrary(it) }
+}

@@ -18,6 +18,10 @@ public final class SharedFolderLocalNoticeScreen extends ScaledModalScreen {
 		this.openAccess = openAccess;
 	}
 
+	/** Read by the OneClient-native window that replaces this screen. */
+	SharedFolderLocalNotice notice() { return notice; }
+	Runnable openAccess() { return openAccess; }
+
 	private int contentHeight(int textWidth) {
 		int height = 36;
 		for (String paragraph : notice.paragraphs()) height += font.split(Component.literal(paragraph), textWidth).size() * (font.lineHeight + 3) + 10;

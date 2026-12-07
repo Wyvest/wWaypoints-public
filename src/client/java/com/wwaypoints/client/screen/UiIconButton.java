@@ -107,4 +107,8 @@ public final class UiIconButton extends com.wwaypoints.client.compat.CompatAbstr
 		Component label = labelSupplier != null ? labelSupplier.get() : Component.empty();
 		narrationElementOutput.add(NarratedElementType.TITLE, label != null ? label : Component.empty());
 	}
+
+	/** Native front ends: the icon id and label this button shows. */
+	public String nativeIconId() { return iconIdSupplier != null ? iconIdSupplier.get() : null; }
+	public Component nativeLabel() { return labelSupplier != null ? labelSupplier.get() : Component.empty(); }
 }

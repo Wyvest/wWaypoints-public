@@ -128,4 +128,9 @@ final class UiTooltips {
          }
       }
    }
+
+	/** Native front ends: the tooltip lines registered for a widget, or null. */
+	List<Component> nativeLines(AbstractWidget widget) {
+		return this.tooltips.get(widget);
+	}
 }

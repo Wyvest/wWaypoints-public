@@ -1,0 +1,476 @@
+package com.wwaypoints.client.screen
+
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.mojang.blaze3d.platform.InputConstants
+import com.wwaypoints.WaypointsClient
+import com.wwaypoints.client.label.preset.LabelPreset
+import com.wwaypoints.client.label.preset.LabelPresetStore
+import com.wwaypoints.client.sharing.PresetInvitations
+import com.wwaypoints.client.sharing.PresetSharingService
+import com.wwaypoints.client.sharing.SharingAvailability
+import kotlinx.coroutines.delay
+import kotlin.math.max
+import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.Screen
+import org.polyfrost.design.ui.components.CardBorder
+import org.polyfrost.design.ui.components.ControlSize
+import org.polyfrost.design.ui.components.ControlStyle
+import org.polyfrost.design.ui.components.EmptyState
+import org.polyfrost.design.ui.components.Icon
+import org.polyfrost.design.ui.components.IconButton
+import org.polyfrost.design.ui.components.IconButtonStyle
+import org.polyfrost.design.ui.components.ScrollContainer
+import org.polyfrost.design.ui.components.Text
+import org.polyfrost.design.ui.components.TextButton
+import org.polyfrost.design.ui.components.TextField
+import org.polyfrost.design.ui.components.TooltipBox
+import org.polyfrost.design.ui.components.cardSurface
+import org.polyfrost.design.ui.components.rememberReorderState
+import org.polyfrost.design.ui.components.reorderItem
+import org.polyfrost.design.ui.components.withItemMoved
+import org.polyfrost.design.ui.theme.PolyTheme
+import org.polyfrost.oneconfig.api.ui.v1.components.KeybindField
+import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
+
+// The "My presets" list of the OneClient Preset Library: the classic rows (drag handle, preview,
+// name, keybind, show/hide, copy, share, edit, delete), the invitation banner and the footer.
+
+private val ROW_HEIGHT = 70.dp
+
+/** State shared by the library body and its dialogs. */
+internal class PresetLibraryUi(val parent: Screen?, val close: () -> Unit) {
+    var status by mutableStateOf("")
+    var statusError by mutableStateOf(false)
+    var statusId by mutableStateOf(0)
+    var creating by mutableStateOf(false)
+    var duplicating by mutableStateOf<LabelPreset?>(null)
+    var deleting by mutableStateOf<LabelPreset?>(null)
+    var blockProperties by mutableStateOf<String?>(null)
+    var sending by mutableStateOf<LabelPreset?>(null)
+    var editingId by mutableStateOf<String?>(null)
+    var busyInvitation by mutableStateOf(false)
+    var invitationIndex by mutableStateOf(0)
+    val blockEdits = BlockPropertiesEditSession()
+
+    fun say(message: String, error: Boolean = false) {
+        status = message
+        statusError = error
+        statusId++
+    }
+
+    fun finishEdits() = blockEdits.finish()
+
+    /** Mirrors the classic `onPresetLibraryClosed` refresh the parent screen expects. */
+    fun notifyParent() {
+        (parent as? PresetLibraryScreen.PresetLibraryParent)?.onPresetLibraryClosed()
+    }
+
+    fun changed() = OneClientPages.changed()
+
+    fun commitRename(id: String, value: String) {
+        editingId = null
+        val name = value.trim()
+        if (name.isNotEmpty()) LabelPresetStore.renamePreset(id, name)
+        changed()
+    }
+
+    fun edit(preset: LabelPreset) {
+        val id = preset.id ?: return
+        editingId = null
+        if (LabelPresetStore.isBlockOnlyPreset(preset)) {
+            blockProperties = id
+            return
+        }
+        close()
+        val host = parent
+        if (host is PresetLibraryScreen.PresetLibraryParent) host.openPresetForEditing(id)
+        else ScreenPopupHost.open(host, SettingsScreen.labelPresetStylist(host, id))
+    }
+}
+
+@Composable
+internal fun PresetLibraryBody(
+    parent: Screen?,
+    waypointId: String?,
+    close: () -> Unit,
+    modifier: Modifier = Modifier,
+    register: (PresetLibraryUi) -> Unit,
+) {
+    val ui = remember { PresetLibraryUi(parent, close).also(register) }
+    val spacing = PolyTheme.current.spacing
+    LaunchedEffect(Unit) {
+        LabelPresetStore.ensureLoaded()
+        WaypointsClient.syncPresetCreateKeybindings()
+        // Invitations count down and arrive from outside Compose.
+        var seen = -1L
+        while (true) {
+            val revision = PresetInvitations.get().revision()
+            if (revision != seen) {
+                seen = revision
+                OneClientPages.changed()
+            }
+            delay(500)
+        }
+    }
+    LaunchedEffect(ui.statusId) {
+        if (ui.status.isNotEmpty()) {
+            val id = ui.statusId
+            delay(4000)
+            if (id == ui.statusId) ui.status = ""
+        }
+    }
+    DisposableEffect(Unit) { onDispose { ui.finishEdits() } }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+        if (!SharingAvailability.blocked()) InvitationBanner(ui)
+        PresetRows(ui, Modifier.weight(1f))
+        PresetFooter(ui)
+    }
+    PresetLibraryDialogs(ui)
+}
+
+@Composable
+private fun PresetRows(ui: PresetLibraryUi, modifier: Modifier) {
+    val spacing = PolyTheme.current.spacing
+    val stored = live { LabelPresetStore.myPresets().filterNotNull() }
+    var local by remember { mutableStateOf<List<LabelPreset>?>(null) }
+    val rows = local ?: stored
+    var movedId by remember { mutableStateOf<String?>(null) }
+    val reorder = rememberReorderState(
+        androidx.compose.foundation.gestures.Orientation.Vertical,
+        { from, to ->
+            val current = local ?: stored
+            movedId = current.getOrNull(from)?.id
+            local = current.withItemMoved(from, to)
+        },
+        {
+            val order = local
+            local = null
+            val moved = movedId
+            movedId = null
+            if (order != null && moved != null) {
+                // The Block Only preset always stays last, as in the classic list.
+                val blockOnlyAt = order.indexOfFirst { LabelPresetStore.isBlockOnlyPreset(it) }
+                val limit = if (blockOnlyAt < 0) order.lastIndex else max(0, blockOnlyAt - 1)
+                val target = order.indexOfFirst { it.id == moved }.coerceIn(0, limit)
+                LabelPresetStore.movePreset(moved, target)
+            }
+            OneClientPages.changed()
+        },
+        null,
+    )
+    if (rows.isEmpty()) {
+        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { EmptyState("No presets saved", icon = "layers") }
+        return
+    }
+    val visibleCount = PresetDeletionService.visiblePresetCount(rows)
+    val scroll = rememberScrollState()
+    ScrollContainer(scroll, modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            rows.forEachIndexed { index, preset ->
+                androidx.compose.runtime.key(preset.id ?: index) {
+                    PresetRow(ui, preset, index, rows.size, visibleCount, reorder)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PresetRow(
+    ui: PresetLibraryUi,
+    preset: LabelPreset,
+    index: Int,
+    total: Int,
+    visibleCount: Int,
+    reorder: org.polyfrost.design.ui.components.ReorderState,
+) {
+    val theme = PolyTheme.current
+    val spacing = theme.spacing
+    val id = preset.id
+    val blockOnly = LabelPresetStore.isBlockOnlyPreset(preset)
+    val visible = preset.visibleInLists
+    val editing = id != null && ui.editingId == id
+    val draggable = !blockOnly && !editing && id != null
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val twoLine = maxWidth < 480.dp
+        Row(
+            Modifier.fillMaxWidth().height(ROW_HEIGHT)
+                .reorderItem(reorder, id ?: index, index, draggable)
+                .cardSurface(hoverGlow = false, border = CardBorder.Solid)
+                .graphicsLayer { alpha = if (visible) 1f else 0.6f }
+                .padding(horizontal = spacing.m, vertical = spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.m),
+        ) {
+            Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) {
+                if (!blockOnly) Icon("dots-vertical", "Drag to reorder", Modifier.size(16.dp), tint = if (visible) theme.textColorSecondary else theme.mutedText)
+            }
+            PresetPreviewBox(preset, Modifier.size(if (twoLine) 56.dp else 60.dp))
+            if (twoLine) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    NameCell(ui, preset, blockOnly, visible, editing, Modifier.fillMaxWidth())
+                    RowActions(ui, preset, blockOnly, total, visibleCount, compact = true)
+                }
+            } else {
+                NameCell(ui, preset, blockOnly, visible, editing, Modifier.weight(1f))
+                RowActions(ui, preset, blockOnly, total, visibleCount, compact = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NameCell(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Boolean, visible: Boolean, editing: Boolean, modifier: Modifier) {
+    val theme = PolyTheme.current
+    val id = preset.id
+    if (editing && id != null) {
+        RenameField(preset.name ?: "", modifier, { ui.commitRename(id, it) }, { ui.editingId = null })
+        return
+    }
+    var lastDown = remember { 0L }
+    Box(
+        modifier.height(28.dp).pointerInput(id, blockOnly) {
+            // Observes presses without consuming them so a press on the name can still start a drag.
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val now = System.currentTimeMillis()
+                if (!blockOnly && id != null && now - lastDown <= 450L) {
+                    lastDown = 0L
+                    ui.editingId = id
+                } else lastDown = now
+            }
+        },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            LabelPresetStore.displayNameWithState(preset),
+            color = if (visible) theme.textColor else theme.mutedText,
+            style = PolyTheme.typography.body,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            legacyFormatting = false,
+        )
+    }
+}
+
+@Composable
+private fun RenameField(initial: String, modifier: Modifier, onCommit: (String) -> Unit, onCancel: () -> Unit) {
+    var value by remember { mutableStateOf(initial) }
+    val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    var finished by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    TextField(
+        value, { value = it },
+        modifier
+            .onPreviewKeyEvent {
+                if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
+                    finished = true
+                    onCancel()
+                    true
+                } else false
+            }
+            .onFocusChanged {
+                if (it.hasFocus) focused = true
+                else if (focused && !finished) {
+                    finished = true
+                    onCommit(value)
+                }
+            },
+        placeholder = "Preset name",
+        size = ControlSize.Compact,
+        maxLength = 64,
+        focusRequester = focus,
+        onSubmit = {
+            if (!finished) {
+                finished = true
+                onCommit(value)
+            }
+        },
+    )
+}
+
+@Composable
+private fun RowActions(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Boolean, total: Int, visibleCount: Int, compact: Boolean) {
+    val spacing = PolyTheme.current.spacing
+    val id = preset.id
+    val sharingOk = !SharingAvailability.outdated()
+    Row(horizontalArrangement = Arrangement.spacedBy(spacing.s), verticalAlignment = Alignment.CenterVertically) {
+        PresetKeybind(preset, Modifier.width(if (compact) 96.dp else 110.dp))
+        IconButton(
+            if (visible(preset)) "eye" else "eye-off",
+            if (preset.visibleInLists) "Hide preset" else "Show preset",
+            {
+                if (id != null && LabelPresetStore.setVisibleInLists(id, !preset.visibleInLists)) {
+                    preset.visibleInLists = !preset.visibleInLists
+                    ui.changed()
+                }
+            },
+            enabled = !blockOnly && !(preset.visibleInLists && visibleCount <= 1),
+            style = IconButtonStyle.Framed,
+            tooltip = "Show in Waypoint menu",
+        )
+        IconButton(
+            "copy", "Copy Preset", {
+                ui.editingId = null
+                ui.duplicating = preset
+            },
+            enabled = !blockOnly && id != null, style = IconButtonStyle.Framed,
+        )
+        IconButton(
+            "upload", "Share Preset", {
+                ui.editingId = null
+                ui.sending = preset
+            },
+            enabled = sharingOk && !blockOnly && id != null, style = IconButtonStyle.Framed,
+        )
+        IconButton("paintbrush", "Edit Preset", { ui.edit(preset) }, style = IconButtonStyle.Framed)
+        IconButton(
+            "trash", "Delete Preset", {
+                ui.editingId = null
+                openDeleteConfirmation(ui, preset)
+            },
+            enabled = !blockOnly && total > 1, style = IconButtonStyle.Framed, danger = true,
+        )
+    }
+}
+
+private fun visible(preset: LabelPreset) = preset.visibleInLists
+
+@Composable
+private fun PresetKeybind(preset: LabelPreset, modifier: Modifier) {
+    val id = preset.id
+    val mapping = remember(id) { if (id != null) WaypointsClient.getPresetCreateWaypointKey(id) else null }
+    val key = live { mapping?.let { InputConstants.getKey(it.saveString()) } }
+    val bind = key?.takeIf { it != InputConstants.UNKNOWN }?.let {
+        if (it.type == InputConstants.Type.MOUSE) OneConfigKeybind(null, intArrayOf(it.value), 0, 0L) { false }
+        else OneConfigKeybind(intArrayOf(it.value), null, 0, 0L) { false }
+    }
+    TooltipBox(
+        if (mapping == null) "Restart Minecraft to register this preset keybind." else null,
+        modifier,
+    ) {
+        KeybindField(bind, { changed ->
+            if (mapping == null) return@KeybindField
+            val code = changed?.keyCodes?.firstOrNull()
+            val mouse = changed?.mouseBtns?.firstOrNull()
+            val next = when {
+                code != null -> InputConstants.Type.KEYSYM.getOrCreate(code)
+                mouse != null -> InputConstants.Type.MOUSE.getOrCreate(mouse)
+                else -> null
+            }
+            WaypointsClient.rebindKeyMapping(mapping, next)
+            OneClientPages.changed()
+        }, Modifier.fillMaxWidth(), enabled = mapping != null, singleKey = true, size = ControlSize.Compact)
+    }
+}
+
+@Composable
+private fun PresetFooter(ui: PresetLibraryUi) {
+    val theme = PolyTheme.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(theme.spacing.m)) {
+        TextButton("Done", {
+            ui.editingId = null
+            ui.notifyParent()
+            ui.close()
+        })
+        Box(Modifier.weight(1f)) {
+            if (ui.status.isNotEmpty()) {
+                Text(
+                    ui.status, color = if (ui.statusError) theme.error else theme.textColor, style = PolyTheme.typography.small,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                Text("Drag and drop to reorder presets.", color = theme.mutedText, style = PolyTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        TextButton("Create New", { ui.editingId = null; ui.creating = true }, style = ControlStyle.Primary, leading = { Icon("plus", null, Modifier.size(16.dp)) })
+    }
+}
+
+/** Inline, temporary deliveries from other players, shown above the rows for two minutes. */
+@Composable
+private fun InvitationBanner(ui: PresetLibraryUi) {
+    val theme = PolyTheme.current
+    val spacing = theme.spacing
+    val items = live { PresetInvitations.get().snapshot() }
+    if (items.isEmpty()) return
+    val index = ui.invitationIndex.coerceIn(0, items.lastIndex)
+    val item = items[index]
+    val remaining = live { PresetInvitations.get().remainingSeconds(item.id()) }
+    if (remaining == 0) return
+    val valid = remember(item.id()) {
+        runCatching { com.wwaypoints.client.label.preset.SharedPresetSnapshot.preview(item.payload()) }.isSuccess
+    }
+    val count = if (items.size > 1) " (${index + 1}/${items.size})" else ""
+    Column(
+        Modifier.fillMaxWidth().cardSurface(hoverGlow = false, border = CardBorder.Solid).padding(spacing.m),
+        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+    ) {
+        Text("Preset invitation$count · ${remaining}s left", color = PolyTheme.accent, style = PolyTheme.typography.small)
+        Text("${item.sender()} sent “${item.name()}”", color = theme.textColor, maxLines = 1, overflow = TextOverflow.Ellipsis, legacyFormatting = false)
+        Text(
+            if (ui.busyInvitation) "Saving your response…" else if (valid) "Adds a copy. Your current setup stays." else "Unsupported preset. You can decline it.",
+            color = theme.mutedText, style = PolyTheme.typography.small,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.s, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+            if (items.size > 1) {
+                TextButton("Next", { ui.invitationIndex = (index + 1) % items.size }, enabled = !ui.busyInvitation)
+                Box(Modifier.weight(1f))
+            }
+            TextButton("Decline", { respond(ui, item, false) }, enabled = !ui.busyInvitation && sharingActive())
+            TextButton("Add preset", { respond(ui, item, true) }, style = ControlStyle.Primary, enabled = !ui.busyInvitation && valid && sharingActive())
+        }
+    }
+}
+
+private fun sharingActive() = !SharingAvailability.blocked()
+
+private fun respond(ui: PresetLibraryUi, item: PresetSharingService.Request, accept: Boolean) {
+    if (SharingAvailability.blocked() || ui.busyInvitation) return
+    ui.busyInvitation = true
+    PresetInvitations.get().respond(item, accept).whenComplete { message, error ->
+        Minecraft.getInstance().execute {
+            ui.busyInvitation = false
+            if (error == null) {
+                ui.say(message)
+                WaypointsClient.syncPresetCreateKeybindings()
+            } else ui.say(PresetSharingService.errorMessage(error), error = true)
+            ui.changed()
+        }
+    }
+}

@@ -46,9 +46,15 @@ internal fun WaypointListHeader(backend: OneClientWaypointListBackend) {
     val screen = backend.screen
     val spacing = PolyTheme.current.spacing
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        Text("wWaypoints", style = PolyTheme.typography.titleSmall, maxLines = 1, legacyFormatting = false)
-        val crumb = if (backend.ready()) screen.navigationCrumbText() else ""
-        Muted(crumb.ifBlank { " " })
+        // Classic breadcrumb: "wWaypoints" followed by the current location on one line.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.s), verticalAlignment = Alignment.CenterVertically) {
+            Text("wWaypoints", style = PolyTheme.typography.titleSmall, maxLines = 1, legacyFormatting = false)
+            val crumb = if (backend.ready()) screen.navigationCrumbText() else ""
+            Text(
+                crumb.ifBlank { " " }, Modifier.weight(1f), color = PolyTheme.current.textColorSecondary,
+                style = PolyTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis, legacyFormatting = false,
+            )
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
             if (backend.ready()) HeaderControls(backend)
         }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -98,12 +99,15 @@ private fun DetailsPanel(e: OneClientEditorEngine) {
                 ModeHeader(e)
                 TopCard(e, pickers)
             }
-            ScrollContainer(rememberScrollState(), Modifier.weight(1f).fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.l)) {
+            // The classic panel never scrolls in its usual modes: the cards fill the space down to
+            // the footer. Only unusually tall content (shared folders, long member lists) scrolls.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val viewport = constraints.maxHeight
+                ScrollContainer(rememberScrollState(), Modifier.fillMaxSize(), gutter = 0.dp) {
                     when {
                         multiOnly -> Unit
-                        shared -> SharedFolderSections(e)
-                        else -> PropertySections(e, pickers)
+                        shared -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.l)) { SharedFolderSections(e) }
+                        else -> PropertySections(e, pickers, viewport)
                     }
                 }
             }
@@ -113,19 +117,22 @@ private fun DetailsPanel(e: OneClientEditorEngine) {
     }
 }
 
-/** Label and Block Display side by side, then the Advanced card, like the classic columns. */
+/** Label and Block Display side by side and equally tall, then the Advanced card down to the footer. */
 @Composable
-private fun PropertySections(e: OneClientEditorEngine, pickers: EditorPickers) {
+private fun PropertySections(e: OneClientEditorEngine, pickers: EditorPickers, viewport: Int) {
     val spacing = PolyTheme.current.spacing
     val label = e.shown(e.labelHeaderWidget)
     val block = e.shown(e.blockHeaderWidget)
-    if (label || block) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.l)) {
-            if (label) LabelCard(e, pickers, Modifier.weight(1f).fillMaxHeight())
-            if (block) BlockCard(e, Modifier.weight(1f).fillMaxHeight())
+    val advanced = advancedCardShown(e)
+    FillLastColumn(if (advanced) viewport else 0, spacing.l, Modifier.fillMaxWidth()) {
+        if (label || block) {
+            EqualHeightRow(listOf(1f, 1f), spacing.l, Modifier.fillMaxWidth()) {
+                if (label) LabelCard(e, pickers, Modifier.fillMaxSize())
+                if (block) BlockCard(e, Modifier.fillMaxSize())
+            }
         }
+        if (advanced) AdvancedCard(e, Modifier.fillMaxSize())
     }
-    AdvancedCard(e)
 }
 
 /** "Create waypoint" / "Edit folder" with its helper line and the Visible toggle at the right. */

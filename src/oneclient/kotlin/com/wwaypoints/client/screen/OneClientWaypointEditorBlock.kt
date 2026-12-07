@@ -43,7 +43,7 @@ internal fun BlockCard(e: OneClientEditorEngine, modifier: Modifier) {
         if (e.shown(walls)) {
             EditorToggle(
                 "Render Through Walls", WaypointListBlockLabelEditActions.getCurrentEditRenderThroughWallsEffective(e),
-                e.usable(walls), Modifier.fillMaxWidth(), tooltip = tip,
+                e.usable(walls), Modifier.fillMaxWidth(), tooltip = tip, switchAtEnd = true,
             ) { OneClientEditor.act { WaypointListBlockLabelEditActions.toggleRenderThroughBlocks(it) } }
             val enabled = WaypointListBlockOpacityController.blockOpacityControlsEnabled(e)
             OpacityRow("Fill Opacity", WaypointListBlockOpacityController.getFillOpacityHeaderPercent(e), enabled, tip) { value, save ->
@@ -85,27 +85,31 @@ private fun OpacityRow(label: String, percent: Int, enabled: Boolean, tip: Strin
     }
 }
 
+/** Whether any Advanced row applies to the current selection. */
+internal fun advancedCardShown(e: OneClientEditorEngine): Boolean =
+    e.shown(e.openClumpToggleButton) || e.shown(e.groupCollapseDistanceSlider) || e.shown(e.folderKeybindRow) || e.shown(e.lockedToggleRow)
+
 /** Clump Edits, Collapse Distance, the folder shortcut and Locked, in the classic order. */
 @Composable
-internal fun AdvancedCard(e: OneClientEditorEngine) {
+internal fun AdvancedCard(e: OneClientEditorEngine, modifier: Modifier = Modifier) {
     val clump = e.shown(e.openClumpToggleButton)
     val collapse = e.shown(e.groupCollapseDistanceSlider)
     val keybind = e.shown(e.folderKeybindRow)
     val locked = e.shown(e.lockedToggleRow)
-    if (!clump && !collapse && !keybind && !locked) return
+    if (!advancedCardShown(e)) return
     val tip = lockTip(e)
-    EditorCard(title = "Advanced") {
+    EditorCard(modifier, title = "Advanced") {
         if (clump) {
             EditorToggle(
                 "Clump Edits", WaypointListSpecialPropertyActions.isCurrentClumpOpen(e), e.usable(e.openClumpToggleButton),
-                Modifier.fillMaxWidth(), icon = "dots-grid", tooltip = tip,
+                Modifier.fillMaxWidth(), icon = "dots-grid", tooltip = tip, switchAtEnd = true,
             ) { OneClientEditor.act { WaypointListSpecialPropertyActions.toggleOpenClump(it) } }
         }
         if (collapse) CollapseDistance(e, tip)
         if (keybind) FolderShortcut(e)
         if (locked) {
             val on = e.isCurrentLockEnabled()
-            EditorToggle("Locked", on, e.usable(e.lockedToggleRow), Modifier.fillMaxWidth(), icon = if (on) "lock" else "unlock") {
+            EditorToggle("Locked", on, e.usable(e.lockedToggleRow), Modifier.fillMaxWidth(), icon = if (on) "lock" else "unlock", switchAtEnd = true) {
                 OneClientEditor.act { it.toggleCurrentLock() }
             }
         }

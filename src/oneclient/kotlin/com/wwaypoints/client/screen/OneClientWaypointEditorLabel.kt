@@ -1,6 +1,10 @@
 package com.wwaypoints.client.screen
 
 import androidx.compose.foundation.background
+import org.polyfrost.design.ui.components.TooltipBox
+import org.polyfrost.design.ui.components.Icon
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -99,18 +103,32 @@ internal fun LabelCard(e: OneClientEditorEngine, pickers: EditorPickers, modifie
     }) {
         val folderLike = WaypointListDetailsStateController.folderEditorActive(e) || e.commonBulkFieldsEditorActive()
         if (!folderLike && e.shown(e.colorEyedropperButton)) ColorRow(e, pickers, caption = e.shown(e.colorCaptionWidget))
-        if (e.shown(e.labelPresetDropdown)) PresetRow(e, tip)
+        // Classic two-column block: [Preset | Manage Presets], then [Icon Type | Edit Label].
         val customize = e.labelCustomizeButton
-        if (e.shown(customize)) {
-            LockTip(tip) {
-                TextButton("Edit Label", "paintbrush", { openLabelEditor(e) }, Modifier.fillMaxWidth(),
-                    enabled = e.usable(customize), fillWidth = true)
+        val editLabel: (@Composable (Modifier) -> Unit)? = if (e.shown(customize)) {
+            { modifier ->
+                LockTip(tip) {
+                    TextButton("Edit Label", "paintbrush", { openLabelEditor(e) }, modifier,
+                        enabled = e.usable(customize), fillWidth = true)
+                }
             }
+        } else {
+            null
         }
+        val iconRows = e.shown(e.labelIconTypeDropdown)
+        if (e.shown(e.labelPresetDropdown)) PresetRow(e, tip)
         if (e.shown(e.labelFadeRangeSlider)) FadeRange(e, tip)
-        if (e.shown(e.labelIconTypeDropdown)) IconRows(e, pickers, tip)
+        if (iconRows) {
+            IconRows(e, pickers, tip, editLabel)
+        } else if (editLabel != null) {
+            editLabel(Modifier.fillMaxWidth())
+        }
     }
 }
+
+/** Classic column weights of the Label card: dropdowns (141 units) and buttons (112 units). */
+internal const val LABEL_LEFT_WEIGHT = 141f
+internal const val LABEL_RIGHT_WEIGHT = 112f
 
 /** The nine quick swatches, the current color and the full picker; double-click edits a swatch. */
 @Composable
@@ -122,10 +140,11 @@ internal fun ColorRow(e: OneClientEditorEngine, pickers: EditorPickers, caption:
     Column {
         if (caption) EditorCaption("Waypoint Color")
         LockTip(lockTip(e)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            // The classic row fills the card: nine swatches, the picker button and the current color bar.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 for (index in 0 until WaypointListScreen.QUICK_COLOR_SWATCH_COUNT) {
                     val rgb = WaypointListColorPickerController.quickColorSwatchRgb(e, index) and 0xFFFFFF
-                    Swatch(rgb, rgb == current, enabled, Modifier.contextMenu {
+                    Swatch(rgb, WaypointListColorPickerRenderer.swatchMatches(current, rgb), enabled, Modifier.weight(1f).contextMenu {
                         listOf(
                             MenuAction("Edit swatch", { editSwatch(pickers, index) }, icon = "paintbrush", enabled = enabled),
                             MenuAction("Reset swatch", {
@@ -139,7 +158,32 @@ internal fun ColorRow(e: OneClientEditorEngine, pickers: EditorPickers, caption:
                         )
                     }) { clickSwatch(e, pickers, index) }
                 }
-                IconButton("paintbrush", "More colors", { pickers.colorSlot = EditorPickers.CURRENT }, enabled = enabled)
+                PickerButton(enabled, Modifier.weight(1f)) { pickers.colorSlot = EditorPickers.CURRENT }
+                Box(
+                    Modifier.weight(0.45f).aspectRatio(0.45f / 1.2f)
+                        .background(Color(0xFF000000.toInt() or current), RoundedCornerShape(3.dp))
+                        .border(1.dp, PolyTheme.current.borderColor, RoundedCornerShape(3.dp)),
+                )
+            }
+        }
+    }
+}
+
+/** The classic eyedropper square: opens the full color picker for the current color. */
+@Composable
+private fun PickerButton(enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val theme = PolyTheme.current
+    val shape = RoundedCornerShape(5.dp)
+    // The weight sits on the outer box: TooltipBox would otherwise hide it from the Row.
+    Box(modifier) {
+        TooltipBox("More colors") {
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(1f).background(theme.componentBackground, shape).border(1.dp, theme.borderColor, shape)
+                    .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon("paintbrush", "More colors", Modifier.fillMaxSize(0.6f),
+                    tint = if (enabled) theme.textColor else theme.textColorSecondary)
             }
         }
     }
@@ -149,7 +193,7 @@ internal fun ColorRow(e: OneClientEditorEngine, pickers: EditorPickers, caption:
 private fun Swatch(rgb: Int, selected: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(5.dp)
     Box(
-        modifier.size(22.dp)
+        modifier.aspectRatio(1f)
             .background(Color(0xFF000000.toInt() or rgb), shape)
             .border(if (selected) 2.dp else 1.dp, if (selected) PolyTheme.accent else PolyTheme.current.borderColor, shape)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
@@ -193,13 +237,16 @@ private fun PresetRow(e: OneClientEditorEngine, tip: String?) {
                     current, options, { preset ->
                         if (preset != null) OneClientEditor.act { WaypointListStylistPresetActions.applyPresetToCurrentSelection(it, preset) }
                     },
-                    Modifier.weight(1f),
+                    Modifier.weight(LABEL_LEFT_WEIGHT),
                     label = { WaypointListStyleEditingController.labelPresetDropdownText(e, it) },
                     enabled = e.usable(dropdown),
                     placeholder = if (multiple) "Multiple presets" else WaypointListStyleEditingController.labelPresetDropdownText(e, null),
                 )
                 val manage = e.managePresetsButton
-                if (e.shown(manage)) TextButton("Manage Presets", "layers", { openPresets(e) }, enabled = e.usable(manage))
+                if (e.shown(manage)) {
+                    TextButton("Manage Presets", { openPresets(e) }, Modifier.weight(LABEL_RIGHT_WEIGHT),
+                        enabled = e.usable(manage), fillWidth = true)
+                }
             }
         }
     }
@@ -232,34 +279,46 @@ private fun FadeRange(e: OneClientEditorEngine, tip: String?) {
 
 /** Icon Type, then the block / image / initial value with its preview, at the bottom of the card. */
 @Composable
-private fun IconRows(e: OneClientEditorEngine, pickers: EditorPickers, tip: String?) {
+private fun IconRows(e: OneClientEditorEngine, pickers: EditorPickers, tip: String?, editLabel: (@Composable (Modifier) -> Unit)?) {
     val spacing = PolyTheme.current.spacing
     val typeDropdown = e.labelIconTypeDropdown ?: return
     val multipleTypes = WaypointListIconDropdownState.bulkHasMultipleIconTypes(e)
     val source = WaypointListIconDropdownState.currentQuickIconSource(e)
     val sources = listOf(IconElement.Source.BLOCK, IconElement.Source.FIRST_LETTER, IconElement.Source.CUSTOM)
-    LockTip(tip) {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+    val block = e.shown(e.blockIconDropdown)
+    val custom = e.shown(e.customIconDropdown)
+    val initial = e.shown(e.initialIconPreviewAnchor)
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+        Column {
             EditorCaption("Icon Type")
-            Select(
-                if (multipleTypes) null else source, sources,
-                { picked -> if (picked != null) OneClientEditor.act { WaypointListLabelStyleActions.setQuickIconSource(it, picked) } },
-                Modifier.fillMaxWidth(), label = ::sourceLabel, enabled = e.usable(typeDropdown), placeholder = "Multiple",
-            )
-            val block = e.shown(e.blockIconDropdown)
-            val custom = e.shown(e.customIconDropdown)
-            val initial = e.shown(e.initialIconPreviewAnchor)
-            if (!block && !custom && !initial) return@Column
-            EditorCaption(iconCaption(e, multipleTypes, source, initial))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
-                EditorIconPreview(e, block, custom)
-                when {
-                    block -> BlockSelect(e, Modifier.weight(1f))
-                    custom -> CustomSelect(e, Modifier.weight(1f))
-                    else -> Box(Modifier.weight(1f))
+                Box(Modifier.weight(LABEL_LEFT_WEIGHT)) {
+                    LockTip(tip) {
+                        Select(
+                            if (multipleTypes) null else source, sources,
+                            { picked -> if (picked != null) OneClientEditor.act { WaypointListLabelStyleActions.setQuickIconSource(it, picked) } },
+                            Modifier.fillMaxWidth(), label = ::sourceLabel, enabled = e.usable(typeDropdown), placeholder = "Multiple",
+                        )
+                    }
                 }
-                val browse = e.labelIconValueButton
-                if (e.shown(browse)) TextButton("Browse", { browseIcon(e, pickers) }, enabled = e.usable(browse))
+                Box(Modifier.weight(LABEL_RIGHT_WEIGHT)) { editLabel?.invoke(Modifier.fillMaxWidth()) }
+            }
+        }
+        if (block || custom || initial) {
+            Column {
+                EditorCaption(iconCaption(e, multipleTypes, source, initial))
+                LockTip(tip) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
+                        EditorIconPreview(e, block, custom)
+                        when {
+                            block -> BlockSelect(e, Modifier.weight(1f))
+                            custom -> CustomSelect(e, Modifier.weight(1f))
+                            else -> Box(Modifier.weight(1f))
+                        }
+                        val browse = e.labelIconValueButton
+                        if (e.shown(browse)) TextButton("Browse", { browseIcon(e, pickers) }, enabled = e.usable(browse))
+                    }
+                }
             }
         }
     }

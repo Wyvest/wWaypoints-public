@@ -36,6 +36,9 @@ internal class OneClientWaypointScreen(parent: Screen?) : OneClientWindowScreen(
 
     override val showHeader: Boolean get() = false
 
+    /** Scales with the classic menu so the list and details keep the classic proportions. */
+    override val dpPerClassicUnit: Float get() = DP_PER_CLASSIC_UNIT
+
     override fun classicSize(layoutWidth: Int, layoutHeight: Int): Pair<Int, Int> {
         val frame = WaypointListInitLayout.frame(
             layoutWidth, layoutHeight, 1f,
@@ -123,3 +126,6 @@ internal class OneClientWaypointScreen(parent: Screen?) : OneClientWindowScreen(
         OneClientPages.open(OneClientPages.GENERAL)
     }
 }
+
+/** Native controls (28 to 32 dp tall) then occupy about the classic 20-unit control row. */
+private const val DP_PER_CLASSIC_UNIT = 1.3f

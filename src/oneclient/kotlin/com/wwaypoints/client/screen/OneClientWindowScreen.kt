@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.WaypointsClient
 import net.minecraft.client.Minecraft
@@ -59,6 +61,14 @@ internal abstract class OneClientWindowScreen(
     @Composable
     open fun RowScope.HeaderActions() {}
 
+    /**
+     * Density-independent pixels per classic layout unit, or null to keep the host density.
+     * When set, the window's content scales with the classic menu (GUI scale, wWaypoints UI
+     * scale and window size) instead of the OneClient default, so a port that copies the
+     * classic arrangement keeps the classic proportions at every size.
+     */
+    open val dpPerClassicUnit: Float? get() = null
+
     /** Whether to draw the title row; dialogs with their own heading can turn it off. */
     open val showHeader: Boolean get() = true
 
@@ -67,25 +77,41 @@ internal abstract class OneClientWindowScreen(
 
     @Composable
     override fun Content() {
-        val theme = PolyTheme.current
-        val spacing = theme.spacing
-        val density = LocalDensity.current.density
+        val hostDensity = LocalDensity.current
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val (widthPx, heightPx) = classicPixels(constraints.maxWidth, constraints.maxHeight)
-            Column(
-                Modifier.size((widthPx / density).dp, (heightPx / density).dp)
-                    .themedSurface(SurfaceKind.Panel, shape = theme.backgroundShape)
-                    .padding(spacing.l),
-                verticalArrangement = Arrangement.spacedBy(spacing.m),
-            ) {
-                if (showHeader) {
-                    Header()
-                    Divider()
-                }
-                Body()
+            val perUnit = dpPerClassicUnit
+            val windowDensity = if (perUnit != null && perUnit > 0f) {
+                Density((pixelsPerUnit / perUnit).coerceAtLeast(0.3f), hostDensity.fontScale)
+            } else {
+                hostDensity
+            }
+            CompositionLocalProvider(LocalDensity provides windowDensity) {
+                WindowFrame(widthPx / windowDensity.density, heightPx / windowDensity.density)
             }
         }
     }
+
+    @Composable
+    private fun WindowFrame(widthDp: Float, heightDp: Float) {
+        val theme = PolyTheme.current
+        val spacing = theme.spacing
+        Column(
+            Modifier.size(widthDp.dp, heightDp.dp)
+                .themedSurface(SurfaceKind.Panel, shape = theme.backgroundShape)
+                .padding(spacing.l),
+            verticalArrangement = Arrangement.spacedBy(spacing.m),
+        ) {
+            if (showHeader) {
+                Header()
+                Divider()
+            }
+            Body()
+        }
+    }
+
+    /** Physical pixels per classic layout unit, updated by [classicPixels]. */
+    private var pixelsPerUnit = 1f
 
     /** Physical pixel size of the classic window for a screen of the given physical size. */
     private fun classicPixels(screenWidth: Int, screenHeight: Int): Pair<Float, Float> {
@@ -97,6 +123,7 @@ internal abstract class OneClientWindowScreen(
             .coerceAtLeast(0.25f)
         val (w, h) = classicSize((guiWidth / menuScale).toInt(), (guiHeight / menuScale).toInt())
         val factor = menuScale * guiScale
+        pixelsPerUnit = factor
         return (w * factor).coerceAtMost(screenWidth.toFloat()) to (h * factor).coerceAtMost(screenHeight.toFloat())
     }
 

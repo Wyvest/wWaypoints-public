@@ -75,6 +75,7 @@ internal fun EditorToggle(
     modifier: Modifier = Modifier,
     icon: String? = null,
     tooltip: String? = null,
+    switchAtEnd: Boolean = false,
     onToggle: () -> Unit,
 ) {
     val spacing = PolyTheme.current.spacing
@@ -85,7 +86,8 @@ internal fun EditorToggle(
             horizontalArrangement = Arrangement.spacedBy(spacing.s),
         ) {
             if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = PolyTheme.current.textColorSecondary)
-            Text(label, Modifier.weight(1f, fill = false), style = PolyTheme.typography.bodyMedium, maxLines = 1)
+            // Full-width rows put the switch at the right edge, as the classic toggle rows do.
+            Text(label, Modifier.weight(1f, fill = switchAtEnd), style = PolyTheme.typography.bodyMedium, maxLines = 1)
             Switch(checked, { if (it != checked) onToggle() }, enabled = enabled, stateLabel = false)
         }
     }

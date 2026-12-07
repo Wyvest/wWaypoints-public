@@ -222,7 +222,8 @@ internal class OneClientWaypointListBackend(front: Screen) {
     fun drag(local: Offset, button: Int, delta: Offset) {
         if (!ready()) return
         dragPointer = local
-        screen.mouseDragged(event(local, button), (delta.x / unit).toDouble(), (delta.y / unit).toDouble())
+        val scale = screen.screenScale.toDouble()
+        screen.mouseDragged(event(local, button), delta.x / unit * scale, delta.y / unit * scale)
         bump()
     }
 
@@ -237,7 +238,8 @@ internal class OneClientWaypointListBackend(front: Screen) {
     fun scroll(local: Offset, notches: Float) {
         if (!ready() || notches == 0f) return
         applyGeometry()
-        screen.mouseScrolled(classicX(local.x), classicY(local.y), 0.0, notches.toDouble())
+        val scale = screen.screenScale.toDouble()
+        screen.mouseScrolled(classicX(local.x) * scale, classicY(local.y) * scale, 0.0, notches.toDouble())
         bump()
     }
 
@@ -302,8 +304,14 @@ internal class OneClientWaypointListBackend(front: Screen) {
         bump()
     }
 
-    private fun event(local: Offset, button: Int) =
-        MouseButtonEvent(classicX(local.x), classicY(local.y), MouseButtonInfo(button, modifiers()))
+    /**
+     * Classic input handlers divide event coordinates by `screenScale` (they expect GUI units),
+     * so layout-unit positions are scaled up here; otherwise every hit test misses the list.
+     */
+    private fun event(local: Offset, button: Int): MouseButtonEvent {
+        val scale = screen.screenScale.toDouble()
+        return MouseButtonEvent(classicX(local.x) * scale, classicY(local.y) * scale, MouseButtonInfo(button, modifiers()))
+    }
 
     companion object {
         private const val DOUBLE_CLICK_MS = 250L

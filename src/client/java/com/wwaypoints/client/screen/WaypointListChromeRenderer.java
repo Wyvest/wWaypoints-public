@@ -18,11 +18,8 @@ final class WaypointListChromeRenderer {
 		int windowWidth,
 		int windowHeight,
 		int listLeft,
-		int listTop,
 		int listWidth,
-		int listHeight,
 		int detailsLeft,
-		int detailsTop,
 		int detailsWidth,
 		boolean createMode
 	) {
@@ -31,15 +28,16 @@ final class WaypointListChromeRenderer {
 		guiGraphics.fill(windowLeft - 4, windowTop - 4, panelRight + 4, panelBottom + 4, 0x55000000);
 		guiGraphics.fill(windowLeft, windowTop, panelRight, panelBottom, 0xC0101010);
 		guiGraphics.fill(windowLeft, windowTop, panelRight, windowTop + 24, 0x80202020);
-		guiGraphics.drawCenteredString(font, title, windowLeft + windowWidth / 2, windowTop + 8, titleColor());
+		guiGraphics.drawCenteredString(font, title, windowLeft + windowWidth / 2, UiRenderUtil.centeredTextY(windowTop, 24, font.lineHeight), titleColor());
 
+		int bodyTop = windowTop + 24;
+		int bodyBottom = panelBottom - 12;
 		if (listWidth > 0) {
-			guiGraphics.fill(listLeft - 6, listTop - 10, listLeft + listWidth + 6, listTop + listHeight + 6, 0x2B000000);
+			guiGraphics.fill(listLeft - 6, bodyTop, listLeft + listWidth + 6, bodyBottom, 0x2B000000);
 		}
-		int detailsBgTop = Math.max(windowTop + 24, detailsTop);
-		guiGraphics.fill(detailsLeft - 6, detailsBgTop, detailsLeft + detailsWidth + 6, panelBottom - 12, 0x2B000000);
+		guiGraphics.fill(detailsLeft - 6, bodyTop, detailsLeft + detailsWidth + 6, bodyBottom, 0x2B000000);
 		if (createMode) {
-			guiGraphics.fill(detailsLeft - 6, detailsBgTop, detailsLeft + detailsWidth + 6, panelBottom - 12, 0x081A6FB3);
+			guiGraphics.fill(detailsLeft - 6, bodyTop, detailsLeft + detailsWidth + 6, bodyBottom, 0x081A6FB3);
 		}
 	}
 

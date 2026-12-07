@@ -122,7 +122,9 @@ public final class UiScale {
 		int nearestEffectiveScale = Math.max(1, Math.round(scale * (float) actual));
 		int maxEffectiveScale = Math.max(1, (int) Math.floor(allowedMax * (float) actual + 0.001f));
 		int effectiveScale = Math.min(nearestEffectiveScale, maxEffectiveScale);
-		return Mth.clamp((float) (effectiveScale / actual), 0.25f, allowedMax);
+		// When the frame cannot fit at a full pixel, shrink its layout and
+		// let its contents scroll. Fractional pixels drop strokes from the bitmap font.
+		return (float) (effectiveScale / actual);
 	}
 
 	public static int s(int base, float factor, int min) {

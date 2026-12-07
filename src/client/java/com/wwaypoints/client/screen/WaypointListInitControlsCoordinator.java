@@ -333,7 +333,7 @@ final class WaypointListInitControlsCoordinator {
 		screen.addWaypointWidget(closeButton);
 		screen.closeButton = closeButton;
 
-		int listControlsY = screen.listTop + screen.listHeight + 8;
+		int listControlsY = footerActionY + (20 - btnH) / 2;
 		screen.clearUnlockedButton = new HoldToConfirmTextureButton(
 			screen.listLeft,
 			listControlsY,
@@ -464,7 +464,7 @@ final class WaypointListInitControlsCoordinator {
 		int visibilityToggleWidth = Math.max(112, ToggleRowWidget.minimumWidthForFullLabel("Visible", true));
 		screen.waypointVisibleToggle = new ToggleRowWidget(
 			visibilityToggleRight - visibilityToggleWidth,
-			screen.modeHintY + 3,
+			WaypointListModeHeaderRenderer.titleY(screen.modeHintY),
 			visibilityToggleWidth,
 			baseBtnH,
 			"Visible",

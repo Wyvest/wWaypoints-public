@@ -40,6 +40,9 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		this.dimensionKey = dimensionKey;
 	}
 
+	@Override protected int minimumLayoutWidth() { return 344; }
+	@Override protected int minimumLayoutHeight() { return SharingUnavailableUi.minimumHeight(minimumPanelHeight + 24); }
+
 	@Override
 	protected void initModal() {
         if (SharingUnavailableUi.buildIfBlocked(this, null, "Sharing requests cannot be accepted, declined or cancelled while sharing is disabled.")) return;
@@ -145,7 +148,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		int maxTextWidth = Math.max(20, x + width - actionWidth - textX);
 		graphics.drawString(font, Component.literal(fit(title(invitation), maxTextWidth)), textX, y + 7, UiTheme.TEXT, false);
 		String countdown = invitation.expiresAtEpochMs() > 0L
-			? " Â· " + invitation.secondsRemaining(System.currentTimeMillis()) + "s"
+			? " \u00b7 " + invitation.secondsRemaining(System.currentTimeMillis()) + "s"
 			: "";
 		graphics.drawString(font, Component.literal(fit(summary(invitation) + countdown, maxTextWidth)), textX, y + 21, UiTheme.TEXT_MUTED, false);
 	}
@@ -271,10 +274,6 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		return font.plainSubstrByWidth(value, Math.max(0, maxWidth - font.width(suffix))) + suffix;
 	}
 
-	private static String safeName(String username) {
-		return username == null ? "Player" : username;
-	}
-
 	private static String title(WaypointSharingService.Invitation invitation) {
 		if (!invitation.incoming()) {
 			return switch (invitation.type()) {
@@ -301,6 +300,6 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 			if (first.isJsonObject() && first.getAsJsonObject().has("name")) name = first.getAsJsonObject().get("name").getAsString();
 		}
 		String contents = count + (count == 1 ? " waypoint" : " waypoints");
-		return name == null || name.isBlank() ? contents : name + " Â· " + contents;
+		return name == null || name.isBlank() ? contents : name + " \u00b7 " + contents;
 	}
 }

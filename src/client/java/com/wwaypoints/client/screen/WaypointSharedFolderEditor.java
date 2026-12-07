@@ -218,11 +218,6 @@ final class WaypointSharedFolderEditor {
 			screen.detailsScrollLeft + 10, y + 8, UiTheme.TEXT, false);
 	}
 
-	private void openInvitations() {
-		if (!active()) return;
-		openPeople(screen, screen.selected);
-	}
-
 	static boolean openPeople(WaypointListScreen screen, Waypoint folder) {
 		if (!SharedFolderVisuals.isSharedFolder(folder)) return false;
 		if (SharedFolderModeService.mode(folder) == Mode.PARTY) {

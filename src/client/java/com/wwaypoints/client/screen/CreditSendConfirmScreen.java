@@ -55,6 +55,7 @@ final class CreditSendConfirmScreen extends ScaledModalScreen {
 			}, true, UiButton.Style.DEFAULT).withSharingGate();
 		confirm.active = plan.blockedReason().isEmpty();
 		addModalWidget(confirm);
+		addModalWidget(UiDialogClose.button(panelX + panelWidth, panelY, PANEL_HEADER_HEIGHT, this::closeToParent));
 	}
 
 	@Override protected int minimumLayoutWidth() { return 384; }

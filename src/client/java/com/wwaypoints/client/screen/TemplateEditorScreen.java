@@ -31,6 +31,8 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	private static final int ROW_ACTION_GAP = 10;
 	private static final int USE_ACTION_W = 88;
 	private static final int NAME_FIELD_H = 20;
+	private static final int TITLE_Y = (ROW_H - 4) / 2 - 12;
+	private static final int SUMMARY_Y = (ROW_H - 4) / 2 + 4;
 	private static final Identifier USE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/click.png");
 
 	private final Screen parent;
@@ -76,6 +78,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	private long lastTemplateNameClickMs;
 	private boolean importModalOpen;
 	private long importModalOpenedAtMs;
+	private Component importFeedback;
 
 	public TemplateEditorScreen(Screen parent) {
 		this(parent, null);
@@ -98,6 +101,8 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 
 	@Override
 	protected void init() {
+		String renameDraft = renameBox != null ? renameBox.getValue() : null;
+		setFocused(null);
 		this.clearWidgets();
         UiDropdown.closeAnyMenu();
 		renameBox = null;
@@ -106,18 +111,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		float baseScale = UiScale.menuScaleFactor(mc, cfg);
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
-		final float targetW = 760.0F;
-		final float targetH = 560.0F;
-		float fitScale = Math.min(1.0F, Math.min(actualW / targetW, actualH / targetH));
-		screenScale = Mth.clamp(Math.min(baseScale, fitScale), 0.25F, baseScale);
-		double actualGuiScale = mc.getWindow().getGuiScale();
-		if (actualGuiScale > 0.0) {
-			int effectivePx = Math.max(1, (int)Math.floor(screenScale * actualGuiScale));
-			float snappedScale = (float)(effectivePx / actualGuiScale);
-			if (snappedScale <= screenScale) {
-				screenScale = snappedScale;
-			}
-		}
+		screenScale = ModalScaleFit.fit(baseScale, mc.getWindow().getGuiScale(), actualW, actualH, 616, 344);
 		this.width = Math.max(1, Math.round(actualW / screenScale));
 		this.height = Math.max(1, Math.round(actualH / screenScale));
 
@@ -138,6 +132,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 
 		templates = new ArrayList<>(WaypointTemplates.all());
 		if (selectedIdx >= templates.size()) selectedIdx = -1;
+		scrollRow = UiListViewport.clampScrollRow(scrollRow, templates.size(), visibleRows);
 		templateRowWidgets.clear();
 
 		int bottomY = panelY + panelH - pad - btnH;
@@ -149,8 +144,9 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 
 		UiButton back = new UiButton(right - doneW, bottomY, doneW, btnH, Component.literal("Done"), this::closeScreen);
 		addRenderableWidget(back);
+		addRenderableWidget(UiDialogClose.button(panelX + panelW, panelY, HEADER_H, this::closeScreen));
 
-		initTemplateRowWidgets();
+		initTemplateRowWidgets(renameDraft);
 	}
 
 	private int sc(int v) {
@@ -194,6 +190,11 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		statusToastText = text;
 		statusToastColor = color;
 		statusToastUntilMs = System.currentTimeMillis() + 2400L;
+	}
+
+	void setImportStatus(String text, int color) {
+		if (importModalOpen) importFeedback = Component.literal(text).withStyle(style -> style.withColor(color & 0xFFFFFF));
+		else setStatus(text, color);
 	}
 
 	private void refreshButtons() {
@@ -249,7 +250,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		templateAnimatedRows.keySet().removeIf(key -> !keys.contains(key));
 	}
 
-	private void initTemplateRowWidgets() {
+	private void initTemplateRowWidgets(String renameDraft) {
 		MyPresetRowLayout layout = templateRowLayout();
 		for (int i = 0; i < templates.size(); i++) {
 			WaypointTemplates.Template template = templates.get(i);
@@ -286,7 +287,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 			addRenderableWidget(share);
 
             var preset = TemplateGroupPresetPicker.create(captured, layout.editX(), rowY + (ROW_H - 4 - ROW_ACTION_SIZE) / 2,
-                layout.editW(), ROW_ACTION_SIZE, true, this::reload);
+                layout.editW(), ROW_ACTION_SIZE, true);
             registerTemplateRowWidget(key, preset);
             addRenderableWidget(preset);
 			PresetActionButton delete = new PresetActionButton(
@@ -302,23 +303,26 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 			);
 			registerTemplateRowWidget(key, delete);
 			addRenderableWidget(delete);
-			initInlineRenameBox(captured, layout, rowY, Math.max(80, layout.nameRight() - layout.nameX()));
+			initInlineRenameBox(captured, layout, rowY, Math.max(1, layout.nameRight() - layout.nameX()), renameDraft);
 		}
 		updateTemplateRowWidgetPositions();
 	}
 
-	private void initInlineRenameBox(WaypointTemplates.Template template, MyPresetRowLayout layout, int rowY, int renameW) {
+	private void initInlineRenameBox(WaypointTemplates.Template template, MyPresetRowLayout layout, int rowY, int renameW, String renameDraft) {
 		if (template == null || template.name == null || !template.name.equals(editingTemplateName)) {
 			return;
 		}
-		String renameValue = template.name;
+		String renameValue = renameDraft != null ? renameDraft : template.name;
 		int inlineRenameW = Math.min(renameW, Math.max(Math.min(118, renameW), this.font.width(renameValue) + 34));
-		renameBox = new EditBox(this.font, layout.nameX() - 4, rowY + (ROW_H - NAME_FIELD_H) / 2, inlineRenameW, NAME_FIELD_H, Component.literal("Template name"));
+		renameBox = new EditBox(this.font, layout.nameX() - 4,
+			TemplateCardText.renameFieldTop(rowY + TITLE_Y, NAME_FIELD_H),
+			inlineRenameW, NAME_FIELD_H, Component.literal("Template name"));
 		renameBox.setMaxLength(64);
 		renameBox.setBordered(true);
 		renameBox.setValue(renameValue);
 		renameBox.setCursorPosition(renameBox.getValue().length());
 		renameBox.setHighlightPos(renameBox.getCursorPosition());
+		registerTemplateRowWidget(template.name, renameBox);
 		addRenderableWidget(renameBox);
 		this.setFocused(renameBox);
 		renameBox.setFocused(true);
@@ -350,7 +354,6 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		if (templateRowWidgets.isEmpty()) return;
 		int rowsTop = rowsTop();
 		int rowsBottom = rowsBottom();
-		MyPresetRowLayout layout = templateRowLayout();
 		for (int i = 0; i < templates.size(); i++) {
 			WaypointTemplates.Template template = templates.get(i);
 			String key = templateKey(i, template);
@@ -360,17 +363,13 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 			int targetY = templateRowTop(visualIndex);
 			int rowY = (int)Math.round(animatedTemplateRowY(template, targetY));
 			boolean dragging = template != null && template.name != null && template.name.equals(draggingTemplateName) && templateDragMoved;
-			boolean intersects = !dragging && rowY + ROW_H - 4 > rowsTop && rowY < rowsBottom;
 			for (AbstractWidget widget : widgets) {
 				if (widget == null) continue;
-				widget.visible = intersects;
-				if (!intersects) continue;
-				widget.setY(rowY + (ROW_H - 4 - widget.getHeight()) / 2);
-				if (widget instanceof PresetActionButton actionButton) {
-					actionButton.setVerticalClip(rowsTop, rowsBottom);
-                } else if (widget instanceof UiDropdown<?> dropdown) {
-                    dropdown.setVerticalClip(rowsTop, rowsBottom);
-				}
+				int y = widget == renameBox
+					? TemplateCardText.renameFieldTop(rowY + TITLE_Y, NAME_FIELD_H)
+					: rowY + (ROW_H - 4 - widget.getHeight()) / 2;
+				TemplateListUi.placeRowWidget(widget, y, rowsTop, rowsBottom, dragging);
+				if (widget == renameBox) widget.active = widget.visible;
 			}
 		}
 	}
@@ -387,7 +386,8 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 			return true;
 		}
 		if (event != null && editingTemplateName != null) {
-			if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+			if ((event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)
+				&& renameBox != null && renameBox.visible && renameBox.isFocused()) {
 				commitInlineRename();
 				return true;
 			}
@@ -400,7 +400,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 			return true;
 		}
 		if (event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE) {
-			deleteSelected();
+			if (editingTemplateName == null) deleteSelected();
 			return true;
 		}
 		return false;
@@ -441,15 +441,14 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		if (importModalOpen) {
 			return handleImportModalClick(e.x(), e.y(), e.button());
 		}
-		if (e.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && renameBox != null && editingTemplateName != null) {
+		if (e.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleScrollbarClick(e.x(), e.y())) {
+			return true;
+		}
+		if (e.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && renameBox != null && renameBox.visible && editingTemplateName != null) {
 			if (renameBox.isMouseOver(e.x(), e.y())) {
 				return super.mouseClicked(e, doubleClick);
 			}
 			commitInlineRename();
-		}
-
-		if (e.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleScrollbarClick(e.x(), e.y())) {
-			return true;
 		}
 
 		if (e.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && super.mouseClicked(e, doubleClick)) {
@@ -500,12 +499,11 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 
 	@Override
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-        if (UiDropdown.capturesPointer()) return true;
 		if (event == null) {
 			return false;
 		}
 		net.minecraft.client.input.MouseButtonEvent e = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		if (importModalOpen) {
+		if (importModalOpen || UiDropdown.handleGlobalDrag(e)) {
 			return true;
 		}
 		if (e.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && draggingScrollbar) {
@@ -521,7 +519,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 
 	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-        if (UiDropdown.capturesPointer()) {
+        if (UiDropdown.handleGlobalRelease(event)) {
             clearTemplateDrag(); draggingScrollbar = false; setDragging(false); return true;
         }
 		if (event == null) {
@@ -722,6 +720,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		}
 		clearTemplateDrag();
 		editingTemplateName = template.name;
+		renameBox = null;
 		this.init();
 	}
 
@@ -736,9 +735,12 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		editingTemplateName = null;
 		renameBox = null;
 		if (!value.isEmpty()) {
-			WaypointTemplates.renameTemplate(oldName, value);
+			String savedName = WaypointTemplates.renameTemplate(oldName, value);
 			templates = new ArrayList<>(WaypointTemplates.all());
-			selectTemplateByName(value);
+			if (savedName != null) {
+				selectTemplateByName(savedName);
+				if (!savedName.equals(value)) showStatusToast("Renamed to " + savedName);
+			}
 		}
 		this.init();
 	}
@@ -767,6 +769,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	void closeImportModal() {
 		importModalOpen = false;
 		importModalOpenedAtMs = 0L;
+		importFeedback = null;
 	}
 
 	private void deleteSelected() {
@@ -792,11 +795,12 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		TemplateEditorRenderSupport.renderFrame(guiGraphics, this.font, this.title, screenScale, this.width, this.height, panelX, panelY, panelW, panelH, HEADER_H);
 
 		if (statusToastText != null && !statusToastText.isBlank() && System.currentTimeMillis() <= statusToastUntilMs) {
-			int w = this.font.width(statusToastText) + 10;
+			String status = UiRenderUtil.ellipsize(this.font, statusToastText, panelW - pad * 2 - 10);
+			int w = this.font.width(status) + 10;
 			int x = panelX + (panelW - w) / 2;
 			int y = panelY + 26;
 			guiGraphics.fill(x, y, x + w, y + 14, UiTheme.PANEL_HEADER_BG);
-			guiGraphics.drawString(this.font, Component.literal(statusToastText), x + 5, y + 3, statusToastColor, false);
+			guiGraphics.drawString(this.font, status, x + 5, y + 3, statusToastColor, false);
 		}
 
 		TemplateEditorRenderSupport.renderSubtitle(guiGraphics, this.font, panelX, panelY, HEADER_H, PAD);
@@ -830,10 +834,10 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 				TemplatePreviewRenderer.renderPreviewBox(guiGraphics, t, previewX, previewY, previewSize);
 
 				String name = t.name != null ? t.name : "Template";
-                guiGraphics.drawString(this.font, Component.literal(TemplateEditorRenderSupport.ellipsize(this.font,
-                    TemplatePreviewRenderer.summary(t), nameMaxW)), layout.nameX(), y + (ROW_H - 4) / 2 + 4, UiTheme.TEXT_SUBTLE, false);
+				guiGraphics.drawString(this.font, UiRenderUtil.ellipsize(this.font, TemplatePreviewRenderer.summary(t), nameMaxW),
+					layout.nameX(), y + SUMMARY_Y, UiTheme.TEXT_SUBTLE, false);
 				if (nameMaxW > 0 && (editingTemplateName == null || !name.equals(editingTemplateName))) {
-					guiGraphics.drawString(this.font, TemplateCardText.title(this.font, name, nameMaxW), layout.nameX(), y + (ROW_H - 4) / 2 - 12, UiTheme.TEXT, false);
+					guiGraphics.drawString(this.font, TemplateCardText.title(this.font, name, nameMaxW), layout.nameX(), y + TITLE_Y, UiTheme.TEXT, false);
 				}
 			}
 			TemplateEditorRenderSupport.renderDragPreview(guiGraphics, this.font, templates, draggingTemplateName, templateDragMoved, templateDragTargetIdx, templateDragCurrentY, layout, templateRowTop(Math.max(0, templateDragTargetIdx)), templateRowTop(0), panelY + panelH - PAD - btnH - 30 - ROW_H, ROW_H, nameMaxW);
@@ -846,7 +850,9 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		updateTemplateRowWidgetPositions();
 		super.render(guiGraphics, mx, my, delta);
 		UiDropdown.renderGlobalMenu(guiGraphics, pointer.x(), pointer.y());
-		TemplateEditorRenderSupport.renderImportModal(guiGraphics, this.font, importModalOpen, panelX, panelY, panelW, panelH, importModalX(), importModalY(), importModalW(), importModalH(), importModalOpenedAtMs, mx, my);
+		if (importModalOpen) ImportDropModalUi.render(guiGraphics, this.font, panelX, panelY, panelW, panelH,
+			importModalX(), importModalY(), importModalW(), importModalH(), importModalOpenedAtMs, mx, my,
+			"Import Template", "Drag and drop your .wtemplate file here", importFeedback);
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 

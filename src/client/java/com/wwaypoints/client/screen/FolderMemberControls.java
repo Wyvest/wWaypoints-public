@@ -130,10 +130,14 @@ final class FolderMemberControls {
 			|| SharedFolderModeService.mode(folder) != SharedFolderModeService.Mode.PARTY) return;
 		Waypoint captured = folder;
 		String capturedId = captured == null ? null : captured.getId();
-		if (!selectionUnchanged(capturedId, screen.selected == null ? null : screen.selected.getId())) return;
-		busy = true;
-		PartySyncService.get().transferOwnership(person.username(), this::done);
-		screen.updateActionButtons();
+		ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen, Component.literal("Transfer to " + person.username() + "?"),
+			Component.literal("This player will become the Party Folder owner."), confirmed -> {
+				if (!confirmed || busy || com.wwaypoints.client.sharing.SharingAvailability.blocked()
+					|| !selectionUnchanged(capturedId, screen.selected == null ? null : screen.selected.getId())) return;
+				busy = true;
+				PartySyncService.get().transferOwnership(person.username(), this::done);
+				screen.updateActionButtons();
+			}, Component.literal("Transfer"), Component.literal("Back")));
 	}
 
 	private void doneRole(String key, WaypointSharingService.Result<String> result) {
@@ -148,13 +152,6 @@ final class FolderMemberControls {
 		String username = person.username();
 		Waypoint captured = folder;
 		String capturedId = captured == null ? null : captured.getId();
-		if (SharedFolderModeService.mode(captured) == SharedFolderModeService.Mode.PARTY && !person.pending()) {
-			if (!selectionUnchanged(capturedId, screen.selected == null ? null : screen.selected.getId())) return;
-			busy = true;
-			PartySyncService.get().removeMember(username, this::done);
-			screen.updateActionButtons();
-			return;
-		}
 		String verb = person.pending() ? "Cancel invitation for " : "Remove ";
 		ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen, Component.literal(verb + username + "?"),
 			Component.literal(person.pending() ? "This invitation will no longer be usable."

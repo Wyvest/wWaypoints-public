@@ -45,6 +45,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private boolean availablePlayersExpanded;
 	private int page;
 	private PartyPeopleLayout peopleLayout;
+	private SharingRosterLayout manageLayout;
 	private Map<String, Boolean> memberPermissions = Map.of();
 	private final Map<String, Boolean> pendingPermissionChanges = new HashMap<>();
 	private final Set<String> permissionRequestsInFlight = new HashSet<>();
@@ -55,6 +56,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private UiButton inlineInviteButton;
 	private String inviteUsernameValue = "";
 	private boolean restoreInviteFocus;
+	private Boolean focusedFolderChoice;
 
 	WaypointShareScreen(Screen parent, Waypoint waypoint) {
 		this(parent, waypoint != null ? List.of(waypoint) : List.of());
@@ -71,6 +73,18 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			mode = Mode.CREATE_FOLDER;
 		}
 	}
+
+	@Override protected int minimumLayoutWidth() {
+		return managingFolder() && !com.wwaypoints.client.sharing.SharingAvailability.blocked()
+			? SharingRosterLayout.MINIMUM_WIDTH : 344;
+	}
+
+	@Override protected int minimumLayoutHeight() {
+		int height = canChooseFolderMode() ? FolderShareModeControls.MINIMUM_HEIGHT : minimumPanelHeight + 24;
+		return SharingUnavailableUi.minimumHeight(height);
+	}
+
+	private boolean managingFolder() { return mode == Mode.MANAGE && sharedFolder != null; }
 
 	@Override
 	protected void initModal() {
@@ -183,11 +197,14 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		int footerY = panelY + panelHeight - padding - 24;
 		int pickerY = panelY + 86;
 		if (canChooseFolderMode()) {
-			FolderShareModeControls.build(this, x, panelY + 68, width, SHARE_ICON, CONVERT_ICON,
-				mode == Mode.CREATE_FOLDER, !loading, true, share -> selectFolderMode(
+			var layout = FolderShareModeControls.layout(panelHeight);
+			FolderShareModeControls.build(this, x, panelY + layout.cardsTop(), width, layout.cardsHeight(), SHARE_ICON, CONVERT_ICON,
+				mode == Mode.CREATE_FOLDER, !loading, focusedFolderChoice, share -> selectFolderMode(
 					share ? Mode.CREATE_FOLDER : Mode.ONE_TIME));
-			pickerY = panelY + 152;
+			pickerY = panelY + layout.pickerTop();
 		}
+		pickerY += Math.max(0, font.split(Component.literal(recipientPolicyNote(account)), width).size() - 1)
+			* (font.lineHeight + 2);
 		recipients.showAccountStatus(mode == Mode.ONE_TIME);
 		recipients.build(this, font, x, pickerY, width, footerY - 32,
 			mode != Mode.INVITE, loading, discovering && !recipientRefresh.background(), playerLoadFailed, this::refresh, this::retryLoadPlayers);
@@ -233,24 +250,18 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		int width = panelWidth - 28;
 		boolean owned = sharedFolder != null && sharedFolder.owned();
 		people = SharedFolderPeopleRoster.people(sharedFolder, owner, members, sharing.invitations(), System.currentTimeMillis());
-		boolean compact = width < 450;
-		boolean showInvite = owned;
-		int inviteHeight = showInvite ? (compact ? 82 : 56) : 0;
-		int availableHeight = showInvite && availablePlayersExpanded ? availableInvites.preferredHeight() + 4 : 0;
-		int ownerTop = 64 + inviteHeight + (inviteHeight > 0 ? 36 : 12) + availableHeight;
-		int rowHeight = compact ? 62 : 48;
-		int memberTop = ownerTop + rowHeight + 6;
-		int footerTop = panelHeight - 54;
-		int capacity = Math.max(1, (footerTop - memberTop - 8) / (rowHeight + 6));
-		page = UiListViewport.clampScrollRow(page, people.size(), capacity);
-		peopleLayout = new PartyPeopleLayout(ownerTop, rowHeight, capacity, 0, page,
-			Math.min(people.size(), page + capacity));
-		if (showInvite) {
-			int fieldY = panelY + 74 + (compact ? 30 : 0);
+		boolean stacked = width < 450;
+		manageLayout = SharingRosterLayout.create(panelHeight < 430, stacked, owned, 72);
+		int inviteHeight = manageLayout.inviteHeight();
+		int availableHeight = showingInviteSuggestions() && !manageLayout.compact() ? availableInvites.preferredHeight() + 4 : 0;
+		peopleLayout = manageLayout.roster(panelHeight, 0, availableHeight, people.size(), page);
+		page = peopleLayout.from();
+		if (owned) {
+			int fieldY = panelY + (manageLayout.compact() ? 65 : 74) + (stacked ? 30 : 0);
 			int buttonWidth = 70;
 			int disclosureWidth = 26;
-			int fieldWidth = compact ? width - buttonWidth - disclosureWidth - 24 : Math.min(190, Math.max(120, width / 3));
-			int fieldX = compact ? x : x + width - fieldWidth - buttonWidth - disclosureWidth - 24;
+			int fieldWidth = stacked ? width - buttonWidth - disclosureWidth - 24 : Math.min(190, Math.max(120, width / 3));
+			int fieldX = stacked ? x : x + width - fieldWidth - buttonWidth - disclosureWidth - 24;
 			inviteUsername = new OffsetEditBox(font, fieldX, fieldY, fieldWidth, 26,
 				Component.literal("Minecraft username"), 0).withUiChrome().withCompactChrome();
 			inviteUsername.setBordered(false);
@@ -276,10 +287,13 @@ final class WaypointShareScreen extends ScaledModalScreen {
 				setFocused(inviteUsername);
 			}
 			if (availablePlayersExpanded) {
-				availableInvites.build(this, x, panelY + 66 + inviteHeight, width - 8, loading, this::inviteUsername);
+				int suggestionsY = panelY + 66 + inviteHeight;
+				availableInvites.build(this, x, suggestionsY, width - 8, loading, this::inviteUsername);
+				if (manageLayout.compact()) addModalWidget(new UiButton(x + width - 120, suggestionsY - 4, 112, 20,
+					Component.literal("Back to roster"), this::toggleAvailablePlayers));
 			}
 		}
-		for (int index = peopleLayout.from(); index < peopleLayout.to(); index++) {
+		for (int index = peopleLayout.from(); rosterVisible() && index < peopleLayout.to(); index++) {
 			var person = people.get(index);
 			String username = person.username();
 			if (!owned) continue;
@@ -287,7 +301,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			int actionWidth = person.pending() ? 110 : 84;
 			int actionX = x + width - 20 - actionWidth;
 			int controlsX = person.pending() ? actionX : actionX - 8 - 98;
-			int controlsY = rowY + (compact ? 34 : 12);
+			int controlsY = rowY + (stacked ? 34 : (peopleLayout.rowHeight() - 24) / 2);
 			if (!person.pending()) {
 				boolean canEdit = memberCanEdit(username);
 				UiDropdown<String> permission = new UiDropdown<>(controlsX, controlsY, 98, 24,
@@ -305,7 +319,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			action.active = !loading;
 			addModalWidget(action);
 		}
-		int footerY = panelY + panelHeight - 40;
+		int footerY = panelY + panelHeight - (manageLayout.compact() ? 34 : 40);
 		addModalWidget(new UiButton(x, footerY, 96, 26, Component.literal("Done"), this::closeToParent));
 		if (sharedFolder != null && sharedFolder.owned()) {
 			UiButton stop = new UiButton(x + width - 146, footerY, 146, 26,
@@ -322,7 +336,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		int rosterRows = Math.min(3, SharedFolderPeopleRoster.people(
 			sharedFolder, owner, members, sharing.invitations(), System.currentTimeMillis()).size());
 		int desiredHeight = 360 + rosterRows * 54;
-		panelHeight = Math.min(500, Math.max(360, Math.min(height - 24, desiredHeight)));
+		panelHeight = Math.min(500, Math.max(SharingRosterLayout.MINIMUM_HEIGHT - 24, Math.min(height - 24, desiredHeight)));
 		panelX = (width - panelWidth) / 2;
 		panelY = (height - panelHeight) / 2;
 	}
@@ -632,9 +646,8 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	@Override
 	protected boolean submitOnEnter() {
-		return mode == Mode.MANAGE && inviteUsername != null && inviteUsername.isFocused()
-			|| isPlayerPicker() && !loading && (recipients.enteringUsername()
-				|| mode == Mode.ONE_TIME && !recipients.selected().isEmpty());
+		return !loading && (mode == Mode.MANAGE && inviteUsername != null && inviteUsername.isFocused()
+			|| isPlayerPicker() && recipients.enteringUsername());
 	}
 
 	@Override
@@ -642,7 +655,6 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		if (mode == Mode.MANAGE) inviteUsername();
 		else if (recipients.enteringUsername()) recipients.addUsername();
-		else sendRecipients();
 	}
 
 	private void refresh() {
@@ -650,6 +662,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		if (client == null) return;
 		client.execute(() -> {
 			UiDropdown.closeAnyMenu();
+			focusedFolderChoice = FolderShareModeControls.focusedChoice(this);
 			recipients.rememberFocus();
 			if (inviteUsername != null) {
 				inviteUsernameValue = inviteUsername.getValue();
@@ -657,9 +670,15 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			}
 			inviteUsername = null;
 			inlineInviteButton = null;
-			clearWidgets();
-			initModal();
+			init();
 		});
+	}
+
+	@Override
+	public Component getTitle() {
+		if (mode == Mode.CREATE_FOLDER) return Component.literal("Share Folder");
+		if (mode == Mode.MANAGE) return Component.literal(WaypointSharePresentation.title(selection, false, true));
+		return super.getTitle();
 	}
 
 	@Override
@@ -668,7 +687,8 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			int iconX = panelX + 14;
 			WaypointListRenderUtil.blitTintedScaledIcon(graphics, icon("folder_closed.png"),
 				iconX, panelY + 4, 16, 16, 16, 0xFF78B8FF);
-			graphics.drawString(font, title, iconX + 22, panelY + 8, UiTheme.TEXT, false);
+			graphics.drawString(font, UiRenderUtil.ellipsize(font, getTitle().getString(), panelWidth - 64),
+				iconX + 22, panelY + 8, UiTheme.TEXT, false);
 			return;
 		}
 		if (mode != Mode.ONE_TIME && !canChooseFolderMode()) {
@@ -680,7 +700,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		com.wwaypoints.client.compat.GuiCompat.blit(
 			graphics, SHARE_ICON, iconX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, 0xFF5EA4FF
 		);
-		graphics.drawString(font, Component.literal(screenTitle(selection)), iconX + 22, panelY + 8, UiTheme.TEXT, false);
+		graphics.drawString(font, getTitle(), iconX + 22, panelY + 8, UiTheme.TEXT, false);
 	}
 
 	@Override
@@ -705,22 +725,29 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		};
 		drawWrapped(graphics, description, x, panelY + 38, width, UiTheme.TEXT_MUTED, 2);
 		if (isPlayerPicker()) {
-			if (!account.paid() && mode != Mode.INVITE
-				&& (mode == Mode.CREATE_FOLDER || com.wwaypoints.client.sharing.SharingCreditPolicy.enabled())) {
-				String rule = mode == Mode.CREATE_FOLDER ? "Free accounts own 1 shared folder; paid accounts own 10. Friends join free."
-					: "Patreon recipients are free · Other sends show the credit cost before you confirm";
-				graphics.drawString(font, font.plainSubstrByWidth(rule, width), x,
-					panelY + (canChooseFolderMode() ? 132 : 68), UiTheme.TEXT_MUTED, false);
+			String rule = recipientPolicyNote(account);
+			if (!rule.isEmpty()) {
+				int policyTop = canChooseFolderMode() ? FolderShareModeControls.layout(panelHeight).policyTop() : 68;
+				drawWrapped(graphics, rule, x, panelY + policyTop, width, UiTheme.TEXT_MUTED, Integer.MAX_VALUE);
 			}
 			recipients.render(graphics, font);
 		}
-		if (mode == Mode.MANAGE && availablePlayersExpanded && sharedFolder != null
-			&& sharedFolder.owned()) {
-			availableInvites.render(graphics, font, discovering && !recipientRefresh.background(), playerLoadFailed);
+		if (mode == Mode.MANAGE && manageLayout != null) {
+			if (manageLayout.inviteHeight() > 0) manageLayout.renderInviteCard(graphics, font, SHARE_ICON, x, panelY + 58, width);
+			if (showingInviteSuggestions()) availableInvites.render(graphics, font, discovering && !recipientRefresh.background(), playerLoadFailed);
+			if (rosterVisible()) renderPeople(graphics, x, width);
+			graphics.hLine(x, x + width, panelY + panelHeight - manageLayout.footerInset(), UiTheme.PANEL_BORDER);
 		}
-		if (mode == Mode.MANAGE && peopleLayout != null) renderPeople(graphics, x, width);
-		if (!notice.isBlank()) drawWrapped(graphics, notice, x, panelY + panelHeight - (mode == Mode.MANAGE ? 72 : 62), width,
+		int noticeInset = mode == Mode.MANAGE && manageLayout != null ? manageLayout.footerInset() - 6 : 62;
+		if (!notice.isBlank()) drawWrapped(graphics, notice, x, panelY + panelHeight - noticeInset, width,
 			notice.startsWith("Could") || notice.contains("required") || notice.contains("maximum") ? 0xFFFF9A9A : UiTheme.TEXT_MUTED, 2);
+	}
+
+	private String recipientPolicyNote(SharingAuthService.Snapshot account) {
+		if (account.paid() || mode == Mode.INVITE) return "";
+		if (mode == Mode.CREATE_FOLDER) return "Free accounts own 1 shared folder; paid accounts own 10. Friends join free.";
+		return com.wwaypoints.client.sharing.SharingCreditPolicy.enabled()
+			? "Patreon recipients are free. Other sends show the credit cost before you confirm." : "";
 	}
 
 	private boolean memberCanEdit(String username) {
@@ -800,17 +827,6 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private void renderPeople(GuiGraphics graphics, int x, int width) {
 		boolean owned = sharedFolder != null && sharedFolder.owned();
 		long pending = people.stream().filter(SharedFolderPeopleRoster.Person::pending).count();
-		boolean showInvite = owned;
-		if (showInvite) {
-			int cardY = panelY + 58;
-			int cardHeight = width < 450 ? 82 : 56;
-			graphics.fill(x, cardY, x + width, cardY + cardHeight, UiTheme.CONTROL_BG_STRONG);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, cardY, width, cardHeight, UiTheme.CONTROL_BORDER);
-			WaypointListRenderUtil.blitTintedScaledIcon(graphics, SHARE_ICON, x + 12, cardY + 19, 18, 18, 16, UiTheme.TEXT);
-			graphics.drawString(font, "Invite Player", x + 42, cardY + 12, UiTheme.TEXT, false);
-			graphics.drawString(font, "Invite by username.",
-				x + 42, cardY + 30, UiTheme.TEXT_MUTED, false);
-		}
 		graphics.drawString(font, "People (" + (members.size() + 1) + ")" + (pending > 0 ? "  ·  " + pending + " pending" : ""), x,
 			panelY + peopleLayout.rowTop() - 18, UiTheme.TEXT, false);
 		SharingPeopleRow.render(graphics, font, x, panelY + peopleLayout.rowTop(), width - 8, peopleLayout.rowHeight(),
@@ -829,14 +845,20 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			graphics.fill(trackX, peopleTop(), trackX + 2, peopleTop() + peopleHeight(), 0x503A4658);
 			graphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xFF718198);
 		}
-		int footerLine = panelY + panelHeight - 54;
-		graphics.hLine(x, x + width, footerLine, UiTheme.PANEL_BORDER);
+	}
+
+	private boolean showingInviteSuggestions() {
+		return managingFolder() && sharedFolder.owned() && availablePlayersExpanded;
+	}
+
+	private boolean rosterVisible() {
+		return peopleLayout != null && manageLayout.showsRoster(showingInviteSuggestions());
 	}
 
 	private int peopleTop() { return panelY + peopleLayout.memberY(peopleLayout.from()); }
-	private int peopleHeight() { return peopleLayout.capacity() * (peopleLayout.rowHeight() + 4); }
+	private int peopleHeight() { return peopleLayout.capacity() * (peopleLayout.rowHeight() + 4) - 4; }
 	private boolean peopleClick(double x, double y) {
-		if (mode != Mode.MANAGE || peopleLayout == null || people.size() <= peopleLayout.capacity()) return false;
+		if (mode != Mode.MANAGE || !rosterVisible() || people.size() <= peopleLayout.capacity()) return false;
 		if (!UiListViewport.scrollbarTrackContains(x, y, panelX + panelWidth - 17, peopleTop(), peopleHeight(), 5)) return false;
 		var thumb = UiListViewport.scrollbarThumb(peopleTop(), peopleHeight(), peopleLayout.capacity(), people.size(), page, 18);
 		peopleGrab = y >= thumb.y() && y <= thumb.y() + thumb.height() ? y - thumb.y() : thumb.height() / 2.0;
@@ -875,12 +897,12 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		double deltaY
 	) {
 		if (UiDropdown.handleGlobalScroll(mouseX / screenScale, mouseY / screenScale, deltaY)) return true;
-		if (mode == Mode.MANAGE && availablePlayersExpanded
+		if (showingInviteSuggestions()
 			&& availableInvites.scroll(mouseX / screenScale, mouseY / screenScale, deltaY)) {
 			refresh();
 			return true;
 		}
-		if (mode == Mode.MANAGE && peopleLayout != null && UiListViewport.contains(mouseX / screenScale, mouseY / screenScale,
+		if (mode == Mode.MANAGE && rosterVisible() && UiListViewport.contains(mouseX / screenScale, mouseY / screenScale,
 			panelX + 14, peopleTop(), panelWidth - 28, peopleHeight())) {
 			int next = UiListViewport.scrollRowByWheel(page, deltaY, people.size(), peopleLayout.capacity());
 			if (next != page) { page = next; refresh(); }
@@ -902,8 +924,8 @@ final class WaypointShareScreen extends ScaledModalScreen {
 				event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
 			if (UiDropdown.handleGlobalClick(scaled)) return true;
 		}
-		if (event != null && event.button() == 0 && availablePlayersExpanded
-			&& availableInvites.click(event.x() / screenScale, event.y() / screenScale)) return true;
+		if (event != null && event.button() == 0 && showingInviteSuggestions()
+			&& availableInvites.click(event.x() / screenScale, event.y() / screenScale)) { refresh(); return true; }
 		if (event != null && event.button() == 0 && peopleClick(event.x() / screenScale, event.y() / screenScale)) return true;
 		if (event != null && event.button() == 0 && isPlayerPicker()
 			&& recipients.click(event.x() / screenScale, event.y() / screenScale)) return true;
@@ -922,8 +944,8 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	@Override
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-        if (UiDropdown.capturesPointer()) return true;
-		if (event != null && event.button() == 0 && availablePlayersExpanded
+        if (UiDropdown.handleGlobalDrag(event, event == null ? 0.0 : event.y() / screenScale)) return true;
+		if (event != null && event.button() == 0 && showingInviteSuggestions()
 			&& availableInvites.drag(event.y() / screenScale)) { refresh(); return true; }
 		if (event != null && event.button() == 0 && draggingPeople) { peopleDrag(event.y() / screenScale); return true; }
 		if (event != null && event.button() == 0 && isPlayerPicker() && recipients.drag(event.y() / screenScale)) return true;
@@ -932,7 +954,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-        if (UiDropdown.capturesPointer()) { availableInvites.release(); recipients.release(); draggingPeople = false; setDragging(false); return true; }
+        if (UiDropdown.handleGlobalRelease(event)) { availableInvites.release(); recipients.release(); draggingPeople = false; setDragging(false); return true; }
 		if (event != null && event.button() == 0 && availableInvites.release()) return true;
 		if (event != null && event.button() == 0 && draggingPeople) { draggingPeople = false; return true; }
 		if (event != null && event.button() == 0 && recipients.release()) return true;

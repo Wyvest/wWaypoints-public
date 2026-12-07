@@ -6,6 +6,17 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SettingsNavigationModelTest {
+    @Test void extensionsShareTheirNamedHeadingInRegistrationOrder() {
+        SettingsExtensions.PageBuilder builder = context -> {};
+        var worldMap = new SettingsExtensions.Entry(null, "wWorld Map", "World Map", null, builder);
+        var other = new SettingsExtensions.Entry(null, "Other", null, builder);
+        var minimap = new SettingsExtensions.Entry(null, " wWorld Map ", "Minimap", null, builder);
+        var entries = SettingsNavigationModel.extensionEntries(List.of(worldMap, other, minimap));
+        assertEquals(List.of(worldMap, minimap, other), entries.stream().map(entry -> entry.extension).toList());
+        assertEquals(List.of("wWorld Map", "wWorld Map", "Integrations"),
+            entries.stream().map(entry -> entry.group).toList());
+    }
+
     @Test void everyOrdinaryDestinationIsDirectAndGrouped() {
         var entries = SettingsNavigationModel.sidebarEntries();
         for (var page : List.of(SettingsScreen.Page.GENERAL,
@@ -127,7 +138,7 @@ class SettingsNavigationModelTest {
             assertTrue(Math.abs(popup.frameLeft() - (size[0] - popup.frameRight())) <= 1);
             assertTrue(Math.abs(popup.frameTop() - (size[1] - popup.frameBottom())) <= 1);
             var panels = SettingsComposerPanelGeometry.composerPanels(popup.panelLeft() + 10,
-                popup.panelWidth() - 20, popup.panelTop() + 40, 160, 12, 20);
+                popup.panelWidth() - 20, popup.panelTop() + 40, 160, 12);
             assertTrue(panels.propsX() + panels.propsW() <= popup.panelRight() - 10);
         }
     }
@@ -139,12 +150,39 @@ class SettingsNavigationModelTest {
             int height = Math.round(size[1] / scale);
             var frame = SettingsFrameLayout.frame(width, height, 8, true);
             var panels = SettingsComposerPanelGeometry.composerPanels(frame.panelLeft() + 10,
-                frame.panelWidth() - 20, frame.panelTop() + 40, 240, 12, 20);
+                frame.panelWidth() - 20, frame.panelTop() + 40, 240, 12);
             assertTrue(panels.propsX() + panels.propsW() <= frame.panelRight() - 10);
             assertTrue(panels.canvasW() >= 160);
             assertTrue(height >= 420);
         }
         assertEquals(0.5F, SettingsFrameLayout.composerFitScale(0.5F, 640, 360));
+    }
+
+    @Test void onePhysicalPixelScaleKeepsTheComposerInsideTheSmallestFrame() {
+        var frame = SettingsFrameLayout.frame(640, 360, 8, true);
+        var panels = SettingsComposerPanelGeometry.composerPanels(frame.panelLeft() + 10,
+            frame.panelWidth() - 20, frame.panelTop() + 40, 220, 12);
+        assertEquals(frame.panelRight() - 10, panels.propsX() + panels.propsW());
+        assertTrue(panels.canvasW() >= 90);
+        assertTrue(panels.propsW() >= 150);
+    }
+
+    @Test void layerPickingFollowsPaintedRowsButDragSlotsIncludeTheGaps() {
+        int panelY = 70;
+        int rowHeight = 20;
+        assertEquals(-1, SettingsComposerPanelGeometry.layerRowAt(panelY, rowHeight, 97.9));
+        assertEquals(0, SettingsComposerPanelGeometry.layerRowAt(panelY, rowHeight, 98));
+        assertEquals(0, SettingsComposerPanelGeometry.layerRowAt(panelY, rowHeight, 127.9));
+        assertEquals(-1, SettingsComposerPanelGeometry.layerRowAt(panelY, rowHeight, 128));
+        assertEquals(0, SettingsComposerPanelGeometry.layerSlotAt(panelY, rowHeight, 130));
+        assertEquals(1, SettingsComposerPanelGeometry.layerRowAt(panelY, rowHeight, 132));
+    }
+
+    @Test void composerMenuMovesInsideTheWindowWhenOpenedNearTheEdges() {
+        assertEquals(200, SettingsComposerContextMenu.fitToScreen(200, 140, 640));
+        assertEquals(496, SettingsComposerContextMenu.fitToScreen(620, 140, 640));
+        assertEquals(204, SettingsComposerContextMenu.fitToScreen(330, 152, 360));
+        assertEquals(4, SettingsComposerContextMenu.fitToScreen(0, 140, 640));
     }
 
     @Test void rowColumnsDoNotOverlapAtSmallAndLargePanelWidths() {

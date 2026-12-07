@@ -62,7 +62,9 @@ final class WaypointListContextMenuController {
 				screen.contextMenuActions.add(new ContextAction(allLocked ? "Unlock" : "Lock", false, () -> screen.toggleLockSelection(lockable)));
 			}
 
-			screen.contextMenuActions.add(new ContextAction("Send", false, screen::openSharing));
+			if (selection.size() == 1 || selection.stream().noneMatch(SharedFolderVisuals::isSharedFolder)) {
+				screen.contextMenuActions.add(new ContextAction("Send", false, screen::openSharing));
+			}
 
 			List<MultiAction> actions = canMutate ? WaypointMultiActionService.availableActions(selection) : List.of();
 			for (MultiAction action : actions) {

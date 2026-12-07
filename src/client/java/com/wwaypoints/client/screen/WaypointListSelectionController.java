@@ -133,23 +133,6 @@ final class WaypointListSelectionController {
 		screen.rebuildList();
 	}
 
-	static void toggleMultiSelect(WaypointListScreen screen, Waypoint waypoint) {
-		if (waypoint == null) {
-			return;
-		}
-		String id = waypoint.getId();
-		if (screen.multiSelectedIds.contains(id)) {
-			screen.multiSelectedIds.remove(id);
-		} else {
-			if (!canAddToMultiSelection(waypoint)) {
-				return;
-			}
-			screen.multiSelectedIds.add(id);
-		}
-		screen.updateActionButtons();
-		screen.rebuildList();
-	}
-
 	static void clearMultiSelection(WaypointListScreen screen) {
 		if (screen.multiSelectedIds.isEmpty()) {
 			return;

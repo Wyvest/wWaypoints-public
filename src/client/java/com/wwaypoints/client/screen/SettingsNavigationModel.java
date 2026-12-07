@@ -211,10 +211,6 @@ final class SettingsNavigationModel {
 	static List<SettingsTabDef> tabsFor(SettingsScreen.Page sidebarPage) {
 		return List.of();
 	}
-
-	static List<SettingsTabDef> secondaryTabsFor(SettingsScreen.Page page) {
-		return List.of();
-	}
 }
 
 

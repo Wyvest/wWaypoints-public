@@ -36,7 +36,14 @@ final class SettingsSidebarViewport {
     }
 
     void scroll(SettingsScreen screen, double delta) {
-        int next = Math.max(0, Math.min(maxScroll, offset - (int)Math.round(delta * 24)));
+        scrollTo(screen, offset - (int)Math.round(delta * 24));
+    }
+
+    int offset() { return offset; }
+
+    void scrollTo(SettingsScreen screen, int target) {
+        int next = Math.max(0, Math.min(maxScroll, target));
+        if (next == offset) return;
         int shift = offset - next;
         offset = next;
         for (SettingsSidebarRow row : screen.sidebarRows) row.y += shift;
@@ -58,10 +65,10 @@ final class SettingsSidebarViewport {
 
     void end(SettingsScreen screen, net.minecraft.client.gui.GuiGraphics graphics) {
         graphics.disableScissor();
-        if (maxScroll <= 0) return;
-        int height = bottom - top;
-        int thumb = Math.max(20, height * height / (height + maxScroll));
-        int y = top + (height - thumb) * offset / maxScroll;
-        graphics.fill(screen.sidebarRight - 2, y, screen.sidebarRight, y + thumb, 0xFF626773);
+        scrollTrack(screen).render(graphics, offset, 0x30303030, 0xFF626773);
+    }
+
+    UiScrollTrack scrollTrack(SettingsScreen screen) {
+        return UiScrollTrack.pixels(screen.sidebarRight - 2, top, bottom, bottom + maxScroll, 20);
     }
 }

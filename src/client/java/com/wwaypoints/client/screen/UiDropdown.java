@@ -66,12 +66,18 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
     }
     private OptionPreview<T> optionPreview;
     private int previewWidth, previewRowHeight;
+    private int maxVisibleRows = 10;
     public UiDropdown<T> withPreviews(OptionPreview<T> renderer, int width, int rowHeight) {
         optionPreview = renderer;
         previewWidth = Math.max(16, width);
         previewRowHeight = Math.max(16, rowHeight);
         return this;
     }
+    UiDropdown<T> withMaxVisibleRows(int rows) {
+        maxVisibleRows = Math.max(1, rows);
+        return this;
+    }
+
     private Identifier actionIcon;
     private Component actionLabel;
     private boolean actionIconOnly;
@@ -113,8 +119,13 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		int y,
 		int w,
 		int rowH,
+		int visibleRows,
 		int scrollRow
-	) {}
+	) {
+		OpenMenu<T> withScroll(int row) {
+			return new OpenMenu<>(owner, x, y, w, rowH, visibleRows, row);
+		}
+	}
 
 	public UiDropdown(int x, int y, int w, int h, List<T> values, T initialValue, Function<T, String> labeler, java.util.function.Consumer<T> onChanged) {
 		this(x, y, w, h, values, initialValue, labeler, null, onChanged, Style.DEFAULT);
@@ -271,7 +282,15 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 				rowH = Math.max(rowH, 12 + font.lineHeight + lines * (font.lineHeight + 2));
 			}
 		}
-		setOpenMenu(new OpenMenu<>(this, getX(), getY() + getHeight() + 2, getWidth(), rowH, 0), true);
+		int requested = Math.min(maxVisibleRows, values.size());
+		Minecraft mc = Minecraft.getInstance();
+		var screen = mc == null ? null : ScreenPopupHost.activeContent(com.wwaypoints.client.compat.ClientScreenCompat.screen(mc));
+		int bottom = getY() + getHeight();
+		int screenHeight = screen != null ? screen.height : mc != null ? mc.getWindow().getGuiScaledHeight()
+			: bottom + rowH * requested + 10;
+		var placement = UiDropdownPlacement.fit(getY(), bottom, screenHeight, rowH, requested);
+		int scroll = Math.max(0, values.indexOf(value) - placement.rows() + 1);
+		setOpenMenu(new OpenMenu<>(this, getX(), placement.top(), getWidth(), placement.rowHeight(), placement.rows(), scroll), true);
 	}
 
 	private void closeMenu() {
@@ -291,7 +310,10 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		return openMenu != null;
 	}
 
+	private static double scrollbarGrab = -1;
+
 	public static void closeAnyMenu() {
+		scrollbarGrab = -1;
 		openMenu = null;
 		renderedMenu = null;
 		menuVisualProgress = 0.0f;
@@ -329,6 +351,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 			return true;
 		}
 		if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN || key == org.lwjgl.glfw.GLFW.GLFW_KEY_UP) {
+			if (actionLabel != null && !isMenuOpen()) openMenu();
 			int direction = key == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN ? 1 : -1;
 			int index = isMenuOpen() && keyboardIndex >= 0 ? keyboardIndex : values.indexOf(value);
 			index = index < 0 ? (direction > 0 ? 0 : values.size() - 1) : Mth.clamp(index + direction, 0, values.size() - 1);
@@ -360,7 +383,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		if (!isMenuOpen()) return;
 		int visibleRows = menuVisibleRows(openMenu);
 		int scroll = Mth.clamp(openMenu.scrollRow, Math.max(0, index - visibleRows + 1), index);
-		setOpenMenu(new OpenMenu<>(this, openMenu.x, openMenu.y, openMenu.w, openMenu.rowH, scroll), false);
+		setOpenMenu(openMenu.withScroll(scroll), false);
 	}
 
 	private void choose(T chosen) {
@@ -416,22 +439,13 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 			return true;
 		}
 
-		int visible = menuVisibleRows(menu);
-		if (owner.values.size() > visible) {
-			int trackX = menuX + menuW - 4;
-			int trackY0 = menuY + 2;
-			int trackH = Math.max(0, menuH - 4);
-			if (UiListViewport.scrollbarTrackContains(mx, my, trackX, trackY0, trackH, 5)) {
-				UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackY0, trackH, visible, owner.values.size(), menu.scrollRow, 18);
-				if (thumb != null && (my < thumb.y() || my > thumb.y() + thumb.height())) {
-					int next = UiListViewport.scrollRowForScrollbarClick(my, thumb.height() / 2.0, trackY0, trackH, visible, owner.values.size(), 18);
-					setOpenMenu(new OpenMenu<>(owner, menu.x, menu.y, menu.w, menu.rowH, next), false);
-				}
-				return true;
-			}
+		scrollbarGrab = scrollTrack(menu, menuY).grab(mx, my, menu.scrollRow);
+		if (scrollbarGrab >= 0) {
+			scrollToPointer(my);
+			return true;
 		}
-		int rowIndex = (int) ((my - menuY - 3) / menu.rowH);
-		if (rowIndex < 0 || rowIndex >= visible) {
+		int rowIndex = UiListViewport.rowIndexAt(my, menuY + 3, menu.rowH, menuVisibleRows(menu));
+		if (rowIndex < 0) {
 			return true;
 		}
 		int idx = menu.scrollRow + rowIndex;
@@ -441,6 +455,36 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		owner.choose(owner.values.get(idx));
 		closeOpenMenuWithAnimationSetting();
 		return true;
+	}
+
+	public static boolean handleGlobalDrag(net.minecraft.client.input.MouseButtonEvent event) {
+		return handleGlobalDrag(event, event == null ? 0.0 : event.y());
+	}
+
+	public static boolean handleGlobalDrag(net.minecraft.client.input.MouseButtonEvent event, double menuY) {
+		if (!capturesPointer()) return false;
+		if (event != null && event.button() == 0 && openMenu != null && scrollbarGrab >= 0) {
+			scrollToPointer(menuY);
+		}
+		return true;
+	}
+
+	public static boolean handleGlobalRelease(net.minecraft.client.input.MouseButtonEvent event) {
+		if (event != null && event.button() == 0) scrollbarGrab = -1;
+		return capturesPointer();
+	}
+
+	private static UiScrollTrack scrollTrack(OpenMenu<?> menu, int top) {
+		return new UiScrollTrack(menuLeft(menu) + menuWidth(menu) - 4, top + 2, 2, menuHeight(menu) - 4,
+			menuVisibleRows(menu), menu.owner.values.size(), 18);
+	}
+
+	private static void scrollToPointer(double mouseY) {
+		OpenMenu<?> menu = openMenu;
+		int next = (int)Math.round(scrollTrack(menu, renderedMenuTop(menu)).scrollAt(mouseY, scrollbarGrab));
+		if (next != menu.scrollRow) {
+			setOpenMenu(menu.withScroll(next), false);
+		}
 	}
 
 	public static boolean handleGlobalScroll(double mouseX, double mouseY, double deltaY) {
@@ -469,7 +513,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 
 		int visible = menuVisibleRows(menu);
 		int next = UiListViewport.scrollRowByWheel(menu.scrollRow, deltaY, owner.values.size(), visible);
-		setOpenMenu(new OpenMenu<>(owner, menu.x, menu.y, menu.w, menu.rowH, next), false);
+		setOpenMenu(menu.withScroll(next), false);
 		return true;
 	}
 
@@ -503,15 +547,15 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 			return;
 		}
-		float slideY = currentMenuSlideY();
+		int slideY = currentMenuSlideY(menu);
 		double hoverMouseY = mouseY - slideY;
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(0.0f, slideY);
-		guiGraphics.fill(x, y, x + w, y + h, multiplyAlpha(0xE0101010, 0.76f + 0.24f * reveal));
+		guiGraphics.fill(x, y, x + w, y + h, multiplyAlpha(0xFF101010, 0.76f + 0.24f * reveal));
 		guiGraphics.fill(x + 1, y + 1, x + w - 1, y + 2, multiplyAlpha(0x30FFFFFF, 0.45f + 0.35f * reveal));
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, multiplyAlpha(UiTheme.PANEL_BORDER_STRONG, 0.65f + 0.35f * reveal));
 
 		Minecraft mc = Minecraft.getInstance();
-		int textYPad = Math.max(0, (menu.rowH - mc.font.lineHeight) / 2);
+		int textYPad = UiRenderUtil.centeredTextY(0, menu.rowH, mc.font.lineHeight);
 		int visible = menuVisibleRows(menu);
 		int rowY = y + 3;
 		for (int i = 0; i < visible; i++) {
@@ -545,7 +589,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 					multiplyAlpha(0xFFFFFFFF, 0.55f + 0.45f * reveal));
 				textX = x + 24;
 			}
-            if (owner.optionPreview != null) {
+            if (owner.optionPreview != null && menu.rowH > 6) {
                 int previewX = x + w - owner.previewWidth - 8;
                 guiGraphics.enableScissor(previewX, rowY + 2, previewX + owner.previewWidth, rowY + menu.rowH - 2);
                 owner.optionPreview.render(guiGraphics, v, previewX, rowY + 3, owner.previewWidth,
@@ -561,6 +605,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 				var lines = mc.font.split(Component.literal(owner.descriptionFor(v)), Math.max(1, w - (textX - x) - 8));
 				int descriptionY = titleY + mc.font.lineHeight + 4;
 				for (var line : lines) {
+					if (descriptionY + mc.font.lineHeight > rowY + menu.rowH) break;
 					guiGraphics.drawString(mc.font, line, textX, descriptionY, multiplyAlpha(UiTheme.TEXT_MUTED, 0.55f + 0.45f * reveal), false);
 					descriptionY += mc.font.lineHeight + 2;
 				}
@@ -569,27 +614,13 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 			rowY += menu.rowH;
 		}
 
-		if (owner.values.size() > visible) {
-			int trackX = x + w - 4;
-			int trackY0 = y + 2;
-			int trackY1 = y + h - 2;
-			int trackH = trackY1 - trackY0;
-			UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackY0, trackH, visible, owner.values.size(), menu.scrollRow, 18);
-			if (thumb == null) {
-				com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
-				return;
-			}
-			guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, multiplyAlpha(0x3FFFFFFF, 0.40f + 0.25f * reveal));
-			guiGraphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), multiplyAlpha(0xB0FFFFFF, 0.60f + 0.40f * reveal));
-		}
+		scrollTrack(menu, y).render(guiGraphics, menu.scrollRow,
+			multiplyAlpha(0x3FFFFFFF, 0.40f + 0.25f * reveal), multiplyAlpha(0xB0FFFFFF, 0.60f + 0.40f * reveal));
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	private static int menuVisibleRows(OpenMenu<?> menu) {
-		int max = 10;
-		UiDropdown<?> owner = menu.owner;
-		int size = owner != null ? owner.values.size() : 0;
-		return Math.min(max, size);
+		return menu.visibleRows;
 	}
 
 	private static int menuWidth(OpenMenu<?> menu) {
@@ -609,7 +640,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 	}
 
 	private static int menuHeight(OpenMenu<?> menu) {
-		return 6 + menuVisibleRows(menu) * menu.rowH;
+		return UiDropdownPlacement.CHROME + menuVisibleRows(menu) * menu.rowH;
 	}
 
 	private static int menuLeft(OpenMenu<?> menu) {
@@ -622,18 +653,11 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 	}
 
 	private static int menuTop(OpenMenu<?> menu) {
-		if (menu.owner != null) {
-			Minecraft mc = Minecraft.getInstance();
-			var screen = ScreenPopupHost.activeContent(com.wwaypoints.client.compat.ClientScreenCompat.screen(mc));
-			int screenH = screen != null ? screen.height : mc.getWindow().getGuiScaledHeight();
-			int h = menuHeight(menu);
-			if (menu.y + h > screenH - 2) return Math.max(2, menu.owner.getY() - h - 2);
-		}
 		return menu.y;
 	}
 
 	private static int renderedMenuTop(OpenMenu<?> menu) {
-		return Math.round(menuTop(menu) + currentMenuSlideY());
+		return menuTop(menu) + currentMenuSlideY(menu);
 	}
 
 	@Override
@@ -646,8 +670,9 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		boolean highlighted = isHovered || isFocused();
         if (actionLabel != null) {
             guiGraphics.fill(x, y, x + w, y + h, highlighted && active ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG);
-            com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h,
-                highlighted && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
+            int border = isFocused() && active ? UiTheme.ACCENT : highlighted && active
+                ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
+            com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, border);
             UiActionContent.render(guiGraphics, x, y, w, h, actionLabel, actionIcon, actionIconOnly,
                 active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
             return;
@@ -687,7 +712,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 			guiGraphics.fill(segX, y, x + w, y + h, lerpArgb(0x18000000, 0x244C9AFF, openVisual * 0.55f));
 			guiGraphics.fill(segX + 1, y + 1, x + w - 1, y + 2, lerpArgb(0x18FFFFFF, 0x32FFFFFF, openVisual * 0.40f));
 			drawDropdownCaret(guiGraphics, segX, y, segW, h, active, openVisual);
-			int textY = y + Math.max(0, (h - mc.font.lineHeight) / 2);
+			int textY = UiRenderUtil.centeredTextY(y, h, mc.font.lineHeight);
 			guiGraphics.drawString(mc.font, Component.literal(label), labelX, textY, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
 			return;
 		}
@@ -730,7 +755,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		if (textW > maxW && maxW > mc.font.width("…")) {
 			label = mc.font.plainSubstrByWidth(label, maxW - mc.font.width("…")) + "…";
 		}
-		int textY = y + Math.max(0, (h - mc.font.lineHeight) / 2);
+		int textY = UiRenderUtil.centeredTextY(y, h, mc.font.lineHeight);
 		guiGraphics.drawString(mc.font, Component.literal(label), x + 6 + iconPad, textY, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
 
 		drawDropdownCaret(guiGraphics, x + w - 13, y, 10, h, active, openVisual);
@@ -751,6 +776,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 			renderedMenu = menu;
 		}
 		if (restarting) {
+			scrollbarGrab = -1;
 			menuVisualProgress = UiAnimations.enabled() ? 0.0f : 1.0f;
 		}
 		menuAnimLastMillis = System.currentTimeMillis();
@@ -765,6 +791,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 	}
 
 	private static void animateCloseMenu() {
+		scrollbarGrab = -1;
 		if (renderedMenu == null) {
 			renderedMenu = openMenu;
 		}
@@ -821,8 +848,9 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		return 1.0f - inv * inv * inv;
 	}
 
-	private static float currentMenuSlideY() {
-		return (1.0f - easedMenuProgress()) * -4.0f;
+	private static int currentMenuSlideY(OpenMenu<?> menu) {
+		int travel = Math.min(menu.y - 2, menu.y < menu.owner.getY() ? 4 : 2);
+		return -Math.round((1.0f - easedMenuProgress()) * Math.max(0, travel));
 	}
 
 	private static int multiplyAlpha(int color, float alphaScale) {
@@ -873,7 +901,9 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 	@Override
 	protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
 		T narrated = isMenuOpen() && keyboardIndex >= 0 ? values.get(keyboardIndex) : value;
-		narrationElementOutput.add(NarratedElementType.TITLE, Component.literal(labelFor(narrated)));
+		Component selectedLabel = Component.literal(labelFor(narrated));
+		narrationElementOutput.add(NarratedElementType.TITLE,
+			actionLabel == null ? selectedLabel : actionLabel.copy().append(": ").append(selectedLabel));
 		if (describer != null) narrationElementOutput.add(NarratedElementType.HINT, Component.literal(descriptionFor(narrated)));
 	}
 }

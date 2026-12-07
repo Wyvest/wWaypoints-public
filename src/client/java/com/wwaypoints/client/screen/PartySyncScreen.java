@@ -18,6 +18,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	private static final Identifier SHARE_ICON = SharingInvitationButton.OUTGOING_ICON;
 	private static final Identifier CLOSE_ICON = icon("close.png");
 	private static final Identifier PARTY_ICON = icon("folder_closed.png");
+	private static final int EMPTY_PANEL_HEIGHT = 128;
 
 	private final Waypoint seed;
 	private final PartySyncService party = PartySyncService.get();
@@ -43,6 +44,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	private List<String> discoveredPlayers = List.of();
 	private PartySyncService.Info displayedParty;
 	private PartyPeopleLayout peopleLayout;
+	private SharingRosterLayout manageLayout;
 	private List<PartyPeopleRoster.Person> displayedPeople = List.of();
 	private OffsetEditBox inviteUsername;
 	private UiButton inlineInviteButton;
@@ -50,6 +52,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	private String membershipAction = "";
 	private int membershipOffset;
 	private PartyWarpAction warpAction;
+	private boolean partyAvailable;
 
 	PartySyncScreen(Screen parent, Waypoint seed) {
 		super(parent, Component.literal("Manage Party Folder"), 500, 440, 320);
@@ -64,17 +67,18 @@ final class PartySyncScreen extends ScaledModalScreen {
 		UiDropdown.closeAnyMenu();
 		PartySyncService.Info current = party.snapshot();
 		displayedParty = current;
+		partyAvailable = current.present() && party.onCurrentNetwork();
 		membershipVisible = PartyMembershipPrompt.visible();
 		membershipAction = PartyMembershipPrompt.actionLabel();
-		if (!current.present() || !party.onCurrentNetwork()) {
-			resizeCreatePanel();
+		if (!partyAvailable) {
+			peopleLayout = null;
+			resizeCreatePanel(EMPTY_PANEL_HEIGHT);
 			addHeaderCloseButton();
-			notice = "Party Folders are generated automatically by Hoplite Party Management.";
 			addCloseButton();
 			return;
 		}
 		if (mode == Mode.MANAGE) resizeManagePanel(current);
-		else resizeCreatePanel();
+		else resizeCreatePanel(440);
 		addHeaderCloseButton();
 		SharingAuthService.Snapshot account = auth.snapshot();
 		if (account.status() != SharingAuthService.Status.SIGNED_IN) {
@@ -97,9 +101,9 @@ final class PartySyncScreen extends ScaledModalScreen {
 		return false;
 	}
 
-	private void resizeCreatePanel() {
+	private void resizeCreatePanel(int maximumHeight) {
 		panelWidth = Math.min(500, Math.max(320, width - 24));
-		panelHeight = Math.min(440, Math.max(300, height - 24));
+		panelHeight = Math.min(maximumHeight, Math.max(300, height - 24));
 		panelX = (width - panelWidth) / 2;
 		panelY = (height - panelHeight) / 2;
 	}
@@ -110,8 +114,12 @@ final class PartySyncScreen extends ScaledModalScreen {
 		int rosterRows = Math.min(3, people(current).size());
 		int availableHeight = availablePlayersExpanded ? availableInvites.preferredHeight() + 4 : 0;
 		int desiredHeight = 390 + rosterRows * 54 + membershipOffset + availableHeight;
-		int minimumHeight = (membershipVisible ? 514 : 390) + availableHeight;
+		int regularMinimum = membershipVisible ? 514 : 390;
+		boolean compact = height < regularMinimum + Math.max(94, availableHeight) + 24;
+		int minimumHeight = compact ? SharingRosterLayout.MINIMUM_HEIGHT - 24 : regularMinimum + availableHeight;
 		panelHeight = Math.min(620, Math.max(minimumHeight, Math.min(height - 24, desiredHeight)));
+		manageLayout = SharingRosterLayout.create(compact, panelWidth - 28 < 450, canInvite(auth.snapshot()), 84);
+		if (compact && membershipVisible) membershipOffset = PartyMembershipPrompt.COMPACT_OFFSET;
 		panelX = (width - panelWidth) / 2;
 		panelY = (height - panelHeight) / 2;
 	}
@@ -137,26 +145,24 @@ final class PartySyncScreen extends ScaledModalScreen {
 		int x = panelX + 14;
 		int width = panelWidth - 28;
 		boolean owned = displayedParty.owned();
-		boolean compact = width < 450;
-		boolean showInvite = canInvite(account);
-		int inviteHeight = showInvite ? (compact ? 82 : 56) : 0;
-		int availableHeight = showInvite && availablePlayersExpanded ? availableInvites.preferredHeight() + 4 : 0;
-		int ownerTop = 64 + membershipOffset + inviteHeight + (inviteHeight > 0 ? 36 : 12) + availableHeight;
-		int rowHeight = compact ? 62 : 48;
-		int memberTop = ownerTop + rowHeight + 6;
-		int footerTop = panelHeight - 84;
-		int capacity = Math.max(1, (footerTop - memberTop - 8) / (rowHeight + 6));
-		page = UiListViewport.clampScrollRow(page, displayedPeople.size(), capacity);
-		peopleLayout = new PartyPeopleLayout(ownerTop, rowHeight, capacity, 0, page,
-			Math.min(displayedPeople.size(), page + capacity));
+		boolean stacked = width < 450;
+		int inviteHeight = manageLayout.inviteHeight();
+		int availableHeight = inviteHeight > 0 && availablePlayersExpanded && !manageLayout.compact()
+			? availableInvites.preferredHeight() + 4 : 0;
+		peopleLayout = manageLayout.roster(panelHeight, membershipOffset, availableHeight, displayedPeople.size(), page);
+		page = peopleLayout.from();
 		if (membershipVisible) {
-			addModalWidget(PartyMembershipPrompt.button(x + 10, PartyMembershipPrompt.buttonY(font, panelY + 58, width),
-				width - 20, () -> MembershipOfferScreen.openParty(this)));
+			int buttonX = manageLayout.compact() ? x + width - 158 : x + 10;
+			int buttonY = manageLayout.compact() ? panelY + 64 : PartyMembershipPrompt.buttonY(font, panelY + 58, width);
+			int buttonWidth = manageLayout.compact() ? 148 : width - 20;
+			addModalWidget(PartyMembershipPrompt.button(buttonX, buttonY, buttonWidth, () -> MembershipOfferScreen.openParty(this)));
 		}
-		if (showInvite) buildInlineInvite(x, width, compact, inviteHeight);
-		buildMemberControls(x, width, compact);
-		int footerY = panelY + panelHeight - 40;
-		warpAction = new PartyWarpAction(x + width - 80, footerY - 32, 80, 26, message -> notice = message);
+		if (inviteHeight > 0) buildInlineInvite(x, width, stacked, inviteHeight);
+		if (rosterVisible()) buildMemberControls(x, width, stacked);
+		int footerY = panelY + panelHeight - (manageLayout.compact() ? 34 : 40);
+		int warpX = manageLayout.compact() ? x + (width - 80) / 2 : x + width - 80;
+		int warpY = manageLayout.compact() ? footerY : footerY - 32;
+		warpAction = new PartyWarpAction(warpX, warpY, 80, 26, message -> notice = message);
 		addModalWidget(warpAction.button);
 		addModalWidget(new UiButton(x, footerY, 96, 26, Component.literal("Done"), this::closeToParent));
 		String action = owned ? "Disband Party" : "Leave Party";
@@ -168,7 +174,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	}
 
 	private void buildInlineInvite(int x, int width, boolean compact, int inviteHeight) {
-		int fieldY = panelY + 74 + membershipOffset + (compact ? 30 : 0);
+		int fieldY = panelY + (manageLayout.compact() ? 65 : 74) + membershipOffset + (compact ? 30 : 0);
 		int buttonWidth = 70;
 		int disclosureWidth = 26;
 		int fieldWidth = compact ? width - buttonWidth - disclosureWidth - 24
@@ -199,8 +205,25 @@ final class PartySyncScreen extends ScaledModalScreen {
 			setFocused(inviteUsername);
 		}
 		if (availablePlayersExpanded) {
-			availableInvites.build(this, x, panelY + 66 + membershipOffset + inviteHeight, width - 8, loading, this::inviteUsername);
+			int suggestionsY = panelY + 66 + membershipOffset + inviteHeight;
+			availableInvites.build(this, x, suggestionsY, width - 8, loading, this::inviteUsername);
+			if (manageLayout.compact()) {
+				addModalWidget(new UiButton(x + width - 120, suggestionsY - 4, 112, 20,
+					Component.literal("Back to roster"), this::toggleAvailablePlayers));
+			}
 		}
+	}
+
+	private void confirmMemberAction(String action, String username, String message, Runnable run) {
+		PartySyncService.Info target = displayedParty;
+		ScreenPopupHost.open(this, new StyledConfirmPopupScreen(this,
+			Component.literal(action + ": " + username), Component.literal(message), confirmed -> {
+				PartySyncService.Info current = party.snapshot();
+				if (!confirmed || loading || com.wwaypoints.client.sharing.SharingAvailability.blocked()
+					|| !current.owned() || !java.util.Objects.equals(target.partyId(), current.partyId())
+					|| !java.util.Objects.equals(target.localFolderId(), current.localFolderId())) return;
+				run.run();
+			}, Component.literal(action), Component.literal("Back")));
 	}
 
 	private void buildMemberControls(int x, int width, boolean compact) {
@@ -211,10 +234,12 @@ final class PartySyncScreen extends ScaledModalScreen {
 			int rowY = panelY + peopleLayout.memberY(index);
 			int actionWidth = person.pending() ? 110 : 84;
 			int actionX = x + width - 20 - actionWidth;
-			int controlsY = rowY + (compact ? 34 : 12);
+			int controlsY = rowY + (compact ? 34 : (peopleLayout.rowHeight() - 24) / 2);
 			UiButton action = new UiButton(actionX, controlsY, actionWidth, 24,
 				Component.literal(person.pending() ? "Cancel Invite" : "Remove"),
-				() -> { if (person.pending()) cancelInvite(person); else remove(username); },
+				() -> confirmMemberAction(person.pending() ? "Cancel Invite" : "Remove", username,
+					person.pending() ? "This invitation will no longer be usable." : "This player will lose access to the Party Folder.",
+					person.pending() ? () -> cancelInvite(person) : () -> remove(username)),
 				false, UiButton.Style.DANGER).withLeadingIcon(icon("trash16.png"));
 			action.active = !loading;
 			addModalWidget(action);
@@ -222,7 +247,8 @@ final class PartySyncScreen extends ScaledModalScreen {
 				HoplitePartyIntegration.managesLinkedParty())) {
 				int transferWidth = 82;
 				UiButton transfer = new UiButton(actionX - transferWidth - 8, controlsY, transferWidth, 24,
-					Component.literal("Transfer"), () -> transfer(username));
+					Component.literal("Transfer"), () -> confirmMemberAction("Transfer", username,
+						"This player will become the Party Folder owner.", () -> transfer(username)));
 				transfer.active = !loading;
 				addModalWidget(transfer);
 			}
@@ -253,10 +279,17 @@ final class PartySyncScreen extends ScaledModalScreen {
 	}
 
 	@Override
-	protected int minimumLayoutWidth() { return 344; }
+	protected int minimumLayoutWidth() {
+		return party.onCurrentNetwork() && mode == Mode.MANAGE
+			&& !com.wwaypoints.client.sharing.SharingAvailability.blocked() ? SharingRosterLayout.MINIMUM_WIDTH : 344;
+	}
 
 	@Override
 	protected int minimumLayoutHeight() {
+		if (!party.snapshot().present() || !party.onCurrentNetwork()) {
+			return SharingUnavailableUi.minimumHeight(EMPTY_PANEL_HEIGHT + 24);
+		}
+		if (mode == Mode.MANAGE) return SharingUnavailableUi.minimumHeight(SharingRosterLayout.MINIMUM_HEIGHT);
 		return SharingUnavailableUi.minimumHeight((PartyMembershipPrompt.visible() ? 538 : 414)
 			+ (availablePlayersExpanded ? availableInvites.preferredHeight() + 4 : 0));
 	}
@@ -454,6 +487,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 			});
 		if (warpAction != null) warpAction.update();
 		if (!loading && (!party.snapshot().equals(displayedParty)
+			|| partyAvailable != (party.snapshot().present() && party.onCurrentNetwork())
 			|| membershipVisible != PartyMembershipPrompt.visible()
 			|| membershipVisible && !membershipAction.equals(PartyMembershipPrompt.actionLabel())
 			|| mode == Mode.MANAGE && (!people(party.snapshot()).equals(displayedPeople)
@@ -483,6 +517,11 @@ final class PartySyncScreen extends ScaledModalScreen {
         if (SharingUnavailableUi.renderIfBlocked(this, graphics)) return;
 		int x = mode == Mode.MANAGE ? panelX + 14 : panelX + padding;
 		int width = mode == Mode.MANAGE ? panelWidth - 28 : panelWidth - padding * 2;
+		if (!partyAvailable) {
+			drawWrapped(graphics, "Party Folders are generated automatically by Hoplite Party Management.",
+				x, panelY + 49, width, UiTheme.TEXT_MUTED, 2);
+			return;
+		}
 		SharingAuthService.Snapshot account = auth.snapshot();
 		if (account.status() != SharingAuthService.Status.SIGNED_IN) {
 			drawWrapped(graphics, account.message(), x, panelY + 42, width, UiTheme.TEXT_MUTED, 4);
@@ -497,30 +536,32 @@ final class PartySyncScreen extends ScaledModalScreen {
 			recipients.render(graphics, font);
 		} else if (displayedParty != null && peopleLayout != null) {
 			drawWrapped(graphics, manageDescription(displayedParty), x, panelY + 38, width, UiTheme.TEXT_MUTED, 2);
-			if (membershipVisible) PartyMembershipPrompt.render(graphics, font, x, panelY + 58, width);
-			if (availablePlayersExpanded && canInvite(account)) {
+			if (membershipVisible) {
+				if (manageLayout.compact()) PartyMembershipPrompt.renderCompact(graphics, font, x, panelY + 58, width);
+				else PartyMembershipPrompt.render(graphics, font, x, panelY + 58, width);
+			}
+			if (manageLayout.inviteHeight() > 0) manageLayout.renderInviteCard(graphics, font, SHARE_ICON,
+				x, panelY + 58 + membershipOffset, width);
+			if (availablePlayersExpanded && manageLayout.inviteHeight() > 0) {
 				availableInvites.render(graphics, font, discovering && !recipientRefresh.background(), playerLoadFailed);
 			}
-			renderPeople(graphics, x, width);
+			if (rosterVisible()) renderPeople(graphics, x, width);
+			graphics.hLine(x, x + width, panelY + panelHeight - manageLayout.footerInset(), UiTheme.PANEL_BORDER);
 		}
+		boolean compact = mode == Mode.MANAGE && manageLayout.compact();
 		if (!notice.isBlank()) drawWrapped(graphics, notice, x,
-			panelY + panelHeight - (mode == Mode.MANAGE ? 72 : 62), mode == Mode.MANAGE ? width - 90 : width,
+			panelY + panelHeight - (compact ? 54 : mode == Mode.MANAGE ? 72 : 62),
+			mode == Mode.MANAGE && !compact ? width - 90 : width,
 			notice.startsWith("Could") || notice.contains("required") ? 0xFFFF9A9A : UiTheme.TEXT_MUTED, 2);
+	}
+
+	private boolean rosterVisible() {
+		return peopleLayout != null && manageLayout.showsRoster(availablePlayersExpanded);
 	}
 
 	private void renderPeople(GuiGraphics graphics, int x, int width) {
 		boolean owned = displayedParty.owned();
 		long pending = displayedPeople.stream().filter(PartyPeopleRoster.Person::pending).count();
-		boolean showInvite = canInvite(auth.snapshot());
-		if (showInvite) {
-			int cardY = panelY + 58 + membershipOffset;
-			int cardHeight = width < 450 ? 82 : 56;
-			graphics.fill(x, cardY, x + width, cardY + cardHeight, UiTheme.CONTROL_BG_STRONG);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, cardY, width, cardHeight, UiTheme.CONTROL_BORDER);
-			WaypointListRenderUtil.blitTintedScaledIcon(graphics, SHARE_ICON, x + 12, cardY + 19, 16, 16, 16, UiTheme.TEXT);
-			graphics.drawString(font, "Invite Player", x + 42, cardY + 12, UiTheme.TEXT, false);
-			graphics.drawString(font, "Invite by username.", x + 42, cardY + 30, UiTheme.TEXT_MUTED, false);
-		}
 		long memberCount = displayedPeople.stream().filter(person -> !person.pending()).count() + 1;
 		graphics.drawString(font, "Members (" + memberCount + ")"
 			+ (pending > 0 ? "  ·  " + pending + " pending" : ""), x,
@@ -552,14 +593,13 @@ final class PartySyncScreen extends ScaledModalScreen {
 			graphics.fill(trackX, peopleTop(), trackX + 2, peopleTop() + peopleHeight(), 0x503A4658);
 			graphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xFF718198);
 		}
-		graphics.hLine(x, x + width, panelY + panelHeight - 84, UiTheme.PANEL_BORDER);
 	}
 
 	private int peopleTop() { return panelY + peopleLayout.memberY(peopleLayout.from()); }
-	private int peopleHeight() { return peopleLayout.capacity() * (peopleLayout.rowHeight() + 4); }
+	private int peopleHeight() { return peopleLayout.capacity() * (peopleLayout.rowHeight() + 4) - 4; }
 
 	private boolean peopleClick(double x, double y) {
-		if (mode != Mode.MANAGE || peopleLayout == null || displayedPeople.size() <= peopleLayout.capacity()) return false;
+		if (mode != Mode.MANAGE || !rosterVisible() || displayedPeople.size() <= peopleLayout.capacity()) return false;
 		if (!UiListViewport.scrollbarTrackContains(x, y, panelX + panelWidth - 17, peopleTop(), peopleHeight(), 5)) return false;
 		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(
 			peopleTop(), peopleHeight(), peopleLayout.capacity(), displayedPeople.size(), page, 18);
@@ -598,7 +638,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	}
 
 	private void renderProfileTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-		if (mode != Mode.MANAGE || displayedParty == null || peopleLayout == null) return;
+		if (mode != Mode.MANAGE || displayedParty == null || !rosterVisible()) return;
 		int faceX = panelX + 22;
 		int ownerFaceY = panelY + peopleLayout.rowTop() + (peopleLayout.rowHeight() - 24) / 2;
 		if (insideFace(mouseX, mouseY, faceX, ownerFaceY)) {
@@ -631,7 +671,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 		if (UiDropdown.handleGlobalScroll(mouseX / screenScale, mouseY / screenScale, deltaY)) return true;
 		if (mode == Mode.MANAGE && availablePlayersExpanded
 			&& availableInvites.scroll(mouseX / screenScale, mouseY / screenScale, deltaY)) { refresh(); return true; }
-		if (mode == Mode.MANAGE && peopleLayout != null && UiListViewport.contains(
+		if (mode == Mode.MANAGE && rosterVisible() && UiListViewport.contains(
 			mouseX / screenScale, mouseY / screenScale, panelX + 14, peopleTop(), panelWidth - 28, peopleHeight())) {
 			int next = UiListViewport.scrollRowByWheel(page, deltaY, displayedPeople.size(), peopleLayout.capacity());
 			if (next != page) { page = next; refresh(); }
@@ -673,7 +713,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	@Override
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-        if (UiDropdown.capturesPointer()) return true;
+        if (UiDropdown.handleGlobalDrag(event, event == null ? 0.0 : event.y() / screenScale)) return true;
 		if (event != null && event.button() == 0 && availablePlayersExpanded
 			&& availableInvites.drag(event.y() / screenScale)) { refresh(); return true; }
 		if (event != null && event.button() == 0 && draggingPeople) { peopleDrag(event.y() / screenScale); return true; }
@@ -683,7 +723,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-        if (UiDropdown.capturesPointer()) { availableInvites.release(); recipients.release(); draggingPeople = false; setDragging(false); return true; }
+        if (UiDropdown.handleGlobalRelease(event)) { availableInvites.release(); recipients.release(); draggingPeople = false; setDragging(false); return true; }
 		if (event != null && event.button() == 0 && availableInvites.release()) return true;
 		if (event != null && event.button() == 0 && draggingPeople) { draggingPeople = false; return true; }
 		if (event != null && event.button() == 0 && recipients.release()) return true;

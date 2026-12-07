@@ -18,7 +18,7 @@ class SettingsResetCancelTest {
         String source = Files.readString(Path.of(
             "src/client/java/com/wwaypoints/client/screen/SettingsFactoryResetPopup.java"));
         String close = source.substring(source.indexOf("void close()"), source.indexOf("boolean keyPressed("));
-        assertTrue(close.contains("hold.cancel()"));
+        assertTrue(close.contains("cancelHold()"));
         assertFalse(close.contains("resetConfigToDefaults"));
         assertFalse(close.contains("setScreen"));
         assertFalse(close.contains("init()"));

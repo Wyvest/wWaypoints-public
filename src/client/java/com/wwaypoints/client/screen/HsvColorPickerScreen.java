@@ -275,8 +275,4 @@ public final class HsvColorPickerScreen extends com.wwaypoints.client.compat.Com
 	private void updateFromHue(double mouseY) {
 		setHsv(HsvPickerMath.hueDegrees(mouseY, hueY, squareSize), saturation, value);
 	}
-
-	private static Integer parseRgb(String hex) {
-		return HexColorText.parseFlexible(hex);
-	}
 }

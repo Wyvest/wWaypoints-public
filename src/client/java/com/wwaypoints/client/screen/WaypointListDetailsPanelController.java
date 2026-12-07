@@ -84,11 +84,14 @@ final class WaypointListDetailsPanelController {
 	}
 
 	static int toggleRightEdge(int panelEdge, boolean compactAdvanced, int rowX, int rowWidth) {
-		return compactAdvanced ? rowX + rowWidth - 8 : panelEdge;
+		return compactAdvanced && rowX + rowWidth < panelEdge ? rowX + rowWidth - 4 : panelEdge;
 	}
 
 	private static void alignPrimaryToggleEdges(WaypointListScreen screen) {
 		int switchRightEdge = screen.detailsLeft + screen.detailsWidth - 14;
+		if (screen.labelToggleRow != null && screen.labelHeaderWidget != null) {
+			screen.labelToggleRow.setSwitchRightEdge(screen.labelHeaderWidget.getX() + screen.labelHeaderWidget.getWidth() - 14);
+		}
 		for (net.minecraft.client.gui.components.AbstractWidget widget : new net.minecraft.client.gui.components.AbstractWidget[] {
 			screen.waypointVisibleToggle,
 			screen.blockToggleRow,

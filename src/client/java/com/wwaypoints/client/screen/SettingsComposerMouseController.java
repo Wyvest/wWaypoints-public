@@ -35,15 +35,17 @@ final class SettingsComposerMouseController {
       }
       MouseButtonEvent scaled = SettingsScaleAnimation.scaleMouseEvent(screen, event);
       if (UiDropdown.handleGlobalClick(scaled, doubleClick)) return true;
-      if (PresetLibraryDropdownInput.capturesPointer(screen.embeddedPresetLibrary))
-         return screen.embeddedPresetLibrary.mouseClicked(scaled, doubleClick);
       if (scaled.button() == 0) UiTextInputFocus.blurOutside(screen, scaled.x(), scaled.y());
       if (SettingsTemplatesPage.handleImportModalClick(screen, scaled)) {
          return true;
       }
       if (screen.embeddedPresetLibraryHit(scaled.x(), scaled.y())) {
+         if (scaled.button() == 0) screen.setFocused(null);
          screen.embeddedPresetMouseActive = true;
          return screen.embeddedPresetLibrary.mouseClicked(scaled, doubleClick);
+      }
+      if (scaled.button() == 0 && SettingsPageRouter.showingEmbeddedPresetLibrary(screen) && screen.embeddedPresetLibrary != null) {
+         screen.embeddedPresetLibrary.setFocused(null);
       }
       if (scaled.button() == 0
          && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
@@ -97,6 +99,8 @@ final class SettingsComposerMouseController {
          }
       }
 
+      if (screen.scrollbarInput.click(screen, scaled)) return true;
+
       if (handleRightClick(screen, scaled)) {
          return true;
       }
@@ -135,7 +139,7 @@ final class SettingsComposerMouseController {
          float[] presets = new float[]{0.25F, 0.5F, 0.75F, 1.0F, 1.5F, 2.0F, 3.0F, 4.0F};
 
          for (float p : presets) {
-            String prefix = Math.abs(screen.composerCanvasZoom - p) < 0.005F ? "Ã¢â‚¬Â¢ " : "   ";
+            String prefix = Math.abs(screen.composerCanvasZoom - p) < 0.005F ? "\u2022 " : "   ";
             zoomActions.add(
                new ComposerContextAction(prefix + Math.round(p * 100.0F) + "%", false, true, () -> screen.composerCanvasZoom = p)
             );
@@ -161,7 +165,10 @@ final class SettingsComposerMouseController {
          return true;
       }
 
-      return SettingsContentRows.runWithScrollableWidgetsDisabledIfOutside(screen, scaled.y(), () -> superMouseClicked.call(scaled, doubleClick));
+      return SettingsContentRows.runWithScrollableWidgetsDisabledIfOutside(screen, scaled.y(),
+         () -> SettingsContentLayout.runWithScrollableWidgetsDisabledIfOutside(screen.composerPropsScrollWidgets,
+            scaled.y(), screen.composerPropsScrollTop, screen.composerPropsScrollBottom,
+            () -> superMouseClicked.call(scaled, doubleClick)));
    }
 
    static boolean handleRightClick(SettingsScreen screen, MouseButtonEvent scaled) {
@@ -174,7 +181,7 @@ final class SettingsComposerMouseController {
          return false;
       }
       if (SettingsComposerLayerActions.isOverLayerPanel(screen, scaled.x(), scaled.y())) {
-         int idx = SettingsComposerLayerActions.layerIndexAt(screen, scaled.y());
+         int idx = SettingsComposerLayerActions.layerIndexAt(screen, scaled.x(), scaled.y());
          String kind = SettingsComposerLayerActions.layerKindAtRow(screen, comp, idx);
          if (!kind.isEmpty()) {
             if (!screen.composerSelectionContains(kind)) {
@@ -278,14 +285,12 @@ final class SettingsComposerMouseController {
          screen.init();
          return true;
       }
-      int displayIdx = SettingsComposerLayerActions.layerIndexAt(screen, scaled.y());
+      int displayIdx = SettingsComposerLayerActions.layerIndexAt(screen, scaled.x(), scaled.y());
       String kind = SettingsComposerLayerActions.layerKindAtRow(screen, comp, displayIdx);
       if (kind.isEmpty()) {
          return false;
       }
-      int layerRowH = Math.max(26, screen.composerRowH + 6);
-      int layerRowGap = 8;
-      int rowRight = screen.composerLayersPanelX + screen.composerLayersPanelW - 2;
+      int rowRight = screen.composerLayersPanelX + screen.composerLayersPanelW - SettingsComposerPanelGeometry.LAYER_ROW_INSET;
       int checkSize = 14;
       int checkX = rowRight - checkSize - 8;
       boolean inCheck = scaled.x() >= checkX - 4 && scaled.x() <= checkX + checkSize + 4;
@@ -302,7 +307,7 @@ final class SettingsComposerMouseController {
       screen.composerLayerDragKind = kind;
       screen.composerLayerDragStartY = scaled.y();
       screen.composerLayerDragCurY = scaled.y();
-      int rowTop = screen.composerLayersPanelY + 30 + displayIdx * (layerRowH + layerRowGap);
+      int rowTop = SettingsComposerPanelGeometry.layerRowY(screen.composerLayersPanelY, screen.composerRowH, displayIdx);
       screen.composerLayerDragAnchorOffY = scaled.y() - rowTop;
       screen.composerLayerDragMoved = false;
       screen.composerLayerDragActive = false;
@@ -392,7 +397,7 @@ final class SettingsComposerMouseController {
    }
 
    static boolean mouseReleased(SettingsScreen screen, MouseButtonEvent event, SuperMouseReleased superMouseReleased) {
-      if (UiDropdown.capturesPointer()) {
+      if (UiDropdown.handleGlobalRelease(event)) {
          SettingsScaleAnimation.cancelActiveDrags(screen);
          SettingsTemplatesPage.clearTemplateDrag(screen);
          screen.setDragging(false);
@@ -402,6 +407,7 @@ final class SettingsComposerMouseController {
          return false;
       } else {
          MouseButtonEvent scaled = SettingsScaleAnimation.scaleMouseEvent(screen, event);
+         if (screen.scrollbarInput.release(scaled)) return true;
          if (SettingsTemplatesPage.visiblePage(screen) && screen.templatesImportModalOpen) {
             return true;
          }
@@ -485,7 +491,6 @@ final class SettingsComposerMouseController {
    }
 
    static boolean mouseDragged(SettingsScreen screen, MouseButtonEvent event, double dragX, double dragY, SuperMouseDragged superMouseDragged) {
-      if (UiDropdown.capturesPointer()) return true;
       if (event == null) {
          return false;
       } else {
@@ -493,6 +498,8 @@ final class SettingsComposerMouseController {
          if (SettingsTemplatesPage.visiblePage(screen) && screen.templatesImportModalOpen) {
             return true;
          }
+         if (UiDropdown.handleGlobalDrag(scaled)) return true;
+         if (screen.scrollbarInput.drag(screen, scaled)) return true;
          if (screen.embeddedPresetMouseActive && screen.embeddedPresetLibrary != null) {
             return screen.embeddedPresetLibrary.mouseDragged(
                scaled,
@@ -535,7 +542,7 @@ final class SettingsComposerMouseController {
 
                      screen.composerLayerDragCurY = scaled.y();
                      if (screen.composerLayerDragActive) {
-                        int displayIdx = SettingsComposerLayerActions.layerIndexAt(screen, scaled.y());
+                        int displayIdx = SettingsComposerPanelGeometry.layerSlotAt(screen.composerLayersPanelY, screen.composerRowH, scaled.y());
                         if (displayIdx >= 0) {
                            int dataIdx = SettingsComposerLayerActions.dataIdxFromDisplay(screen, cfg.defaultLabelComposition, displayIdx);
                            screen.composerMoveLayerToIndexNoSave(cfg, screen.composerLayerDragKind, dataIdx);

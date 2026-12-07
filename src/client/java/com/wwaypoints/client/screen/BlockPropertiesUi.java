@@ -29,6 +29,10 @@ final class BlockPropertiesUi {
 	}
 
 	/** Keep the mandatory Block Only state explicit in both preset editors and narration. */
+	private static int labelY(int y, int lineHeight) {
+		return y + (ROW_HEIGHT - (15 + lineHeight - 2)) / 2;
+	}
+
 	static void addPresetBlockDisplayRow(Consumer<AbstractWidget> add, BlockPropertiesToggle control,
 		int x, int y, int w, boolean blockOnly) {
 		String description = blockOnly ? "Always on for the Block Only preset." : "Show the block highlight.";
@@ -37,7 +41,7 @@ final class BlockPropertiesUi {
 		addRow(add, control, x, y, w, "Block Display", description);
 	}
 
-	/** Shared row geometry for hosted screens and the embedded library modal. */
+	/** Shared row geometry for waypoint and preset dialogs. */
 	static void addRow(Consumer<AbstractWidget> add, AbstractWidget control,
 		int x, int y, int w, String label, String description) {
 		boolean toggle = control instanceof BlockPropertiesToggle;
@@ -52,15 +56,16 @@ final class BlockPropertiesUi {
 				? UiTheme.CONTROL_BG_STRONG_HOVER : UiTheme.CONTROL_BG_STRONG);
 			UiRenderUtil.outlineRounded(g, x, y, x + w, y + ROW_HEIGHT, UiTheme.PANEL_BORDER);
 			int labelW = labelWidth(control, x, w);
-			g.drawString(font, Component.literal(font.plainSubstrByWidth(label, labelW)).withStyle(ChatFormatting.BOLD), x + 8, y + 6,
+			int labelY = labelY(y, font.lineHeight);
+			g.drawString(font, Component.literal(font.plainSubstrByWidth(label, labelW)).withStyle(ChatFormatting.BOLD), x + 8, labelY,
 				control.active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
-			g.drawString(font, font.plainSubstrByWidth(description, labelW), x + 8, y + 21, UiTheme.TEXT_SUBTLE, false);
+			g.drawString(font, font.plainSubstrByWidth(description, labelW), x + 8, labelY + 15, UiTheme.TEXT_SUBTLE, false);
 		}));
 		if (SettingsRowReverts.supports(control)) {
 			var font = Minecraft.getInstance().font;
 			Component text = Component.literal(font.plainSubstrByWidth(label, labelWidth(control, x, w))).withStyle(ChatFormatting.BOLD);
 			SettingsRevertButton reset = SettingsRowReverts.besideLabel(control, (DefaultSetting) control,
-				label, x + 8, y + 6, font.width(text));
+				label, x + 8, labelY(y, font.lineHeight), font.width(text));
 			if (control instanceof BlockPropertiesToggle rowToggle) rowToggle.setResetButton(reset);
 			add.accept(reset);
 		}

@@ -49,7 +49,7 @@ public abstract class CompatScreen extends Screen {
 	}
 
 	public boolean mouseReleased(MouseButtonEvent event) {
-        if (com.wwaypoints.client.screen.UiDropdown.capturesPointer()) { setDragging(false); return true; }
+        if (com.wwaypoints.client.screen.UiDropdown.handleGlobalRelease(event)) { setDragging(false); return true; }
 		if (event == null) return false;
 		//? if >=1.21.9 {
 		return super.mouseReleased(event);
@@ -58,7 +58,7 @@ public abstract class CompatScreen extends Screen {
 	}
 
 	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (com.wwaypoints.client.screen.UiDropdown.capturesPointer()) return true;
+        if (com.wwaypoints.client.screen.UiDropdown.handleGlobalDrag(event)) return true;
 		if (event == null) return false;
 		//? if >=1.21.9 {
 		return super.mouseDragged(event, dragX, dragY);

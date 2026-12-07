@@ -13,8 +13,8 @@ extend the responsibility-specific helper for page content or mutation behavior.
 | --- | --- |
 | [`WaypointListScreen`](../../src/client/java/com/wwaypoints/client/screen/WaypointListScreen.java) | `WaypointList*` helpers own tree rows, selection, scroll/layout caches, drag/drop, fields/details, menus, rendering, and undo. |
 | [`SettingsScreen`](../../src/client/java/com/wwaypoints/client/screen/SettingsScreen.java) | `Settings*Page`, lifecycle/navigation/render coordinators, search, row controls, and composer helpers own page behavior. |
-| `PresetLibraryScreen` | Preset management, account sending and requests. `PresetBlockPropertiesActions` shares bulk edits; `BlockPropertiesEditSession` persists live slider edits on release/close. |
-| `TemplateEditorScreen` | Shared template library for structure editing, direct application, and placement callbacks from integrations. |
+| `PresetLibraryScreen` | Preset management, account sending and requests. Tab reveals preset row actions as it traverses the library. The library and Label Stylist share hosted `PresetBlockPropertiesScreen` and `PresetBlockPropertiesActions`. `BlockPropertiesEditSession` saves live slider edits after a gesture. |
+| `TemplateEditorScreen` | Shared template library for structure editing, direct application, and integration placement callbacks. Both template lists preserve inline rename drafts through layout rebuilds. Clicking elsewhere while the field is scrolled out of view leaves the draft pending. |
 | `SettingsImportPage` | Data controls; `SettingsBackupActions` owns backup/restore, while `ImportFromWorldScreen` owns saved-world copying. |
 | `WaypointShareScreen` | One-time recipients and local/durable folder sharing flows with focused sharing helpers. |
 
@@ -35,16 +35,16 @@ Import services retain ownership of data mutation.
 `Ui*` classes supply theme, buttons, sliders, dropdowns, viewport controls, texture buttons,
 animation, tooltips, and popups. Reuse existing assets and native integer raster sizes.
 `UiKeyActivation` centralizes action keys. Dropdowns stage arrow-key choices while open,
-commit with Enter/Space and cancel on Escape/focus loss. Buttons, icon buttons and toggles
-support focused activation; icon pickers accept the first search match on Enter.
+commit with Enter/Space and cancel on Escape/focus loss. Overflowing dropdown menus, the Settings navigation and content, Templates, and Stylist properties share scrollbar pointer geometry. The Template Import dialog captures wheel input before it reaches its parent list. Buttons, icon buttons and toggles
+support focused activation. Waypoint rows and icon grids accept arrow navigation and Enter, while focused search keeps its first-match shortcut. Item pickers need world data on versions that bind default item components during login.
 
 `ScreenPopupHost` initializes hosted screens through vanilla `Screen.init(...)` and forwards
 attach/detach lifecycle while retaining the visible parent for nested popups.
-Window resizing propagates through that parent chain before rebuilding the active popup.
-Dropdown edge placement uses the innermost popup's logical dimensions, keeping its
-rendered menu and input bounds in the same coordinate space at custom menu scales.
+Window resizing propagates through that parent chain before rebuilding the active popup. External hosts use `renderHostedContent` for popup styling.
+Dropdown placement uses the active screen's logical dimensions to fit rows above or
+below its trigger and keep rendering and input aligned at custom menu scales.
 Modal rendering uses `GuiCompat.beginOverlay` before the backdrop to flush parent batches
-and preserve the legacy GUI depth boundary.
+and preserve the legacy GUI depth boundary. Preset, import and reset dialogs share the title-bar close affordance. Menu scale keeps bitmap text at a minimum of one physical pixel per font pixel, with compact frame layout and scrolling when space is limited.
 
 `UiToast` holds up to four expiring, topic-scoped notices: a newer state replaces its
 own topic without erasing unrelated invitations or restrictions. `UiToastRenderer`
@@ -71,7 +71,7 @@ non-Stylist waypoint editing retains its legacy saved preference. Data has one c
 scrolls independently, clips navigation input and rendering, and reveals newly selected pages.
 The preset library and primary Label Stylist keep their specialized content layouts. Popup
 label editors (preset, per-waypoint and special labels) use a compact centered frame with
-full-width composer content and no settings sidebar; detached data editing retains its own lifecycle.
+full-width composer content and no settings sidebar. The three columns share one frame drawn before content clipping. Properties scroll above fixed footer actions.
 Search routes all data results to the combined Data page; Waypoint Presets and its editor properties are excluded from indexing and search scopes.
 Settings use a centered, permanently windowed frame with sidebar search, a fixed breadcrumb,
 one pane divider, and accent section titles close to their row cards. Option labels are bold

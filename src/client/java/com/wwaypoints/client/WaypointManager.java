@@ -9,10 +9,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 public class WaypointManager {
 	private final List<Waypoint> waypoints = new ArrayList<>();
@@ -359,44 +357,6 @@ public class WaypointManager {
 			}
 		}
 		return false;
-	}
-
-	public int clumpSizeAt(BlockPos startPos) {
-		if (startPos == null) {
-			return 0;
-		}
-		if (getNormalAt(startPos) == null) {
-			return 0;
-		}
-		return collectConnectedNormalPositions(startPos).size();
-	}
-
-	public Waypoint clumpFrom(BlockPos startPos) {
-		if (startPos == null) {
-			return null;
-		}
-		Waypoint base = getNormalAt(startPos);
-		if (base == null) {
-			return null;
-		}
-
-		List<BlockPos> positions = collectConnectedNormalPositions(startPos);
-		if (positions.size() < 2) {
-			return null;
-		}
-
-		List<Waypoint> members = new ArrayList<>();
-		for (BlockPos pos : positions) {
-			Waypoint wp = getNormalAt(pos);
-			if (wp != null) {
-				members.add(wp);
-			}
-		}
-		if (members.size() < 2) {
-			return null;
-		}
-
-		return createClumpFromMembers(members, base);
 	}
 
 	public Waypoint clumpSelected(List<Waypoint> selection) {
@@ -781,64 +741,6 @@ public class WaypointManager {
 		return clumpState.averageInto(clumpId, out);
 	}
 
-	private List<BlockPos> collectConnectedNormalPositions(BlockPos startPos) {
-		Map<BlockPos, Waypoint> normalsByPos = new HashMap<>();
-		for (Waypoint waypoint : waypoints) {
-			if (waypoint.getType() == Waypoint.Type.NORMAL) {
-				normalsByPos.put(waypoint.getPosition(), waypoint);
-			}
-		}
-
-		List<BlockPos> out = new ArrayList<>();
-		List<BlockPos> queue = new ArrayList<>();
-		Map<BlockPos, Boolean> visited = new HashMap<>();
-		queue.add(startPos);
-		visited.put(startPos, true);
-
-		int i = 0;
-		while (i < queue.size()) {
-			BlockPos current = queue.get(i++);
-			if (!normalsByPos.containsKey(current)) {
-				continue;
-			}
-			out.add(current);
-
-			BlockPos n;
-			n = current.north();
-			if (!visited.containsKey(n)) {
-				visited.put(n, true);
-				queue.add(n);
-			}
-			n = current.south();
-			if (!visited.containsKey(n)) {
-				visited.put(n, true);
-				queue.add(n);
-			}
-			n = current.east();
-			if (!visited.containsKey(n)) {
-				visited.put(n, true);
-				queue.add(n);
-			}
-			n = current.west();
-			if (!visited.containsKey(n)) {
-				visited.put(n, true);
-				queue.add(n);
-			}
-			n = current.above();
-			if (!visited.containsKey(n)) {
-				visited.put(n, true);
-				queue.add(n);
-			}
-			n = current.below();
-			if (!visited.containsKey(n)) {
-				visited.put(n, true);
-				queue.add(n);
-			}
-		}
-
-		return out;
-	}
-
 	public void removeWaypoint(Waypoint waypoint) {
 		cleanup.remove(waypoint);
 	}
@@ -853,16 +755,6 @@ public class WaypointManager {
 
 	public void clearUnlockedInTag(String tagId) {
 		cleanup.clearUnlocked(tagId);
-	}
-
-	public List<Waypoint> searchByName(String query) {
-		if (query == null || query.isEmpty()) {
-			return getWaypoints();
-		}
-		String lower = query.toLowerCase(Locale.ROOT);
-		return waypoints.stream()
-			.filter(wp -> wp.getName().toLowerCase(Locale.ROOT).contains(lower))
-			.collect(Collectors.toList());
 	}
 
 	public void replaceAll(List<Waypoint> newWaypoints, Map<String, ClumpData> newClumpsById) {

@@ -18,17 +18,12 @@ final class SettingsScrollHandler {
 		double deltaY,
 		SettingsScrollFallback fallback
 	) {
+		if (SettingsTemplatesPage.visiblePage(screen) && screen.templatesImportModalOpen) return true;
 		double mx = SettingsScaleAnimation.scaledMouseX(screen, mouseX);
 		double my = SettingsScaleAnimation.scaledMouseY(screen, mouseY);
 		if (UiDropdown.handleGlobalScroll(mx, my, deltaY)) {
 			return true;
-		} else if (PresetLibraryDropdownInput.capturesPointer(screen.embeddedPresetLibrary)) {
-            //? if >=1.20.2 {
-            return screen.embeddedPresetLibrary.mouseScrolled(mx, my, deltaX, deltaY);
-            //?} else {
-            /*return screen.embeddedPresetLibrary.mouseScrolled(mx, my, deltaY);
-            *///?}
-        } else if (screen.sidebarViewport.contains(screen, mx, my)) {
+		} else if (screen.sidebarViewport.contains(screen, mx, my)) {
             screen.sidebarViewport.scroll(screen, deltaY); return true;
         } else if (screen.embeddedPresetLibraryHit(mx, my)) {
 			//? if >=1.20.2 {
@@ -63,7 +58,7 @@ final class SettingsScrollHandler {
 				if (overTemplatesContent) {
 					SettingsTemplatesPage.closeContextMenu(screen);
 					if (screen.templates.size() > screen.templatesVisibleRows) {
-						screen.templatesScrollRow = UiListViewport.scrollRowByWheel(screen.templatesScrollRow, deltaY, screen.templates.size(), screen.templatesVisibleRows);
+						SettingsTemplatesPage.scrollTo(screen, UiListViewport.scrollRowByWheel(screen.templatesScrollRow, deltaY, screen.templates.size(), screen.templatesVisibleRows));
 					}
 
 					return true;
@@ -72,8 +67,7 @@ final class SettingsScrollHandler {
 
 			if (screen.contentMaxScroll > 0) {
 				int step = 12;
-				screen.contentScroll = UiListViewport.clampPixelScroll(screen.contentScroll - (int)Math.round(deltaY * step), screen.contentMaxScroll);
-				SettingsContentRows.applyContentScroll(screen);
+				SettingsContentRows.scrollTo(screen, screen.contentScroll - (int)Math.round(deltaY * step));
 				return true;
 			} else {
 				return fallback.mouseScrolled(mx, my, deltaX, deltaY);

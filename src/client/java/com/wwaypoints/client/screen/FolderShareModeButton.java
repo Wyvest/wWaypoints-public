@@ -5,24 +5,46 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 
+import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /** One of the paired Send/Share choices shown before choosing folder recipients. */
 final class FolderShareModeButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
+	private static final int TEXT_INSET = 38;
 	private final String description;
 	private final Identifier icon;
 	private final BooleanSupplier selected;
 	private final Runnable onPress;
+	private final boolean sharingChoice;
+	private final int descriptionRows;
+	private final List<FormattedCharSequence> detail;
 	private boolean pressedVisual;
 
-	FolderShareModeButton(int x, int y, int width, int height, String title, String description,
-		Identifier icon, BooleanSupplier selected, Runnable onPress) {
-		super(x, y, width, height, Component.literal(title));
+	FolderShareModeButton(int x, int y, int width, int height, boolean sharingChoice, String description,
+		List<FormattedCharSequence> detail, int descriptionRows, Identifier icon, BooleanSupplier selected, Runnable onPress) {
+		super(x, y, width, height, Component.literal(sharingChoice ? "Share" : "Send"));
+		this.sharingChoice = sharingChoice;
 		this.description = description;
+		this.detail = detail;
+		this.descriptionRows = descriptionRows;
 		this.icon = icon;
 		this.selected = selected;
 		this.onPress = onPress;
+	}
+
+	boolean sharingChoice() { return sharingChoice; }
+
+	static int textWidth(int width) { return Math.max(1, width - TEXT_INSET - 8); }
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (UiKeyActivation.canActivate(this, event)) {
+			if (onPress != null) onPress.run();
+			return true;
+		}
+		return super.keyPressed(event);
 	}
 
 	@Override
@@ -49,6 +71,7 @@ final class FolderShareModeButton extends com.wwaypoints.client.compat.CompatAbs
 			: chosen ? 0x75304458
 			: isHovered ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG;
 		int border = !active ? UiTheme.CONTROL_BORDER
+			: isFocused() ? UiTheme.TEXT
 			: chosen ? 0xFF78B8FF
 			: isHovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
 		graphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), background);
@@ -64,12 +87,14 @@ final class FolderShareModeButton extends com.wwaypoints.client.compat.CompatAbs
 			graphics, icon, iconX, iconY, iconSize, iconSize, 16, tint);
 
 		var font = net.minecraft.client.Minecraft.getInstance().font;
-		int textX = iconX + iconSize + 10;
-		int maxWidth = Math.max(0, getX() + getWidth() - textX - 8);
-		String title = font.plainSubstrByWidth(getMessage().getString(), maxWidth);
-		String detail = font.plainSubstrByWidth(description, maxWidth);
-		graphics.drawString(font, title, textX, getY() + 10, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
-		graphics.drawString(font, detail, textX, getY() + 27, active ? UiTheme.TEXT_MUTED : UiTheme.TEXT_SUBTLE, false);
+		int textX = getX() + TEXT_INSET;
+		int lineStep = font.lineHeight + 3;
+		int titleY = UiRenderUtil.centeredTextY(getY(), getHeight(), font.lineHeight + lineStep * descriptionRows);
+		graphics.drawString(font, getMessage(), textX, titleY, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
+		for (int line = 0; line < Math.min(descriptionRows, detail.size()); line++) {
+			graphics.drawString(font, detail.get(line), textX, titleY + (line + 1) * lineStep,
+				active ? UiTheme.TEXT_MUTED : UiTheme.TEXT_SUBTLE, false);
+		}
 	}
 
 	@Override

@@ -17,7 +17,7 @@ final class SettingsScreenRenderCoordinator {
 		boolean scaleTransitionActive = SettingsScaleAnimation.active(screen);
 		int mx = scaleTransitionActive ? -99999 : Math.round(mouseX / renderScale);
 		int my = scaleTransitionActive ? -99999 : Math.round(mouseY / renderScale);
-        var pointer = UiDropdownPointer.capture(mx, my, PresetLibraryDropdownInput.capturesPointer(screen.embeddedPresetLibrary));
+        var pointer = UiDropdownPointer.capture(mx, my);
         mx = pointer.backgroundX(); my = pointer.backgroundY();
 		boolean detachedStylistOverlay = screen.popupLabelEditor
 			&& SettingsAnimationRenderer.active(screen.stylistOpenAnimStartMs, SettingsScreen.STYLIST_OPEN_ANIM_DURATION_MS)
@@ -81,6 +81,8 @@ final class SettingsScreenRenderCoordinator {
 			if (screen.embeddedPresetLibrary != null) {
 				screen.embeddedPresetLibrary.render(guiGraphics, pointer.x(), pointer.y(), delta);
 			}
+		} else if (!screen.isSearchActive() && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+			renderWaypointLabelStylistContent(screen, guiGraphics, mx, my, delta);
 		} else {
 			guiGraphics.enableScissor(
 				screen.scFloor(panelX0),
@@ -88,34 +90,33 @@ final class SettingsScreenRenderCoordinator {
 				screen.scCeil(panelX1),
 				screen.scCeil(screen.contentBottom)
 			);
-			if (!screen.isSearchActive() && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
-				renderWaypointLabelStylistContent(screen, guiGraphics, mx, my, delta);
-			} else {
-				SettingsShellRenderer.renderCards(
-					guiGraphics, screen.contentCards, screen.rowTexts, screen.panelLeft, screen.panelRight, screen.contentTop, screen.contentBottom, screen.contentScroll
-				);
-				SettingsSearchResultsPage.renderHoveredRow(screen, guiGraphics, mx, my);
-				if (SettingsTemplatesPage.visiblePage(screen)) {
-					SettingsTemplatesPage.renderList(screen, guiGraphics, mx, my);
-					SettingsTemplatesPage.renderContextMenu(screen, guiGraphics, mx, my);
-				}
-
-				{
-					boolean revealClip = screen.toggleSneakDisclosure.ownsLayout(screen);
-					if (revealClip) guiGraphics.enableScissor(screen.scFloor(panelX0), screen.scFloor(screen.contentTop),
-						screen.scCeil(panelX1), screen.scCeil(screen.toggleSneakDisclosure.clipBottom(screen)));
-					SettingsContentRows.renderRowTextsWrapped(screen, guiGraphics);
-					for (GuiEventListener childxx : screen.children()) {
-						if (childxx instanceof AbstractWidget w && screen.contentBaseY.containsKey(w) && childxx instanceof Renderable r) {
-							com.wwaypoints.client.compat.GuiCompat.render(r, guiGraphics, mx, my, delta);
-						}
-					}
-					if (revealClip) guiGraphics.disableScissor();
-				}
-
-				screen.renderJumpHighlight(guiGraphics);
+			SettingsShellRenderer.renderCards(
+				guiGraphics, screen.contentCards, screen.rowTexts, screen.panelLeft, screen.panelRight, screen.contentTop, screen.contentBottom, screen.contentScroll
+			);
+			SettingsSearchResultsPage.renderHoveredRow(screen, guiGraphics, mx, my);
+			if (SettingsTemplatesPage.visiblePage(screen)) {
+				SettingsTemplatesPage.renderList(screen, guiGraphics, mx, my);
+				SettingsTemplatesPage.renderContextMenu(screen, guiGraphics, mx, my);
 			}
+
+			{
+				boolean revealClip = screen.toggleSneakDisclosure.ownsLayout(screen);
+				if (revealClip) guiGraphics.enableScissor(screen.scFloor(panelX0), screen.scFloor(screen.contentTop),
+					screen.scCeil(panelX1), screen.scCeil(screen.toggleSneakDisclosure.clipBottom(screen)));
+				SettingsContentRows.renderRowTextsWrapped(screen, guiGraphics);
+				for (GuiEventListener childxx : screen.children()) {
+					if (childxx instanceof AbstractWidget w && screen.contentBaseY.containsKey(w) && childxx instanceof Renderable r) {
+						com.wwaypoints.client.compat.GuiCompat.render(r, guiGraphics, mx, my, delta);
+					}
+				}
+				if (revealClip) guiGraphics.disableScissor();
+			}
+
+			screen.renderJumpHighlight(guiGraphics);
 			guiGraphics.disableScissor();
+			if (!SettingsTemplatesPage.visiblePage(screen)) {
+				SettingsScrollbarInput.contentTrack(screen).render(guiGraphics, screen.contentScroll, 0x30303030, 0xAA7A8490);
+			}
 		}
 
 		SettingsScreenChromeRenderer.renderHeaders(
@@ -129,9 +130,10 @@ final class SettingsScreenRenderCoordinator {
 			screen.panelRight,
 			SettingsShellRenderer.pageUsesCards(screen.page, screen.isSearchActive())
 		);
-		SettingsScreenChromeRenderer.renderStatus(guiGraphics, screen.screenFont(), screen.statusMessage, screen.statusMessageUntilMs, screen.width, screen.height);
 		if (SettingsTemplatesPage.visiblePage(screen)) {
 			SettingsTemplatesPage.renderImportModal(screen, guiGraphics, mx, my);
+		} else {
+			SettingsScreenChromeRenderer.renderStatus(guiGraphics, screen.screenFont(), screen.statusMessage, screen.statusMessageUntilMs, screen.width, screen.height);
 		}
 
 		if (!scaleTransitionActive) {
@@ -200,7 +202,7 @@ final class SettingsScreenRenderCoordinator {
 	private static void renderWindowFrame(SettingsScreen screen, GuiGraphics guiGraphics) {
 		guiGraphics.fill(screen.frameLeft - 4, screen.frameTop - 4, screen.frameRight + 4, screen.frameBottom + 4, 1426063360);
 		guiGraphics.fill(screen.frameLeft, screen.frameTop, screen.frameRight, screen.frameBottom,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG | 0xFF000000 : UiTheme.PANEL_BG);
 	}
 
 	static void renderWaypointLabelStylistContent(SettingsScreen screen, GuiGraphics guiGraphics, int mx, int my, float delta) {
@@ -210,6 +212,9 @@ final class SettingsScreenRenderCoordinator {
 			SettingsAnimationRenderer.renderStylistOpenBackdrop(guiGraphics, t, screen.panelLeft, screen.panelRight, screen.contentTop, screen.contentBottom);
 			SettingsAnimationRenderer.pushStylistOpenPose(guiGraphics, t, screen.panelLeft, screen.panelWidth, screen.contentTop, screen.contentBottom);
 		}
+		SettingsComposerPropertiesRenderer.renderPanelFrame(screen, guiGraphics);
+		guiGraphics.enableScissor(screen.scFloor(screen.panelLeft - 6), screen.scFloor(screen.contentTop),
+			screen.scCeil(screen.panelRight + 6), screen.scCeil(screen.contentBottom));
 		screen.renderWaypointLabelStylistPanels(guiGraphics, mx, my);
 		SettingsContentRows.renderRowTextsWrapped(screen, guiGraphics);
 		screen.renderComposerPropsWidgets(guiGraphics, mx, my, delta);
@@ -220,6 +225,7 @@ final class SettingsScreenRenderCoordinator {
 			}
 		}
 
+		guiGraphics.disableScissor();
 		SettingsComposerContextMenu.render(screen, guiGraphics, mx, my);
 		if (stylistAnim) {
 			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
@@ -255,23 +261,37 @@ final class SettingsScreenRenderCoordinator {
 		SettingsScreenChromeRenderer.renderDetachedStylistShell(
 			guiGraphics,
 			screen.screenFont(),
+			detachedStylistTitle(screen),
 			screen.children(),
 			screen.contentBaseY,
-			screen.panelLeft,
-			screen.panelTop,
-			screen.panelRight,
-			screen.panelBottom,
-			screen.panelWidth,
+			screen.composerPropsScrollWidgets,
+			screen.frameLeft,
+			screen.frameTop,
+			screen.frameRight,
+			screen.frameBottom,
 			screen.contentTop,
 			screen.contentBottom,
 			mx,
 			my,
 			delta,
 			() -> SettingsContentRows.applyContentScroll(screen),
-			() -> screen.renderWaypointLabelStylistPanels(guiGraphics, mx, my),
+			() -> SettingsComposerPropertiesRenderer.renderPanelFrame(screen, guiGraphics),
+			() -> {
+				screen.renderWaypointLabelStylistPanels(guiGraphics, mx, my);
+				screen.renderComposerPropsWidgets(guiGraphics, mx, my, delta);
+			},
 			() -> SettingsContentRows.renderRowTextsWrapped(screen, guiGraphics),
 			() -> SettingsComposerContextMenu.render(screen, guiGraphics, mx, my)
 		);
+	}
+
+	private static String detachedStylistTitle(SettingsScreen screen) {
+		if (!screen.specialStylistActive()) return "Label Editor";
+		return switch (screen.specialStylistKind) {
+			case DEATH -> "Death Waypoint Label";
+			case SUPPLY_DROP -> "Supply Drop Label";
+			case AUTO_PICK -> "Auto Pick Label";
+		};
 	}
 
 	static void popRenderAnimationPoses(GuiGraphics guiGraphics, boolean animPosePushed, boolean screenOpenPosePushed) {

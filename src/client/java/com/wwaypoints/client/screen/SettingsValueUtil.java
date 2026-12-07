@@ -27,24 +27,4 @@ final class SettingsValueUtil {
 			return null;
 		}
 	}
-
-	static String formatDistanceForUi(int blocks) {
-		int m = Math.max(0, blocks);
-		if (m < 1000) {
-			return m + "m";
-		}
-		if (m < 10000) {
-			int tenths = (m + 50) / 100;
-			int whole = tenths / 10;
-			int frac = tenths % 10;
-			return whole >= 10 ? "10K" : whole + "." + frac + "K";
-		}
-		if (m < 1000000) {
-			return (m + 500) / 1000 + "K";
-		}
-		int tenths = (m + 50000) / 100000;
-		int whole = tenths / 10;
-		int frac = tenths % 10;
-		return whole >= 10 ? whole + "M" : whole + "." + frac + "M";
-	}
 }

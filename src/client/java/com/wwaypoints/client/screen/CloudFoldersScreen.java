@@ -22,6 +22,9 @@ final class CloudFoldersScreen extends ScaledModalScreen {
 		super(parent, Component.literal("Cloud · Shared folders"), 480, 360, 240);
 	}
 
+	@Override protected int minimumLayoutWidth() { return 344; }
+	@Override protected int minimumLayoutHeight() { return SharingUnavailableUi.minimumHeight(minimumPanelHeight + 24); }
+
 	@Override
 	protected void initModal() {
         if (SharingUnavailableUi.buildIfBlocked(this, null, "Cloud folders cannot be refreshed or managed. Existing local copies are kept.")) return;
@@ -95,14 +98,14 @@ final class CloudFoldersScreen extends ScaledModalScreen {
         if (SharingUnavailableUi.renderIfBlocked(this, graphics)) return;
 		int x = panelX + padding;
 		graphics.drawString(font, folders.size() + " / " + folderLimit + " owned folders · All worlds", x, panelY + 32, UiTheme.TEXT, false);
-		graphics.drawString(font, font.plainSubstrByWidth(notice, panelWidth - padding * 2), x, panelY + 47, UiTheme.TEXT_MUTED, false);
+		graphics.drawString(font, UiRenderUtil.ellipsize(font, notice, panelWidth - padding * 2), x, panelY + 47, UiTheme.TEXT_MUTED, false);
 		for (int index = page * rowsPerPage; index < Math.min(folders.size(), (page + 1) * rowsPerPage); index++) {
 			var folder = folders.get(index);
 			int y = panelY + 65 + (index % rowsPerPage) * 46;
 			int textWidth = panelWidth - 122;
-			graphics.drawString(font, font.plainSubstrByWidth(folder.name(), textWidth), x, y, UiTheme.TEXT, false);
-			graphics.drawString(font, font.plainSubstrByWidth(folder.serverKey(), textWidth), x, y + 12, UiTheme.TEXT_MUTED, false);
-			graphics.drawString(font, font.plainSubstrByWidth(folder.worldKey() + " · " + folder.dimensionKey(), textWidth), x, y + 24, UiTheme.TEXT_MUTED, false);
+			graphics.drawString(font, UiRenderUtil.ellipsize(font, folder.name(), textWidth), x, y, UiTheme.TEXT, false);
+			graphics.drawString(font, UiRenderUtil.ellipsize(font, folder.serverKey(), textWidth), x, y + 12, UiTheme.TEXT_MUTED, false);
+			graphics.drawString(font, UiRenderUtil.ellipsize(font, folder.worldKey() + " \u00b7 " + folder.dimensionKey(), textWidth), x, y + 24, UiTheme.TEXT_MUTED, false);
 		}
 	}
 }

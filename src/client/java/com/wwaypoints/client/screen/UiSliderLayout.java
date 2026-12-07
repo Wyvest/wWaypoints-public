@@ -13,6 +13,9 @@ final class UiSliderLayout {
     }
 
     static int textY(int y, int height, int lineHeight) {
-        return y + Math.max(0, (valueBoxHeight(height) - lineHeight) / 2);
+        int boxHeight = valueBoxHeight(height);
+        // Leave room for the shadow and edit caret in the tightest slider rows.
+        int latestTextY = y + Math.max(0, boxHeight - lineHeight - 1);
+        return Math.min(latestTextY, UiRenderUtil.centeredTextY(y, boxHeight, lineHeight));
     }
 }

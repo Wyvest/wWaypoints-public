@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 
 final class TemplateListUi {
@@ -10,6 +11,11 @@ final class TemplateListUi {
 
 	static boolean contains(double mouseX, double mouseY, int listX, int listY, int listW, int listH) {
 		return mouseX >= listX && mouseX <= listX + listW && mouseY >= listY && mouseY <= listY + listH;
+	}
+
+	static void placeRowWidget(AbstractWidget widget, int y, int top, int bottom, boolean dragging) {
+		widget.setY(y);
+		widget.visible = !dragging && y >= top && y + widget.getHeight() <= bottom;
 	}
 
 	static int indexAt(double mouseY, int listY, int rowH, int visibleRows, int scrollRow, int size) {

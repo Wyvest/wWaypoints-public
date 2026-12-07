@@ -77,9 +77,9 @@ final class SettingsNavigationRenderCoordinator {
 			}
 		}
 		if (screen.isSearchActive()) { title = "Search results"; group = "Settings"; }
-		graphics.drawString(screen.screenFont(), net.minecraft.network.chat.Component.literal(group + "  /  ").withStyle(net.minecraft.ChatFormatting.GRAY)
+		graphics.drawString(screen.screenFont(), net.minecraft.network.chat.Component.literal(group.equals(title) ? "" : group + "  /  ").withStyle(net.minecraft.ChatFormatting.GRAY)
 				.append(net.minecraft.network.chat.Component.literal(title).withStyle(net.minecraft.ChatFormatting.WHITE, net.minecraft.ChatFormatting.BOLD)),
-			screen.panelLeft + 14, screen.panelTop + 2, 0xFFE8E9EC, false);
+			screen.panelLeft + 14, UiRenderUtil.centeredTextY(screen.frameTop, SettingsTopControlsFactory.HEADER_HEIGHT, screen.screenFont().lineHeight), 0xFFE8E9EC, false);
 	}
 
 	static void renderTabStrip(SettingsScreen screen, GuiGraphics g, int mx, int my, java.util.List<SettingsTabStripRow> rows, boolean primary) {

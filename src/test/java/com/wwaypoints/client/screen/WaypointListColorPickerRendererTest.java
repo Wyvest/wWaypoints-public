@@ -25,12 +25,13 @@ class WaypointListColorPickerRendererTest {
 	}
 
 	@Test
-	void largeNarrowIndicatorStretchesToRemainingRowWidth() {
-		int availableRowWidth = 254;
-		int size = WaypointListColorPickerRenderer.swatchSizeForAvailable(false, availableRowWidth, true);
-		int indicatorOffset = WaypointListScreen.QUICK_COLOR_SWATCH_COUNT * (size + WaypointListColorPickerRenderer.swatchGap(false, true)) + 2 + size + 3;
+	void currentColorAndEyedropperUseTheSwatchGrid() {
+		int count = WaypointListScreen.QUICK_COLOR_SWATCH_COUNT;
+		int size = 20;
+		int gap = WaypointListColorPickerRenderer.swatchGap(false, false);
 
-		assertEquals(availableRowWidth - indicatorOffset, WaypointListColorPickerRenderer.indicatorWidthForAvailable(false, size, true, availableRowWidth, indicatorOffset));
+		assertEquals((count + 2) * size + (count + 1) * gap,
+			WaypointListColorPickerRenderer.swatchStripWidth(count, size, false, false));
 	}
 
 	@Test
@@ -43,7 +44,7 @@ class WaypointListColorPickerRendererTest {
 	}
 
 	@Test
-	void compactSwatchesKeepExistingSpacingFormula() {
+	void compactSwatchesReserveAnEqualCellForTheCurrentColor() {
 		assertEquals(5, WaypointListColorPickerRenderer.swatchGap(false, false));
 		assertEquals(20, WaypointListColorPickerRenderer.swatchSize(false, 560, 284, false));
 	}

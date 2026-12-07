@@ -71,6 +71,17 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 		return renderingHostedPopup;
 	}
 
+	/** Renders a popup whose visual parent and backdrop are supplied by its host. */
+	public static void renderHostedContent(Screen popup, GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		boolean previous = renderingHostedPopup;
+		renderingHostedPopup = true;
+		try {
+			com.wwaypoints.client.compat.GuiCompat.renderScreen(popup, graphics, mouseX, mouseY, delta);
+		} finally {
+			renderingHostedPopup = previous;
+		}
+	}
+
 	static boolean isRenderingVisualParent() {
 		return renderingVisualParent;
 	}
@@ -166,11 +177,9 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 		com.wwaypoints.client.compat.GuiCompat.beginOverlay(graphics);
 		graphics.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);
 		boolean pushed = pushOpenPose(graphics);
-		renderingHostedPopup = true;
 		try {
-			com.wwaypoints.client.compat.GuiCompat.renderScreen(popup, graphics, mouseX, mouseY, delta);
+			renderHostedContent(popup, graphics, mouseX, mouseY, delta);
 		} finally {
-			renderingHostedPopup = false;
 			if (pushed) {
 				com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 			}

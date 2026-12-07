@@ -13,4 +13,12 @@ class SettingsComposerPropsCoordinatorTest {
 		assertTrue(SettingsComposerPropsCoordinator.intersectsViewport(81, 20, 100, 200));
 		assertTrue(SettingsComposerPropsCoordinator.intersectsViewport(199, 20, 100, 200));
 	}
+	@Test
+	void interactiveControlsRequireTheirEntireHitbox() {
+		assertTrue(SettingsComposerPropsCoordinator.controlFitsViewport(100, 20, 100, 200));
+		assertTrue(SettingsComposerPropsCoordinator.controlFitsViewport(180, 20, 100, 200));
+		assertFalse(SettingsComposerPropsCoordinator.controlFitsViewport(99, 20, 100, 200));
+		assertFalse(SettingsComposerPropsCoordinator.controlFitsViewport(181, 20, 100, 200));
+	}
+
 }

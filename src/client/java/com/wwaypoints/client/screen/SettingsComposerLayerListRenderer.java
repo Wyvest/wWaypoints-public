@@ -36,15 +36,14 @@ final class SettingsComposerLayerListRenderer {
 		double layerDragAnchorOffY,
 		boolean blockRenderAvailable,
 		int blockRenderRowY,
-		boolean blockRenderVisible,
 		Identifier blockRenderIcon
 	) {
-		int baseY = panelY + 30;
-		int layerRowH = Math.max(26, composerRowH + 6);
-		int layerRowGap = 8;
-		int stride = layerRowH + layerRowGap;
-		int rowLeft = panelX + 2;
-		int rowRight = panelX + panelW - 2;
+		int baseY = SettingsComposerPanelGeometry.layerRowY(panelY, composerRowH, 0);
+		int layerRowH = SettingsComposerPanelGeometry.layerRowHeight(composerRowH);
+		int rowLeft = panelX + SettingsComposerPanelGeometry.LAYER_ROW_INSET;
+		int rowRight = panelX + panelW - SettingsComposerPanelGeometry.LAYER_ROW_INSET;
+		int hoveredRow = mouseX >= rowLeft && mouseX < rowRight
+			? SettingsComposerPanelGeometry.layerRowAt(panelY, composerRowH, mouseY) : -1;
 		int handleX = panelX + 8;
 		int handleW = 16;
 		int checkSize = 14;
@@ -53,14 +52,14 @@ final class SettingsComposerLayerListRenderer {
 		int n = kinds.size();
 		for (int disp = 0; disp < n; disp++) {
 			String kind = kinds.get(n - 1 - disp);
-			int y = baseY + disp * stride;
+			int y = SettingsComposerPanelGeometry.layerRowY(panelY, composerRowH, disp);
 			renderLayerRow(
 				g,
 				font,
 				layerIcon.apply(kind),
 				layerLabel.apply(kind),
 				selected.test(kind),
-				mouseX >= rowLeft && mouseX <= rowRight && mouseY >= y - 2 && mouseY <= y + layerRowH + 2,
+				disp == hoveredRow,
 				layerDragActive && kind.equals(layerDragKind),
 				visible.test(kind),
 				y,
@@ -78,21 +77,16 @@ final class SettingsComposerLayerListRenderer {
 				g,
 				font,
 				blockRenderIcon,
-				mouseX >= rowLeft && mouseX <= rowRight && mouseY >= blockRenderRowY - 2 && mouseY <= blockRenderRowY + layerRowH + 2,
-				blockRenderVisible,
+				SettingsComposerPanelGeometry.blockRenderRowContains(panelX, panelW, composerRowH, blockRenderRowY, mouseX, mouseY),
 				blockRenderRowY,
-				layerRowH,
+				composerRowH,
 				rowLeft,
-				rowRight,
-				handleX,
-				checkX,
-				checkSize,
-				labelX
+				rowRight
 			);
 		}
 		if (layerDragActive && layerDragMoved && layerDragKind != null && !layerDragKind.isEmpty()) {
 			int gy = (int)Math.round(layerDragCurY - layerDragAnchorOffY);
-			gy = Mth.clamp(gy, baseY - 8, baseY + n * stride);
+			gy = Mth.clamp(gy, baseY - 8, SettingsComposerPanelGeometry.layerRowY(panelY, composerRowH, n));
 			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, rowLeft, gy - 1, rowRight - rowLeft, layerRowH + 2, -11756801);
 		}
 	}
@@ -115,21 +109,24 @@ final class SettingsComposerLayerListRenderer {
 		int checkSize,
 		int labelX
 	) {
+		int pad = SettingsComposerPanelGeometry.LAYER_ROW_HIGHLIGHT_PAD;
+		int top = y - pad;
+		int bottom = y + layerRowH + pad;
 		if (dragging) {
-			g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 805306368);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, rowLeft, y - 2, rowRight - rowLeft, layerRowH + 4, 1615633151);
+			g.fill(rowLeft, top, rowRight, bottom, 805306368);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, rowLeft, top, rowRight - rowLeft, bottom - top, 1615633151);
 		} else if (selected) {
-			g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 642554623);
-			g.fill(rowLeft, y - 2, rowLeft + 2, y + layerRowH + 2, -11756801);
+			g.fill(rowLeft, top, rowRight, bottom, 642554623);
+			g.fill(rowLeft, top, rowLeft + 2, bottom, -11756801);
 		} else if (hovered) {
-			g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 352321535);
+			g.fill(rowLeft, top, rowRight, bottom, 352321535);
 		}
 		int labelColor = layerColor(visible, selected);
 		if (layerIcon != null) {
 			int iconY = y + (layerRowH - 16) / 2;
 			com.wwaypoints.client.compat.GuiCompat.blit(g, layerIcon, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, labelColor);
 		}
-		g.drawString(font, Component.literal(label), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
+		g.drawString(font, Component.literal(label), labelX, UiRenderUtil.centeredTextY(y, layerRowH, font.lineHeight), labelColor, false);
 		renderVisibilityCheckbox(g, checkX, y + (layerRowH - checkSize) / 2, checkSize, visible);
 	}
 
@@ -138,22 +135,15 @@ final class SettingsComposerLayerListRenderer {
 		Font font,
 		Identifier layerIcon,
 		boolean hovered,
-		boolean visible,
 		int y,
-		int layerRowH,
+		int height,
 		int rowLeft,
-		int rowRight,
-		int handleX,
-		int checkX,
-		int checkSize,
-		int labelX
+		int rowRight
 	) {
-		Component label = Component.literal("Block properties");
 		int buttonX = rowLeft + 2;
 		int buttonY = y;
-		int iconW = layerIcon != null ? 16 + 6 : 0;
-		int buttonW = Math.max(Math.max(0, rowRight - buttonX), 8 + iconW + font.width(label) + 8);
-		int buttonH = layerRowH;
+		int buttonW = rowRight - buttonX;
+		int buttonH = height;
 		if (buttonW <= 0 || buttonH <= 0) {
 			return;
 		}
@@ -168,7 +158,8 @@ final class SettingsComposerLayerListRenderer {
 			WaypointListRenderUtil.blitTintedScaledIcon(g, layerIcon, textX, iconY, 16, 16, 16, 0xFFFFFFFF);
 			textX += 22;
 		}
-		int textY = buttonY + Math.max(0, (buttonH - font.lineHeight) / 2) + 1;
+		int textY = UiRenderUtil.centeredTextY(buttonY, buttonH, font.lineHeight);
+		String label = UiRenderUtil.ellipsize(font, "Block properties", rowRight - textX - 4);
 		g.drawString(font, label, textX, textY, 0xFFFFFFFF, false);
 	}
 

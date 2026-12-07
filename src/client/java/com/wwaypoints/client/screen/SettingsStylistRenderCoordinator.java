@@ -21,9 +21,6 @@ final class SettingsStylistRenderCoordinator {
          if (comp != null) {
             SettingsStylistPreviewColorController.restoreFromConfig(screen, cfg);
             SettingsComposerCanvasViewport.computeElementRects(screen, cfg, comp);
-            SettingsComposerPropertiesRenderer.renderPanel(g, screen.screenFont(), screen.composerLayersPanelX, screen.composerLayersPanelY, screen.composerLayersPanelW, screen.composerLayersPanelH, "Layers");
-            SettingsComposerPropertiesRenderer.renderPanel(g, screen.screenFont(), screen.composerCanvasX, screen.composerCanvasY, screen.composerCanvasW, screen.composerCanvasH, "Canvas");
-            SettingsComposerPropertiesRenderer.renderPanel(g, screen.screenFont(), screen.composerPropsPanelX, screen.composerPropsPanelY, screen.composerPropsPanelW, screen.composerPropsPanelH, "Properties");
             renderComposerPropertiesSection(screen, g);
             renderComposerLayerList(screen, g, comp, mouseX, mouseY);
             renderComposerCanvasPreview(screen, g, cfg, comp, mouseX, mouseY);
@@ -34,7 +31,6 @@ final class SettingsStylistRenderCoordinator {
    static void renderComposerLayerList(SettingsScreen screen, GuiGraphics g, LabelComposition comp, int mouseX, int mouseY) {
       boolean blockRenderAvailable = SettingsComposerLayerActions.blockRenderAvailable(screen);
       int blockRenderRowY = blockRenderAvailable ? SettingsComposerLayerActions.blockRenderRowY(screen, comp) : 0;
-      boolean blockRenderVisible = blockRenderAvailable && SettingsComposerLayerActions.currentBlockRender(screen);
       SettingsComposerLayerListRenderer.renderLayerList(
          g,
          screen.screenFont(),
@@ -57,7 +53,6 @@ final class SettingsStylistRenderCoordinator {
          screen.composerLayerDragAnchorOffY,
          blockRenderAvailable,
          blockRenderRowY,
-         blockRenderVisible,
          SettingsScreen.LAYER_BLOCK_RENDER_ICON
       );
    }

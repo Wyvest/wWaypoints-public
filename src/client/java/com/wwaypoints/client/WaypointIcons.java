@@ -5,7 +5,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -67,6 +66,15 @@ public final class WaypointIcons {
 		}
 	}
 
+	public static boolean isUsableIconItem(Item item) {
+		if (item == null || item == Items.AIR) return false;
+		//? if >=26.2 {
+		/*return item.builtInRegistryHolder().areComponentsBound();
+		*///?} else {
+		return true;
+		//?}
+	}
+
 	private static Item resolveItemStrict(String iconId) {
 		if (iconId == null || iconId.isBlank()) {
 			return Items.GRASS_BLOCK;
@@ -83,7 +91,7 @@ public final class WaypointIcons {
 		Item item = BuiltInRegistries.ITEM.getValue(id);
 		//? if <1.21.2
 		//Item item = BuiltInRegistries.ITEM.get(id);
-		return item != null && item != Items.AIR ? item : Items.GRASS_BLOCK;
+		return isUsableIconItem(item) ? item : Items.GRASS_BLOCK;
 	}
 
 	private static Item resolveItemWithFallback(String iconId, String fallbackIconId) {
@@ -101,13 +109,7 @@ public final class WaypointIcons {
 		Item item = BuiltInRegistries.ITEM.getValue(id);
 		//? if <1.21.2
 		//Item item = BuiltInRegistries.ITEM.get(id);
-		return item != null && item != Items.AIR ? item : resolveItemStrict(fallbackIconId);
-	}
-
-	public static Item resolveItem(String iconId) {
-		String fallback = fallbackIconId();
-		refreshFallbackCacheKey(fallback);
-		return resolveItemWithFallback(iconId, fallback);
+		return isUsableIconItem(item) ? item : resolveItemStrict(fallbackIconId);
 	}
 
 	public static ItemStack stack(String iconId) {
@@ -121,7 +123,9 @@ public final class WaypointIcons {
 		if (cached != null) {
 			return cached;
 		}
-		ItemStack stack = new ItemStack(resolveItemWithFallback(iconId, fallback));
+		Item item = resolveItemWithFallback(iconId, fallback);
+		if (!isUsableIconItem(item)) return ItemStack.EMPTY;
+		ItemStack stack = new ItemStack(item);
 		STACK_CACHE.put(key, stack);
 		return stack;
 	}
@@ -138,10 +142,6 @@ public final class WaypointIcons {
 		} catch (Exception e) {
 			return iconId != null ? iconId : "Unknown";
 		}
-	}
-
-	public static boolean isCustomTexture(String iconId) {
-		return AUTOPICK_ICON_ID.equals(iconId);
 	}
 
 	public static Identifier texture(String iconId) {

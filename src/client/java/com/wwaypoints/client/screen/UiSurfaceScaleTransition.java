@@ -54,10 +54,6 @@ final class UiSurfaceScaleTransition {
 		to = FrameSnapshot.empty();
 	}
 
-	boolean matchesWindow(int actualGuiWidth, int actualGuiHeight) {
-		return active && this.actualGuiWidth == actualGuiWidth && this.actualGuiHeight == actualGuiHeight;
-	}
-
 	Transform transform() {
 		return active() ? transformAtProgress(easedProgress()) : Transform.identity();
 	}
@@ -136,15 +132,6 @@ final class UiSurfaceScaleTransition {
 
 		float centerY() {
 			return (top + bottom) * 0.5F;
-		}
-
-		float uniformFitScaleTo(FrameSnapshot target) {
-			if (target == null || !target.valid()) {
-				return 1.0F;
-			}
-			float scaleX = width() / target.width();
-			float scaleY = height() / target.height();
-			return Mth.clamp(Math.min(scaleX, scaleY), 0.05F, 4.0F);
 		}
 
 		boolean sameAs(FrameSnapshot other) {

@@ -15,7 +15,6 @@ final class PresetLibraryInvitations {
     private List<PresetSharingService.Request> items = List.of();
     private long revision = -1;
     private int index;
-    private boolean busy;
     private final java.util.Set<String> validIds = new java.util.HashSet<>();
     private final java.util.List<UiButton> actions = new java.util.ArrayList<>();
 
@@ -46,13 +45,14 @@ final class PresetLibraryInvitations {
             // Avoid resetting another editor's draft just to remove an expired invitation.
             for (var action : actions) { action.active = false; action.visible = false; }
         }
-        if (!busy && revision != PresetInvitations.get().revision() && !screen.hasOpenModal()
+        if (revision != PresetInvitations.get().revision() && !screen.hasOpenModal()
             && screen.editingPresetId == null && screen.draggingPresetId == null) screen.init();
     }
 
     void init() {
         if (items.isEmpty()) return;
         var item = items.get(index);
+        boolean busy = PresetInvitations.get().isResponding(item.id());
         int x = screen.panelX + PresetLibraryScreen.PAD;
         int y = screen.myPresetRowsTop() - height();
         int width = screen.panelW - PresetLibraryScreen.PAD * 2;
@@ -87,11 +87,12 @@ final class PresetLibraryInvitations {
         var font = screen.uiFont();
         String count = items.size() > 1 ? " (" + (index + 1) + "/" + items.size() + ")" : "";
         String title = "Preset invitation" + count + " · " + PresetInvitations.get().remainingSeconds(item.id()) + "s left";
-        graphics.drawString(font, font.plainSubstrByWidth(title, width - 16), x + 8, y + 7, 0xFF8ED6F0, false);
-        graphics.drawString(font, font.plainSubstrByWidth(item.sender() + " sent “" + item.name() + "”", width - 16), x + 8, y + 22, UiTheme.TEXT, false);
-        String hint = busy ? "Saving your response…" : validIds.contains(item.id())
+        graphics.drawString(font, UiRenderUtil.ellipsize(font, title, width - 16), x + 8, y + 7, 0xFF8ED6F0, false);
+        graphics.drawString(font, UiRenderUtil.ellipsize(font, item.sender() + " sent “" + item.name() + "”", width - 16),
+            x + 8, y + 22, UiTheme.TEXT, false);
+        String hint = PresetInvitations.get().isResponding(item.id()) ? "Saving your response…" : validIds.contains(item.id())
             ? "Adds a copy. Your current setup stays." : "Unsupported preset. You can decline it.";
-        graphics.drawString(font, font.plainSubstrByWidth(hint, width - 16), x + 8, y + 37, UiTheme.TEXT_MUTED, false);
+        graphics.drawString(font, UiRenderUtil.ellipsize(font, hint, width - 16), x + 8, y + 37, UiTheme.TEXT_MUTED, false);
     }
 
     private static boolean valid(PresetSharingService.Request item) {
@@ -101,11 +102,10 @@ final class PresetLibraryInvitations {
 
     private void respond(PresetSharingService.Request item, boolean accept) {
         if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) return;
-        if (busy) return;
-        busy = true;
+        if (PresetInvitations.get().isResponding(item.id())) return;
+        var response = PresetInvitations.get().respond(item, accept);
         screen.init();
-        PresetInvitations.get().respond(item, accept).whenComplete((message, error) -> Minecraft.getInstance().execute(() -> {
-            busy = false;
+        response.whenComplete((message, error) -> Minecraft.getInstance().execute(() -> {
             screen.setStatus(error == null ? message : PresetSharingService.errorMessage(error),
                 error == null ? UiTheme.TEXT : 0xFFFF9292);
             if (error == null) WaypointsClient.syncPresetCreateKeybindings();

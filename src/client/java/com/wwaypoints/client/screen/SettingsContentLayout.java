@@ -71,29 +71,6 @@ final class SettingsContentLayout {
 		return Math.max(0, contentH - viewH + 8);
 	}
 
-	static int currentBuiltBottom(
-		int floorY,
-		List<RowText> rowTexts,
-		List<SettingsHeader> headers,
-		Iterable<? extends GuiEventListener> children,
-		Collection<AbstractWidget> fixedWidgets,
-		ToIntFunction<RowText> rowTextHeight
-	) {
-		int maxY = floorY;
-		for (RowText row : rowTexts) {
-			maxY = Math.max(maxY, row.y + rowTextHeight.applyAsInt(row));
-		}
-		for (SettingsHeader header : headers) {
-			maxY = Math.max(maxY, header.y + 9 + 2);
-		}
-		for (GuiEventListener child : children) {
-			if (child instanceof AbstractWidget widget && !fixedWidgets.contains(widget)) {
-				maxY = Math.max(maxY, widget.getY() + widget.getHeight());
-			}
-		}
-		return maxY;
-	}
-
 	static void applyContentScroll(
 		Map<AbstractWidget, Integer> contentBaseY,
 		Map<AbstractWidget, Boolean> contentBaseActive,
@@ -255,7 +232,7 @@ final class SettingsContentLayout {
 		if (action == null) {
 			return false;
 		}
-		if (mouseY >= contentTop && mouseY <= contentBottom) {
+		if (mouseY >= contentTop && mouseY < contentBottom) {
 			return action.getAsBoolean();
 		}
 		ArrayList<AbstractWidget> disabled = new ArrayList<>();

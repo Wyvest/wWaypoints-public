@@ -21,6 +21,13 @@ final class ApplyToAllButton extends com.wwaypoints.client.compat.CompatAbstract
 	}
 
 	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (!UiKeyActivation.canActivate(this, event) || onPress == null) return super.keyPressed(event);
+		onPress.run();
+		return true;
+	}
+
+	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event != null && active && visible && event.button() == 0 && isMouseOver(event.x(), event.y())) {
 			pressedVisual = true;
@@ -57,7 +64,7 @@ final class ApplyToAllButton extends com.wwaypoints.client.compat.CompatAbstract
 			bg = 0xA03A3A3A;
 			border = 0x70FFFFFF;
 			textColor = 0xFFFFFFFF;
-		} else if (isHovered) {
+		} else if (isHovered || isFocused()) {
 			bg = 0x8A404040;
 			border = 0x70FFFFFF;
 			textColor = 0xFFFFFFFF;
@@ -86,7 +93,8 @@ final class ApplyToAllButton extends com.wwaypoints.client.compat.CompatAbstract
 		if (icon != null) {
 			com.wwaypoints.client.compat.GuiCompat.blit(graphics, icon, iconX, iconY, 0.0f, 0.0f, iconSize, iconSize, iconSize, iconSize, textColor);
 		}
-		graphics.drawString(font, Component.literal(label), iconX + iconSize + gap, y + Math.max(0, (h - font.lineHeight) / 2) + 1, textColor, false);
+		graphics.drawString(font, Component.literal(label), iconX + iconSize + gap,
+			UiRenderUtil.centeredTextY(y, h, font.lineHeight), textColor, false);
 	}
 
 	@Override

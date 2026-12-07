@@ -36,8 +36,8 @@ final class WaypointListContextMenu {
 		if (mouseX < menuX || mouseX > menuX + width || mouseY < menuY || mouseY > menuY + height) {
 			return false;
 		}
-		int rowIndex = (int)((mouseY - menuY - contextPad) / contextRowHeight);
-		if (rowIndex < 0 || rowIndex >= actions.size()) {
+		int rowIndex = UiListViewport.rowIndexAt(mouseY, menuY + contextPad, contextRowHeight, actions.size());
+		if (rowIndex < 0) {
 			return true;
 		}
 		ContextAction action = actions.get(rowIndex);
@@ -97,7 +97,7 @@ final class WaypointListContextMenu {
 		int menuY = top(actions, contextMenuY, windowTop, windowHeight, contextPad, contextRowHeight);
 		int width = width(font, actions, contextHpad);
 		int height = height(actions, contextPad, contextRowHeight);
-		guiGraphics.fill(menuX, menuY, menuX + width, menuY + height, 0xE0101010);
+		guiGraphics.fill(menuX, menuY, menuX + width, menuY + height, 0xFF101010);
 		guiGraphics.fill(menuX, menuY, menuX + width, menuY + 1, 0xFF4C9AFF);
 		guiGraphics.fill(menuX, menuY + height - 1, menuX + width, menuY + height, 0xFF4C9AFF);
 		int rowY = menuY + contextPad;

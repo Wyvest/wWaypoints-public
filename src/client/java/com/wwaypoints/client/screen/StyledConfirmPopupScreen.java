@@ -25,12 +25,18 @@ public final class StyledConfirmPopupScreen extends ScaledModalScreen {
 		Component confirmLabel,
 		Component cancelLabel
 	) {
-		super(parent, title, 360, 150, 128);
+		super(parent, title, 360, 166, 128);
 		this.message = message != null ? message : Component.empty();
 		this.callback = callback;
 		this.confirmLabel = confirmLabel != null ? confirmLabel : Component.literal("Confirm");
 		this.cancelLabel = cancelLabel != null ? cancelLabel : Component.literal("Cancel");
 	}
+
+	@Override
+	protected int minimumLayoutWidth() { return 384; }
+
+	@Override
+	protected int minimumLayoutHeight() { return 190; }
 
 	@Override
 	protected void initModal() {
@@ -62,19 +68,11 @@ public final class StyledConfirmPopupScreen extends ScaledModalScreen {
 		int textY = panelY + 42;
 		int textW = panelWidth - padding * 2;
 		List<net.minecraft.util.FormattedCharSequence> lines = font.split(message, textW);
-		for (int i = 0; i < Math.min(lines.size(), 4); i++) {
-			graphics.drawString(font, lines.get(i), textX, textY + i * (font.lineHeight + 2), UiTheme.TEXT_MUTED, false);
+		int step = font.lineHeight + 2;
+		int count = Math.min(lines.size(), (panelHeight - 42 - padding - buttonHeight) / step);
+		for (int i = 0; i < count; i++) {
+			graphics.drawString(font, lines.get(i), textX, textY + i * step, UiTheme.TEXT_MUTED, false);
 		}
-	}
-
-	@Override
-	protected boolean submitOnEnter() {
-		return true;
-	}
-
-	@Override
-	protected void submitModal() {
-		finish(true);
 	}
 
 	private void finish(boolean confirmed) {

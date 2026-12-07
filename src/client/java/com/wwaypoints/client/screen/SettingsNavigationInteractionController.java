@@ -88,6 +88,7 @@ final class SettingsNavigationInteractionController {
 					return true;
 				}
 				if (screen.isSearchActive()
+					|| SettingsExtensions.active(screen) != null
 					|| SettingsNavigationModel.sidebarOf(screen.page) != row.page
 					|| (row.page == SettingsScreen.Page.IMPORT && screen.importSubTab != row.subTab)
 					|| (row.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && screen.forceComposerStylist)) {

@@ -35,6 +35,15 @@ final class SharingPolicyModeButton extends com.wwaypoints.client.compat.CompatA
 	}
 
 	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (UiKeyActivation.canActivate(this, event)) {
+			if (onPress != null) onPress.run();
+			return true;
+		}
+		return super.keyPressed(event);
+	}
+
+	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
 		if (event != null && event.button() == 0) pressedVisual = false;
 		return super.mouseReleased(event);
@@ -63,9 +72,11 @@ final class SharingPolicyModeButton extends com.wwaypoints.client.compat.CompatA
 		var font = Minecraft.getInstance().font;
 		int textX = x + 42;
 		int maxWidth = Math.max(8, x + width - 10 - textX);
-		graphics.drawString(font, fit(font, getMessage().getString(), maxWidth), textX, y + 11,
+		int lineStep = font.lineHeight + 7;
+		int textY = UiRenderUtil.centeredTextY(y, height, font.lineHeight + lineStep);
+		graphics.drawString(font, fit(font, getMessage().getString(), maxWidth), textX, textY,
 			active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
-		graphics.drawString(font, fit(font, description.getString(), maxWidth), textX, y + 27,
+		graphics.drawString(font, fit(font, description.getString(), maxWidth), textX, textY + lineStep,
 			active ? UiTheme.TEXT_MUTED : UiTheme.TEXT_SUBTLE, false);
 	}
 

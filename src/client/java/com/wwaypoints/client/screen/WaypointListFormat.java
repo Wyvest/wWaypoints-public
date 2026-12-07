@@ -1,6 +1,5 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import net.minecraft.client.gui.Font;
@@ -31,23 +30,6 @@ final class WaypointListFormat {
 		String coords = waypoint.getX() + ", " + (waypoint.isDynamicY() ? waypoint.getDynamicYLabel() : Integer.toString(waypoint.getY())) + ", " + waypoint.getZ();
 		String name = trimmedName(waypoint);
 		return name.isEmpty() ? "(" + coords + ")" : name + " (" + coords + ")";
-	}
-
-	static int groupMemberCount(String groupId, WaypointManager manager) {
-		if (groupId == null || manager == null) {
-			return 0;
-		}
-		GroupData data = manager.getGroupData(groupId);
-		if (data == null) {
-			return 0;
-		}
-		int count = 0;
-		for (String memberId : data.getMemberIds()) {
-			if (memberId != null && manager.getById(memberId) != null) {
-				count++;
-			}
-		}
-		return count;
 	}
 
 	static double[] groupAverage(String groupId, WaypointManager manager) {

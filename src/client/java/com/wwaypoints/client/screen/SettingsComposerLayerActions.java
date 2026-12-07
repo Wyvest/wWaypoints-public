@@ -1,11 +1,8 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
-import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.preset.LabelPreset;
-import com.wwaypoints.client.label.preset.LabelPresetStore;
 import net.minecraft.util.Mth;
 
 import java.util.List;
@@ -72,8 +69,11 @@ final class SettingsComposerLayerActions {
 		return SettingsComposerPanelGeometry.contains(screen.composerCanvasX, screen.composerCanvasY, screen.composerCanvasW, screen.composerCanvasH, mouseX, mouseY);
 	}
 
-	static int layerIndexAt(SettingsScreen screen, double mouseY) {
-		return SettingsComposerPanelGeometry.layerIndexAt(screen.composerLayersPanelY, screen.composerRowH, mouseY);
+	static int layerIndexAt(SettingsScreen screen, double mouseX, double mouseY) {
+		int left = screen.composerLayersPanelX + SettingsComposerPanelGeometry.LAYER_ROW_INSET;
+		int right = screen.composerLayersPanelX + screen.composerLayersPanelW - SettingsComposerPanelGeometry.LAYER_ROW_INSET;
+		return mouseX >= left && mouseX < right
+			? SettingsComposerPanelGeometry.layerRowAt(screen.composerLayersPanelY, screen.composerRowH, mouseY) : -1;
 	}
 
 	static int blockRenderRowY(SettingsScreen screen, LabelComposition comp) {
@@ -99,36 +99,6 @@ final class SettingsComposerLayerActions {
 			mouseX,
 			mouseY
 		);
-	}
-
-	static boolean currentBlockRender(SettingsScreen screen) {
-		if (screen.detachedStylistActive()) {
-			Waypoint waypoint = screen.detachedStylistWaypoint;
-			return waypoint != null && waypoint.getDisplayMode() != null && waypoint.getDisplayMode().includesBlock();
-		}
-		LabelPreset preset = screen.activeLabelPreset;
-		return preset == null || preset.blockRender;
-	}
-
-	static void setBlockRender(SettingsScreen screen, boolean visible) {
-		if (screen.detachedStylistActive()) {
-			Waypoint waypoint = screen.detachedStylistWaypoint;
-			if (waypoint == null) return;
-			Waypoint.DisplayMode current = waypoint.getDisplayMode() != null ? waypoint.getDisplayMode() : Waypoint.DisplayMode.BOTH;
-			boolean labelVisible = current.includesLabel();
-			waypoint.setDisplayMode(visible ? (labelVisible ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.BLOCK_ONLY) : (labelVisible ? Waypoint.DisplayMode.LABEL_ONLY : Waypoint.DisplayMode.HIDDEN));
-			WaypointsClient.saveWaypoints();
-			if (screen.detachedStylistOnSave != null) {
-				screen.detachedStylistOnSave.run();
-			}
-		} else {
-			LabelPreset preset = screen.activeLabelPreset;
-			if (preset == null) return;
-			preset.blockRender = visible;
-			preset.lastModifiedMs = System.currentTimeMillis();
-			LabelPresetStore.save();
-			screen.activeLabelPreset = LabelPresetStore.findById(preset.id);
-		}
 	}
 
 	static void openBlockProperties(SettingsScreen screen) {

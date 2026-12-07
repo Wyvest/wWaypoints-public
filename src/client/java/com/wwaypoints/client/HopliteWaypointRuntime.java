@@ -36,16 +36,6 @@ public final class HopliteWaypointRuntime {
 		return SystemFolderService.syncHopliteFolder(manager, enabled, this::isHopliteWaypoint);
 	}
 
-	public void syncFolderStateNow() {
-		String worldId = context.currentWorldId();
-		if (context.config() == null || worldId == null || worldId.isBlank()) {
-			return;
-		}
-		if (syncFolder(context.waypointManager(), true)) {
-			context.saveWaypoints();
-		}
-	}
-
 	public void maybeCreateSupplyDrop(int x, int z) {
 		HopliteSupplyDropService.maybeCreate(x, z, context.waypointManager(), context.config(), context.defaultIconId(), () -> {
 			syncFolder(context.waypointManager(), true);

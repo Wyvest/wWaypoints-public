@@ -15,16 +15,24 @@ final class SettingsComposerPropertiesRenderer {
 	private SettingsComposerPropertiesRenderer() {
 	}
 
-	static void renderPanel(GuiGraphics g, Font font, int x, int y, int w, int h, String title) {
-		int x0 = x - 6;
-		int y0 = y - 6;
-		int x1 = x + w + 6;
-		int y1 = y + h;
-		g.fill(x0, y0, x1, y1, 536870912);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x0, y0, x1 - x0, y1 - y0, 822083583);
-		if (title != null && !title.isEmpty()) {
-			g.drawString(font, Component.literal(title), x + 2, y0 + 5, -2039584, false);
-		}
+	static void renderPanelFrame(SettingsScreen screen, GuiGraphics g) {
+		int inset = SettingsComposerPanelGeometry.PANEL_BORDER_INSET;
+		int left = screen.composerLayersPanelX - inset;
+		int top = screen.composerLayersPanelY - inset;
+		int right = screen.composerPropsPanelX + screen.composerPropsPanelW + inset;
+		int bottom = screen.composerPropsPanelY + screen.composerPropsPanelH;
+		int border = 822083583;
+		g.fill(left, top, right, bottom, 536870912);
+		UiRenderUtil.renderCleanOutline(g, left, top, right - left, bottom - top, border);
+		int canvasSplit = screen.composerCanvasX - inset;
+		int propertiesSplit = screen.composerPropsPanelX - inset;
+		g.fill(canvasSplit, top + 1, canvasSplit + 1, bottom - 1, border);
+		g.fill(propertiesSplit, top + 1, propertiesSplit + 1, bottom - 1, border);
+		Font font = screen.screenFont();
+		int titleY = UiRenderUtil.centeredTextY(top + 1, 14, font.lineHeight);
+		g.drawString(font, Component.literal("Layers"), screen.composerLayersPanelX + 2, titleY, -2039584, false);
+		g.drawString(font, Component.literal("Canvas"), screen.composerCanvasX + 2, titleY, -2039584, false);
+		g.drawString(font, Component.literal("Properties"), screen.composerPropsPanelX + 2, titleY, -2039584, false);
 	}
 
 	static void renderSection(
@@ -55,23 +63,13 @@ final class SettingsComposerPropertiesRenderer {
 			com.wwaypoints.client.compat.GuiCompat.blit(g, icon, iconX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
 		}
 		int titleX = icon != null ? iconX + 26 : sectionX + 14;
-		int drawTitleY = sectionY + (headerH - 9) / 2 + 1;
+		int drawTitleY = UiRenderUtil.centeredTextY(sectionY, headerH, font.lineHeight);
 		g.drawString(font, Component.literal(title), titleX, drawTitleY, -2039584, false);
 		for (RowText row : rows) {
 			renderRow(g, font, row, panelX, panelW, scroll, scrollTop, scrollBottom, disclosureKeyByRow, disclosureClips);
 		}
-		int viewportH = Math.max(1, scrollBottom - scrollTop);
-		int contentH = Math.max(0, scrollContentBottom - scrollTop);
-		if (contentH > viewportH) {
-			int trackX = panelX + panelW + 2;
-			int trackY = scrollTop;
-			int trackH = viewportH;
-			UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackY, trackH, viewportH, contentH, scroll, 18);
-			g.fill(trackX, trackY, trackX + 2, trackY + trackH, 0x30303030);
-			if (thumb != null) {
-				g.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xAA4C9AFF);
-			}
-		}
+		UiScrollTrack.pixels(panelX + panelW + 2, scrollTop, scrollBottom, scrollContentBottom, 18)
+			.render(g, scroll, 0x30303030, 0xAA4C9AFF);
 	}
 
 	static void renderWidgets(
@@ -117,7 +115,8 @@ final class SettingsComposerPropertiesRenderer {
 				continue;
 			}
 			g.enableScissor(panelX, clipTop, panelRight, clipBottom);
-			com.wwaypoints.client.compat.GuiCompat.render(renderable, g, mouseX, mouseY, delta);
+			int hoverY = mouseY >= clipTop && mouseY < clipBottom ? mouseY : -1;
+			com.wwaypoints.client.compat.GuiCompat.render(renderable, g, mouseX, hoverY, delta);
 			g.disableScissor();
 		}
 	}
@@ -135,9 +134,6 @@ final class SettingsComposerPropertiesRenderer {
 		Map<String, ComposerDisclosureClip> disclosureClips
 	) {
 		int yy = (int)Math.round(row.y - scroll);
-		if (yy + row.boxHeight < scrollTop || yy > scrollBottom) {
-			return;
-		}
 		String disclosureKey = disclosureKeyByRow.get(row);
 		int clipTop = scrollTop;
 		int clipBottom = scrollBottom;
@@ -148,12 +144,12 @@ final class SettingsComposerPropertiesRenderer {
 			}
 			clipTop = Math.max(clipTop, (int)Math.round(clip.startY - scroll));
 			clipBottom = Math.min(clipBottom, (int)Math.round(clip.animatedBottom - scroll));
-			if (clipBottom <= clipTop || yy >= clipBottom || yy + row.boxHeight <= clipTop) {
-				return;
-			}
+		}
+		if (clipBottom <= clipTop || !SettingsComposerPropsCoordinator.intersectsViewport(yy, row.boxHeight, clipTop, clipBottom)) {
+			return;
 		}
         Component label = fitLabel(font, row.label, row.w);
-		boolean clipRow = disclosureKey != null && (yy < clipTop || yy + row.boxHeight > clipBottom);
+		boolean clipRow = yy < clipTop || yy + row.boxHeight > clipBottom;
 		if (clipRow) {
 			g.enableScissor(panelX, clipTop, panelX + panelW, clipBottom);
 		}
@@ -173,7 +169,7 @@ final class SettingsComposerPropertiesRenderer {
     }
 
     static int labelOffset(Font font, int rowHeight) {
-        return Math.max(0, (rowHeight - font.lineHeight) / 2) + 1;
+        return UiRenderUtil.centeredTextY(0, rowHeight, font.lineHeight);
     }
 }
 

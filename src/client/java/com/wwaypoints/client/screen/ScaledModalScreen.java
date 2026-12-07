@@ -13,6 +13,7 @@ import org.lwjgl.glfw.GLFW;
  */
 abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScreen {
 	protected static final int DEFAULT_PADDING = 10;
+	protected static final int PANEL_HEADER_HEIGHT = 24;
 	protected static final int DEFAULT_BUTTON_HEIGHT = 20;
 
 	protected final Screen parent;
@@ -106,7 +107,7 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 	}
 
 	protected void renderModalHeaderTitle(GuiGraphics graphics) {
-		graphics.drawCenteredString(font, title, panelX + panelWidth / 2, panelY + 8, UiTheme.TEXT);
+		graphics.drawCenteredString(font, title, panelX + panelWidth / 2, UiRenderUtil.centeredTextY(panelY, PANEL_HEADER_HEIGHT, font.lineHeight), UiTheme.TEXT);
 	}
 
 	protected boolean submitOnEnter() {
@@ -118,6 +119,7 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (UiInlineNumberInput.handleFocusedKey(this, event)) return true;
 		if (event != null && !sharingUnavailable && submitOnEnter()
 			&& (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)) {
 			submitModal();
@@ -175,8 +177,8 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 				ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x30000000);
 		}
 		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, modalPanelBackground());
+		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + PANEL_HEADER_HEIGHT, modalHeaderBackground());
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, panelX, panelY, panelWidth, panelHeight, UiTheme.PANEL_BORDER);
-		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 24, modalHeaderBackground());
 		renderModalHeaderTitle(graphics);
 		renderModalContent(graphics, scaledMouseX, scaledMouseY, delta);
 		super.render(graphics, scaledMouseX, scaledMouseY, delta);

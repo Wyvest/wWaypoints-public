@@ -23,15 +23,4 @@ class SettingsValueUtilTest {
 		assertNull(SettingsValueUtil.parseStrictRgb("0x00ff00"));
 		assertNull(SettingsValueUtil.parseStrictRgb("not-a-color"));
 	}
-
-	@Test
-	void formatDistanceMatchesSettingsPreviewLabels() {
-		assertEquals("0m", SettingsValueUtil.formatDistanceForUi(-5));
-		assertEquals("999m", SettingsValueUtil.formatDistanceForUi(999));
-		assertEquals("1.0K", SettingsValueUtil.formatDistanceForUi(1000));
-		assertEquals("10K", SettingsValueUtil.formatDistanceForUi(9999));
-		assertEquals("10K", SettingsValueUtil.formatDistanceForUi(10000));
-		assertEquals("1.0M", SettingsValueUtil.formatDistanceForUi(1_000_000));
-		assertEquals("10M", SettingsValueUtil.formatDistanceForUi(9_950_000));
-	}
 }

@@ -6,7 +6,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -111,25 +110,6 @@ public final class WaypointColors {
 		save();
 	}
 
-	public static synchronized void resetPresetRgb(boolean folder, int index) {
-		setPresetRgb(folder, index, defaultPresetRgb(folder, index));
-	}
-
-	public static Entry findClosest(int rgb) {
-		ensureLoaded();
-		int base = rgb & 0xFFFFFF;
-		Entry best = waypointPreset.get(0);
-		int bestDist = Integer.MAX_VALUE;
-		for (Entry entry : waypointPreset) {
-			int dist = distSq(base, entry.rgb());
-			if (dist < bestDist) {
-				bestDist = dist;
-				best = entry;
-			}
-		}
-		return best;
-	}
-
 	public static Entry next(int currentRgb) {
 		ensureLoaded();
 		if (waypointPreset.isEmpty()) {
@@ -230,18 +210,5 @@ public final class WaypointColors {
 		int formatVersion = FORMAT_VERSION;
 		List<Integer> waypointColors;
 		List<Integer> folderColors;
-	}
-
-	private static int distSq(int a, int b) {
-		int ar = (a >> 16) & 0xFF;
-		int ag = (a >> 8) & 0xFF;
-		int ab = a & 0xFF;
-		int br = (b >> 16) & 0xFF;
-		int bg = (b >> 8) & 0xFF;
-		int bb = b & 0xFF;
-		int dr = ar - br;
-		int dg = ag - bg;
-		int db = ab - bb;
-		return dr * dr + dg * dg + db * db;
 	}
 }

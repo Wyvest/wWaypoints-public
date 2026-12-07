@@ -23,7 +23,7 @@ final class SectionHeaderWidget extends com.wwaypoints.client.compat.CompatAbstr
 			return;
 		}
 		var font = Minecraft.getInstance().font;
-		int textY = getY() + Math.max(0, (getHeight() - font.lineHeight) / 2);
+		int textY = UiRenderUtil.centeredTextY(getY(), getHeight(), font.lineHeight);
 		guiGraphics.drawString(
 			font,
 			Component.literal(title).withStyle(Style.EMPTY.withBold(true)),

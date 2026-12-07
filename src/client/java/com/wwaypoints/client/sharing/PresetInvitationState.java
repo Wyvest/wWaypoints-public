@@ -7,6 +7,7 @@ final class PresetInvitationState {
     static final long LIFETIME_MS = 120_000;
     private final Map<String, Long> firstSeen = new HashMap<>();
     private final Set<String> dismissed = new HashSet<>();
+    private final Set<String> responding = new HashSet<>();
     private final Map<String, PresetSharingService.Request> active = new LinkedHashMap<>();
     private long revision;
 
@@ -48,6 +49,18 @@ final class PresetInvitationState {
     void dismiss(String id) {
         dismissed.add(id);
         if (active.remove(id) != null) revision++;
+    }
+
+    boolean isResponding(String id) { return responding.contains(id); }
+
+    boolean beginResponse(String id) {
+        if (!responding.add(id)) return false;
+        revision++;
+        return true;
+    }
+
+    void finishResponse(String id) {
+        if (responding.remove(id)) revision++;
     }
 
     List<PresetSharingService.Request> snapshot() { return List.copyOf(active.values()); }

@@ -68,7 +68,9 @@ final class WaypointBlockPropertiesScreen extends ScaledModalScreen {
 
 		int buttonW = 104;
 		int bottomY = panelY + panelHeight - padding - buttonHeight;
-		addModalWidget(new UiButton(panelX + padding, bottomY, buttonW, buttonHeight, Component.literal("Apply to All"), this::applyToAll));
+		UiButton applyAll = new UiButton(panelX + padding, bottomY, buttonW, buttonHeight, Component.literal("Apply to All"), this::applyToAll);
+		applyAll.active = blockEditable();
+		addModalWidget(applyAll);
 		addModalWidget(new UiButton(panelX + panelWidth - padding - 78, bottomY, 78, buttonHeight, Component.literal("Done"), this::closeToParent));
 		refreshState();
 	}
@@ -119,7 +121,7 @@ final class WaypointBlockPropertiesScreen extends ScaledModalScreen {
 	}
 
 	private void applyToAll() {
-		if (owner == null || WaypointsClient.waypointManager == null) {
+		if (!blockEditable() || WaypointsClient.waypointManager == null) {
 			return;
 		}
 		boolean blockEnabled = blockDisplayEnabled();
@@ -134,7 +136,8 @@ final class WaypointBlockPropertiesScreen extends ScaledModalScreen {
 		owner.pushUndoState();
 		boolean changed = false;
 		for (Waypoint waypoint : WaypointsClient.waypointManager.getInternal()) {
-			if (!supportsBlockProperties(waypoint) || waypoint.isLocked()) {
+			if (!supportsBlockProperties(waypoint) || (waypoint.getType() == Waypoint.Type.NORMAL && waypoint.isDynamicY())
+				|| WaypointListLockActions.isLockedIncludingContainers(waypoint, WaypointsClient.waypointManager)) {
 				continue;
 			}
 			Waypoint.DisplayMode nextMode = displayModeWithBlock(waypoint.getDisplayMode(), blockEnabled);

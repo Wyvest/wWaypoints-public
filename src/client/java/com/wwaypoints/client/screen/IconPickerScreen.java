@@ -14,7 +14,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -47,6 +46,7 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 	/** Grid "cells" including separators and padding (may include nulls). */
 	private final ArrayList<Entry> cells = new ArrayList<>();
 	private int scrollRow;
+	private int keyboardCell = -1;
 	private final HashSet<String> pinnedSet = new HashSet<>();
 	private int cell;
 	private int pad;
@@ -151,6 +151,8 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 		if (all.isEmpty()) {
 			buildAllEntries();
 		}
+		searchBox.active = !all.isEmpty();
+		zoomButton.active = !all.isEmpty();
 		applyFilter(searchBox.getValue());
 	}
 
@@ -159,11 +161,6 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 		cols = Math.max(1, gridW / cell);
 		visibleRows = Math.max(1, gridH / cell);
 		scrollRow = UiListViewport.clampScrollRow(scrollRow, rowsTotal(), visibleRows);
-	}
-
-	private void setZoom(float v) {
-		zoom = Mth.clamp(v, ZOOM_MIN, ZOOM_MAX);
-		recomputeGrid();
 	}
 
 	private void setZoomAnchored(float v, double anchorX, double anchorY) {
@@ -210,7 +207,7 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 
 	private void buildAllEntries() {
 		for (Item item : BuiltInRegistries.ITEM) {
-			if (item == null || item == Items.AIR) {
+			if (!WaypointIcons.isUsableIconItem(item)) {
 				continue;
 			}
 			Identifier id = BuiltInRegistries.ITEM.getKey(item);
@@ -248,6 +245,7 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 		pinnedFiltered.clear();
 		otherFiltered.clear();
 		cells.clear();
+		keyboardCell = -1;
 		separatorStartCell = -1;
 		separatorEndCell = -1;
 
@@ -264,7 +262,7 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 				pinnedFiltered.add(e);
 			}
 		}
-		if (IconSearchQuery.matches(DEFAULT_BLOCK_ENTRY.searchLower, q)) {
+		if (!all.isEmpty() && IconSearchQuery.matches(DEFAULT_BLOCK_ENTRY.searchLower, q)) {
 			pinnedFiltered.add(0, DEFAULT_BLOCK_ENTRY);
 		}
 
@@ -350,6 +348,33 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+			if (contextMenuOpen) {
+				closeContextMenu();
+				return true;
+			}
+			if (zoomMenuOpen) {
+				zoomMenuOpen = false;
+				return true;
+			}
+		}
+		if (event != null && !contextMenuOpen && !zoomMenuOpen) {
+			if (keyboardCell >= 0 && getFocused() == null && UiKeyActivation.isActivation(event)) {
+				select(cells.get(keyboardCell).id);
+				return true;
+			}
+			int step = IconGridLayout.arrowStep(event.key(), cols);
+			boolean fromSearch = searchBox != null && searchBox.isFocused()
+				&& event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN;
+			if (step != 0 && cols > 0 && (getFocused() == null || fromSearch)) {
+				keyboardCell = IconGridLayout.moveFocus(cells, keyboardCell, step);
+				if (keyboardCell >= 0) {
+					setFocused(null);
+					scrollRow = IconGridLayout.revealRow(keyboardCell / cols, scrollRow, visibleRows, rowsTotal());
+					return true;
+				}
+			}
+		}
 		if (event != null && (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER)
 			&& searchBox != null && searchBox.isFocused() && !searchBox.getValue().isBlank()) {
 			for (var entry : cells) if (entry != null) { select(entry.id); return true; }
@@ -363,6 +388,7 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 		if (event == null) {
 			return false;
 		}
+		keyboardCell = -1;
 		net.minecraft.client.input.MouseButtonEvent e = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
 		if (contextMenuOpen) {
 			if (handleContextMenuClick(e.x(), e.y(), e.button())) {
@@ -604,7 +630,7 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 			this.font,
 			cells,
 			new IconGridRenderer.Grid(gridX, gridY, gridW, gridH, cell, cols, visibleRows, scrollRow, sc(gridX), sc(gridY), scCeil(gridX + gridW), scCeil(gridY + gridH)),
-			hoverIdx,
+			keyboardCell >= 0 && getFocused() == null ? keyboardCell : hoverIdx,
 			separatorStartCell,
 			separatorEndCell,
 			"All Items",
@@ -631,7 +657,9 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 		);
 
 		if (cells.isEmpty()) {
-			guiGraphics.drawCenteredString(this.font, Component.literal("No matching items. Try another name or item ID."),
+			String message = all.isEmpty() ? "Join a world or server to choose a Minecraft item icon."
+				: "No matching items. Try another name or item ID.";
+			guiGraphics.drawCenteredString(this.font, Component.literal(message),
 				gridX + gridW / 2, gridY + Math.max(8, gridH / 2 - 4), UiTheme.TEXT_SUBTLE);
 		}
 

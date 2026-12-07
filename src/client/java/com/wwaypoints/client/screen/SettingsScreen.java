@@ -54,8 +54,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    static final float COMPOSER_LABEL_HEIGHT_MAX_BLOCKS = 3.0F;
    static final float COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS = 2.5F;
    static final float COMPOSER_LABEL_HEIGHT_PIXELS_PER_BLOCK = 32.0F;
-   private static final int TAB_STRIP_HEIGHT = 24;
-   private static final int TAB_STRIP_GAP = 4;
    final Screen parent;
    SettingsScreen.Page page = SettingsScreen.Page.GENERAL;
    SettingsDevPage developerPage;
@@ -70,6 +68,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    final List<RowText> stylistRowTexts = new ArrayList<>();
    final List<AbstractWidget> fixedWidgets = new ArrayList<>();
    final SettingsSidebarViewport sidebarViewport = new SettingsSidebarViewport();
+   final SettingsScrollbarInput scrollbarInput = new SettingsScrollbarInput();
    final List<SettingsSidebarRow> sidebarRows = new ArrayList<>();
    final List<SettingsTabStripRow> tabStripRows = new ArrayList<>();
    final List<SettingsTabStripRow> secondaryTabStripRows = new ArrayList<>();
@@ -97,8 +96,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    int contentTop;
    int contentBottom;
    float screenScale = 1.0F;
-   static final Identifier EXPAND_ICON_WINDOWED = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/expand_windowed.png");
-   static final Identifier EXPAND_ICON_MAXIMIZED = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/expand_maximized.png");
    static final Identifier CLOSE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/close.png");
    static final Identifier LAYER_TEXT_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/layer_text.png");
    static final Identifier LAYER_DISTANCE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/layer_distance.png");
@@ -169,6 +166,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    String templatesEditingName, templatesLastNameClick;
    long templatesLastNameClickMs, templatesImportModalOpenedAtMs;
    boolean templatesImportModalOpen;
+   Component templatesImportFeedback;
    static final int[] STYLIST_PREVIEW_DISTANCES = new int[]{10, 50, 200, 1000, 10000, 100000};
    final Waypoint stylistPreviewWaypoint = new Waypoint(
       "stylist_preview", BlockPos.ZERO, "wWaypoint", 16777215, "minecraft:grass_block", false, Waypoint.Type.NORMAL
@@ -182,12 +180,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    int stylistLeftY;
    int stylistLeftW;
    int stylistLeftH;
-   private int stylistRightX;
-   private int stylistRightY;
-   private int stylistRightW;
-   private int stylistRightH;
    boolean stylistCompactRows;
-   private int stylistRowGap;
    int stylistRowLabelX;
    int stylistRowLabelW;
    int stylistRowControlX;
@@ -357,15 +350,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    final float[] composerElScreenHF = new float[4];
    float composerSnapGX = Float.NaN;
    float composerSnapGY = Float.NaN;
-   private static final int SNAP_NONE = 0;
-   private static final int SNAP_L = 1;
-   private static final int SNAP_CX = 2;
-   private static final int SNAP_R = 3;
-   private static final int SNAP_T = 1;
-   private static final int SNAP_CY = 2;
-   private static final int SNAP_B = 3;
-   private static final int SNAP_TIER_CANVAS_CENTER = 0;
-   private static final int SNAP_TIER_OTHER = 1;
    int composerSnapLockAnchorX = 0;
    int composerSnapLockAnchorY = 0;
    int composerSnapLockTierX = 1;
@@ -448,10 +432,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       persistSpecialStylistWaypoint();
    }
 
-   void reinitializeFromLifecycle() {
-      this.init();
-   }
-
    boolean detachedWaypointSupportsDeleteOnArrival() {
       return SettingsDetachedStylistState.supportsDeleteOnArrival(this);
    }
@@ -464,11 +444,8 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       SettingsDetachedStylistState.setDeleteOnArrival(this, enabled);
    }
 
-   SettingsScreen reopenCurrentPage() {
-      return SettingsScreenLifecycle.reopen(this);
-   }
-
    protected void init() {
+      scrollbarInput.clear();
       SettingsInitCoordinator.init(this);
    }
 
@@ -546,6 +523,9 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    }
 
    public boolean keyReleased(net.minecraft.client.input.KeyEvent event) {
+      if (this.factoryResetPopup.keyReleased(event)) return true;
+      if (SettingsPageRouter.showingEmbeddedPresetLibrary(this) && this.embeddedPresetLibrary != null
+         && this.embeddedPresetLibrary.keyReleased(event)) return true;
       if (SettingsKeybindCaptureController.active(this)) {
          return SettingsKeybindCaptureController.handleKeyReleased(this, event);
       } else {
@@ -671,10 +651,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       SettingsSearchInteractionCoordinator.renderJumpHighlight(this, guiGraphics);
    }
 
-   void scheduleDeferredRefresh() {
-      this.deferredRefreshAtMs = System.currentTimeMillis() + 140L;
-   }
-
    void resetNavigationIndicators() {
       this.sidebarIndicator.reset();
       this.primaryTabIndicator.reset();
@@ -684,12 +660,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    void openSpecialLabelStylist(HopliteAppearanceScreen.Kind kind) {
       if (this.minecraft != null) {
          ScreenPopupHost.open(this, SettingsScreen.specialLabelStylist(this, kind));
-      }
-   }
-
-   void openChildScreen(Screen screen) {
-      if (this.minecraft != null && screen != null) {
-         this.minecraft.setScreen(screen);
       }
    }
 
@@ -725,15 +695,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       this.clearWidgets();
    }
 
-   void setSearchPageAndSection(SettingsScreen.Page page, String section) {
-      this.page = page;
-      this.currentSectionHeader = section;
-   }
-
-   void setSearchRowTextAllowed(boolean allowed) {
-      this.searchRowTextAllowed = allowed;
-   }
-
    void addRowActionTarget(RowActionTarget target) {
       this.rowActionTargets.add(target);
    }
@@ -755,12 +716,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
 
    boolean embeddedPresetLibraryHit(double x, double y) {
       return SettingsPageRouter.embeddedPresetLibraryHit(this, x, y);
-   }
-
-   int currentBuiltContentBottom(int floorY) {
-      return SettingsContentLayout.currentBuiltBottom(
-         floorY, this.rowTexts, this.headers, this.children(), this.fixedWidgets, row -> row.boxHeight
-      );
    }
 
    void buildWaypointLabelStylistPage(int startY, int rowH, int rowGap) {
@@ -889,14 +844,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    void showStatus(Component message, ChatFormatting color) {
       this.statusMessage = message.copy().withStyle(color);
       this.statusMessageUntilMs = System.currentTimeMillis() + 4000L;
-   }
-
-   void exportConfigToFile() {
-      SettingsConfigActions.exportToFile(this.minecraft, this::showStatus);
-   }
-
-   void importConfigFromFile() {
-      SettingsConfigActions.importFromFile(this.minecraft, this::showStatus, this::init);
    }
 
    void confirmFactoryResetAllData() { this.factoryResetPopup.open(); }

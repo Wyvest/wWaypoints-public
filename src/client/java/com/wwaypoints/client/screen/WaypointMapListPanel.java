@@ -177,14 +177,20 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 	}
 
 	public boolean panelMouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
-		if (event == null || (!contains(event.x(), event.y()) && draggingEntry == null)) return false;
+		if (event == null) return false;
+		if (!contains(event.x(), event.y()) && draggingEntry == null) {
+			return WaypointListScrollbarInput.mouseDragged(this, event);
+		}
 		return WaypointListMouseDragHandler.mouseDragged(this, event, deltaX, deltaY, (e, dx, dy) -> false);
 	}
 
 	public boolean panelMouseReleased(MouseButtonEvent event) {
-		if (event == null || (!contains(event.x(), event.y()) && draggingEntry == null)) return false;
+		if (event == null) return false;
 		if (backButton != null) backButton.mouseReleased(event);
 		if (folderToggleButton != null) folderToggleButton.mouseReleased(event);
+		if (!contains(event.x(), event.y()) && draggingEntry == null) {
+			return WaypointListScrollbarInput.mouseReleased(this, event);
+		}
 		return WaypointListMouseDragHandler.mouseReleased(this, event, e -> false);
 	}
 
@@ -197,7 +203,12 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 	}
 
 	public boolean panelKeyPressed(KeyEvent event) {
-		return event != null && searchBox != null && searchBox.isFocused()
+		if (event == null) return false;
+		if (event.key() == GLFW.GLFW_KEY_ESCAPE && contextMenuOpen) {
+			closeContextMenu();
+			return true;
+		}
+		return searchBox != null && searchBox.isFocused()
 			&& com.wwaypoints.client.compat.InputCompat.keyPressed(searchBox, event);
 	}
 

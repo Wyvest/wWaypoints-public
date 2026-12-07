@@ -11,6 +11,7 @@ import net.minecraft.util.Util;
 
 /** Persistent presentation of a retired release, independent of optional notifications. */
 final class SharingUnavailableUi {
+    private static final int BODY_INSET = 16;
     static final String LOCAL_FEATURES = "Your local waypoints and settings are still available.";
     private static final URI UPDATE_URI = URI.create("https://modrinth.com/mod/wwaypoints/versions");
 
@@ -37,12 +38,14 @@ final class SharingUnavailableUi {
         screen.sharingUnavailableContext = context;
         UiDropdown.closeAnyMenu();
         screen.setFocused(null);
-        int bodyBottom = bodyBottom(screen.panelWidth - screen.padding * 2 - 32, context);
+        int bodyBottom = bodyBottom(screen.panelWidth - (screen.padding + BODY_INSET) * 2, context);
         screen.panelHeight = Math.min(screen.height - 24, bodyBottom + (SharingAvailability.updateAvailable() ? 86 : 46));
         screen.panelY = (screen.height - screen.panelHeight) / 2;
         int footer = screen.panelY + screen.panelHeight - screen.padding - 24;
-        int x = screen.panelX + screen.padding;
-        int width = screen.panelWidth - screen.padding * 2;
+        int x = screen.panelX + screen.padding + BODY_INSET;
+        int width = screen.panelWidth - (screen.padding + BODY_INSET) * 2;
+        screen.addModalWidget(UiDialogClose.button(screen.panelX + screen.panelWidth, screen.panelY,
+            ScaledModalScreen.PANEL_HEADER_HEIGHT, screen::closeToParent));
         screen.addModalWidget(new UiButton(x, footer, 70, 24, Component.literal("Close"), screen::closeToParent));
         if (action != null) {
             UiButton blocked = new UiButton(x + width - 116, footer, 116, 24,
@@ -50,7 +53,7 @@ final class SharingUnavailableUi {
             blocked.active = false;
             screen.addModalWidget(blocked);
         }
-        if (SharingAvailability.updateAvailable()) screen.addModalWidget(new UiButton(x + 16, screen.panelY + bodyBottom + 16, 116, 24,
+        if (SharingAvailability.updateAvailable()) screen.addModalWidget(new UiButton(x, screen.panelY + bodyBottom + 16, 116, 24,
             Component.literal("Get update"), SharingUnavailableUi::openUpdate));
         return true;
     }
@@ -65,9 +68,9 @@ final class SharingUnavailableUi {
     static boolean renderIfBlocked(ScaledModalScreen screen, GuiGraphics graphics) {
         if (!SharingAvailability.outdated()) return false;
         var font = Minecraft.getInstance().font;
-        int x = screen.panelX + screen.padding + 16;
+        int x = screen.panelX + screen.padding + BODY_INSET;
         int y = screen.panelY + 44;
-        int width = screen.panelWidth - screen.padding * 2 - 32;
+        int width = screen.panelWidth - (screen.padding + BODY_INSET) * 2;
         graphics.drawString(font, SharingAvailability.title(), x, y, UiTheme.TEXT, false);
         y += 22;
         for (var line : font.split(Component.literal(SharingAvailability.detail()), width)) {

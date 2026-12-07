@@ -9,7 +9,7 @@ class WaypointToggleAlignmentTest {
 		assertEquals(586, WaypointListDetailsPanelController.toggleRightEdge(586, false, 24, 558));
 	}
 	@Test void compactRowsKeepTheirOwnSwitchesInsideTheirColumns() {
-		assertEquals(272, WaypointListDetailsPanelController.toggleRightEdge(586, true, 20, 260));
-		assertEquals(582, WaypointListDetailsPanelController.toggleRightEdge(586, true, 330, 260));
+		assertEquals(276, WaypointListDetailsPanelController.toggleRightEdge(586, true, 20, 260));
+		assertEquals(586, WaypointListDetailsPanelController.toggleRightEdge(586, true, 330, 260));
 	}
 }

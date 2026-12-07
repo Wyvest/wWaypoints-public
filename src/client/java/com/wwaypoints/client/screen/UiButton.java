@@ -123,9 +123,7 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 		int iconSize = leadingIcon != null ? 16 : 0;
 		int iconGap = leadingIcon != null ? 4 : 0;
 		int maxW = Math.max(0, w - 12 - iconSize - iconGap);
-		String rawLabel = msg.getString();
-		boolean onOffToggle = "ON".equals(rawLabel) || "OFF".equals(rawLabel);
-		int textY = y + Math.max(0, (h - font.lineHeight) / 2) + (onOffToggle ? 4 : 2);
+		int textY = UiRenderUtil.centeredTextY(y, h, font.lineHeight);
 		int baseColor = active ? 0xFFFFFFFF : disabledText();
 		if (font.width(msg) <= maxW && leadingIcon == null) {
 			guiGraphics.drawCenteredString(font, msg, x + w / 2, textY, baseColor);

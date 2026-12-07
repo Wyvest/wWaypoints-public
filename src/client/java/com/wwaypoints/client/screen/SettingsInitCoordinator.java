@@ -18,7 +18,7 @@ final class SettingsInitCoordinator {
 		screen.contentBottom = screen.panelBottom - 6;
 		screen.contentTop = screen.panelTop + 2 + headerHeight + headerGap;
 		if (screen.popupLabelEditor) {
-			buildPopupLabelEditorInit(screen, margin, headerHeight, headerGap, btnH, rowGap);
+			buildPopupLabelEditorInit(screen, margin, btnH, rowGap);
 			return;
 		}
 		buildSettingsInitContent(screen, headerHeight, headerGap, btnH, rowGap);
@@ -121,15 +121,16 @@ final class SettingsInitCoordinator {
 		screen.panelWidth = layout.panelWidth();
 	}
 
-	static void buildPopupLabelEditorInit(SettingsScreen screen, int margin, int headerHeight, int headerGap, int btnH, int rowGap) {
+	static void buildPopupLabelEditorInit(SettingsScreen screen, int margin, int btnH, int rowGap) {
 		screen.panelLeft = screen.frameLeft + margin;
 		screen.panelRight = Math.max(screen.panelLeft + 1, screen.frameRight - margin);
 		screen.panelWidth = Math.max(1, screen.panelRight - screen.panelLeft);
 		screen.sidebarLeft = screen.frameLeft + margin;
 		screen.sidebarRight = screen.sidebarLeft;
 		screen.sidebarWidth = 0;
-		screen.contentBottom = screen.panelBottom - 6;
-		screen.contentTop = screen.panelTop + 2 + headerHeight + headerGap;
+		screen.contentBottom = screen.frameBottom - SettingsComposerPanelGeometry.FRAME_INSET;
+		screen.contentTop = screen.frameTop + SettingsScreenChromeRenderer.LABEL_EDITOR_HEADER_HEIGHT
+			+ SettingsComposerPanelGeometry.FRAME_INSET;
 		if (screen.detachedStylistActive()) screen.prepareDetachedStylistConfig();
 		else screen.syncActiveLabelPresetIntoConfig();
 		screen.buildLabelComposerPage(screen.contentTop, btnH, rowGap);

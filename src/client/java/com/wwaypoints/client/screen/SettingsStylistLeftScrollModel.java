@@ -8,24 +8,6 @@ final class SettingsStylistLeftScrollModel {
 	private SettingsStylistLeftScrollModel() {
 	}
 
-	static int registerWidget(
-		AbstractWidget widget,
-		List<AbstractWidget> widgets,
-		Map<AbstractWidget, Integer> baseYByWidget,
-		Map<AbstractWidget, Boolean> desiredVisible,
-		Map<AbstractWidget, Boolean> desiredActive,
-		int contentBottom
-	) {
-		if (widget == null) {
-			return contentBottom;
-		}
-		widgets.add(widget);
-		baseYByWidget.put(widget, widget.getY());
-		desiredVisible.put(widget, widget.visible);
-		desiredActive.put(widget, widget.active);
-		return Math.max(contentBottom, widget.getY() + widget.getHeight());
-	}
-
 	static UpdateResult updatePositions(
 		List<AbstractWidget> widgets,
 		Map<AbstractWidget, Integer> baseYByWidget,

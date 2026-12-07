@@ -1,12 +1,29 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointTemplateService;
 import com.wwaypoints.client.WaypointTemplates;
 import java.util.List;
+import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TemplateStructureLabelsTest {
+    @Test void mapPreviewPreservesTheCapturedStyle() {
+        var member = new WaypointTemplates.Member();
+        member.name = "Corner";
+        member.labelType = Waypoint.LabelType.INITIAL;
+        member.sourcePresetId = "example";
+        member.fillOpacityPercentOverride = 38;
+        var preview = WaypointTemplateService.previewMember(member, "preview", new BlockPos(3, 4, 5));
+        assertEquals("preview", preview.getId());
+        assertEquals(new BlockPos(3, 4, 5), preview.getPosition());
+        assertEquals(Waypoint.LabelType.STYLIST, preview.getLabelType());
+        assertEquals("example", preview.getSourcePresetId());
+        assertEquals(38, preview.getFillOpacityPercentOverride());
+        assertEquals(Waypoint.LabelType.INITIAL, member.labelType);
+    }
+
     @Test void memberLabelsPreservePresetAndHideBlockOnlyMembers() {
         var template = new WaypointTemplates.Template();
         var member = new WaypointTemplates.Member();

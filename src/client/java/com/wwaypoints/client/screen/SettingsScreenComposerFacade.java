@@ -58,7 +58,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.Renderable;
-import net.minecraft.client.gui.screens.Screen;
 // InputConstants.Key (InputConstants.Key is nested)
 // InputConstants.Type (InputConstants.Type is nested)
 import org.lwjgl.glfw.GLFW;
@@ -219,12 +218,6 @@ abstract class SettingsScreenComposerFacade extends com.wwaypoints.client.compat
       return s().getFocused();
    }
 
-   void openSettingsScreen(Screen screen) {
-      if (s().minecraft != null) {
-         s().minecraft.setScreen(screen);
-      }
-   }
-
    String composerDefaultTextFieldValue(ModConfig cfg) {
       return SettingsComposerElementActions.defaultTextFieldValue(s(), cfg);
    }
@@ -291,10 +284,6 @@ abstract class SettingsScreenComposerFacade extends com.wwaypoints.client.compat
 
    void composerSetVisible(LabelComposition comp, String kind, boolean visible) {
       SettingsComposerElementActions.setVisible(s(), comp, kind, visible);
-   }
-
-   void composerNormalizeEnabledElementPosition(LabelComposition comp, Object element, boolean force) {
-      SettingsComposerElementActions.normalizeEnabledElementPosition(s(), comp, element, force);
    }
 
    float composerElementScale(Object element) {
@@ -421,10 +410,6 @@ abstract class SettingsScreenComposerFacade extends com.wwaypoints.client.compat
       return SettingsComposerCanvasViewport.innerContains(s(), mouseX, mouseY);
    }
 
-   int composerHandleDraw() {
-      return SettingsComposerCanvasViewport.handleDraw(s());
-   }
-
    int composerHandleHit() {
       return SettingsComposerCanvasViewport.handleHit(s());
    }
@@ -509,17 +494,6 @@ abstract class SettingsScreenComposerFacade extends com.wwaypoints.client.compat
 
    void composerCommitMarquee() {
       SettingsComposerTransformModel.commitMarquee(s());
-   }
-
-   void registerStylistLeftScrollWidget(AbstractWidget widget) {
-      s().stylistLeftScrollContentBottom = SettingsStylistLeftScrollModel.registerWidget(
-         widget,
-         s().stylistLeftScrollWidgets,
-         s().stylistLeftScrollBaseYByWidget,
-         s().stylistLeftScrollDesiredVisible,
-         s().stylistLeftScrollDesiredActive,
-         s().stylistLeftScrollContentBottom
-      );
    }
 
    void updateStylistLeftScrollPositions() {

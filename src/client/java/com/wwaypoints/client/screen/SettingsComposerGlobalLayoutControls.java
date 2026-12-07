@@ -63,7 +63,7 @@ final class SettingsComposerGlobalLayoutControls {
 				() -> Component.literal(
 					String.format(
 						Locale.ROOT,
-						"%.1f â†’ %.1f blocks",
+						"%.1f \u2192 %.1f blocks",
 						cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F,
 						cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0F
 					)

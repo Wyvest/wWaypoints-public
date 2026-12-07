@@ -48,6 +48,9 @@ final class PresetSendScreen extends ScaledModalScreen {
     @Override protected int minimumLayoutHeight() { return 342; }
 
     @Override protected void initModal() {
+        UiTextureButton close = UiDialogClose.button(panelX + panelWidth, panelY, PANEL_HEADER_HEIGHT, this::closeToParent);
+        close.active = !busy;
+        addModalWidget(close);
         recipient = new OffsetEditBox(font, panelX + padding + 44, panelY + 160,
             panelWidth - padding * 2 - 44, 32, Component.literal("Minecraft username"), 0)
             .withUiChrome(10, 10).withCompactChrome();
@@ -68,8 +71,9 @@ final class PresetSendScreen extends ScaledModalScreen {
             Component.literal(busy ? "Sending…" : sent ? "Sent" : frozenTarget == null ? "Send preset" : "Retry send"),
             this::send, true, UiButton.Style.PRIMARY).withSharingGate());
         updateSendButton();
-        addModalWidget(new UiButton(panelX + padding, panelY + panelHeight - 36, 76, 22,
+        UiButton cancel = addModalWidget(new UiButton(panelX + padding, panelY + panelHeight - 36, 76, 22,
             Component.literal(sent ? "Done" : "Cancel"), this::closeToParent));
+        cancel.active = !busy;
         if (!busy && !sent && frozenTarget == null) setInitialFocus(recipient);
     }
 
@@ -99,6 +103,11 @@ final class PresetSendScreen extends ScaledModalScreen {
         }));
     }
 
+    @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (busy && event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) return true;
+        return super.keyPressed(event);
+    }
+
     @Override protected boolean submitOnEnter() { return recipient != null && recipient.isFocused(); }
     @Override protected void submitModal() { if (sendButton != null && sendButton.active) send(); }
 
@@ -111,7 +120,7 @@ final class PresetSendScreen extends ScaledModalScreen {
         int w = panelWidth - padding * 2;
         graphics.fill(x, panelY + 38, x + w, panelY + 130, UiTheme.COMMAND_BG);
         GuiCompat.renderOutline(graphics, x, panelY + 38, w, 92, UiTheme.PANEL_BORDER);
-        graphics.drawString(font, font.plainSubstrByWidth(preset.name, w - 24), x + 12, panelY + 48, UiTheme.TEXT, false);
+        graphics.drawString(font, UiRenderUtil.ellipsize(font, preset.name, w - 24), x + 12, panelY + 48, UiTheme.TEXT, false);
         LabelPresetPreviewRenderer.renderDetail(graphics, preset.composition, preset.globals, preset, preview,
             x + 12, panelY + 66, w - 24, 54, 120);
         graphics.drawString(font, "Minecraft username", x, panelY + 144, UiTheme.TEXT, false);

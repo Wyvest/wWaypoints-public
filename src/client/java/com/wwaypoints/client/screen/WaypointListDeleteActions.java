@@ -86,31 +86,6 @@ final class WaypointListDeleteActions {
 		beginDeleteAnimation(screen, expanded);
 	}
 
-	static void confirmDeleteSelection(WaypointListScreen screen, Supplier<Minecraft> minecraft, List<Waypoint> selection) {
-		if (WaypointPartyFolderActions.handleDeletion(screen, selection)) return;
-		Minecraft client = minecraft.get();
-		if (selection == null || selection.isEmpty() || client == null) {
-			return;
-		}
-		List<Waypoint> expanded = expandSelectionForDeletion(selection);
-		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(
-			WaypointsClient.waypointManager, expanded, true);
-		if (!permission.allowed()) {
-			screen.showStatusToast(permission.reason());
-			return;
-		}
-		boolean hasLocked = hasLockedForDeletion(expanded);
-		String title = selection.size() == 1 ? "Delete waypoint?" : ("Delete " + selection.size() + " selected?");
-		String msg = hasLocked
-			? lockedDeleteMessage(selection).getString()
-			: "You can undo with Ctrl+Z.";
-		ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen, Component.literal(title), Component.literal(msg), confirmed -> {
-			if (confirmed) {
-				beginDeleteAnimation(screen, expanded);
-			}
-		}));
-	}
-
 	static void clearUnlocked(WaypointListScreen screen, Supplier<Minecraft> minecraft) {
 		Minecraft client = minecraft.get();
 		if (client == null) {

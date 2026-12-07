@@ -75,11 +75,8 @@ final class WaypointListScreenRenderer {
 			screen.windowWidth,
 			screen.windowHeight,
 			screen.listLeft,
-			screen.listTop,
 			screen.listWidth,
-			screen.listHeight,
 			screen.detailsLeft,
-			screen.detailsTop,
 			screen.detailsWidth,
 			screen.selected == null && !screen.isBulkEditActive()
 		);

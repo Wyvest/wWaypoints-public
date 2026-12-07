@@ -1,7 +1,6 @@
 package com.wwaypoints.client.screen;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import net.minecraft.client.gui.Font;
@@ -123,12 +122,6 @@ final class SettingsSearchState {
 
 	void clearActiveResultKeys() {
 		activeResultKeys.clear();
-	}
-
-	void addActiveResultKeys(Collection<String> keys) {
-		if (keys != null) {
-			activeResultKeys.addAll(keys);
-		}
 	}
 
 	record QueryChange(boolean changed, int contentScrollAfter) {

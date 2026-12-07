@@ -20,11 +20,6 @@ final class SettingsComposerCanvasModel {
 		return (defaultLabelHeightBlocks - labelHeight) * pixelsPerBlock * Math.max(0.25F, zoom);
 	}
 
-	static float labelHeightWorldY(ModConfig cfg, float defaultLabelHeightBlocks, float pixelsPerBlock) {
-		float labelHeight = cfg != null && Float.isFinite(cfg.labelEyeOffset) ? cfg.labelEyeOffset : defaultLabelHeightBlocks;
-		return (defaultLabelHeightBlocks - labelHeight) * pixelsPerBlock;
-	}
-
 	static boolean hitLabelHeightGuide(
 		boolean innerContains,
 		float guideY,

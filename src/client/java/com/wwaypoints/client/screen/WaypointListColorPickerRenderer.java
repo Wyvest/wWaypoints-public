@@ -134,9 +134,6 @@ final class WaypointListColorPickerRenderer {
 		int count,
 		int currentColorRgb,
 		boolean locked,
-		boolean wideEditor,
-		boolean largeLayout,
-		int availableWidth,
 		IntFunction<Integer> swatchRgb
 	) {
 		for (int i = 0; i < count; i++) {
@@ -148,18 +145,15 @@ final class WaypointListColorPickerRenderer {
 			renderSwatchOutline(guiGraphics, x, swatchY, swatchSize, rgb, selected, locked);
 		}
 		if (colorEyedropperButton != null) {
-			colorEyedropperButton.setX(swatchX + count * (swatchSize + swatchGap) + 2);
+			colorEyedropperButton.setX(swatchX + count * (swatchSize + swatchGap));
 			colorEyedropperButton.setY(swatchY);
 			colorEyedropperButton.setWidth(swatchSize);
 			CompatWidget.setHeight(colorEyedropperButton, swatchSize);
 			colorEyedropperButton.setMessage(Component.empty());
-			int indicatorX = colorEyedropperButton.getX() + swatchSize + 3;
-			int indicatorW = indicatorWidthForAvailable(wideEditor, swatchSize, largeLayout, availableWidth, indicatorX - swatchX);
-			int indicatorH = largeLayout ? swatchSize : (wideEditor ? swatchSize : swatchSize + 4);
-			int indicatorY = largeLayout ? swatchY : (wideEditor ? swatchY : swatchY - 2);
+			int indicatorX = colorEyedropperButton.getX() + swatchSize + swatchGap;
 			int indicatorColor = locked ? WaypointListRenderUtil.desaturatedGray(currentColorRgb & 0xFFFFFF) : (currentColorRgb & 0xFFFFFF);
-			guiGraphics.fill(indicatorX, indicatorY, indicatorX + indicatorW, indicatorY + indicatorH, 0xFF000000 | indicatorColor);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, indicatorX, indicatorY, indicatorW, indicatorH, 0x77FFFFFF);
+			guiGraphics.fill(indicatorX, swatchY, indicatorX + swatchSize, swatchY + swatchSize, 0xFF000000 | indicatorColor);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, indicatorX, swatchY, swatchSize, swatchSize, 0x77FFFFFF);
 		}
 	}
 
@@ -189,16 +183,6 @@ final class WaypointListColorPickerRenderer {
 		UiRenderUtil.renderThickOutline(guiGraphics, x, y, size, size, border, selected ? 2 : 1);
 	}
 
-	static boolean isCurrentSwatch(int currentColorRgb, int count, IntFunction<Integer> swatchRgb) {
-		int rgb = currentColorRgb & 0xFFFFFF;
-		for (int i = 0; i < count; i++) {
-			if (swatchMatches(rgb, swatchRgb.apply(i))) {
-				return true;
-			}
-		}
-		return false;
-	}
-
 	static int swatchSize(boolean wideEditor, int detailsScrollWidth, int labelHeaderWidth) {
 		return swatchSize(wideEditor, detailsScrollWidth, labelHeaderWidth, true);
 	}
@@ -220,24 +204,14 @@ final class WaypointListColorPickerRenderer {
 	}
 
 	static int swatchSizeForAvailable(boolean wideEditor, int availableWidth, boolean largeLayout) {
-		if (!largeLayout) {
-			if (wideEditor) {
-				return Math.max(22, Math.min(30, (Math.max(0, availableWidth) - 8 * 6) / 11));
-			}
-			return Math.max(18, Math.min(26, (Math.max(0, availableWidth) - 8 * 5) / 9));
-		}
-		int max = wideEditor ? 24 : 24;
-		int min = wideEditor ? 18 : 10;
-		for (int size = max; size >= min; size--) {
-			if (swatchStripWidth(WaypointListScreen.QUICK_COLOR_SWATCH_COUNT, size, wideEditor, true) <= availableWidth) {
-				return size;
-			}
-		}
-		return min;
+		int count = WaypointListScreen.QUICK_COLOR_SWATCH_COUNT;
+		int gap = swatchGap(wideEditor, largeLayout);
+		int maxSize = largeLayout ? 24 : (wideEditor ? 30 : 26);
+		return Math.max(1, Math.min(maxSize, (availableWidth - (count + 1) * gap) / (count + 2)));
 	}
 
 	static int swatchStripWidth(int count, int size) {
-		return swatchStripWidth(count, size, false);
+		return swatchStripWidth(count, size, false, true);
 	}
 
 	static int swatchGap(boolean wideEditor) {
@@ -248,34 +222,9 @@ final class WaypointListColorPickerRenderer {
 		return largeLayout ? (wideEditor ? 6 : 2) : 5;
 	}
 
-	private static int indicatorWidth(boolean wideEditor, int size) {
-		return indicatorWidth(wideEditor, size, true);
-	}
-
-	private static int indicatorWidth(boolean wideEditor, int size, boolean largeLayout) {
-		if (!largeLayout && !wideEditor) {
-			return Math.max(7, size / 3);
-		}
-		return wideEditor ? Math.max(size + 12, size * 2) : Math.max(8, size / 3);
-	}
-
-	static int indicatorWidthForAvailable(boolean wideEditor, int size, boolean largeLayout, int availableWidth, int indicatorOffset) {
-		int width = indicatorWidth(wideEditor, size, largeLayout);
-		if (largeLayout && !wideEditor && availableWidth > 0) {
-			width = Math.max(width, availableWidth - Math.max(0, indicatorOffset));
-		}
-		return Math.max(1, width);
-	}
-
-	private static int swatchStripWidth(int count, int size, boolean wideEditor) {
-		return swatchStripWidth(count, size, wideEditor, true);
-	}
-
 	static int swatchStripWidth(int count, int size, boolean wideEditor, boolean largeLayout) {
 		int gap = swatchGap(wideEditor, largeLayout);
-		int buttonW = size;
-		int indicatorW = indicatorWidth(wideEditor, size, largeLayout);
-		return count * size + count * gap + 2 + buttonW + 3 + indicatorW;
+		return (count + 2) * size + (count + 1) * gap;
 	}
 
 	static OpacityRowLayout renderOpacityRow(

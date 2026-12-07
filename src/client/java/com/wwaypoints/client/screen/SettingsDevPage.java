@@ -40,18 +40,6 @@ final class SettingsDevPage {
 		//Minecraft.getInstance().tell(open);
 	}
 
-	static boolean resetIfActive(SettingsScreen screen) {
-		if (screen.page != SettingsScreen.Page.DEV) return false;
-		if (visible(screen)) {
-			DeveloperPreviewState.reset();
-			DeveloperDiagnostics.reset();
-			ServerFeaturePolicy.resetDeveloperRestrictions();
-			screen.developerPage = new SettingsDevPage();
-			screen.reinitializeFromLifecycle();
-		}
-		return true;
-	}
-
 	static void build(SettingsScreen screen, int startY, int btnH, int rowGap) {
 		if (!visible(screen)) return;
 		SettingsDevPage state = screen.developerPage;

@@ -20,7 +20,7 @@ final class SettingsTopControlsFactory {
 	static UiTextureButton detachedCloseButton(int frameRight, int frameTop, Supplier<Identifier> closeIcon, Runnable onClose) {
 		return new UiTextureButton(
 			frameRight - TOP_BUTTON_SIZE - 6,
-			frameTop + 5,
+			frameTop + (SettingsScreenChromeRenderer.LABEL_EDITOR_HEADER_HEIGHT - TOP_BUTTON_SIZE) / 2,
 			TOP_BUTTON_SIZE,
 			TOP_BUTTON_SIZE,
 			Component.literal("Close label editor"),

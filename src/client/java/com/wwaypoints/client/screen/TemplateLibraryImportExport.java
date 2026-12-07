@@ -44,16 +44,12 @@ final class TemplateLibraryImportExport {
 
 	static void browseImportTemplate(TemplateEditorScreen screen) {
 		if (screen == null || screen.minecraftClient() == null) return;
-		screen.setStatus("Opening import dialog...", UiTheme.TEXT_MUTED);
+		screen.setImportStatus("Opening import dialog...", UiTheme.TEXT_MUTED);
 		Minecraft mc = screen.minecraftClient();
 		new Thread(() -> {
 			TemplateImportExportService.syncLastNativeDialogDirFromConfig();
 			Path chosen = TemplateImportExportService.openTemplateFileDialog("Import Template", TemplateImportExportService.LOAD, "");
 			mc.execute(() -> {
-				if (chosen == null) {
-					screen.setStatus("Import canceled.", UiTheme.TEXT_MUTED);
-					return;
-				}
 				importTemplatePath(screen, chosen);
 			});
 		}, "wwaypoints-template-import-dialog").start();
@@ -62,18 +58,18 @@ final class TemplateLibraryImportExport {
 	static void importTemplatePath(TemplateEditorScreen screen, Path path) {
 		if (screen == null) return;
 		if (path == null) {
-			screen.setStatus("Import canceled.", UiTheme.TEXT_MUTED);
+			screen.setImportStatus("Import canceled.", UiTheme.TEXT_MUTED);
 			return;
 		}
 		if (!Files.isRegularFile(path) || !ExportFileUtil.hasExtension(path.getFileName().toString(), TemplateImportExportService.EXTENSION)) {
-			screen.setStatus("Drop a .wtemplate file to import.", 0xFFFFC36A);
+			screen.setImportStatus("Drop a .wtemplate file to import.", 0xFFFFC36A);
 			return;
 		}
 		TemplateImportExportService.persistLastImportExportDir(path);
 		try {
 			String importedName = TemplateImportExportService.importTemplateFile(path);
 			if (importedName == null || importedName.isBlank()) {
-				screen.setStatus("Template import failed.", 0xFFFF8A8A);
+				screen.setImportStatus("Template import failed.", 0xFFFF8A8A);
 				return;
 			}
 			screen.setStatus("Imported: " + importedName, 0xFF8FE88F);
@@ -81,14 +77,14 @@ final class TemplateLibraryImportExport {
 			screen.reload();
 			screen.selectTemplateByName(importedName);
 		} catch (Exception ignored) {
-			screen.setStatus("Template import failed.", 0xFFFF8A8A);
+			screen.setImportStatus("Template import failed.", 0xFFFF8A8A);
 		}
 	}
 
 	static void onFilesDrop(TemplateEditorScreen screen, List<Path> paths) {
 		if (screen == null) return;
 		if (paths == null || paths.isEmpty()) {
-			screen.setStatus("Drop a .wtemplate file to import.", 0xFFFFC36A);
+			screen.setImportStatus("Drop a .wtemplate file to import.", 0xFFFFC36A);
 			return;
 		}
 		for (Path path : paths) {
@@ -97,6 +93,6 @@ final class TemplateLibraryImportExport {
 				return;
 			}
 		}
-		screen.setStatus("Drop a .wtemplate file to import.", 0xFFFFC36A);
+		screen.setImportStatus("Drop a .wtemplate file to import.", 0xFFFFC36A);
 	}
 }

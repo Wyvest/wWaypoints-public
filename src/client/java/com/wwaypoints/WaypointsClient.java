@@ -4,13 +4,10 @@ import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.screen.WaypointListScreen;
 import com.wwaypoints.client.screen.WaypointCreatePreset;
 import com.wwaypoints.client.Waypoint;
-import com.wwaypoints.client.GroupData;
-import com.wwaypoints.client.FolderData;
 import com.wwaypoints.client.sharing.WaypointSharingService;
 import com.wwaypoints.client.sharing.PartySyncService;
 import com.wwaypoints.client.TransientWaypointFilter;
 import com.wwaypoints.client.WaypointStorage;
-import com.wwaypoints.client.WaypointWorldRenderer;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.ConfigStorage;
 import com.wwaypoints.client.ModPaths;
@@ -20,7 +17,6 @@ import com.wwaypoints.client.WaylandCursorRecoveryService;
 import com.wwaypoints.client.WorldContextResolver;
 import com.wwaypoints.client.WaypointWorldLocationMigration;
 import com.wwaypoints.client.RealmConnectionContext;
-import com.wwaypoints.client.HideWaypointCycle;
 import com.wwaypoints.client.KeyInputService;
 import com.wwaypoints.client.ToggleSneakService;
 import com.wwaypoints.client.ChatWaypointIntegration;
@@ -42,7 +38,6 @@ import com.wwaypoints.client.ModKeybindings;
 import com.wwaypoints.client.ServerTransferService;
 import com.wwaypoints.client.StartupStateService;
 import com.wwaypoints.client.ServerFeaturePolicy;
-import com.wwaypoints.protocol.WaypointsFeature;
 import com.wwaypoints.protocol.WaypointsPolicyPayload;
 import com.wwaypoints.client.util.ClientDimensionUtils;
 import com.wwaypoints.client.util.KeyMappingUtils;
@@ -51,7 +46,6 @@ import com.wwaypoints.client.label.preset.LabelPresetStore;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
@@ -145,16 +139,8 @@ public class WaypointsClient
 		return WaypointColorService.pickNewWaypointColor(getConfig(), type);
 	}
 
-	public static KeyMapping getCreateWaypointKey() {
-		return keybindings.createWaypoint();
-	}
-
 	public static KeyMapping getPresetCreateWaypointKey(String presetId) {
 		return keybindings.presetCreateKey(presetId);
-	}
-
-	public static java.util.Collection<java.util.Map.Entry<String, KeyMapping>> getPresetCreateWaypointKeys() {
-		return keybindings.presetCreateKeys();
 	}
 
 	public static java.util.Collection<KeyMapping> getAllKeyMappings() { return keybindings.allMappings(); }
@@ -237,10 +223,6 @@ public class WaypointsClient
 
 	public static void rebindKeyMapping(KeyMapping mapping, InputConstants.Key key) {
 		KeyInputService.rebind(mapping, key, keybindings.presetConflictMappings(mapping));
-	}
-
-	public static boolean areWaypointsHidden() {
-		return currentHideWaypointThreshold() >= HideWaypointCycle.HIDE_ALL;
 	}
 
 	public static int currentHideWaypointThreshold() {
@@ -510,10 +492,6 @@ public class WaypointsClient
 		return hopliteWaypointRuntime.syncFolder(mgr, enabled);
 	}
 
-	public static void syncHopliteFolderStateNow() {
-		hopliteWaypointRuntime.syncFolderStateNow();
-	}
-
 	private static void tickServerTransferDetection(Minecraft client) {
 		String transferWorldId = serverTransferService.detectTransferredWorldId(client, currentWorldId);
 		if (transferWorldId == null || transferWorldId.isBlank() || transferWorldId.equals(currentWorldId)) {
@@ -763,14 +741,6 @@ public class WaypointsClient
 
 	public static com.wwaypoints.client.WaypointMenuNavigation.State getWaypointMenuNavigationForCurrentContext() {
 		return WaypointMenuContextService.navigation(foldedContextKeyForCurrent());
-	}
-
-	public static boolean isWaypointMenuItemFocusActive() {
-		return WaypointMenuContextService.itemFocusActive(foldedContextKeyForCurrent());
-	}
-
-	public static void setWaypointMenuNavigationForCurrentContext(List<com.wwaypoints.client.WaypointMenuNavigation.Entry> stack) {
-		WaypointMenuContextService.setNavigation(foldedContextKeyForCurrent(), stack);
 	}
 
 	public static boolean allowsWaypointInWaypointMenuNavigationScope(String waypointId) {

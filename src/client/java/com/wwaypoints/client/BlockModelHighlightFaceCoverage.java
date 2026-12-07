@@ -5,83 +5,12 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** Tests whether adjacent clump model faces and edges fully cover a boundary. */
+/** Tests whether adjacent clump model faces fully cover a boundary. */
 final class BlockModelHighlightFaceCoverage {
 	private BlockModelHighlightFaceCoverage() {
-	}
-
-	static boolean faceOnSharedClumpFace(
-		BlockPos pos,
-		Set<BlockPos> clumpPositions,
-		Direction direction,
-		double plane,
-		double minA,
-		double minB,
-		double maxA,
-		double maxB
-	) {
-		if (pos == null || clumpPositions == null || clumpPositions.isEmpty()) {
-			return false;
-		}
-		return switch (direction) {
-			case WEST -> nearly(plane, 0.0) && neighborCoversFace(pos, clumpPositions, direction, minA, minB, maxA, maxB);
-			case EAST -> nearly(plane, 1.0) && neighborCoversFace(pos, clumpPositions, direction, minA, minB, maxA, maxB);
-			case DOWN -> nearly(plane, 0.0) && (sameBlockNeighborCoversHorizontalFace(pos, clumpPositions, direction, minA, minB, maxA, maxB)
-				|| neighborCoversFace(pos, clumpPositions, direction, minA, minB, maxA, maxB));
-			case UP -> nearly(plane, 1.0) && (sameBlockNeighborCoversHorizontalFace(pos, clumpPositions, direction, minA, minB, maxA, maxB)
-				|| neighborCoversFace(pos, clumpPositions, direction, minA, minB, maxA, maxB));
-			case NORTH -> nearly(plane, 0.0) && neighborCoversFace(pos, clumpPositions, direction, minA, minB, maxA, maxB);
-			case SOUTH -> nearly(plane, 1.0) && neighborCoversFace(pos, clumpPositions, direction, minA, minB, maxA, maxB);
-		};
-	}
-
-	static boolean sameBlockNeighborCoversHorizontalFace(
-		BlockPos pos,
-		Set<BlockPos> clumpPositions,
-		Direction direction,
-		double minX,
-		double minZ,
-		double maxX,
-		double maxZ
-	) {
-		BlockPos neighbor = pos.relative(direction);
-		if (!sameBlockClumpNeighbor(pos, neighbor, clumpPositions)) {
-			return false;
-		}
-		VoxelShape shape = BlockModelHighlightShapeCache.shape(neighbor);
-		return shape != null && !shape.isEmpty() && rectsCover(minX, minZ, maxX, maxZ, horizontalProjectionRects(shape.toAabbs()));
-	}
-
-	static boolean sameBlockNeighborCoversHorizontalEdge(
-		BlockPos pos,
-		Set<BlockPos> clumpPositions,
-		Direction direction,
-		double x1,
-		double z1,
-		double x2,
-		double z2
-	) {
-		BlockPos neighbor = pos.relative(direction);
-		if (!sameBlockClumpNeighbor(pos, neighbor, clumpPositions)) {
-			return false;
-		}
-		VoxelShape shape = BlockModelHighlightShapeCache.shape(neighbor);
-		return shape != null && !shape.isEmpty() && edgeCovered(x1, z1, x2, z2, horizontalProjectionRects(shape.toAabbs()));
-	}
-
-	static boolean sameBlockClumpNeighbor(BlockPos pos, BlockPos neighbor, Set<BlockPos> clumpPositions) {
-		if (pos == null || neighbor == null || clumpPositions == null || !clumpPositions.contains(neighbor)) {
-			return false;
-		}
-		BlockState state = BlockModelHighlightShapeCache.blockState(pos);
-		BlockState neighborState = BlockModelHighlightShapeCache.blockState(neighbor);
-		return state != null && neighborState != null
-			&& !state.isAir() && !neighborState.isAir()
-			&& state.getBlock() == neighborState.getBlock();
 	}
 
 	static boolean neighborCoversFace(
@@ -103,29 +32,6 @@ final class BlockModelHighlightFaceCoverage {
 		}
 		List<FaceRect> rects = boundaryRects(shape.toAabbs(), direction);
 		return rectsCover(minA, minB, maxA, maxB, rects);
-	}
-
-	static boolean neighborCoversEdge(
-		BlockPos pos,
-		Set<BlockPos> clumpPositions,
-		Direction direction,
-		double a1,
-		double b1,
-		double a2,
-		double b2
-	) {
-		BlockPos neighbor = pos.relative(direction);
-		if (!clumpPositions.contains(neighbor)) {
-			return false;
-		}
-		VoxelShape shape = BlockModelHighlightShapeCache.shape(neighbor);
-		if (shape == null || shape.isEmpty()) {
-			return false;
-		}
-		if (BlockModelHighlightShapeCache.isFullCube(neighbor)) {
-			return false;
-		}
-		return edgeCovered(a1, b1, a2, b2, boundaryRects(shape.toAabbs(), direction));
 	}
 
 	private record FaceRect(double minA, double minB, double maxA, double maxB) {}
@@ -160,16 +66,6 @@ final class BlockModelHighlightFaceCoverage {
 		return rects;
 	}
 
-	static List<FaceRect> horizontalProjectionRects(List<AABB> boxes) {
-		List<FaceRect> rects = new ArrayList<>();
-		for (AABB box : boxes) {
-			if (box != null) {
-				rects.add(new FaceRect(box.minX, box.minZ, box.maxX, box.maxZ));
-			}
-		}
-		return rects;
-	}
-
 	static boolean rectsCover(double minA, double minB, double maxA, double maxB, List<FaceRect> rects) {
 		if (rects.isEmpty()) {
 			return false;
@@ -198,59 +94,6 @@ final class BlockModelHighlightFaceCoverage {
 				if (!pointCovered(ca, cb, rects)) {
 					return false;
 				}
-			}
-		}
-		return true;
-	}
-
-	static boolean edgeCovered(double a1, double b1, double a2, double b2, List<FaceRect> rects) {
-		if (rects.isEmpty()) {
-			return false;
-		}
-		if (nearly(a1, a2)) {
-			return lineCovered(a1, Math.min(b1, b2), Math.max(b1, b2), false, rects);
-		}
-		if (nearly(b1, b2)) {
-			return lineCovered(b1, Math.min(a1, a2), Math.max(a1, a2), true, rects);
-		}
-		return false;
-	}
-
-	static boolean lineCovered(double constant, double min, double max, boolean alongA, List<FaceRect> rects) {
-		List<Double> coords = new ArrayList<>();
-		addCoord(coords, min);
-		addCoord(coords, max);
-		for (FaceRect rect : rects) {
-			boolean crosses = alongA
-				? constant >= rect.minB() && constant <= rect.maxB()
-				: constant >= rect.minA() && constant <= rect.maxA();
-			if (!crosses) {
-				continue;
-			}
-			double rMin = alongA ? rect.minA() : rect.minB();
-			double rMax = alongA ? rect.maxA() : rect.maxB();
-			if (rMax <= min || rMin >= max) {
-				continue;
-			}
-			addCoord(coords, clamp(rMin, min, max));
-			addCoord(coords, clamp(rMax, min, max));
-		}
-		coords.sort(Double::compare);
-		for (int i = 0; i < coords.size() - 1; i++) {
-			double c = midpoint(coords.get(i), coords.get(i + 1));
-			boolean covered = false;
-			for (FaceRect rect : rects) {
-				if (alongA) {
-					covered = constant >= rect.minB() && constant <= rect.maxB() && c > rect.minA() && c < rect.maxA();
-				} else {
-					covered = constant >= rect.minA() && constant <= rect.maxA() && c > rect.minB() && c < rect.maxB();
-				}
-				if (covered) {
-					break;
-				}
-			}
-			if (!covered) {
-				return false;
 			}
 		}
 		return true;

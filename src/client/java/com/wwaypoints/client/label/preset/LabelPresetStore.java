@@ -312,14 +312,6 @@ public final class LabelPresetStore {
 		if (changed) save();
 	}
 
-	/** Always creates a brand-new My Preset copied from the built-in. */
-	public static synchronized LabelPreset useBuiltIn(String builtInId) {
-		ensureLoaded();
-		LabelPreset p = useBuiltInNoSave(builtInId);
-		if (p != null) save();
-		return p;
-	}
-
 	public static synchronized String suggestedNameForBuiltIn(String builtInId) {
 		ensureLoaded();
 		BuiltInPresets.Definition def = BuiltInPresets.find(builtInId);
@@ -366,28 +358,6 @@ public final class LabelPresetStore {
 		MY_PRESETS.add(copy);
 		save();
 		return copy;
-	}
-
-	public static synchronized LabelPreset importPreset(
-		String name, String sourceBuiltInId, LabelComposition composition, LabelGlobals globals,
-		boolean blockRender, boolean visibleInLists, boolean blockThroughWalls,
-		int outlineOpacityPercent, int fillOpacityPercent, Float outlineThickness,
-		ModConfig.DefaultColorRule colorRule, int fixedColorRgb, String originBuiltInId,
-		String originPresetId, LabelComposition originComposition, LabelGlobals originGlobals
-	) {
-		ensureLoaded();
-		String normalized = normalizePresetName(name);
-		if (normalized.isEmpty()) normalized = "Imported Preset";
-		normalized = uniquePresetName(normalized);
-		LabelPreset preset = LabelPresetFactory.imported(
-			normalized, sourceBuiltInId, composition, globals, blockRender, visibleInLists,
-			blockThroughWalls, outlineOpacityPercent, fillOpacityPercent, outlineThickness,
-			colorRule, fixedColorRgb, originBuiltInId, originPresetId, originComposition,
-			originGlobals, MIGRATION
-		);
-		MY_PRESETS.add(preset);
-		save();
-		return preset;
 	}
 
     /** Assign the receipt identity before the single atomic write, so crash recovery cannot duplicate it. */
@@ -447,17 +417,6 @@ public final class LabelPresetStore {
 		if (builtInId == null || builtInId.isBlank()) return null;
 		for (LabelPreset p : MY_PRESETS) {
 			if (p != null && builtInId.equals(p.builtInId)) return p;
-		}
-		return null;
-	}
-
-	private static String builtInIdForDisplayName(String name) {
-		if (name == null || name.isBlank()) return null;
-		String trimmed = name.trim();
-		for (BuiltInPresets.Definition def : BuiltInPresets.all()) {
-			if (def.displayName() != null && (def.displayName().equalsIgnoreCase(trimmed) || trimmed.matches("(?i)" + java.util.regex.Pattern.quote(def.displayName()) + " \\([0-9]+\\)"))) {
-				return def.builtInId();
-			}
 		}
 		return null;
 	}
@@ -649,19 +608,6 @@ public final class LabelPresetStore {
 		return LabelGlobals.copy(builtIn != null ? builtIn : (preset.globals != null ? preset.globals : new LabelGlobals()));
 	}
 
-	public static boolean blockRenderForPresetId(String presetId) {
-		LabelPreset p = findById(presetId);
-		return p == null || p.blockRender;
-	}
-
-	public static boolean isModifiedBuiltIn(LabelPreset preset) {
-		ensureLoaded();
-		if (preset == null || !preset.isBuiltIn()) return false;
-		LabelComposition builtInComposition = BuiltInPresets.compositionFor(preset.builtInId);
-		LabelGlobals builtInGlobals = BuiltInPresets.globalsFor(preset.builtInId);
-		return !LabelCompositions.equals(preset.composition, builtInComposition) || !LabelGlobals.equals(preset.globals, builtInGlobals);
-	}
-
 	public static String displayNameWithState(LabelPreset preset) {
 		if (preset == null) return "No presets";
 		String name = preset.name == null || preset.name.isBlank() ? "(unnamed)" : preset.name;
@@ -765,20 +711,6 @@ public final class LabelPresetStore {
 		LabelPreset p = findById(presetId);
 		if (p == null) return false;
 		p.name = (newName == null || newName.isBlank()) ? p.name : newName.trim();
-		p.lastModifiedMs = System.currentTimeMillis();
-		save();
-		return true;
-	}
-
-	/** Revert a built-in preset's composition to the factory default. Keeps id and name. */
-	public static synchronized boolean revertBuiltIn(String presetId) {
-		ensureLoaded();
-		LabelPreset p = findById(presetId);
-		if (p == null || p.builtInId == null) return false;
-		LabelComposition fresh = BuiltInPresets.compositionFor(p.builtInId);
-		if (fresh == null) return false;
-		p.composition = fresh;
-		p.globals = BuiltInPresets.globalsFor(p.builtInId);
 		p.lastModifiedMs = System.currentTimeMillis();
 		save();
 		return true;

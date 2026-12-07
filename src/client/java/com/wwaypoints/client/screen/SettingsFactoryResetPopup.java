@@ -18,6 +18,7 @@ final class SettingsFactoryResetPopup {
 
 	private static final int POPUP_SHADOW = 0x30000000;
 	private static final int POPUP_PANEL_BG = 0xFF101010;
+	private static final int HEADER_HEIGHT = 24;
 	private static final int POPUP_HEADER_BG = 0xFF202020;
 	private static final int HOLD_BG = 0xFF3A2020;
 	private static final int HOLD_PROGRESS_BG = 0xFF202020;
@@ -27,6 +28,9 @@ final class SettingsFactoryResetPopup {
 	private boolean open;
 	private final SettingsResetHold hold = new SettingsResetHold();
 	private boolean settingsOnly;
+	private boolean keyboardFocus;
+	private boolean holdFocused;
+	private int holdKey = GLFW.GLFW_KEY_UNKNOWN;
 	private int panelX;
 	private int panelY;
 	private int panelW;
@@ -47,7 +51,9 @@ final class SettingsFactoryResetPopup {
 	void open() {
 		open = true;
 		settingsOnly = false;
-		hold.cancel();
+		keyboardFocus = false;
+		holdFocused = false;
+		cancelHold();
 	}
 
 	void openSettings() {
@@ -57,17 +63,40 @@ final class SettingsFactoryResetPopup {
 
 	void close() {
 		open = false;
-		hold.cancel();
+		cancelHold();
 	}
 
 	boolean keyPressed(KeyEvent event) {
 		if (!open) {
 			return false;
 		}
-		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
+		if (event == null) return true;
+		if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
 			close();
+		} else if (event.key() == GLFW.GLFW_KEY_TAB) {
+			cancelHold();
+			holdFocused = keyboardFocus ? !holdFocused : UiInputUtil.isShiftDown();
+			keyboardFocus = true;
+		} else if (keyboardFocus && UiKeyActivation.isActivation(event) && !hold.isHolding()) {
+			if (holdFocused) {
+				holdKey = event.key();
+				hold.start(now());
+			} else {
+				close();
+			}
 		}
 		return true;
+	}
+
+	boolean keyReleased(KeyEvent event) {
+		if (!open) return false;
+		if (event != null && event.key() == holdKey) cancelHold();
+		return true;
+	}
+
+	private void cancelHold() {
+		hold.cancel();
+		holdKey = GLFW.GLFW_KEY_UNKNOWN;
 	}
 
 	boolean mouseClicked(SettingsScreen screen, MouseButtonEvent event) {
@@ -78,11 +107,14 @@ final class SettingsFactoryResetPopup {
 		if (scaled.button() != 0) {
 			return true;
 		}
+		keyboardFocus = false;
+		cancelHold();
 		if (contains(holdX, holdY, holdW, holdH, scaled.x(), scaled.y())) {
 			hold.start(now());
 			return true;
 		}
-		if (contains(cancelX, cancelY, cancelW, cancelH, scaled.x(), scaled.y())) {
+		if (contains(cancelX, cancelY, cancelW, cancelH, scaled.x(), scaled.y())
+			|| UiDialogClose.contains(panelX + panelW, panelY, HEADER_HEIGHT, scaled.x(), scaled.y())) {
 			close();
 			return true;
 		}
@@ -93,8 +125,8 @@ final class SettingsFactoryResetPopup {
 		if (!open) {
 			return false;
 		}
-		if (event != null && event.button() == 0) {
-			hold.cancel();
+		if (event != null && event.button() == 0 && holdKey == GLFW.GLFW_KEY_UNKNOWN) {
+			cancelHold();
 		}
 		return true;
 	}
@@ -108,9 +140,13 @@ final class SettingsFactoryResetPopup {
 			return;
 		}
 		layout(screen);
-		if (hold.isHolding() && (!net.minecraft.client.Minecraft.getInstance().isWindowActive()
-			|| !contains(holdX, holdY, holdW, holdH, mouseX, mouseY))) {
-			hold.cancel();
+		if (hold.isHolding() && !net.minecraft.client.Minecraft.getInstance().isWindowActive()) {
+			cancelHold();
+			keyboardFocus = false;
+			holdFocused = false;
+		} else if (hold.isHolding() && holdKey == GLFW.GLFW_KEY_UNKNOWN
+			&& !contains(holdX, holdY, holdW, holdH, mouseX, mouseY)) {
+			cancelHold();
 		}
 		float holdProgress = hold.progress(now());
 		if (hold.complete(now())) {
@@ -122,9 +158,10 @@ final class SettingsFactoryResetPopup {
 		graphics.fill(0, 0, screen.width, screen.height, UiTheme.OVERLAY_DIM);
 		graphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, POPUP_SHADOW);
 		graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, POPUP_PANEL_BG);
+		graphics.fill(panelX, panelY, panelX + panelW, panelY + HEADER_HEIGHT, POPUP_HEADER_BG);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
-		graphics.fill(panelX, panelY, panelX + panelW, panelY + 24, POPUP_HEADER_BG);
 		graphics.drawCenteredString(screen.screenFont(), Component.literal(settingsOnly ? "Reset All Settings" : "Factory Reset wWaypoints"), panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
+		UiDialogClose.render(graphics, panelX + panelW, panelY, HEADER_HEIGHT, mouseX, mouseY);
 
 		int textX = panelX + 10;
 		int textW = panelW - 20;
@@ -133,7 +170,7 @@ final class SettingsFactoryResetPopup {
 		y += 16;
 		y = drawWrapped(screen, graphics, settingsOnly ? SettingsResetDescription.SETTINGS + " " + SettingsResetDescription.PRESERVED : "All wWaypoints save data, settings, presets, templates, pinned icons, custom icons, backups, and legacy wWaypoints files will be deleted.", textX, y, textW, UiTheme.TEXT_MUTED);
 		y += 8;
-		drawWrapped(screen, graphics, "Hold the red button for 3 seconds to confirm. Releasing early cancels the countdown.", textX, y, textW, UiTheme.TEXT_SUBTLE);
+		drawWrapped(screen, graphics, "Hold the red button for 3 seconds to confirm. With a keyboard, use Tab to focus it and hold Space or Enter.", textX, y, textW, UiTheme.TEXT_SUBTLE);
 		renderHoldProgress(graphics, holdProgress);
 		renderHoldButton(screen, graphics, mouseX, mouseY, holdProgress);
 		renderCancelButton(screen, graphics, mouseX, mouseY);
@@ -172,7 +209,7 @@ final class SettingsFactoryResetPopup {
 	}
 
 	private void renderHoldButton(SettingsScreen screen, GuiGraphics graphics, int mouseX, int mouseY, float progress) {
-		boolean hover = contains(holdX, holdY, holdW, holdH, mouseX, mouseY);
+		boolean hover = keyboardFocus && holdFocused || contains(holdX, holdY, holdW, holdH, mouseX, mouseY);
 		graphics.fill(holdX, holdY, holdX + holdW, holdY + holdH, HOLD_BG);
 		if (hold.isHolding()) {
 			graphics.fill(holdX + 1, holdY + 1, holdX + 1 + Math.round((holdW - 2) * progress), holdY + holdH - 1, HOLD_PROGRESS_FILL);
@@ -185,7 +222,7 @@ final class SettingsFactoryResetPopup {
 	}
 
 	private void renderCancelButton(SettingsScreen screen, GuiGraphics graphics, int mouseX, int mouseY) {
-		boolean hover = contains(cancelX, cancelY, cancelW, cancelH, mouseX, mouseY);
+		boolean hover = keyboardFocus && !holdFocused || contains(cancelX, cancelY, cancelW, cancelH, mouseX, mouseY);
 		graphics.fill(cancelX, cancelY, cancelX + cancelW, cancelY + cancelH, hover ? CANCEL_BG_HOVER : CANCEL_BG);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, cancelX, cancelY, cancelW, cancelH, hover ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
 		graphics.drawCenteredString(screen.screenFont(), Component.literal("Cancel"), cancelX + cancelW / 2, cancelY + 6, UiTheme.TEXT);

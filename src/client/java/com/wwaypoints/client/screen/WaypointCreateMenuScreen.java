@@ -12,7 +12,6 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 	private static final Identifier FOLDER_ICON = icon("folder_closed.png");
 	private static final Identifier GROUP_ICON = icon("open_menu.png");
 	private static final Identifier TEMPLATE_ICON = icon("import.png");
-	private static final Identifier CLOSE_ICON = icon("close.png");
 
 	private final WaypointListScreen waypointList;
 
@@ -21,13 +20,16 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 		this.waypointList = waypointList;
 	}
 
+	@Override protected int minimumLayoutWidth() { return preferredPanelWidth + 24; }
+	@Override protected int minimumLayoutHeight() { return minimumPanelHeight + 24; }
+
 	@Override
 	protected void initModal() {
 		int x = panelX + padding;
 		int width = panelWidth - padding * 2;
 		int y = panelY + 50;
 
-		addCloseButton();
+		addModalWidget(UiDialogClose.button(panelX + panelWidth, panelY, PANEL_HEADER_HEIGHT, this::closeToParent));
 		addAction(x, y, width, "Create Waypoint", "Place a waypoint at the selected location.", WAYPOINT_ICON, 16,
 			() -> waypointList.enterCreateMode(true), true, true);
 		y += ACTION_HEIGHT + ACTION_GAP;
@@ -48,20 +50,6 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 			waypointList::openTemplatePicker, true, false);
 
 		addFooterButton("Cancel", this::closeToParent);
-	}
-
-	private void addCloseButton() {
-		addModalWidget(new UiTextureButton(
-			panelX + panelWidth - 20,
-			panelY + 4,
-			16,
-			16,
-			Component.literal("Close"),
-			() -> CLOSE_ICON,
-			10,
-			3,
-			this::closeToParent
-		).withIconTint(() -> UiTheme.TEXT_MUTED));
 	}
 
 	private void addFooterButton(String label, Runnable action) {

@@ -12,6 +12,7 @@ import java.util.List;
 final class SettingsComposerContextMenu {
 	private static final int PAD = 4;
 	private static final int ROW_H = 18;
+	private static final int SCREEN_MARGIN = 4;
 
 	private SettingsComposerContextMenu() {
 	}
@@ -28,6 +29,10 @@ final class SettingsComposerContextMenu {
 
 	static int height(List<ComposerContextAction> actions) {
 		return PAD * 2 + actions.size() * ROW_H;
+	}
+
+	static int fitToScreen(int anchor, int panelSize, int screenSize) {
+		return UiRenderUtil.clampInt(anchor, SCREEN_MARGIN, Math.max(SCREEN_MARGIN, screenSize - panelSize - SCREEN_MARGIN));
 	}
 
 	static boolean contains(
@@ -59,8 +64,8 @@ final class SettingsComposerContextMenu {
 		if (!active || actions.isEmpty() || !contains(active, actions, font, x, y, mouseX, mouseY)) {
 			return false;
 		}
-		int idx = (int)((mouseY - y - PAD) / ROW_H);
-		if (idx >= 0 && idx < actions.size()) {
+		int idx = UiListViewport.rowIndexAt(mouseY, y + PAD, ROW_H, actions.size());
+		if (idx >= 0) {
 			ComposerContextAction action = actions.get(idx);
 			if (action != null && action.enabled && action.action != null) {
 				action.action.run();
@@ -135,8 +140,8 @@ final class SettingsComposerContextMenu {
 		closeImmediate(screen);
 		if (actions != null && !actions.isEmpty()) {
 			screen.composerContextMenuOpen = true;
-			screen.composerContextMenuX = x;
-			screen.composerContextMenuY = y;
+			screen.composerContextMenuX = fitToScreen(x, width(screen.screenFont(), actions), screen.width);
+			screen.composerContextMenuY = fitToScreen(y, height(actions), screen.height);
 			screen.composerContextMenuActions.addAll(actions);
 			screen.composerContextMenuOpenedAtMs = System.currentTimeMillis();
 		}

@@ -16,7 +16,7 @@ import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 @Environment(EnvType.CLIENT)
-final class PercentSlider extends com.wwaypoints.client.compat.CompatSliderButton implements DefaultSetting {
+final class PercentSlider extends com.wwaypoints.client.compat.CompatSliderButton implements DefaultSetting, UiInlineNumberInput {
    private final IntSupplier getter;
    private final IntConsumer setter;
    private final IntFunction<Component> label;
@@ -153,6 +153,10 @@ final class PercentSlider extends com.wwaypoints.client.compat.CompatSliderButto
       }
    }
 
+   @Override
+   public boolean isEditingValue() { return inlineEditing; }
+
+   @Override
    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
       if (this.inlineEditing && event != null) {
          int key = event.key();

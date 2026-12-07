@@ -91,33 +91,51 @@ final class UiSliderUtil {
 		double sliderValue,
 		double defaultValue01
 	) {
+		renderSlider(guiGraphics, 0, 0, x, y, w, h, sliderValue, defaultValue01, null, false, false);
+		renderInlineEditBox(guiGraphics, x, y, w, h, value, suffix, caret, selectionAll, active);
+	}
+
+	static void renderInlineEditBox(GuiGraphics graphics, int x, int y, int w, int h,
+		String value, String suffix, int caret, boolean selectionAll, boolean active) {
+		if (w <= 0) return;
 		Font font = Minecraft.getInstance().font;
 		String raw = value != null ? value : "";
 		String s = suffix != null ? suffix : "";
-		renderSlider(guiGraphics, 0, 0, x, y, w, h, sliderValue, defaultValue01, null, false, false);
-		int bw = Mth.clamp(font.width(raw + s) + 12, 38, Math.max(38, w - 32));
+		int maxWidth = Math.min(w, Math.max(38, w - 32));
+		int bw = Mth.clamp(font.width(raw + s) + 12, Math.min(38, maxWidth), maxWidth);
 		int bh = UiSliderLayout.valueBoxHeight(h);
-		int bx = x + Math.max(0, (w - bw) / 2);
-		int by = y;
-		guiGraphics.fill(bx, by, bx + bw, by + bh, active ? 0xB0101010 : 0x70101010);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, bx, by, bw, bh, active ? 0xCC69B0FF : 0x60708090);
-		int textX = bx + Math.max(3, (bw - font.width(raw + s)) / 2);
-		int textY = by + Math.max(0, (bh - font.lineHeight) / 2);
+		int bx = x + (w - bw) / 2;
+		graphics.fill(bx, y, bx + bw, y + bh, active ? 0xB0101010 : 0x70101010);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, bx, y, bw, bh, active ? 0xCC69B0FF : 0x60708090);
+		renderInlineText(graphics, font, bx, y, bw, bh, raw, s, caret, selectionAll, active ? 0xFFFFFFFF : 0xFFB8C4D0);
+	}
+
+	static void renderInlineText(GuiGraphics graphics, Font font, int x, int y, int width, int height,
+		String raw, String suffix, int caret, boolean selectionAll, int color) {
+		int left = x + 3;
+		int right = x + width - 3;
+		if (left >= right || height <= 2) return;
+		int caretIndex = Mth.clamp(caret, 0, raw.length());
+		int caretOffset = font.width(raw.substring(0, caretIndex));
+		int caretWidth = caretIndex == raw.length() ? Math.max(4, font.width("_")) : 1;
+		int trailingWidth = caretIndex == raw.length() ? Math.max(caretWidth, font.width(suffix)) : caretWidth;
+		String text = raw + suffix;
+		int centeredX = left + Math.max(0, (right - left - font.width(text)) / 2);
+		int textX = Math.min(centeredX, right - caretOffset - trailingWidth);
+		int textY = Math.max(y, Math.min(y + height - font.lineHeight - 1,
+			UiRenderUtil.centeredTextY(y, height, font.lineHeight)));
+		int textBottom = Math.min(y + height - 1, textY + font.lineHeight);
+		graphics.enableScissor(left, y + 1, right, y + height - 1);
 		if (selectionAll && !raw.isEmpty()) {
-			int sw = Math.min(bw - 10, font.width(raw));
-			guiGraphics.fill(textX - 1, textY - 1, textX + sw + 1, textY + font.lineHeight, 0x904C8FD8);
+			graphics.fill(textX - 1, textY - 1, textX + font.width(raw) + 1, textBottom, 0x904C8FD8);
 		}
-		guiGraphics.drawString(font, Component.literal(raw + s), textX, textY, active ? 0xFFFFFFFF : 0xFFB8C4D0, false);
-		boolean showCaret = (System.currentTimeMillis() / 450L) % 2L == 0L;
-		if (showCaret && !selectionAll) {
-			int clampedCaret = Mth.clamp(caret, 0, raw.length());
-			int caretX = textX + font.width(raw.substring(0, clampedCaret));
-			if (clampedCaret < raw.length()) {
-				guiGraphics.fill(caretX, textY - 1, caretX + 1, textY + font.lineHeight, 0xFFFFFFFF);
-			} else {
-				guiGraphics.fill(caretX, textY + font.lineHeight, caretX + Math.max(4, font.width("_")), textY + font.lineHeight + 1, 0xFFFFFFFF);
-			}
+		graphics.drawString(font, text, textX, textY, color, false);
+		if (!selectionAll && (System.currentTimeMillis() / 450L) % 2L == 0L) {
+			int caretX = textX + caretOffset;
+			int caretY = caretIndex < raw.length() ? textY - 1 : textBottom - 1;
+			graphics.fill(caretX, caretY, caretX + caretWidth, textBottom, 0xFFFFFFFF);
 		}
+		graphics.disableScissor();
 	}
 
 	static int inlineEditMoveCaret(String value, int caret, int key) {

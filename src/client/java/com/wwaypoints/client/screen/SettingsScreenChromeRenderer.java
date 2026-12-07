@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.ChatFormatting;
@@ -119,43 +120,48 @@ final class SettingsScreenChromeRenderer {
 		}
 	}
 
+	static final int LABEL_EDITOR_HEADER_HEIGHT = 24;
+
 	static void renderDetachedStylistShell(
 		GuiGraphics guiGraphics,
 		Font font,
+		String title,
 		List<? extends GuiEventListener> children,
 		Map<AbstractWidget, Integer> contentBaseY,
-		int panelLeft,
-		int panelTop,
-		int panelRight,
-		int panelBottom,
-		int panelWidth,
+		Collection<AbstractWidget> composerPropsWidgets,
+		int panelX0,
+		int y0,
+		int panelX1,
+		int y1,
 		int contentTop,
 		int contentBottom,
 		int mouseX,
 		int mouseY,
 		float delta,
 		Runnable applyContentScroll,
+		Runnable renderPanelFrame,
 		Runnable renderContentPanels,
 		Runnable renderRowTexts,
 		Runnable renderContextMenu
 	) {
-		int panelX0 = panelLeft - 6;
-		int panelX1 = panelRight + 6;
-		int y0 = panelTop - 6;
-		int y1 = panelBottom;
 		guiGraphics.fill(panelX0 - 3, y0 - 3, panelX1 + 3, y1 + 3, UiTheme.POPUP_PANEL_SHADOW);
 		guiGraphics.fill(panelX0, y0, panelX1, y1, UiTheme.POPUP_PANEL_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
-		guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, UiTheme.POPUP_HEADER_BG);
-		guiGraphics.drawCenteredString(font, Component.literal("Label Editor"), panelLeft + panelWidth / 2, panelTop + 2, -1381654);
+		guiGraphics.fill(panelX0, y0, panelX1, y0 + LABEL_EDITOR_HEADER_HEIGHT, UiTheme.POPUP_HEADER_BG);
+		UiRenderUtil.renderCleanOutline(guiGraphics, panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
+		int titleY = UiRenderUtil.centeredTextY(y0, LABEL_EDITOR_HEADER_HEIGHT, font.lineHeight);
+		guiGraphics.drawCenteredString(font, UiRenderUtil.ellipsize(font, title, panelX1 - panelX0 - 48),
+			(panelX0 + panelX1) / 2, titleY, UiTheme.TEXT);
 
 		for (GuiEventListener child : children) {
-			if (!(child instanceof AbstractWidget w && contentBaseY.containsKey(w)) && child instanceof Renderable r) {
+			if (!(child instanceof AbstractWidget w && (contentBaseY.containsKey(w) || composerPropsWidgets.contains(w)))
+				&& child instanceof Renderable r) {
 				com.wwaypoints.client.compat.GuiCompat.render(r, guiGraphics, mouseX, mouseY, delta);
 			}
 		}
 
 		applyContentScroll.run();
+		// Keep the frame out of the content scissor, which can round off its last pixel row.
+		renderPanelFrame.run();
 		guiGraphics.enableScissor(
 			SettingsContentLayout.scFloor(panelX0),
 			SettingsContentLayout.scFloor(contentTop),

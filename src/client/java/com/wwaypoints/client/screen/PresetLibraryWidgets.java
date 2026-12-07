@@ -93,6 +93,15 @@ final class PresetActionButton extends com.wwaypoints.client.compat.CompatAbstra
 	}
 
 	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (sharingBlocked() || !UiKeyActivation.canActivate(this, event) || onPress == null
+			|| getY() < clipTop || getY() + getHeight() > clipBottom) return false;
+		playDownSound(Minecraft.getInstance().getSoundManager());
+		onPress.run();
+		return true;
+	}
+
+	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
 		if (event != null && event.button() == 0) {
 			this.pressedVisual = false;
@@ -115,6 +124,7 @@ final class PresetActionButton extends com.wwaypoints.client.compat.CompatAbstra
 			: danger
 			? (isHovered && active ? 0xFFFF5555 : 0xB0AA3333)
 			: (isHovered && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
+		if (active && isFocused()) border = UiTheme.ACCENT;
 		int textColor = primary ? (active ? 0xFFEAF6FF : UiTheme.TEXT_SUBTLE)
 			: danger ? (active ? 0xFFFF6666 : 0xFF7A4D4D)
 			: (active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);

@@ -228,10 +228,10 @@ public final class WaypointTemplates {
 		}
 	}
 
-	public static boolean renameTemplate(String oldName, String newNameRaw) {
-		if (oldName == null || newNameRaw == null) return false;
+	public static String renameTemplate(String oldName, String newNameRaw) {
+		if (oldName == null || newNameRaw == null) return null;
 		String nextBase = newNameRaw.trim();
-		if (nextBase.isEmpty()) return false;
+		if (nextBase.isEmpty()) return null;
 		synchronized (TEMPLATES) {
 			Template t = null;
 			for (Template cur : TEMPLATES) {
@@ -240,11 +240,11 @@ public final class WaypointTemplates {
 					break;
 				}
 			}
-			if (t == null) return false;
+			if (t == null) return null;
 			String unique = uniqueTemplateName(nextBase, oldName);
 			t.name = unique;
 			save();
-			return true;
+			return unique;
 		}
 	}
 

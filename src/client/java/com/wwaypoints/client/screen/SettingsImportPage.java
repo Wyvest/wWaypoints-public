@@ -18,7 +18,7 @@ final class SettingsImportPage {
 		y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 		y = SettingsContentRows.addHeader(screen, y, "Import waypoints");
 		UiButton otherWorld = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new ImportFromWorldScreen(screen)));
-		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import From Another World", "Import from any recognized waypoint save, including previous LAN sessions and legacy saves.", otherWorld);
+		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import from another world", "Import from any recognized waypoint save, including previous LAN sessions and legacy saves.", otherWorld);
 		UiButton xaeroImport = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new XaeroImportScreen(screen)));
 		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import from Xaero's Minimap", "Imports Xaero minimap waypoints (xaero/minimap or mods/XaeroWaypoints).", xaeroImport);
 		screen.putTip(xaeroImport, "Read-only: does not modify Xaero files.");

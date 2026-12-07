@@ -87,29 +87,29 @@ final class WaypointListInitLayout {
 	}
 
 	static Content content(Frame frame, float uiScale, int searchBoxY, int fontLineHeight) {
-		int sectionTitleY = Math.max(frame.windowTop() + UiScale.s(26, uiScale, 18), searchBoxY - UiScale.s(14, uiScale, 10));
 		int modeHintHeight = frame.largeCompact() ? UiScale.s(16, uiScale, 14) : UiScale.s(frame.compact() ? 26 : 30, uiScale, 18);
 		int modeHintY = frame.detailsTop() + frame.headerHeight() + 2;
+		int sectionTitleY = WaypointListModeHeaderRenderer.titleY(modeHintY);
 		int rowGap = UiScale.s(frame.largeCompact() ? 4 : (frame.compact() ? 4 : 6), uiScale, 3);
 		int listTop = searchBoxY + UiScale.s(frame.largeCompact() ? 24 : 28, uiScale, 20);
 		int baseButtonHeight = UiScale.s(frame.compact() ? 18 : 20, uiScale, 14);
 		int listControlsHeight = baseButtonHeight + rowGap;
-		int availableListHeight = frame.windowTop() + frame.windowHeight()
+		int footerBottomMargin = frame.largeCompact() ? 24 : 30;
+		int closeY = frame.windowTop() + frame.windowHeight() - footerBottomMargin;
+		int listBottom = frame.windowTop() + frame.windowHeight()
 			- frame.panelPadding()
 			- frame.footerGap()
 			- baseButtonHeight
-			- UiScale.s(8, uiScale, 4)
-			- listTop;
+			- UiScale.s(8, uiScale, 4);
+		int availableListHeight = Math.min(listBottom, closeY - 8) - listTop;
 		int listHeight = Math.max(0, availableListHeight);
 		int fieldHeight = UiScale.s(frame.compact() ? 18 : 20, uiScale, 14);
-		int detailsCardPad = UiScale.s(frame.largeCompact() ? 8 : (frame.compact() ? 10 : 12), uiScale, 8);
+		int detailsCardPad = UiScale.s(frame.largeCompact() ? 8 : 10, uiScale, 8);
 		int detailsCardTop = frame.detailsTop() + frame.headerHeight() + frame.headerGap() + modeHintHeight - UiScale.s(4, uiScale, 2);
 		int firstFieldY = detailsCardTop + detailsCardPad + fontLineHeight + UiScale.s(5, uiScale, 3);
 		int copyButtonWidth = UiScale.s(112, uiScale, 88);
 		int preferredPicker = frame.compact() ? 76 : 88;
 		int cardPad = UiScale.s(12, uiScale, 8);
-		int footerBottomMargin = frame.largeCompact() ? 24 : 30;
-		int closeY = frame.windowTop() + frame.windowHeight() - footerBottomMargin;
 		int createY = closeY - rowGap - baseButtonHeight;
 		int deleteY = createY - rowGap - baseButtonHeight;
 		return new Content(
@@ -243,16 +243,6 @@ final class WaypointListInitLayout {
 		int detailsWidth,
 		int detailsTop
 	) {
-		Frame detailsOnly() {
-			int editorLeft = windowLeft + panelPadding;
-			int editorWidth = Math.max(1, windowWidth - panelPadding * 2);
-			return new Frame(
-				listRowHeight, listRowGap, listSpacing, listInnerPadding, listScrollPadding,
-				contextRowHeight, contextPad, contextHpad, windowWidth, windowHeight,
-				windowLeft, windowTop, compact, largeCompact, panelPadding, headerHeight,
-				headerGap, footerGap, editorLeft, 0, editorLeft, editorWidth, detailsTop
-			);
-		}
 	}
 
 	record Content(

@@ -582,11 +582,6 @@ public class Waypoint {
 		return position.getZ();
 	}
 
-	public String getTrimmedNameOrEmpty() {
-		ensureNameCaches();
-		return cachedTrimmedName != null ? cachedTrimmedName : "";
-	}
-
 	public String getBoxTextOrPositionLabel() {
 		ensureNameCaches();
 		String box = cachedBoxText;
@@ -686,21 +681,6 @@ public class Waypoint {
 		}
 		int cp = trimmed.codePointAt(0);
 		return new String(Character.toChars(cp));
-	}
-
-	private static String shortenForBox(String trimmed, int maxCodepoints) {
-		if (trimmed == null || trimmed.isEmpty()) {
-			return "";
-		}
-		if (maxCodepoints <= 0) {
-			return "";
-		}
-		int codepoints = trimmed.codePointCount(0, trimmed.length());
-		if (codepoints <= maxCodepoints) {
-			return trimmed;
-		}
-		int end = trimmed.offsetByCodePoints(0, Math.max(1, maxCodepoints - 1));
-		return trimmed.substring(0, end) + "…";
 	}
 
 	private static String formatDistanceCompact(int blocks) {

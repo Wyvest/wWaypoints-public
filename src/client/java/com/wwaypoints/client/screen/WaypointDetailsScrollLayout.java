@@ -3,6 +3,8 @@ package com.wwaypoints.client.screen;
 import net.minecraft.client.gui.components.AbstractWidget;
 
 final class WaypointDetailsScrollLayout {
+	private static final int COMPACT_CARD_INSET = 14;
+
 	private WaypointDetailsScrollLayout() {
 	}
 
@@ -111,7 +113,7 @@ final class WaypointDetailsScrollLayout {
 		if (widget == c.colorCaptionWidget) {
 			layoutDetailsCaption(widget, metrics, cursor, c);
 			if (!cursor.colorRowPlaced && c.hsvSquareSize > 0) {
-				hsvSquareX = metrics.labelX + 14;
+				hsvSquareX = metrics.labelX + metrics.rowInset;
 				hsvSquareY = cursor.takeColorRowY(c.colorSwatchSize, metrics.gap, compactAdvancedPanelRows(metrics, c) ? 10 : 14);
 			}
 			return new SpecialResult(true, hsvSquareX, hsvSquareY);
@@ -402,8 +404,8 @@ final class WaypointDetailsScrollLayout {
 			return;
 		}
 		int rowGap = Math.max(8, metrics.gap + 4);
-		int rowX = bounds.x() + metrics.rowInset;
-		int rowRight = bounds.right() - metrics.rowInset;
+		int rowX = bounds.x() + COMPACT_CARD_INSET;
+		int rowRight = bounds.right() - COMPACT_CARD_INSET;
 		int rowW = Math.max(60, (rowRight - rowX - rowGap * (count - 1)) / count);
 		int x = rowX;
 		x = layoutCompactAdvancedRow(c.openClumpToggleButton, c, x, rowW, rowY, rowGap);
@@ -414,8 +416,8 @@ final class WaypointDetailsScrollLayout {
 
 	private static void layoutCompactGroupAdvancedRows(DetailsLayoutMetrics metrics, Context c, CompactAdvancedBounds bounds, int rowY) {
 		int rowGap = Math.max(10, metrics.gap + 4);
-		int rowX = bounds.x() + metrics.rowInset;
-		int rowRight = bounds.right() - metrics.rowInset;
+		int rowX = bounds.x() + COMPACT_CARD_INSET;
+		int rowRight = bounds.right() - COMPACT_CARD_INSET;
 		int availableW = Math.max(0, rowRight - rowX);
 		int lockedW = c.lockedAdvancedActive && c.lockedToggleRow != null ? Math.min(190, Math.max(170, availableW / 5)) : 0;
 		int collapseRight = rowRight - (lockedW > 0 ? lockedW + rowGap : 0);

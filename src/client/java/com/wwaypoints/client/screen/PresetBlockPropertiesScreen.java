@@ -27,6 +27,7 @@ final class PresetBlockPropertiesScreen extends ScaledModalScreen {
 
 	@Override
 	protected void initModal() {
+		edits.finish();
 		LabelPreset preset = preset();
 		if (preset == null) {
 			closeToParent();
@@ -123,6 +124,15 @@ final class PresetBlockPropertiesScreen extends ScaledModalScreen {
 	}
 
 	@Override
+	protected void renderModalOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
+		if (getFocused() instanceof AbstractWidget widget && widget.active && widget.isFocused()
+			&& (widget == fillOpacitySlider || widget == outlineOpacitySlider || widget == outlineThicknessSlider)) {
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics,
+				widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight(), UiTheme.ACCENT);
+		}
+	}
+
+	@Override
 	protected void renderScreenOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
 		if (blockDisplayToggle != null) blockDisplayToggle.renderLockTooltip(graphics, font,
 			(int)Math.round(mouseX / screenScale), (int)Math.round(mouseY / screenScale), mouseX, mouseY);
@@ -136,7 +146,8 @@ final class PresetBlockPropertiesScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalHeaderTitle(GuiGraphics graphics) {
-		graphics.drawString(font, title, panelX + BlockPropertiesUi.PADDING, panelY + 8, UiTheme.TEXT, false);
+		graphics.drawString(font, title, panelX + padding,
+			UiRenderUtil.centeredTextY(panelY, PANEL_HEADER_HEIGHT, font.lineHeight), UiTheme.TEXT, false);
 	}
 
 	@Override

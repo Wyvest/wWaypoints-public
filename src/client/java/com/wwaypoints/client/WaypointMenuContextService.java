@@ -1,6 +1,5 @@
 package com.wwaypoints.client;
 
-import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -32,10 +31,6 @@ public final class WaypointMenuContextService {
 
 	public static boolean itemFocusActive(String contextKey) {
 		return navigation(contextKey).activeType() == WaypointMenuNavigation.ScopeType.ITEM;
-	}
-
-	public static void setNavigation(String contextKey, List<WaypointMenuNavigation.Entry> stack) {
-		WaypointMenuContextStore.setMenuNavigation(contextKey, stack);
 	}
 
 	public static boolean allowsWaypoint(String contextKey, WaypointManager manager, String waypointId) {

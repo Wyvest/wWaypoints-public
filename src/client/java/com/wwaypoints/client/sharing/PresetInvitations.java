@@ -7,8 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import java.util.List;
-import java.util.HashSet;
-import java.util.Set;
 import com.wwaypoints.client.compat.LoaderPlatform;
 import java.util.concurrent.CompletableFuture;
 
@@ -19,7 +17,6 @@ public final class PresetInvitations {
     private String token = "";
     private String account = "";
     private PresetInvitationDeadlines deadlines;
-    private final Set<String> responding = new HashSet<>();
     private long restoreGeneration = -1;
     private long observedRevision = -1;
     private long attemptRevision = -1;
@@ -38,6 +35,7 @@ public final class PresetInvitations {
     public int count() { return snapshot().size(); }
     public long revision() { prune(); return version + state.revision(); }
     public int remainingSeconds(String id) { return state.remainingSeconds(id, System.currentTimeMillis()); }
+    public boolean isResponding(String id) { return state.isResponding(id); }
 
     void tick(String currentToken) {
         if (SharingAvailability.outdated()) return;
@@ -47,7 +45,6 @@ public final class PresetInvitations {
             account = Minecraft.getInstance().getUser().getProfileId().toString();
             if (deadlines == null) deadlines = new PresetInvitationDeadlines(LoaderPlatform.configFolder().resolve("wwaypoints-preset-invitations.json"));
             state = new PresetInvitationState(deadlines.forAccount(account));
-            responding.clear();
             token = currentToken;
             restoreGeneration = generation;
             observedRevision = -1;
@@ -92,7 +89,7 @@ public final class PresetInvitations {
         if (!token.equals(SharingAuthService.get().sessionToken())) return;
         for (var expired : state.expire(System.currentTimeMillis())) {
             // Expiry also retires the backend delivery so it cannot return on the next launch.
-            if (!responding.contains(expired.id()))
+            if (!state.isResponding(expired.id()))
                 new PresetSharingService().respond(expired, false).exceptionally(error -> null);
         }
     }
@@ -101,12 +98,19 @@ public final class PresetInvitations {
         prune();
         if (state.remainingSeconds(item.id(), System.currentTimeMillis()) == 0)
             return CompletableFuture.failedFuture(new IllegalStateException("This invitation expired."));
-        if (!responding.add(item.id()))
-            return CompletableFuture.failedFuture(new IllegalStateException("This invitation is already being reviewed."));
+        if (!state.beginResponse(item.id()))
+            return CompletableFuture.failedFuture(new IllegalStateException("Your response is still being saved. Please wait."));
         PresetInvitationState requestedState = state;
         CompletableFuture<String> result = new CompletableFuture<>();
-        new PresetSharingService().respond(item, accept).whenComplete((message, error) -> Minecraft.getInstance().execute(() -> {
-            if (state == requestedState) responding.remove(item.id());
+        CompletableFuture<String> response;
+        try {
+            response = new PresetSharingService().respond(item, accept);
+        } catch (RuntimeException error) {
+            requestedState.finishResponse(item.id());
+            return CompletableFuture.failedFuture(error);
+        }
+        response.whenComplete((message, error) -> Minecraft.getInstance().execute(() -> {
+            requestedState.finishResponse(item.id());
             if (error == null) {
                 requestedState.dismiss(item.id());
                 result.complete(message);

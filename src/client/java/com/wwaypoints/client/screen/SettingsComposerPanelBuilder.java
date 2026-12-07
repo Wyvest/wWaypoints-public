@@ -33,27 +33,28 @@ final class SettingsComposerPanelBuilder {
          screen.composerEnsureAllElements(cfg);
          LabelComposition comp = cfg.defaultLabelComposition;
          screen.composerEnsureSelection(comp);
-         int outerX = screen.panelLeft + 10;
-         int outerW = Math.max(1, screen.panelRight - screen.panelLeft - 20);
-         int outerGap = 12;
-         int presetBarY = startY;
-         int areaY;
-         if (screen.specialStylistActive()) {
-            areaY = startY + 10;
-         } else if (screen.detachedStylistActive()) {
+         int borderInset = SettingsComposerPanelGeometry.PANEL_BORDER_INSET;
+         int frameInset = SettingsComposerPanelGeometry.FRAME_INSET + borderInset;
+         int outerX = screen.popupLabelEditor ? screen.frameLeft + frameInset : screen.panelLeft + 10;
+         int outerRight = screen.popupLabelEditor ? screen.frameRight - frameInset : screen.panelRight - 10;
+         int outerW = Math.max(1, outerRight - outerX);
+         int presetBarH = Math.max(18, rowH);
+         int areaY = startY + borderInset + (screen.specialStylistActive() ? 0 : presetBarH + SettingsComposerPanelGeometry.PRESET_BAR_GAP);
+         int areaH = Math.max(120, screen.contentBottom - areaY);
+         var layout = SettingsComposerPanelGeometry.composerPanels(outerX, outerW, areaY, areaH, borderInset * 2);
+         int barLeft = layout.layersX() - borderInset;
+         int propsLeft = layout.propsX() - borderInset;
+         int barRight = layout.propsX() + layout.propsW() + borderInset;
+         if (!screen.specialStylistActive() && screen.detachedStylistActive()) {
             HopliteAppearanceScreen.Kind specialKind = screen.detachedSpecialWaypointKind();
             if (specialKind != null) {
-               SettingsComposerPresetActions.buildSpecialLabelPresetBar(screen, specialKind, outerX, presetBarY, outerW, Math.max(18, rowH));
+               SettingsComposerPresetActions.buildSpecialLabelPresetBar(screen, specialKind, barLeft, startY, barRight - barLeft, presetBarH);
             } else {
-               SettingsComposerPresetActions.buildDetachedLabelPresetBar(screen, cfg, outerX, presetBarY, outerW, Math.max(18, rowH));
+               SettingsComposerPresetActions.buildDetachedLabelPresetBar(screen, barLeft, propsLeft, barRight, startY, presetBarH);
             }
-            areaY = startY + Math.max(18, rowH) + 10;
-         } else {
-            SettingsComposerPresetActions.buildLabelPresetBar(screen, cfg, outerX, presetBarY, outerW, Math.max(18, rowH));
-            areaY = startY + Math.max(18, rowH) + 10;
+         } else if (!screen.specialStylistActive()) {
+            SettingsComposerPresetActions.buildLabelPresetBar(screen, barLeft, propsLeft, barRight, startY, presetBarH);
          }
-         int areaH = Math.max(120, screen.contentBottom - areaY);
-         SettingsComposerPanelGeometry.PanelLayout layout = SettingsComposerPanelGeometry.composerPanels(outerX, outerW, areaY, areaH, outerGap, rowH);
          screen.composerPalettePanelX = outerX;
          screen.composerPalettePanelY = areaY;
          screen.composerPalettePanelW = 0;
@@ -71,7 +72,6 @@ final class SettingsComposerPanelBuilder {
          screen.composerPropsPanelW = layout.propsW();
          screen.composerPropsPanelH = layout.propsH();
          screen.composerPropsScrollTop = layout.propsScrollTop();
-         screen.composerPropsScrollBottom = layout.propsScrollBottom();
          screen.composerPropsScrollContentBottom = screen.composerPropsScrollTop;
          screen.composerSetRect(screen.composerPreviewColorSwatchRect, 0, 0, 0, 0);
          screen.composerSetRect(screen.composerPreviewColorHexRect, 0, 0, 0, 0);

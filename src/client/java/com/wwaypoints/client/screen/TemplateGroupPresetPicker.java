@@ -13,7 +13,7 @@ final class TemplateGroupPresetPicker {
     static final Identifier ICON = CompatId.of("wwaypoints", "textures/gui/icons/settings_presets.png");
     private TemplateGroupPresetPicker() {}
     static UiDropdown<LabelPreset> create(WaypointTemplates.Template template, int x, int y, int w, int h,
-                                          boolean iconOnly, Runnable changed) {
+                                          boolean iconOnly) {
         var choices = new ArrayList<>(LabelPresetStore.visiblePresets());
         if (choices.isEmpty()) choices.addAll(LabelPresetStore.myPresets());
         var selected = LabelPresetStore.findById(template.group != null ? template.group.sourcePresetId : null);
@@ -23,9 +23,9 @@ final class TemplateGroupPresetPicker {
         var picker = new UiDropdown<LabelPreset>(x, y, w, h, choices, selected,
             p -> p != null && p.name != null && !p.name.isBlank() ? p.name : "Preset", p -> {
                 if (p == null) return;
-                WaypointTemplates.updateGroupSettings(template.name, withPreset(template.group, p.id));
-                TemplateStructurePreview.invalidate(template);
-                if (changed != null) changed.run();
+                if (WaypointTemplates.updateGroupSettings(template.name, withPreset(template.group, p.id))) {
+                    TemplateStructurePreview.invalidate(template);
+                }
             }).withActionHeader(ICON, "Group preset", iconOnly).withPreviews((graphics, preset, px, py, pw, ph, alpha) -> {
                 if (preset == null) return;
                 if (LabelPresetStore.isBlockOnlyPreset(preset)) {

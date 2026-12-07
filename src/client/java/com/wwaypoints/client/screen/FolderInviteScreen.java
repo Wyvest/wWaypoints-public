@@ -28,6 +28,10 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		this.folder = folder;
 		picker.directUsernameSubmit(this::sendUsername).partyFilters(SharedFolderModeService.mode(folder) == SharedFolderModeService.Mode.PARTY);
 	}
+
+	@Override protected int minimumLayoutWidth() { return 344; }
+	@Override protected int minimumLayoutHeight() { return SharingUnavailableUi.minimumHeight(minimumPanelHeight + 24); }
+
 	@Override protected void initModal() {
         if (SharingUnavailableUi.buildIfBlocked(this, "Send Invite", "You cannot invite players to shared or Party Folders while sharing is disabled.")) return;
 		inviteAllowed = canInvite();

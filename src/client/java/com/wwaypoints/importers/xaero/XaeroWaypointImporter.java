@@ -615,10 +615,6 @@ public final class XaeroWaypointImporter {
 
 	private enum DeathKind { LATEST, OLD }
 
-	private static final int DEATH_WAYPOINT_COLOR = 0xC8C8C8;
-	private static final String LATEST_DEATH_WAYPOINT_NAME = "\u2620 Latest Death";
-	private static final String OLD_DEATH_WAYPOINT_NAME = "\u2620 Old Death";
-
 	private static DeathKind deathKindForXaeroName(String xaeroName) {
 		if (xaeroName == null) return null;
 		String n = xaeroName.trim();
@@ -717,18 +713,6 @@ public final class XaeroWaypointImporter {
 			&& preset.composition != null
 			&& preset.composition.icon != null
 			&& preset.composition.icon.visible;
-	}
-
-	private static void applyDeathWaypointStyle(Waypoint waypoint, DeathKind kind) {
-		if (waypoint == null || kind == null) return;
-		waypoint.setName(kind == DeathKind.OLD ? OLD_DEATH_WAYPOINT_NAME : LATEST_DEATH_WAYPOINT_NAME);
-		waypoint.setColor(DEATH_WAYPOINT_COLOR);
-		waypoint.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
-		waypoint.setLabelType(Waypoint.LabelType.INITIAL);
-		waypoint.setShowDistanceOverride(Boolean.TRUE);
-		waypoint.setRenderThroughWallsOverride(Boolean.FALSE);
-		waypoint.setDeathWaypoint(true);
-		waypoint.setLocked(false);
 	}
 
 	private static String iconIdForLoadedWorldBlock(BlockPos pos) {

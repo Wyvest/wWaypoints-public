@@ -32,7 +32,7 @@ final class DetailsLayoutMetrics {
 		int blockX = labelX + labelW + colGap;
 		int blockW = Math.max(120, detailsScrollWidth - labelW - colGap);
 		int gap = Math.max(0, settingsRowGap);
-		int rowInset = 14;
+		int rowInset = 10;
 		int rowInnerW = Math.max(0, labelW - rowInset * 2);
 		boolean narrowColumn = rowInnerW < 200;
 		int rowGap = narrowColumn ? Math.max(6, Math.min(10, gap + 4)) : Math.max(12, gap + 4);

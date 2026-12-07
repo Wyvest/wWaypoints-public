@@ -11,8 +11,6 @@ final class ImportDropModalUi {
 		CLOSE
 	}
 
-	private static final int CLOSE_OFFSET_X = 27;
-	private static final int CLOSE_Y = 16;
 	private static final int DROP_Y = 46;
 	private static final int BROWSE_W = 128;
 	private static final int BROWSE_H = 22;
@@ -26,14 +24,11 @@ final class ImportDropModalUi {
 		if (button != 0) {
 			return Action.NONE;
 		}
-		int closeX = x + modalW - CLOSE_OFFSET_X;
-		int closeY = y + CLOSE_Y;
-		if (mouseX >= closeX - 8 && mouseX <= closeX + 18 && mouseY >= closeY - 8 && mouseY <= closeY + 18) {
+		if (UiDialogClose.contains(x + modalW, y, ImportUiChrome.HEADER_HEIGHT, mouseX, mouseY)) {
 			return Action.CLOSE;
 		}
-		int dropH = dropHeight(modalH);
 		int openX = x + modalW / 2 - BROWSE_W / 2;
-		int openY = y + DROP_Y + dropH - BROWSE_H - 22;
+		int openY = browseY(y, modalH);
 		if (mouseX >= openX && mouseX <= openX + BROWSE_W && mouseY >= openY && mouseY <= openY + BROWSE_H) {
 			return Action.BROWSE;
 		}
@@ -60,7 +55,8 @@ final class ImportDropModalUi {
 		int mouseX,
 		int mouseY,
 		String title,
-		String dropText
+		String dropText,
+		Component feedback
 	) {
 		com.wwaypoints.client.compat.GuiCompat.beginOverlay(graphics);
 		float modalT = PresetLibraryRenderer.smoothAnimationProgress(openedAtMs, 170L);
@@ -71,12 +67,8 @@ final class ImportDropModalUi {
 		com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(x + modalW / 2.0F, y + modalH / 2.0F);
 		com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(scale, scale);
 		com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(-(x + modalW / 2.0F), -(y + modalH / 2.0F));
-		graphics.fill(x - 3, y - 3, x + modalW + 3, y + modalH + 3, 0x70353D48);
-		graphics.fill(x, y, x + modalW, y + modalH, 0xF011161C);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, modalW, modalH, 0x90606A75);
-
-		graphics.drawCenteredString(font, Component.literal(title), x + modalW / 2, y + 16, UiTheme.TEXT);
-		drawCloseX(graphics, font, x + modalW - CLOSE_OFFSET_X, y + CLOSE_Y, mouseX, mouseY);
+		ImportUiChrome.frame(graphics, font, Component.literal(title), x, y, modalW, modalH);
+		UiDialogClose.render(graphics, x + modalW, y, ImportUiChrome.HEADER_HEIGHT, mouseX, mouseY);
 
 		int dropX = x + 18;
 		int dropY = y + DROP_Y;
@@ -86,15 +78,20 @@ final class ImportDropModalUi {
 		graphics.fill(dropX, dropY, dropX + dropW, dropY + dropH, dropHovered ? 0x321F4D8D : 0x2A111820);
 		drawDashedOutline(graphics, dropX, dropY, dropW, dropH, dropHovered ? UiTheme.ACCENT : 0x907A8490);
 
-		int iconSize = 34;
+		int openY = browseY(y, modalH);
+		int iconSize = 32;
 		int iconX = x + modalW / 2 - iconSize / 2;
-		int iconY = dropY + 24;
+		int lineStep = font.lineHeight + 7;
+		int textBlockH = font.lineHeight + lineStep;
+		int contentH = iconSize + 10 + textBlockH;
+		int iconY = dropY + Math.max(4, (openY - dropY - 8 - contentH) / 2);
 		com.wwaypoints.client.compat.GuiCompat.blit(graphics, PresetLibraryScreen.IMPORT_DROP_ICON, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, 16, 16, 16, 16, UiTheme.TEXT);
-		graphics.drawCenteredString(font, Component.literal(dropText), x + modalW / 2, iconY + iconSize + 20, UiTheme.TEXT);
-		graphics.drawCenteredString(font, Component.literal("or click the button below to browse"), x + modalW / 2, iconY + iconSize + 38, UiTheme.TEXT_MUTED);
+		int textY = iconY + iconSize + 10;
+		graphics.drawCenteredString(font, Component.literal(dropText), x + modalW / 2, textY, UiTheme.TEXT);
+		Component detail = feedback == null ? Component.literal("or click the button below to browse") : feedback;
+		graphics.drawCenteredString(font, detail, x + modalW / 2, textY + lineStep, UiTheme.TEXT_MUTED);
 
 		int openX = x + modalW / 2 - BROWSE_W / 2;
-		int openY = dropY + dropH - BROWSE_H - 22;
 		renderButton(graphics, font, openX, openY, BROWSE_W, BROWSE_H, "Browse File", false, true, true, mouseX, mouseY);
 
 		int cancelX = x + modalW - 18 - CANCEL_W;
@@ -105,6 +102,10 @@ final class ImportDropModalUi {
 
 	private static int dropHeight(int modalH) {
 		return Math.max(118, modalH - 96);
+	}
+
+	private static int browseY(int y, int modalH) {
+		return y + DROP_Y + dropHeight(modalH) - BROWSE_H - 12;
 	}
 
 	private static void renderButton(GuiGraphics graphics, Font font, int x, int y, int w, int h, String label, boolean danger, boolean primary, boolean active, int mouseX, int mouseY) {
@@ -135,9 +136,4 @@ final class ImportDropModalUi {
 		}
 	}
 
-	private static void drawCloseX(GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
-		boolean hovered = mouseX >= x - 8 && mouseX <= x + 18 && mouseY >= y - 8 && mouseY <= y + 18;
-		int color = hovered ? 0xFFFFFFFF : UiTheme.TEXT_SUBTLE;
-		graphics.drawString(font, Component.literal("x"), x, y - 3, color, false);
-	}
 }

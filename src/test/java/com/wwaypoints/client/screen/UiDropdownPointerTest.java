@@ -70,11 +70,21 @@ class UiDropdownPointerTest {
         assertEquals(UiDropdownPointer.HIDDEN, pointer.backgroundX());
         assertEquals(UiDropdownPointer.HIDDEN, pointer.backgroundY());
     }
-    @Test void legacyRemappingMenusReleaseCaptureAfterTheirCloseAnimation() {
-        assertTrue(PresetLibraryDropdownInput.capturesPointer(true, 0));
-        assertFalse(PresetLibraryDropdownInput.capturesPointer(false, 0));
-        assertFalse(PresetLibraryDropdownInput.capturesPointer(false, System.currentTimeMillis() - 1000));
-        assertFalse(PresetLibraryDropdownInput.capturesPointer(null));
+    @Test void compactMenusKeepTheirRowLimitWhileNavigating() throws Exception {
+        var dropdown = new UiDropdown<>(0, 0, 120, 30, List.of("A", "B", "C", "D", "E", "F"),
+            "A", v -> v, v -> fail("Selection changed")).withMaxVisibleRows(4);
+        dropdown.setFocused(true);
+        assertTrue(dropdown.keyPressed(new KeyEvent(GLFW.GLFW_KEY_SPACE, 0, 0)));
+        for (int i = 0; i < 5; i++) {
+            assertTrue(dropdown.keyPressed(new KeyEvent(GLFW.GLFW_KEY_DOWN, 0, 0)));
+        }
+        Object menu = field("openMenu").get(null);
+        var visibleRows = UiDropdown.class.getDeclaredMethod("menuVisibleRows", menu.getClass());
+        visibleRows.setAccessible(true);
+        assertEquals(4, visibleRows.invoke(null, menu));
+        Field scrollRow = menu.getClass().getDeclaredField("scrollRow");
+        scrollRow.setAccessible(true);
+        assertEquals(2, scrollRow.getInt(menu));
     }
     private Field field(String name) throws Exception {
         Field field = UiDropdown.class.getDeclaredField(name);

@@ -60,8 +60,13 @@ class ScreenPopupHostLifecycleContractTest {
 		int parent = source.indexOf("GuiCompat.renderScreen(parent,");
 		int overlay = source.indexOf("GuiCompat.beginOverlay(graphics);");
 		int backdrop = source.indexOf("graphics.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);");
-		int popup = source.indexOf("GuiCompat.renderScreen(popup,");
+		int popup = source.indexOf("renderHostedContent(popup, graphics, mouseX, mouseY, delta);", backdrop);
 		assertTrue(parent >= 0 && parent < overlay && overlay < backdrop && backdrop < popup);
+		int helper = source.indexOf("public static void renderHostedContent(");
+		int enableHosted = source.indexOf("renderingHostedPopup = true;", helper);
+		int drawContent = source.indexOf("GuiCompat.renderScreen(popup,", helper);
+		int restoreHosted = source.indexOf("renderingHostedPopup = previous;", helper);
+		assertTrue(helper >= 0 && helper < enableHosted && enableHosted < drawContent && drawContent < restoreHosted);
 		String compatibility = Files.readString(Path.of(
 			"src/client/java/com/wwaypoints/client/compat/GuiCompat.java"));
 		int flush = compatibility.indexOf("graphics.flush();");

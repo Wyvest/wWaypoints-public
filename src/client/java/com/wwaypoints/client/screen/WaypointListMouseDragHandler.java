@@ -24,13 +24,13 @@ final class WaypointListMouseDragHandler {
 		double deltaY,
 		WaypointMouseDragFallback fallback
 	) {
-        if (UiDropdown.capturesPointer()) return true;
 		if (event == null) {
 			return false;
 		}
 		float renderScaleX = WaypointListScaleAnimation.renderScaleX(screen);
 		float renderScaleY = WaypointListScaleAnimation.renderScaleY(screen);
 		event = WaypointListScaleAnimation.scaleMouseEvent(screen, event);
+		if (UiDropdown.handleGlobalDrag(event)) return true;
 		deltaX = deltaX / renderScaleX;
 		deltaY = deltaY / renderScaleY;
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
@@ -120,7 +120,7 @@ final class WaypointListMouseDragHandler {
 		if (event == null) {
 			return false;
 		}
-		if (UiDropdown.capturesPointer()) {
+		if (UiDropdown.handleGlobalRelease(event)) {
             WaypointListScrollbarInput.mouseReleased(screen, event);
             if (screen.draggingActive) screen.restoreDragCollapsedContainers();
             screen.draggingActive = false; screen.draggingEntry = null;

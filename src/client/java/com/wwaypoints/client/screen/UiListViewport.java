@@ -72,6 +72,11 @@ final class UiListViewport {
       return (int)Math.round(listTop - listScroll + index * listSpacing);
    }
 
+   static int rowIndexAt(double mouseY, int firstRowY, int rowHeight, int rowCount) {
+      double offset = mouseY - firstRowY;
+      return offset >= 0 && offset < (double) rowHeight * rowCount ? (int) (offset / rowHeight) : -1;
+   }
+
    static boolean containsWithNonNegativeWidth(double mouseX, double mouseY, int left, int top, int width, int bottom) {
       int right = left + Math.max(0, width);
       return mouseX >= left && mouseX <= right && mouseY >= top && mouseY <= bottom;

@@ -189,7 +189,6 @@ final class WaypointListColorPickerController {
 		boolean wideEditor = WaypointListDetailsStateController.wideCollectionEditorActive(screen);
 		boolean largeLayout = largeUiScale(screen);
 		int gap = WaypointListColorPickerRenderer.swatchGap(wideEditor, largeLayout);
-		int availableWidth = largeLayout ? colorSwatchAvailableWidth(screen, wideEditor) : 0;
 		WaypointListColorPickerRenderer.renderSwatches(
 			guiGraphics,
 			screen.colorEyedropperButton,
@@ -200,30 +199,14 @@ final class WaypointListColorPickerController {
 			WaypointListScreen.QUICK_COLOR_SWATCH_COUNT,
 			screen.currentColorRgb,
 			screen.isCurrentEditLocked(),
-			wideEditor,
-			largeLayout,
-			availableWidth,
 			index -> quickColorSwatchRgb(screen, index)
 		);
 	}
 
 	static int colorSwatchSize(WaypointListScreen screen) {
 		boolean wideEditor = WaypointListDetailsStateController.wideCollectionEditorActive(screen);
-		boolean largeLayout = largeUiScale(screen);
-		if (largeLayout) {
-			return WaypointListColorPickerRenderer.swatchSizeForAvailable(
-				wideEditor,
-				colorSwatchAvailableWidth(screen, wideEditor),
-				true
-			);
-		}
-		DetailsLayoutMetrics metrics = detailsLayoutMetrics(screen, wideEditor);
-		return WaypointListColorPickerRenderer.swatchSize(
-			wideEditor,
-			screen.detailsScrollWidth,
-			metrics.labelHeaderWidth(),
-			false
-		);
+		return WaypointListColorPickerRenderer.swatchSizeForAvailable(
+			wideEditor, colorSwatchAvailableWidth(screen, wideEditor), largeUiScale(screen));
 	}
 
 	private static int colorSwatchAvailableWidth(WaypointListScreen screen, boolean wideEditor) {
@@ -231,7 +214,7 @@ final class WaypointListColorPickerController {
 	}
 
 	private static int colorSwatchAvailableWidth(DetailsLayoutMetrics metrics, boolean wideEditor) {
-		int rowX = wideEditor ? metrics.labelX + metrics.rowInset : metrics.labelX + 14;
+		int rowX = metrics.labelX + metrics.rowInset;
 		int rowRight = metrics.labelX + metrics.labelHeaderWidth() - metrics.rowInset - 2;
 		return Math.max(0, rowRight - rowX);
 	}

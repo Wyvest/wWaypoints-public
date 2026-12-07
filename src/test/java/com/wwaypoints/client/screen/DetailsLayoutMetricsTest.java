@@ -17,12 +17,12 @@ class DetailsLayoutMetricsTest {
 		assertEquals(275, metrics.blockX);
 		assertEquals(245, metrics.blockW);
 		assertEquals(8, metrics.gap);
-		assertEquals(14, metrics.rowInset);
+		assertEquals(10, metrics.rowInset);
 		assertEquals(12, metrics.rowGap);
 		assertEquals(112, metrics.labelActionButtonW);
 		assertEquals(70, metrics.blockBrowseButtonW);
 		assertEquals(22, metrics.blockPreviewW);
-		assertEquals(93, metrics.commonDropdownW);
+		assertEquals(97, metrics.commonDropdownW);
 		assertFalse(metrics.wideEditor);
 		assertFalse(metrics.commonBulkEditor);
 		assertFalse(metrics.folderLikeColorEditor);
@@ -32,14 +32,14 @@ class DetailsLayoutMetricsTest {
 	void derivesCaptionAndDropdownPositionsFromSharedMetrics() {
 		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(20, 500, 8, 22, false, false, false);
 
-		assertEquals(34, metrics.captionX());
-		assertEquals(217, metrics.captionWidth());
-		assertEquals(34, metrics.dropdownX(0));
-		assertEquals(34, metrics.primaryDropdownX());
-		assertEquals(68, metrics.dropdownX(34));
+		assertEquals(30, metrics.captionX());
+		assertEquals(225, metrics.captionWidth());
+		assertEquals(30, metrics.dropdownX(0));
+		assertEquals(30, metrics.primaryDropdownX());
+		assertEquals(64, metrics.dropdownX(34));
 		assertEquals(139, metrics.dropdownButtonX(0));
 		assertEquals(173, metrics.dropdownButtonX(34));
-		assertEquals(68, metrics.initialIconPreviewX());
+		assertEquals(64, metrics.initialIconPreviewX());
 	}
 
 	@Test
@@ -74,8 +74,8 @@ class DetailsLayoutMetricsTest {
 	void derivesNarrowLabelCustomizePlacementFromPropertiesPanel() {
 		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(20, 500, 8, 22, false, false, false);
 
-		assertEquals(34, metrics.labelCustomizeX());
-		assertEquals(217, metrics.labelCustomizeWidth());
+		assertEquals(30, metrics.labelCustomizeX());
+		assertEquals(225, metrics.labelCustomizeWidth());
 		assertEquals(254, metrics.labelCustomizeY(100, 140, 300, 22));
 		assertEquals(124, metrics.labelCustomizeY(100, 140, 120, 22));
 	}
@@ -84,8 +84,8 @@ class DetailsLayoutMetricsTest {
 	void derivesWideLabelCustomizePlacementFromPresetDropdown() {
 		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(20, 500, 8, 22, true, false, false);
 
-		assertEquals(289, metrics.labelCustomizeX());
-		assertEquals(217, metrics.labelCustomizeWidth());
+		assertEquals(285, metrics.labelCustomizeX());
+		assertEquals(225, metrics.labelCustomizeWidth());
 		assertEquals(140, metrics.labelCustomizeY(100, 140, 300, 22));
 	}
 

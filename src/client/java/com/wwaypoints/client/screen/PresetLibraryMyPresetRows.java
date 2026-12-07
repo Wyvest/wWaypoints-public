@@ -1,12 +1,78 @@
 package com.wwaypoints.client.screen;
 
+import java.util.List;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 
 final class PresetLibraryMyPresetRows {
 	private PresetLibraryMyPresetRows() {
+	}
+
+	static boolean tabToAdjacentRow(PresetLibraryScreen screen, boolean forward) {
+		int current = focusedRow(screen);
+		if (current < 0) return false;
+		List<AbstractWidget> controls = controls(screen, current);
+		int step = forward ? 1 : -1;
+		for (int i = controls.indexOf(screen.getFocused()) + step; i >= 0 && i < controls.size(); i += step) {
+			if (controls.get(i).active && controls.get(i).visible) return false;
+		}
+
+		int next = current + step;
+		if (next < 0 || next >= screen.myRows.size()) return false;
+		reveal(screen, next);
+		controls = controls(screen, next);
+		for (int i = forward ? 0 : controls.size() - 1; i >= 0 && i < controls.size(); i += step) {
+			AbstractWidget candidate = controls.get(i);
+			if (candidate.active && candidate.visible) {
+				screen.setFocused(candidate);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	static void revealFocusedRow(PresetLibraryScreen screen) {
+		int row = focusedRow(screen);
+		if (row < 0) return;
+		int index = controls(screen, row).indexOf(screen.getFocused());
+		if (reveal(screen, row)) {
+			List<AbstractWidget> controls = controls(screen, row);
+			if (index < controls.size()) screen.setFocused(controls.get(index));
+		}
+	}
+
+	private static int focusedRow(PresetLibraryScreen screen) {
+		var focused = screen.getFocused();
+		if (focused == null) return -1;
+		for (int i = 0; i < screen.myRows.size(); i++) {
+			if (controls(screen, i).contains(focused)) return i;
+		}
+		return -1;
+	}
+
+	private static List<AbstractWidget> controls(PresetLibraryScreen screen, int row) {
+		return screen.myPresetRowWidgets.getOrDefault(screen.myRows.get(row).id, List.of());
+	}
+
+	private static boolean reveal(PresetLibraryScreen screen, int row) {
+		int rowTop = screen.myPresetRowTop(row);
+		int rowHeight = PresetLibraryScreen.MY_PRESET_ROW_H;
+		int top = screen.myPresetRowsTop();
+		int bottom = screen.myPresetRowsBottom();
+		if (bottom - top < rowHeight) {
+			var layout = screen.myPresetRowLayout();
+			rowTop += layout.actionYOffset(rowHeight);
+			rowHeight = layout.actionHeight();
+		}
+		int adjustment = rowTop < top ? rowTop - top : Math.max(0, rowTop + rowHeight - bottom);
+		double scroll = UiListViewport.clampPixelScroll(screen.myPresetsScroll + adjustment, screen.myPresetMaxScroll());
+		if (scroll == screen.myPresetsScroll) return false;
+		screen.myPresetsScroll = scroll;
+		screen.init();
+		return true;
 	}
 
 	static void renderWidget(PresetLibraryScreen screen, net.minecraft.client.gui.components.AbstractWidget widget,
@@ -68,6 +134,7 @@ final class PresetLibraryMyPresetRows {
 						boolean visibleInLists = !captured.visibleInLists;
 						if (LabelPresetStore.setVisibleInLists(captured.id, visibleInLists)) {
 							captured.visibleInLists = visibleInLists;
+							refreshVisibility(screen);
 						}
 					}
 				}
@@ -108,7 +175,8 @@ final class PresetLibraryMyPresetRows {
 				() -> {
 					screen.commitInlineRename();
 					if (LabelPresetStore.isBlockOnlyPreset(captured)) {
-						PresetLibraryBlockPropertiesModal.open(screen, captured);
+						var parent = screen.embeddedMode ? screen.parent : screen;
+						ScreenPopupHost.open(parent, new PresetBlockPropertiesScreen(parent, captured.id));
 						return;
 					}
 					if (captured != null && captured.id != null && screen.parent instanceof PresetLibraryScreen.PresetLibraryParent refreshable) {
@@ -134,7 +202,20 @@ final class PresetLibraryMyPresetRows {
 			screen.registerMyPresetRowWidget(captured, del);
 			screen.addLibraryWidget(del);
 		}
+		screen.updateMyPresetRowWidgetPositions();
 		screen.addLibraryWidget(new RenderCallbackWidget(screen.panelX, screen.panelY + PresetLibraryScreen.HEADER_H, screen.panelW, screen.panelH - PresetLibraryScreen.HEADER_H,
 			(graphics, mouseX, mouseY, delta) -> screen.renderer.renderMyPresetReservedZoneCovers(graphics)));
+	}
+
+	private static void refreshVisibility(PresetLibraryScreen screen) {
+		int visibleCount = PresetDeletionService.visiblePresetCount(screen.myRows);
+		for (LabelPreset preset : screen.myRows) {
+			for (AbstractWidget control : screen.myPresetRowWidgets.getOrDefault(preset.id, List.of())) {
+				if (control instanceof UiTextureButton) {
+					control.setMessage(Component.literal(preset.visibleInLists ? "Hide preset" : "Show preset"));
+					control.active = !LabelPresetStore.isBlockOnlyPreset(preset) && (!preset.visibleInLists || visibleCount > 1);
+				}
+			}
+		}
 	}
 }

@@ -1,6 +1,14 @@
 package com.wwaypoints.client.screen;
 
 final class SettingsComposerPanelGeometry {
+	static final int FRAME_INSET = 10;
+	static final int PANEL_BORDER_INSET = 6;
+	static final int PRESET_BAR_GAP = 8;
+	static final int FOOTER_INSET = 8;
+	static final int FOOTER_BUTTON_GAP = 6;
+	static final int LAYER_ROW_INSET = 2;
+	static final int LAYER_ROW_HIGHLIGHT_PAD = 2;
+	private static final int LAYER_ROW_GAP = 8;
 	private SettingsComposerPanelGeometry() {
 	}
 
@@ -16,24 +24,28 @@ final class SettingsComposerPanelGeometry {
 		return mouseX >= x0 && mouseX <= x1 && mouseY >= y0 && mouseY <= y1;
 	}
 
-	static int layerIndexAt(int panelY, int rowH, double mouseY) {
-		int baseY = panelY + 30;
-		int layerRowH = Math.max(26, rowH + 6);
-		int layerRowGap = 8;
-		int rel = (int)(mouseY - baseY);
-		if (rel < 0) {
-			return -1;
-		}
-		int stride = layerRowH + layerRowGap;
-		return rel / stride;
+	static int layerRowHeight(int rowH) {
+		return Math.max(26, rowH + 6);
+	}
+
+	static int layerRowY(int panelY, int rowH, int index) {
+		return panelY + 30 + index * (layerRowHeight(rowH) + LAYER_ROW_GAP);
+	}
+
+	static int layerSlotAt(int panelY, int rowH, double mouseY) {
+		double relative = mouseY - layerRowY(panelY, rowH, 0);
+		return relative < 0 ? -1 : (int) (relative / (layerRowHeight(rowH) + LAYER_ROW_GAP));
+	}
+
+	static int layerRowAt(int panelY, int rowH, double mouseY) {
+		int index = layerSlotAt(panelY, rowH, mouseY + LAYER_ROW_HIGHLIGHT_PAD);
+		return index >= 0 && mouseY < layerRowY(panelY, rowH, index) + layerRowHeight(rowH) + LAYER_ROW_HIGHLIGHT_PAD
+			? index : -1;
 	}
 
 	static int blockRenderRowY(int panelY, int panelH, int rowH, int layerCount) {
-		int baseY = panelY + 30;
-		int layerRowH = Math.max(26, rowH + 6);
-		int layerRowGap = 8;
-		int naturalY = baseY + layerCount * (layerRowH + layerRowGap) + 10;
-		int bottomY = panelY + panelH - layerRowH - 14;
+		int naturalY = layerRowY(panelY, rowH, layerCount);
+		int bottomY = panelY + panelH - rowH - FOOTER_INSET;
 		return Math.max(naturalY, bottomY);
 	}
 
@@ -45,20 +57,8 @@ final class SettingsComposerPanelGeometry {
 		double mouseX,
 		double mouseY
 	) {
-		int layerRowH = Math.max(26, rowH + 6);
-		int rowLeft = panelX + 2;
-		int rowRight = panelX + panelW - 2;
-		return mouseX >= rowLeft && mouseX <= rowRight && mouseY >= rowY - 2 && mouseY <= rowY + layerRowH + 2;
-	}
-
-	static boolean blockRenderCheckContains(int panelX, int panelW, double mouseX, double mouseY, boolean rowContains) {
-		if (!rowContains) {
-			return false;
-		}
-		int rowRight = panelX + panelW - 2;
-		int checkSize = 14;
-		int checkX = rowRight - checkSize - 8;
-		return mouseX >= checkX - 4 && mouseX <= checkX + checkSize + 4;
+		return mouseX >= panelX + 4 && mouseX < panelX + panelW - 2
+			&& mouseY >= rowY && mouseY < rowY + rowH;
 	}
 
 	record PanelLayout(
@@ -74,20 +74,23 @@ final class SettingsComposerPanelGeometry {
 		int propsY,
 		int propsW,
 		int propsH,
-		int propsScrollTop,
-		int propsScrollBottom
+		int propsScrollTop
 	) {
 	}
 
-	static PanelLayout composerPanels(int outerX, int outerW, int areaY, int areaH, int outerGap, int rowH) {
+	static PanelLayout composerPanels(int outerX, int outerW, int areaY, int areaH, int outerGap) {
 		int layersW = Math.min(160, Math.max(130, Math.round(outerW * 0.18F)));
 		int propsW = Math.min(260, Math.max(210, Math.round(outerW * 0.28F)));
-		int canvasW = Math.max(160, outerW - layersW - propsW - outerGap * 2);
+		int columnSpace = outerW - outerGap * 2;
+		if (columnSpace < layersW + propsW + 160) {
+			layersW = Math.min(layersW, Math.max(1, columnSpace / 3));
+			propsW = Math.min(propsW, Math.max(1, columnSpace * 2 / 5));
+		}
+		int canvasW = Math.max(1, columnSpace - layersW - propsW);
 		int layersX = outerX;
 		int canvasX = layersX + layersW + outerGap;
 		int propsX = canvasX + canvasW + outerGap;
 		int propsScrollTop = areaY + 74;
-		int propsScrollBottom = areaY + areaH - Math.max(16, rowH) - 32;
 		return new PanelLayout(
 			layersX,
 			areaY,
@@ -101,8 +104,7 @@ final class SettingsComposerPanelGeometry {
 			areaY,
 			propsW,
 			areaH,
-			propsScrollTop,
-			propsScrollBottom
+			propsScrollTop
 		);
 	}
 

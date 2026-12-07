@@ -3,87 +3,84 @@ package com.wwaypoints.client.screen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+
 import java.util.List;
 
-/** Import decisions share the same scale and measured text layout as other modals. */
+/** Selects an import policy while keeping the destination and the actions readable. */
 final class ImportDecisionScreen extends ScaledModalScreen {
-    record Choice(String label, Runnable action, boolean emphasized) {}
-    private final String message;
-    private final List<Choice> primaryChoices;
-    private final Choice cancelChoice;
-    private List<net.minecraft.util.FormattedCharSequence> lines = List.of();
+	record Choice(String label, Runnable action) {}
 
-    ImportDecisionScreen(net.minecraft.client.gui.screens.Screen parent, String message,
-        List<Choice> primaryChoices, Choice cancelChoice) {
-        super(parent, Component.literal("Import waypoints"), 460, 280, 130);
-        this.message = message == null ? "" : message;
-        this.primaryChoices = primaryChoices == null ? List.of() : List.copyOf(primaryChoices);
-        this.cancelChoice = cancelChoice;
-    }
-	static ImportDecisionScreen confirm(Screen parent, String message, Runnable onConfirm, Runnable onCancel) {
-		return new ImportDecisionScreen(
-			parent,
-			message,
-			List.of(new Choice("Import", onConfirm, true)),
-			new Choice("Cancel", onCancel, false)
-		);
+	private static final int DESTINATION_MAX_LINES = 4;
+	private static final int GAP = 6;
+	private static final int DESCRIPTION_TOP = 36;
+	private final String description;
+	private final String destination;
+	private final Choice keep;
+	private final Choice replace;
+	private List<FormattedCharSequence> descriptionLines = List.of();
+	private List<FormattedCharSequence> destinationLines = List.of();
+	private int destinationY;
+	private int footerTop;
+
+	ImportDecisionScreen(Screen parent, String title, String description, String destination, Choice keep, Choice replace) {
+		super(parent, Component.literal(title), 460, 214, 156);
+		this.description = description;
+		this.destination = destination;
+		this.keep = keep;
+		this.replace = replace;
+		padding = 16;
 	}
 
-	static ImportDecisionScreen choose(
-		Screen parent,
-		String message,
-		String leftLabel,
-		String rightLabel,
-		Runnable onLeft,
-		Runnable onRight,
-		String cancelLabel,
-		Runnable onCancel
-	) {
-		return new ImportDecisionScreen(
-			parent,
-			message,
-			List.of(
-				new Choice(leftLabel != null ? leftLabel : "Left", onLeft, true),
-				new Choice(rightLabel != null ? rightLabel : "Right", onRight, false)
-			),
-			new Choice(cancelLabel != null ? cancelLabel : "Cancel", onCancel, false)
-		);
+	@Override protected int minimumLayoutWidth() { return 400; }
+	@Override protected int minimumLayoutHeight() { return preferredPanelHeight + 24; }
+
+	@Override
+	protected void initModal() {
+		int contentWidth = panelWidth - padding * 2;
+		int lineStep = font.lineHeight + 3;
+		descriptionLines = font.split(Component.literal(description), contentWidth);
+		destinationLines = UiRenderUtil.wrapWithEllipsis(font, destination, contentWidth, DESTINATION_MAX_LINES);
+
+		int destinationTop = DESCRIPTION_TOP + descriptionLines.size() * lineStep + GAP;
+		int choicesTop = destinationTop + destinationLines.size() * lineStep + 12;
+		int actionsHeight = buttonHeight * 2 + GAP;
+		panelHeight = choicesTop + actionsHeight + 10 + ImportUiChrome.ACTION_FOOTER_HEIGHT;
+		panelY = (height - panelHeight) / 2;
+		destinationY = panelY + destinationTop;
+		footerTop = panelY + panelHeight - ImportUiChrome.ACTION_FOOTER_HEIGHT;
+
+		int right = panelX + panelWidth - padding;
+		int cancelY = ImportUiChrome.footerActionTop(panelY + panelHeight, ImportUiChrome.ACTION_FOOTER_HEIGHT, buttonHeight);
+		addModalWidget(new UiButton(right - 84, cancelY, 84, buttonHeight,
+			Component.literal("Cancel"), this::closeToParent));
+		addChoice(keep, panelY + choicesTop, UiButton.Style.PRIMARY);
+		addChoice(replace, panelY + choicesTop + buttonHeight + GAP, UiButton.Style.DANGER);
+		addModalWidget(UiDialogClose.button(panelX + panelWidth, panelY, PANEL_HEADER_HEIGHT, this::closeToParent));
 	}
 
-    @Override protected int minimumLayoutWidth() { return 400; }
-    @Override protected int minimumLayoutHeight() { return 260; }
-    @Override protected void initModal() {
-        lines = font.split(Component.literal(message), panelWidth - 32);
-        int textHeight = lines.size() * (font.lineHeight + 3);
-        int choiceRows = primaryChoices.size() > 1 ? primaryChoices.size() : 0;
-        panelHeight = 44 + textHeight + choiceRows * 26 + 52;
-        panelY = (height - panelHeight) / 2;
-        int y = panelY + 44 + textHeight;
-        if (primaryChoices.size() > 1) {
-            for (Choice choice : primaryChoices) {
-                addModalWidget(new UiButton(panelX + 16, y, panelWidth - 32, 20,
-                    Component.literal(choice.label()), () -> run(choice), choice.emphasized(), choice.emphasized() ? UiButton.Style.PRIMARY : UiButton.Style.DEFAULT));
-                y += 26;
-            }
-        } else if (!primaryChoices.isEmpty()) {
-            Choice choice = primaryChoices.get(0);
-            addModalWidget(new UiButton(panelX + panelWidth - 196, panelY + panelHeight - 34, 180, 20,
-                Component.literal(choice.label()), () -> run(choice), true, UiButton.Style.PRIMARY));
-        }
-        if (cancelChoice != null) addModalWidget(new UiButton(panelX + 16, panelY + panelHeight - 34,
-            84, 20, Component.literal(cancelChoice.label()), this::cancel));
-    }
-    @Override protected void renderModalHeaderTitle(GuiGraphics g) {
-        g.drawString(font, title, panelX + 16, panelY + 8, UiTheme.TEXT, false);
-    }
-    @Override protected void renderModalContent(GuiGraphics g, int mx, int my, float delta) {
-        int y = panelY + 40;
-        for (var line : lines) { g.drawString(font, line, panelX + 16, y, UiTheme.TEXT, false); y += font.lineHeight + 3; }
-    }
-    @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        if (event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) { cancel(); return true; }
-        return super.keyPressed(event);
-    }
-    private void run(Choice choice) { if (choice != null && choice.action() != null) choice.action().run(); }
-    private void cancel() { if (cancelChoice != null) run(cancelChoice); else closeToParent(); }
+	private void addChoice(Choice choice, int y, UiButton.Style style) {
+		addModalWidget(new UiButton(panelX + padding, y, panelWidth - padding * 2, buttonHeight,
+			Component.literal(choice.label()), choice.action(), true, style));
+	}
+
+	@Override
+	protected void renderModalHeaderTitle(GuiGraphics graphics) {
+		graphics.drawString(font, title, panelX + padding,
+			UiRenderUtil.centeredTextY(panelY, PANEL_HEADER_HEIGHT, font.lineHeight), UiTheme.TEXT, false);
+	}
+
+	@Override
+	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		drawLines(graphics, descriptionLines, panelY + DESCRIPTION_TOP, UiTheme.TEXT);
+		drawLines(graphics, destinationLines, destinationY, UiTheme.TEXT_MUTED);
+		graphics.hLine(panelX + padding, panelX + panelWidth - padding - 1, footerTop, UiTheme.PANEL_BORDER);
+	}
+
+	private void drawLines(GuiGraphics graphics, List<FormattedCharSequence> lines, int y, int color) {
+		for (var line : lines) {
+			graphics.drawString(font, line, panelX + padding, y, color, false);
+			y += font.lineHeight + 3;
+		}
+	}
 }

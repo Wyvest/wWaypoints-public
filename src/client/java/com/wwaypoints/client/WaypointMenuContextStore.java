@@ -31,10 +31,6 @@ public final class WaypointMenuContextStore {
 		return WAYPOINT_MENU_NAV_BY_CONTEXT.get(key);
 	}
 
-	public static void setMenuNavigation(String key, List<WaypointMenuNavigation.Entry> stack) {
-		menuNavigation(key).setStack(stack);
-	}
-
 	public static boolean allowsWaypoint(String key, WaypointManager manager, String waypointId) {
 		if (waypointId == null) {
 			return false;

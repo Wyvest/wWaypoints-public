@@ -20,6 +20,7 @@ import java.util.List;
 public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	final PresetLibraryRenderer renderer = new PresetLibraryRenderer(this);
 	final PresetLibraryInvitations invitations = new PresetLibraryInvitations(this);
+	final PresetLibraryNameDialogs nameDialogs = new PresetLibraryNameDialogs();
 	public PresetLibraryScreen(Screen parent) {
 		this(parent, false);
 	}
@@ -71,11 +72,12 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 
 	@Override
 	protected void init() {
-		blockPropertiesModal.edits.finish();
+		setFocused(null);
 		this.clearWidgets();
 		myPresetRowWidgets.clear();
 		myPresetTooltips.clear();
 		renameBox = null;
+		createNameBox = null;
 		duplicateNameBox = null;
 		LabelPresetStore.ensureLoaded();
 
@@ -126,18 +128,16 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		if (createModalOpen) {
 			addRenderableWidget(new RenderCallbackWidget(panelX, panelY, panelW, panelH,
 				(graphics, mouseX, mouseY, delta) -> renderer.renderCreateFromView(graphics, renderMouseX, renderMouseY)));
-			initCreateFromNameField();
 		}
 		if (duplicateModalPreset != null) {
 			addRenderableWidget(new RenderCallbackWidget(panelX, panelY, panelW, panelH,
 				(graphics, mouseX, mouseY, delta) -> renderer.renderDuplicatePresetModal(graphics, renderMouseX, renderMouseY)));
-			initDuplicateNameField();
 		}
 		if (importModalOpen) {
 			addRenderableWidget(new RenderCallbackWidget(panelX, panelY, panelW, panelH,
 				(graphics, mouseX, mouseY, delta) -> renderer.renderImportModal(graphics, renderMouseX, renderMouseY)));
 		}
-		PresetLibraryBlockPropertiesModal.init(this);
+		nameDialogs.init(this);
 	}
 
 	public interface PresetLibraryParent {
@@ -149,7 +149,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	}
 
 	public boolean hasOpenModal() {
-		return createModalOpen || duplicateModalPreset != null || importModalOpen || deleteModalPreset != null || blockPropertiesModal.active();
+		return createModalOpen || duplicateModalPreset != null || importModalOpen;
 	}
 
 	void rebuildRows() {
@@ -160,6 +160,10 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	void registerMyPresetRowWidget(LabelPreset preset, AbstractWidget widget) {
 		if (preset == null || preset.id == null || widget == null) return;
 		myPresetRowWidgets.computeIfAbsent(preset.id, id -> new ArrayList<>()).add(widget);
+	}
+
+	void addNameDialogInput(AbstractWidget widget) {
+		addWidget(widget);
 	}
 
 	void addLibraryWidget(AbstractWidget widget) {
@@ -175,84 +179,16 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		}
 	}
 
-	private void initCreateFromNameField() {
-		int fieldW = createNameFieldW();
-		int fieldX = createNameFieldX(fieldW);
-		int fieldY = createNameFieldY();
-		if ((presetNameDraft == null || presetNameDraft.isBlank()) && selectedBuiltIn != null) {
-			presetNameDraft = LabelPresetStore.suggestedNameForBuiltIn(selectedBuiltIn.builtInId());
-			presetNameUserModified = false;
-		}
-		createNameBox = new PresetLibraryModalEditBox(
-			this.font,
-			fieldX,
-			fieldY,
-			fieldW,
-			NAME_FIELD_H,
-			Component.literal("Preset name"),
-			() -> createModalOpen,
-			() -> createModalOpenedAtMs,
-			this::createModalX,
-			this::createModalY,
-			this::createModalW,
-			this::createModalH
-		);
-		createNameBox.setMaxLength(32);
-		createNameBox.setBordered(true);
-		createNameBox.setValue(presetNameDraft != null ? presetNameDraft : "");
-		createNameBox.setCursorPosition(createNameBox.getValue().length());
-		createNameBox.setHighlightPos(createNameBox.getCursorPosition());
-		createNameBox.setResponder(v -> {
-			presetNameDraft = v != null ? v : "";
-			if (!suppressPresetNameResponder) {
-				presetNameUserModified = true;
-			}
-			validationError = "";
-		});
-		addRenderableWidget(createNameBox);
-	}
-
-	private void initDuplicateNameField() {
-		int fieldW = duplicateNameFieldW();
-		int fieldX = duplicateNameFieldX(fieldW);
-		int fieldY = duplicateNameFieldY();
-		duplicateNameBox = new PresetLibraryModalEditBox(
-			this.font,
-			fieldX,
-			fieldY,
-			fieldW,
-			NAME_FIELD_H,
-			Component.literal("Preset name"),
-			() -> duplicateModalPreset != null,
-			() -> duplicateModalOpenedAtMs,
-			this::duplicateModalX,
-			this::duplicateModalY,
-			this::duplicateModalW,
-			this::duplicateModalH
-		);
-		duplicateNameBox.setMaxLength(32);
-		duplicateNameBox.setBordered(true);
-		duplicateNameBox.setValue(duplicateNameDraft != null ? duplicateNameDraft : "");
-		duplicateNameBox.setCursorPosition(duplicateNameBox.getValue().length());
-		duplicateNameBox.setHighlightPos(duplicateNameBox.getCursorPosition());
-		duplicateNameBox.setResponder(v -> {
-			duplicateNameDraft = v != null ? v : "";
-			duplicateValidationError = "";
-		});
-		addRenderableWidget(duplicateNameBox);
-		this.setFocused(duplicateNameBox);
-		duplicateNameBox.setFocused(true);
-	}
-
 	private void initFooterButtons() {
 		if (activeView == View.MY_PRESETS) {
 			int y = panelY + panelH - PAD - MY_PRESET_FOOTER_BUTTON_H;
-			int doneX = panelX + PAD;
+			int doneX = libraryTextX();
 			int doneW = 76;
 			int createW = 104;
-			int createX = panelX + panelW - PAD - createW;
+			int createX = panelX + panelW - (doneX - panelX) - createW;
 			addRenderableWidget(new UiButton(createX, y, createW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Create New"), this::openCreateFrom, true, UiButton.Style.PRIMARY));
 			addRenderableWidget(new UiButton(doneX, y, doneW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Done"), this::closeToParent, true));
+			if (!embeddedMode) addRenderableWidget(UiDialogClose.button(panelX + panelW, panelY, HEADER_H, this::closeToParent));
 		}
 	}
 
@@ -260,7 +196,6 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		commitInlineRename();
 		selectedBuiltIn = builtInRows.isEmpty() ? null : builtInRows.get(0);
 		presetNameDraft = selectedBuiltIn != null ? LabelPresetStore.suggestedNameForBuiltIn(selectedBuiltIn.builtInId()) : "";
-		presetNameUserModified = false;
 		validationError = "";
 		createModalOpen = true;
 		createModalOpenedAtMs = System.currentTimeMillis();
@@ -270,7 +205,6 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	void cancelCreateFlow() {
 		selectedBuiltIn = null;
 		presetNameDraft = "";
-		presetNameUserModified = false;
 		validationError = "";
 		createModalOpen = false;
 		createModalOpenedAtMs = 0L;
@@ -305,17 +239,6 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		this.init();
 	}
 
-	void setCreateNameDraft(String value) {
-		presetNameDraft = value != null ? value : "";
-		if (createNameBox != null) {
-			suppressPresetNameResponder = true;
-			createNameBox.setValue(presetNameDraft);
-			createNameBox.setCursorPosition(createNameBox.getValue().length());
-			createNameBox.setHighlightPos(createNameBox.getCursorPosition());
-			suppressPresetNameResponder = false;
-		}
-	}
-
 	void confirmDuplicatePreset() {
 		if (duplicateModalPreset == null || duplicateModalPreset.id == null) return;
 		String name = duplicateNameBox != null ? duplicateNameBox.getValue() : duplicateNameDraft;
@@ -346,12 +269,6 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		}
 		rebuildRows();
 		this.init();
-	}
-
-	@Override
-	public void removed() {
-		blockPropertiesModal.edits.finish();
-		super.removed();
 	}
 
 	private void closeToParent() {
@@ -387,7 +304,6 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		}
 		createModalOpen = false;
 		presetNameDraft = "";
-		presetNameUserModified = false;
 		selectedBuiltIn = null;
 		statusMessage = "Created " + LabelPresetStore.displayName(created);
 		statusColor = UiTheme.TEXT;
@@ -416,41 +332,13 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 			WaypointsClient.toast("At least one other label preset is required.");
 			return;
 		}
-		deleteModalPreset = preset;
-		deleteModalCounts = counts != null ? counts : new PresetDeleteConfirmScreen.AffectCounts(0, 0);
-		deleteModalReplacements = replacements;
-		deleteModalReplacement = replacements.isEmpty() ? null : replacements.get(0);
-		deleteModalShowImpact = hasSavedReferences;
-		deleteModalDropdownOpen = false;
-		deleteModalOpenedAtMs = System.currentTimeMillis();
-		deleteModalDropdownOpenedAtMs = 0L;
-		deleteModalDropdownClosedAtMs = 0L;
-		deleteModalDropdownScroll = 0.0;
 		commitInlineRename();
-	}
-
-	void closeDeleteModal() {
-		deleteModalPreset = null;
-		deleteModalCounts = new PresetDeleteConfirmScreen.AffectCounts(0, 0);
-		deleteModalReplacements = List.of();
-		deleteModalReplacement = null;
-		deleteModalShowImpact = false;
-		deleteModalDropdownOpen = false;
-		deleteModalOpenedAtMs = 0L;
-		deleteModalDropdownOpenedAtMs = 0L;
-		deleteModalDropdownClosedAtMs = 0L;
-		deleteModalDropdownScroll = 0.0;
-	}
-
-	void confirmDeleteModal() {
-		if (deleteModalPreset == null) return;
-		LabelPreset preset = deleteModalPreset;
-		LabelPreset replacement = deleteModalShowImpact ? deleteModalReplacement : null;
-		if (deleteModalShowImpact && replacement == null) return;
-		closeDeleteModal();
-		PresetDeletionService.applyDeletion(preset, replacement);
-		rebuildRows();
-		this.init();
+		Screen popupParent = embeddedMode ? parent : this;
+		ScreenPopupHost.open(popupParent, new PresetDeleteConfirmScreen(
+			popupParent, preset, counts, replacements, renderer, replacement -> {
+				PresetDeletionService.applyDeletion(preset, replacement);
+				rebuildRows();
+			}));
 	}
 
 	@Override
@@ -459,7 +347,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		int my = (int)Math.round(mouseY / screenScale);
 		renderMouseX = mx;
 		renderMouseY = my;
-		boolean modalActive = deleteModalPreset != null || createModalOpen || duplicateModalPreset != null || importModalOpen || blockPropertiesModal.active();
+		boolean modalActive = createModalOpen || duplicateModalPreset != null || importModalOpen;
 		int bgMx = modalActive ? -100000 : mx;
 		int bgMy = modalActive ? -100000 : my;
 		if (embeddedMode) {
@@ -469,7 +357,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 			updateMyPresetRowWidgetPositions();
 			renderer.renderStatus(g);
 			super.render(g, bgMx, bgMy, delta);
-			renderer.renderDeletePresetModal(g, mx, my);
+
 			return;
 		}
 		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
@@ -511,7 +399,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		renderer.renderStatus(g);
 
 		super.render(g, bgMx, bgMy, delta);
-		renderer.renderDeletePresetModal(g, mx, my);
+
 		if (openPosePushed) {
 			com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 		}
@@ -520,11 +408,6 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	}
 
 	void renderMyPresetTooltips(GuiGraphics g, int hoverMouseX, int hoverMouseY, int tooltipMouseX, int tooltipMouseY) {
-		if (blockPropertiesModal.active()) {
-			if (blockPropertiesModal.blockDisplayToggle != null) blockPropertiesModal.blockDisplayToggle.renderLockTooltip(
-				g, uiFont(), hoverMouseX, hoverMouseY, tooltipMouseX, tooltipMouseY);
-			return;
-		}
 		myPresetTooltips.renderRegistered(g, uiFont(), hoverMouseX, hoverMouseY, tooltipMouseX, tooltipMouseY);
 	}
 
@@ -537,24 +420,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		if (PresetLibraryKeybindController.handleMouseClicked(this, scaled)) {
 			return true;
 		}
-		if (deleteModalPreset != null) {
-			return PresetLibraryModalClickHandler.handleDeleteModalClick(this, scaled.x(), scaled.y(), scaled.button());
-		}
-		if (blockPropertiesModal.active()) {
-			return PresetLibraryBlockPropertiesModal.mouseClicked(this, scaled, doubleClick);
-		}
-		if (createModalOpen) {
-			if (createNameBox != null && createNameBox.isMouseOver(scaled.x(), scaled.y())) {
-				return super.mouseClicked(scaled, doubleClick);
-			}
-			return PresetLibraryModalClickHandler.handleCreateModalClick(this, scaled.x(), scaled.y(), scaled.button());
-		}
-		if (duplicateModalPreset != null) {
-			if (duplicateNameBox != null && duplicateNameBox.isMouseOver(scaled.x(), scaled.y())) {
-				return super.mouseClicked(scaled, doubleClick);
-			}
-			return PresetLibraryModalClickHandler.handleDuplicateModalClick(this, scaled.x(), scaled.y(), scaled.button());
-		}
+		if (createModalOpen || duplicateModalPreset != null) return nameDialogs.click(this, scaled, doubleClick);
 		if (importModalOpen) {
 			return PresetLibraryModalClickHandler.handleImportModalClick(this, scaled.x(), scaled.y(), scaled.button());
 		}
@@ -628,25 +494,6 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		//double deltaX = 0.0;
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
-		if (deleteModalPreset != null) {
-			if (deleteModalDropdownOpen) {
-				int modalW = deleteModalW();
-				int x = deleteModalX();
-				int y = deleteModalY();
-				int dropdownX = x + 18;
-				int dropdownY = y + 170;
-				int dropdownW = modalW - 36;
-				int dropdownH = 46;
-				int rowH = 46;
-				int menuY = dropdownY + dropdownH + 3;
-				int menuH = Math.min(4, deleteModalReplacements.size()) * rowH;
-				if (mx >= dropdownX && mx <= dropdownX + dropdownW && my >= menuY && my <= menuY + menuH) {
-					int maxScroll = Math.max(0, deleteModalReplacements.size() * rowH - menuH);
-					deleteModalDropdownScroll = UiListViewport.scrollPixelsByWheel(deleteModalDropdownScroll, deltaY, 24.0, maxScroll);
-				}
-			}
-			return true;
-		}
 		if (createModalOpen) {
 			return true;
 		}
@@ -656,7 +503,6 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		if (importModalOpen) {
 			return true;
 		}
-		if (blockPropertiesModal.active()) return true;
 		if (activeView == View.MY_PRESETS && mx >= panelX && mx <= panelX + panelW && my >= myPresetRowsTop() && my <= myPresetRowsBottom()) {
 			double maxScroll = myPresetMaxScroll();
 			if (maxScroll > 0.5) {
@@ -709,28 +555,9 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 			return false;
 		}
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		if (deleteModalPreset != null) {
-			return true;
-		}
-		if (createModalOpen) {
-			if (createNameBox != null && this.getFocused() == createNameBox) {
-				return super.mouseReleased(scaled);
-			}
-			return true;
-		}
-		if (duplicateModalPreset != null) {
-			if (duplicateNameBox != null && this.getFocused() == duplicateNameBox) {
-				return super.mouseReleased(scaled);
-			}
-			return true;
-		}
+		if (createModalOpen || duplicateModalPreset != null) return nameDialogs.release(this, scaled);
 		if (importModalOpen) {
 			return true;
-		}
-		if (blockPropertiesModal.active()) {
-			boolean handled = super.mouseReleased(scaled);
-			if (scaled.button() == 0) blockPropertiesModal.edits.finish();
-			return handled;
 		}
 		if (scaled.button() == 0 && draggingMyPresetScrollbar) {
 			draggingMyPresetScrollbar = false;
@@ -754,9 +581,6 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		if (deleteModalPreset != null) {
-			return true;
-		}
 		if (createModalOpen) {
 			if (createNameBox != null && this.getFocused() == createNameBox) {
 				return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);
@@ -771,10 +595,6 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		}
 		if (importModalOpen) {
 			return true;
-		}
-		if (blockPropertiesModal.active()) {
-			// The focused slider owns the gesture even when the pointer leaves the modal.
-			return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);
 		}
 		if (renameBox != null && editingPresetId != null && this.getFocused() == renameBox) {
 			return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);
@@ -805,50 +625,12 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		if (PresetLibraryKeybindController.handleKeyPressed(this, event)) {
 			return true;
 		}
-		if (event != null && deleteModalPreset != null) {
-			if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
-				if (deleteModalDropdownOpen) {
-					closeDeleteModalDropdown();
-				} else {
-					closeDeleteModal();
-				}
-				return true;
-			}
-			return true;
-		}
-		if (event != null && createModalOpen) {
-			if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
-				confirmCreatePreset();
-				return true;
-			}
-			if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
-				cancelCreateFlow();
-				return true;
-			}
-		}
-		if (event != null && duplicateModalPreset != null) {
-			if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
-				confirmDuplicatePreset();
-				return true;
-			}
-			if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
-				closeDuplicateModal();
-				return true;
-			}
-		}
+		if (createModalOpen || duplicateModalPreset != null) return nameDialogs.keyPressed(this, event);
 		if (event != null && importModalOpen) {
 			if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
 				closeImportModal();
 				return true;
 			}
-			return true;
-		}
-		if (event != null && blockPropertiesModal.active()) {
-			if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
-				PresetLibraryBlockPropertiesModal.close(this);
-				return true;
-			}
-			super.keyPressed(event);
 			return true;
 		}
 		if (event != null && editingPresetId != null) {
@@ -864,7 +646,26 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		if (embeddedMode && event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
 			return false;
 		}
-		return super.keyPressed(event);
+		boolean tab = event != null && event.key() == GLFW.GLFW_KEY_TAB && editingPresetId == null;
+		if (tab) {
+			boolean forward = (event.modifiers() & GLFW.GLFW_MOD_SHIFT) == 0;
+			if (PresetLibraryMyPresetRows.tabToAdjacentRow(this, forward)) return true;
+			if (embeddedMode && getFocused() != null
+				&& nextFocusPath(new net.minecraft.client.gui.navigation.FocusNavigationEvent.TabNavigation(forward)) == null) {
+				setFocused(null);
+				return false;
+			}
+		}
+		var previousFocus = getFocused();
+		boolean handled = super.keyPressed(event);
+		if (UiKeyActivation.isActivation(event) && editingPresetKeyMapping != null) {
+			presetCaptureStartingKey = event.key();
+		}
+		if (tab && getFocused() != previousFocus) {
+			PresetLibraryMyPresetRows.revealFocusedRow(this);
+			return true;
+		}
+		return handled;
 	}
 
 	@Override
@@ -872,7 +673,6 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		if (PresetLibraryKeybindController.handleKeyReleased(this, event)) {
 			return true;
 		}
-		if (blockPropertiesModal.active()) { super.keyReleased(event); return true; }
 		return super.keyReleased(event);
 	}
 

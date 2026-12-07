@@ -17,6 +17,9 @@ final class SettingsSharingMembershipCard extends CompatAbstractWidget {
     private static final int MUTED = 0xFFC0B7B5;
     private static final int PAD = 16;
     private static final int GAP = 12;
+    private static final int CONNECTION_HEIGHT = 24;
+    private static final int AVATAR_SIZE = 16;
+    private static final int ACCOUNT_ROW_OFFSET = PAD + 16;
     private static final String[] TITLES = {"Send waypoints", "Shared folders"};
     private static final String[] DESCRIPTIONS = {
         "Send waypoints directly to friends.",
@@ -60,7 +63,7 @@ final class SettingsSharingMembershipCard extends CompatAbstractWidget {
         memberY = (stacked ? purchaseY + 28 + 8 + textHeight("Join, then sign in below.", innerW, false)
             : railY + railH) + PAD;
         CompatWidget.setHeight(this, memberY + PAD + Math.max(36,
-            16 + Math.max(16, textHeight(connectionStatus(), Math.max(80, innerW - 176), false))) + PAD);
+            16 + accountRowHeight()) + PAD);
         active = false;
     }
 
@@ -72,8 +75,8 @@ final class SettingsSharingMembershipCard extends CompatAbstractWidget {
         String action = SettingsSharingPage.membershipPending(state)
             ? state.status() == SharingAuthService.Status.WAITING ? "Restart sign-in" : "Opening browser..."
             : linked ? "Refresh membership" : card.flow.checkoutOpened ? "Activate membership" : "Sign in with Patreon";
-        UiButton connection = new UiButton(card.getX() + card.getWidth() - PAD - 142, y + card.memberY + PAD + 6,
-            142, 24, Component.literal(action), connect, false);
+        UiButton connection = new UiButton(card.getX() + card.getWidth() - PAD - 142, y + card.memberY + ACCOUNT_ROW_OFFSET + (card.accountRowHeight() - CONNECTION_HEIGHT) / 2,
+            142, CONNECTION_HEIGHT, Component.literal(action), connect, false);
         connection.active = state == null || (state.status() != SharingAuthService.Status.STARTING && state.status() != SharingAuthService.Status.CHECKING);
         screen.addSettingsWidget(connection);
         int rx = card.stacked ? card.getX() + PAD + card.innerW - 174 : card.railX() + 12;
@@ -146,9 +149,15 @@ final class SettingsSharingMembershipCard extends CompatAbstractWidget {
             UiRenderUtil.outlineRounded(graphics, x, top, x + featureW, top + featureH, 0xFF55454A);
             GuiCompat.blit(graphics, CompatId.of("wwaypoints", "textures/gui/icons/" + icons[i] + ".png"),
                 x + 12, top + 12, 0, 0, 16, 16, 16, 16, ACCENT);
-            text(graphics, TITLES[i], x + 34, top + 15, featureW - 46, UiTheme.TEXT, true);
+            text(graphics, TITLES[i], x + 34, UiRenderUtil.centeredTextY(top + 12, 16, font.lineHeight), featureW - 46, UiTheme.TEXT, true);
             text(graphics, DESCRIPTIONS[i], x + 12, top + bodyY, featureW - 24, MUTED, false);
         }
+    }
+
+    private int statusWidth() { return Math.max(58, innerW - 176); }
+
+    private int accountRowHeight() {
+        return Math.max(CONNECTION_HEIGHT, textHeight(connectionStatus(), statusWidth(), false));
     }
 
     private void renderConnection(GuiGraphics graphics) {
@@ -159,10 +168,13 @@ final class SettingsSharingMembershipCard extends CompatAbstractWidget {
             ? "Already connected" : "Already a member?";
         text(graphics, heading, x, y + PAD, width, UiTheme.TEXT, true);
         String status = connectionStatus();
+        int rowY = y + ACCOUNT_ROW_OFFSET;
+        int rowHeight = accountRowHeight();
         SharePlayerFace.render(graphics, account != null && !account.minecraftUsername().isBlank()
             ? account.minecraftUsername() : net.minecraft.client.Minecraft.getInstance().getUser().getName(),
-            x, y + PAD + 16, 16);
-        text(graphics, status, x + 22, y + PAD + 18, Math.max(1, width - 22), MUTED, false);
+            x, rowY + (rowHeight - AVATAR_SIZE) / 2, AVATAR_SIZE);
+        int statusInkHeight = Math.max(1, textHeight(status, statusWidth(), false) - 2);
+        text(graphics, status, x + 22, rowY + (rowHeight - statusInkHeight + 1) / 2, statusWidth(), MUTED, false);
     }
 
     private String connectionStatus() {

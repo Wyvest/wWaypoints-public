@@ -526,7 +526,6 @@ public final class HopliteAppearanceScreen extends com.wwaypoints.client.compat.
 
 	@Override
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-        if (UiDropdown.capturesPointer()) return true;
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
 		return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);

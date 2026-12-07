@@ -54,7 +54,6 @@ public class WaypointListScreen extends WaypointListScreenState {
 	static final String MULTIPLE_CUSTOM_ICONS_DROPDOWN_ID = "__wwaypoints_multiple_custom_icons__";
 	static final int LIST_ROW_HEIGHT = 22;
 	static final int LIST_ROW_GAP = 4;
-	static final int LIST_SPACING = LIST_ROW_HEIGHT + LIST_ROW_GAP;
 	static final int LIST_INNER_PADDING = 8;
 	static final int LIST_SCROLL_PADDING = 36;
 	static final int CONTEXT_ROW_HEIGHT = 18;
@@ -726,11 +725,6 @@ public class WaypointListScreen extends WaypointListScreenState {
 		if (shareSelection.isEmpty() || (!managingSharedFolder && shareSelection.stream().anyMatch(waypoint ->
 			waypoint.getType() == Waypoint.Type.FOLDER && SharedFolderVisuals.isSharedFolder(waypoint)))) return;
 		ScreenPopupHost.open(this, new WaypointShareScreen(this, shareSelection));
-	}
-
-	void stopSharingSelectedFolder() {
-		if (selected == null) return;
-		WaypointShareScreen.confirmStopSharing(this, selected, this::requestRefresh);
 	}
 
 	@Override

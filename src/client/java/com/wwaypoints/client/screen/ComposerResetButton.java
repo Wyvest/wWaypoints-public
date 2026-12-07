@@ -86,7 +86,7 @@ final class ComposerResetButton extends com.wwaypoints.client.compat.CompatAbstr
 		g.fill(x, y, x + w, y + h, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, border);
 		g.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
-		int iconSize = Math.min(this.iconTextureSize, Math.max(10, h - 6));
+		int iconSize = Math.min(this.iconTextureSize, Math.max(1, h - 2));
 		Font font = Minecraft.getInstance().font;
 		String label = this.getMessage() != null ? this.getMessage().getString() : "";
 		String ellipsis = "...";
@@ -104,7 +104,7 @@ final class ComposerResetButton extends com.wwaypoints.client.compat.CompatAbstr
 		com.wwaypoints.client.compat.GuiCompat.blit(g, this.icon, 0, 0, 0.0F, 0.0F, this.iconTextureSize, this.iconTextureSize, this.iconTextureSize, this.iconTextureSize, textColor);
 		com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 		int textX = iconX + iconSize + 8;
-		g.drawString(font, Component.literal(label), textX, y + Math.max(0, (h - font.lineHeight) / 2) + 1, textColor, false);
+		g.drawString(font, Component.literal(label), textX, UiRenderUtil.centeredTextY(y, h, font.lineHeight), textColor, false);
 	}
 
 	protected void updateWidgetNarration(NarrationElementOutput out) {

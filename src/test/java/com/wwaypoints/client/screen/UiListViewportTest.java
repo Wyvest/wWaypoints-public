@@ -9,6 +9,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UiListViewportTest {
 	@Test
+	void rowIndexExcludesMenuPaddingAndTheBottomEdge() {
+		assertEquals(-1, UiListViewport.rowIndexAt(23.9, 24, 18, 2));
+		assertEquals(0, UiListViewport.rowIndexAt(24, 24, 18, 2));
+		assertEquals(1, UiListViewport.rowIndexAt(42, 24, 18, 2));
+		assertEquals(1, UiListViewport.rowIndexAt(59.9, 24, 18, 2));
+		assertEquals(-1, UiListViewport.rowIndexAt(60, 24, 18, 2));
+		assertEquals(-1, UiListViewport.rowIndexAt(24, 24, 18, 0));
+	}
+
+	@Test
 	void containsUsesInclusiveListBounds() {
 		assertTrue(UiListViewport.contains(10.0, 20.0, 10, 20, 100, 50));
 		assertTrue(UiListViewport.contains(110.0, 70.0, 10, 20, 100, 50));

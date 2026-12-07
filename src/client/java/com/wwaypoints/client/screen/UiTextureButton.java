@@ -104,6 +104,15 @@ public final class UiTextureButton extends com.wwaypoints.client.compat.CompatAb
       return super.mouseReleased(event);
    }
 
+   @Override
+   public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+      if (!UiKeyActivation.canActivate(this, event) || onPress == null
+         || getY() < clipTop || getY() + getHeight() > clipBottom) return false;
+      playDownSound(Minecraft.getInstance().getSoundManager());
+      onPress.run();
+      return true;
+   }
+
    public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
       int x = this.getX();
       int y = this.getY();
@@ -142,6 +151,7 @@ public final class UiTextureButton extends com.wwaypoints.client.compat.CompatAb
          bg = 402653184;
          border = 687865855;
       }
+      if (active && isFocused()) border = UiTheme.ACCENT;
 
       g.fill(x, y, x + w, y + h, bg);
       com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, border);

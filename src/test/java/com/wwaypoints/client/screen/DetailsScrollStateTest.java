@@ -239,8 +239,8 @@ class DetailsScrollStateTest {
 
 		WaypointDetailsScrollLayout.layout(context);
 
-		assertEquals(34, preset.getX());
-		assertEquals(93, preset.getWidth());
+		assertEquals(30, preset.getX());
+		assertEquals(97, preset.getWidth());
 		assertEquals(100, preset.getY());
 		assertEquals(139, managePresets.getX());
 		assertEquals(112, managePresets.getWidth());

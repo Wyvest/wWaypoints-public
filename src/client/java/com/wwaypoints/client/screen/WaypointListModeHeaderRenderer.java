@@ -46,6 +46,10 @@ final class WaypointListModeHeaderRenderer {
 		};
 	}
 
+	static int titleY(int modeHintY) {
+		return modeHintY + 3;
+	}
+
 	static void render(GuiGraphics guiGraphics, Font font, int detailsLeft, int detailsWidth, int modeHintY, int modeHintHeight, boolean createMode, String title, String helperText, boolean titleOnly) {
 		int titleColor = createMode ? UiTheme.ACCENT : 0xFFC98A3D;
 		int subtitleColor = UiTheme.TEXT_SUBTLE;
@@ -54,7 +58,7 @@ final class WaypointListModeHeaderRenderer {
 		int y = modeHintY;
 		int padX = 10;
 		int titleX = x + padX;
-		int titleY = y + 3;
+		int titleY = titleY(modeHintY);
 		Component titleComponent = Component.literal(title).withStyle(net.minecraft.network.chat.Style.EMPTY.withBold(true));
 		guiGraphics.drawString(font, titleComponent, titleX, titleY, titleColor, false);
 		if (!titleOnly && helperText != null && !helperText.isBlank() && modeHintHeight >= font.lineHeight * 2 + 6) {

@@ -14,7 +14,7 @@ import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
 @Environment(EnvType.CLIENT)
-final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderButton implements DefaultSetting {
+final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderButton implements DefaultSetting, UiInlineNumberInput {
    private final IntSupplier getter;
    final IntConsumer setter;
    final int min;
@@ -211,6 +211,10 @@ final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderBut
       }
    }
 
+   @Override
+   public boolean isEditingValue() { return inlineEditing; }
+
+   @Override
    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
       if (this.inlineEditing && event != null) {
          int key = event.key();

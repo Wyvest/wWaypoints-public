@@ -1,6 +1,9 @@
 package com.wwaypoints.client.screen;
 
 import net.minecraft.client.gui.GuiGraphics;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.List;
 
 final class IconGridLayout {
 	private IconGridLayout() {
@@ -8,6 +11,32 @@ final class IconGridLayout {
 
 	static boolean contains(double mouseX, double mouseY, int x, int y, int width, int height) {
 		return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
+	}
+
+	static int arrowStep(int key, int columns) {
+		return switch (key) {
+			case GLFW.GLFW_KEY_LEFT -> -1;
+			case GLFW.GLFW_KEY_RIGHT -> 1;
+			case GLFW.GLFW_KEY_UP -> -columns;
+			case GLFW.GLFW_KEY_DOWN -> columns;
+			default -> 0;
+		};
+	}
+
+	static int moveFocus(List<?> cells, int current, int step) {
+		if (step == 0) return current;
+		int start = current < 0 ? (step < 0 ? cells.size() - 1 : 0) : current + step;
+		int stride = current < 0 ? Integer.signum(step) : step;
+		for (int next = start; next >= 0 && next < cells.size(); next += stride) {
+			if (cells.get(next) != null) return next;
+		}
+		return current;
+	}
+
+	static int revealRow(int row, int scrollRow, int visibleRows, int rowsTotal) {
+		int next = Math.min(scrollRow, row);
+		next = Math.max(next, row - visibleRows + 1);
+		return UiListViewport.clampScrollRow(next, rowsTotal, visibleRows);
 	}
 
 	static int rowCount(int itemCount, int columns) {

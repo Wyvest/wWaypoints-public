@@ -53,19 +53,19 @@ final class WaypointListRowBackgroundRenderer {
 			bg = 0x3330577A;
 		}
 		if (bg != 0) {
-			guiGraphics.fill(rowLeft + 1, drawY, rowRight - 1, drawY + rowHeight, scaleAlpha(bg, entryAnim));
+			guiGraphics.fill(rowLeft + 1, drawY, rowRight, drawY + rowHeight, scaleAlpha(bg, entryAnim));
 		}
 		if (dropSuccess) {
 			double t = (nowMs - lastDropSuccessAtMs) / 260.0;
 			int alpha = (int) Math.round(70 * Math.max(0.0, 1.0 - t));
 			int glow = (alpha << 24) | 0x4C9AFF;
-			guiGraphics.fill(rowLeft + 1, drawY, rowRight - 1, drawY + rowHeight, scaleAlpha(glow, entryAnim));
+			guiGraphics.fill(rowLeft + 1, drawY, rowRight, drawY + rowHeight, scaleAlpha(glow, entryAnim));
 		}
 		if (dimConvertHighlight) {
 			double t = (nowMs - lastDimConvertHighlightAtMs) / 2000.0;
 			int alpha = (int) Math.round(80 * Math.max(0.0, 1.0 - t));
 			int glow = (alpha << 24) | 0xB8FF6A;
-			guiGraphics.fill(rowLeft + 1, drawY, rowRight - 1, drawY + rowHeight, scaleAlpha(glow, entryAnim));
+			guiGraphics.fill(rowLeft + 1, drawY, rowRight, drawY + rowHeight, scaleAlpha(glow, entryAnim));
 		}
 		if (dropRejected) {
 			int border = scaleAlpha(0xB0333333, entryAnim);

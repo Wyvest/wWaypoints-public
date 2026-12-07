@@ -70,7 +70,7 @@ final class SharingPeopleRow {
 		SharePlayerFace.render(graphics, username, x + 8, faceY, 24);
 		int textWidth = Math.max(20, width - 52 - (pending ? Math.max(70, reservedControlsWidth) : reservedControlsWidth));
 		int nameX = x + 42;
-		String visibleName = font.plainSubstrByWidth(username, textWidth);
+		String visibleName = UiRenderUtil.ellipsize(font, username, textWidth);
 		graphics.drawString(font, visibleName, nameX, textY, UiTheme.TEXT, false);
 		if (!hasRole) return;
 		int roleX = x + 42;
@@ -94,7 +94,7 @@ final class SharingPeopleRow {
 			int statusX = roleX + font.width(role);
 			String status = " · " + inlineStatus;
 			int available = Math.max(0, x + width - reservedControlsWidth - 8 - statusX);
-			graphics.drawString(font, font.plainSubstrByWidth(status, available), statusX, roleY,
+			graphics.drawString(font, UiRenderUtil.ellipsize(font, status, available), statusX, roleY,
 				paid ? 0xFFFFC857 : 0xFF9AA3B2, false);
 		}
 	}

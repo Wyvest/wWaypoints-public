@@ -32,6 +32,7 @@ final class ShareRecipientPicker {
 	private boolean discovering;
 	private boolean failed;
 	private boolean focusInput;
+	private String focusedRecipient;
 	private boolean hoplite;
 	private boolean partyFilters;
 	private boolean showAccountStatus;
@@ -90,6 +91,7 @@ final class ShareRecipientPicker {
 
 	void clear() {
 		selection.clear();
+		focusedRecipient = null;
 		query = "";
 		scrollRow = 0;
 	}
@@ -155,6 +157,15 @@ final class ShareRecipientPicker {
 			host.addModalWidget(row);
 		}
 		updateRows();
+		if (focusedRecipient != null) {
+			for (SharePlayerRowButton row : rows) {
+				if (row.visible && row.active && focusedRecipient.equals(row.getMessage().getString())) {
+					host.setFocused(row);
+					break;
+				}
+			}
+			focusedRecipient = null;
+		}
 	}
 
 	boolean enteringUsername() {
@@ -163,6 +174,13 @@ final class ShareRecipientPicker {
 
 	void rememberFocus() {
 		focusInput |= search != null && search.isFocused();
+		focusedRecipient = null;
+		for (SharePlayerRowButton row : rows) {
+			if (row.isFocused()) {
+				focusedRecipient = row.getMessage().getString();
+				break;
+			}
+		}
 	}
 
 	void addUsername() {

@@ -41,11 +41,11 @@ public final class UiStyle {
 		if (guiGraphics == null || w <= 0 || h <= 0) {
 			return;
 		}
-		guiGraphics.fill(x, y, x + w, y + h, SECTION_BG);
-		guiGraphics.fill(x, y + h - 1, x + w, y + h, SECTION_DIVIDER);
+		guiGraphics.fill(x + 1, y + 1, x + w - 1, y + h, SECTION_BG);
+		guiGraphics.fill(x + 1, y + h - 1, x + w - 1, y + h, SECTION_DIVIDER);
 		if (title != null && !title.isBlank()) {
 			var font = Minecraft.getInstance().font;
-			int ty = y + Math.max(0, (h - font.lineHeight) / 2);
+			int ty = UiRenderUtil.centeredTextY(y, h, font.lineHeight);
 			guiGraphics.drawString(font, Component.literal(title), x + 10, ty, UiTheme.TEXT, false);
 		}
 	}

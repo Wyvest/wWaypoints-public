@@ -54,6 +54,15 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 	}
 
 	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (UiKeyActivation.canActivate(this, event)) {
+			if (onPress != null) onPress.run();
+			return true;
+		}
+		return super.keyPressed(event);
+	}
+
+	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
 		if (event != null && event.button() == 0) pressed = false;
 		return super.mouseReleased(event);
@@ -73,6 +82,7 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 			: hovered ? 0x70334355
 			: UiTheme.CONTROL_BG_STRONG;
 		int border = !active ? UiTheme.CONTROL_BORDER
+			: isFocused() ? UiTheme.TEXT
 			: enchanted && hovered ? 0xD09B68DA
 			: hovered ? 0x8069B0FF : UiTheme.CONTROL_BORDER_STRONG;
 
@@ -88,7 +98,7 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 			graphics.fill(x, y + 1, x + 2, y + height - 1, UiTheme.ACCENT);
 		}
 
-		int iconSize = 18;
+		int iconSize = textureSize;
 		int iconX = x + 10;
 		int iconY = y + (height - iconSize) / 2;
 		int iconTint = !active ? 0xFF5E6772 : enchanted && hovered ? 0xFFB58AF0 : hovered ? 0xFF69B0FF : UiTheme.TEXT_MUTED;
@@ -104,22 +114,25 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		}
 
 		var font = Minecraft.getInstance().font;
-		int textX = iconX + iconSize + 10;
+		int textX = x + 38;
+		int lineStep = font.lineHeight + 6;
+		int titleY = UiRenderUtil.centeredTextY(y, height, font.lineHeight + lineStep);
 		int titleColor = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
 		int descriptionColor = active ? UiTheme.TEXT_MUTED : 0xFF68727D;
-		graphics.drawString(font, getMessage(), textX, y + 7, titleColor, false);
+		graphics.drawString(font, getMessage(), textX, titleY, titleColor, false);
 		if (enchanted) {
 			UiIconEffects.renderEnchantmentGlintText(
 				graphics,
 				font,
 				getMessage().getString(),
 				textX,
-				y + 7,
+				titleY,
 				hovered ? 1.35F : 1.0F,
 				hovered ? 1350L : 2400L
 			);
 		}
-		graphics.drawString(font, description, textX, y + 22, descriptionColor, false);
+		graphics.drawString(font, UiRenderUtil.ellipsize(font, description.getString(), x + width - textX - 8),
+			textX, titleY + lineStep, descriptionColor, false);
 		if (enchanted && hovered) {
 			renderHoverSparkles(graphics, x, y, width, height);
 		}

@@ -98,18 +98,17 @@ final class SettingsShellRenderer {
 		for (Map.Entry<AbstractWidget, Integer> entry : contentBaseY.entrySet()) {
 			AbstractWidget widget = entry.getKey();
 			int baseY = entry.getValue();
-			maxY = Math.max(maxY, baseY + widget.getHeight());
+			maxY = Math.max(maxY, baseY + widget.getHeight() + 8);
 		}
 		for (RowText row : rowTexts) {
-			maxY = Math.max(maxY, row.y + row.boxHeight);
+			maxY = Math.max(maxY, row.y + row.boxHeight + 4);
 		}
-		int cardGap = 10;
+		int cardGap = 14;
 		int padTop = 6;
-		int padBottom = 8;
 		for (int i = 0; i < headers.size(); i++) {
 			SettingsHeader header = headers.get(i);
 			int top = header.y - padTop;
-			int bottom = i + 1 < headers.size() ? headers.get(i + 1).y - cardGap : maxY + padBottom;
+			int bottom = i + 1 < headers.size() ? headers.get(i + 1).y - cardGap : maxY;
 			if (bottom > top + 8) {
 				contentCards.add(new ContentCard(top, bottom, header.text));
 			}
@@ -131,22 +130,6 @@ final class SettingsShellRenderer {
 		boolean searchActive
 	) {
 		renderSettingsShell(guiGraphics, font, sidebarX0, sidebarX1, panelX0, panelX1, panelTop, panelBottom, sidebarLeft, sidebarWidth, settingsSearchBox, searchActive, true);
-	}
-
-	static void renderSettingsShellText(
-		GuiGraphics guiGraphics,
-		Font font,
-		int sidebarLeft,
-		int sidebarWidth,
-		int panelTop,
-		EditBox settingsSearchBox,
-		boolean searchActive
-	) {
-		if (font == null) {
-			return;
-		}
-
-		renderSearchBoxChrome(guiGraphics, settingsSearchBox, searchActive);
 	}
 
 	private static void renderSettingsShell(

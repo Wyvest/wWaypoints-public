@@ -11,6 +11,7 @@ import java.nio.file.Path;
 
 /** Display names never rename Minecraft saves or change waypoint lookup keys. */
 public final class WaypointSaveLabels {
+	public static final int MAX_LABEL_LENGTH = 128;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private WaypointSaveLabels() { }
 
@@ -27,7 +28,7 @@ public final class WaypointSaveLabels {
 
 	public static synchronized void rename(Path source, String label) throws IOException {
 		String trimmed = label == null ? "" : label.trim();
-		if (!valid(trimmed)) throw new IOException("Use a name between 1 and 128 characters.");
+		if (!valid(trimmed)) throw new IOException("Use a name between 1 and " + MAX_LABEL_LENGTH + " characters.");
 		for (String suffix : new String[] {"", ".bak", ".tmp"}) checkNoLinks(path().resolveSibling(path().getFileName() + suffix));
 		JsonObject labels = read();
 		// Restore a recovered primary before the writer rotates it over the good backup.
@@ -41,7 +42,7 @@ public final class WaypointSaveLabels {
 	}
 
 	private static boolean valid(String label) {
-		return !label.isBlank() && label.length() <= 128 && label.chars().noneMatch(Character::isISOControl);
+		return !label.isBlank() && label.length() <= MAX_LABEL_LENGTH && label.chars().noneMatch(Character::isISOControl);
 	}
 
 	private static String key(Path source) throws IOException {

@@ -57,4 +57,52 @@ class PresetInvitationStateTest {
         assertEquals(List.of(item), restarted.expire(130_000));
         assertTrue(restarted.snapshot().isEmpty());
     }
+
+    @Test void pendingResponseSurvivesInboxRefreshAndNotifiesReopenedViewsOnFailure() {
+        var state = new PresetInvitationState();
+        var item = item("first");
+        state.update(List.of(item), 1000);
+        long initialRevision = state.revision();
+        assertTrue(state.beginResponse(item.id()));
+        assertTrue(state.revision() > initialRevision);
+        state.update(List.of(item), 2000);
+        assertTrue(state.isResponding(state.snapshot().get(0).id()));
+        assertFalse(state.beginResponse(item.id()));
+        long pendingRevision = state.revision();
+
+        state.finishResponse(item.id());
+        assertFalse(state.isResponding(item.id()));
+        assertTrue(state.revision() > pendingRevision);
+        assertEquals(List.of(item), state.snapshot());
+        assertEquals(119, state.remainingSeconds(item.id(), 2000));
+        assertTrue(state.beginResponse(item.id()));
+    }
+
+    @Test void successfulResponseDisappearsAndOldAccountCompletionCannotUnlockNewResponse() {
+        var original = new PresetInvitationState();
+        var replacement = new PresetInvitationState();
+        var item = item("first");
+        original.update(List.of(item), 1000);
+        replacement.update(List.of(item), 1000);
+        assertTrue(original.beginResponse(item.id()));
+        assertTrue(replacement.beginResponse(item.id()));
+        original.finishResponse(item.id());
+        original.dismiss(item.id());
+        assertTrue(original.snapshot().isEmpty());
+        assertTrue(replacement.isResponding(item.id()));
+        assertEquals(List.of(item), replacement.snapshot());
+    }
+
+    @Test void expiryDoesNotReleaseAnInFlightResponseOrPersistItAcrossRestart() {
+        var state = new PresetInvitationState();
+        var item = item("first");
+        state.update(List.of(item), 1000);
+        assertTrue(state.beginResponse(item.id()));
+        assertFalse(new PresetInvitationState(state.deadlines()).isResponding(item.id()));
+        assertEquals(List.of(item), state.expire(121_000));
+        assertTrue(state.isResponding(item.id()));
+        state.finishResponse(item.id());
+        assertFalse(state.isResponding(item.id()));
+        assertTrue(state.snapshot().isEmpty());
+    }
 }

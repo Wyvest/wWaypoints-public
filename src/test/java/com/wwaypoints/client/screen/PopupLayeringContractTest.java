@@ -25,8 +25,20 @@ final class PopupLayeringContractTest {
 		assertOverlayBeforeFill("PresetLibraryRenderer.java", "void renderCreateFromView(");
 		assertOverlayBeforeFill("PresetLibraryRenderer.java", "void renderImportModal(");
 		assertOverlayBeforeFill("PresetLibraryRenderer.java", "void renderDuplicatePresetModal(");
-		assertOverlayBeforeFill("PresetLibraryRenderer.java", "void renderDeletePresetModal(");
-		assertOverlayBeforeFill("PresetLibraryBlockPropertiesModal.java", "private static void render(PresetLibraryScreen");
+	}
+
+	@Test
+	void presetDeletionUsesTheHostedPopupLayer() throws IOException {
+		String library = Files.readString(SCREEN_PACKAGE.resolve("PresetLibraryScreen.java"));
+		assertTrue(library.contains("ScreenPopupHost.open(popupParent, new PresetDeleteConfirmScreen("));
+		assertOverlayBeforeFill("ScreenPopupHost.java", "public void render(GuiGraphics");
+	}
+
+	@Test
+	void presetLibraryBlockPropertiesUsesTheHostedPopupLayer() throws IOException {
+		String rows = Files.readString(SCREEN_PACKAGE.resolve("PresetLibraryMyPresetRows.java"));
+		assertTrue(rows.contains("ScreenPopupHost.open(parent, new PresetBlockPropertiesScreen"));
+		assertOverlayBeforeFill("ScreenPopupHost.java", "public void render(GuiGraphics");
 	}
 
 	private static void assertOverlayBeforeFill(String file, String method) throws IOException {

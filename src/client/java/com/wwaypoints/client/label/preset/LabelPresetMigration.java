@@ -199,34 +199,6 @@ final class LabelPresetMigration {
 		return changed;
 	}
 
-	boolean removeOldFallbackPresetCopies() {
-		boolean changed = false;
-		for (int i = presets().size() - 1; i >= 0; i--) {
-			LabelPreset p = presets().get(i);
-			if (!isOldFallbackPresetCopy(p)) {
-				continue;
-			}
-			presets().remove(i);
-			changed = true;
-		}
-		return changed;
-	}
-
-	boolean isOldFallbackPresetCopy(LabelPreset p) {
-		if (p == null || p.builtInId == null || p.name == null) {
-			return false;
-		}
-		String bid = p.builtInId.trim();
-		String name = p.name.trim();
-		if (!(("builtin.icon".equals(bid) && name.matches("(?i)Icon( \\([0-9]+\\))?"))
-			|| ("builtin.text".equals(bid) && name.matches("(?i)Text( \\([0-9]+\\))?")))) {
-			return false;
-		}
-		LabelComposition builtInComposition = BuiltInPresets.compositionFor(bid);
-		LabelGlobals builtInGlobals = BuiltInPresets.globalsFor(bid);
-		return LabelCompositions.equals(p.composition, builtInComposition) && LabelGlobals.equals(p.globals, builtInGlobals);
-	}
-
 	boolean normalizeBuiltInPresetCopies() {
 		boolean changed = false;
 		for (LabelPreset p : presets()) {
@@ -319,14 +291,6 @@ final class LabelPresetMigration {
 				|| trimmed.matches("(?i)" + Pattern.quote(displayName) + " \\([0-9]+\\)"))) {
 				return definition.builtInId();
 			}
-		}
-		return null;
-	}
-
-	private LabelPreset findByIdNoLoad(String id) {
-		if (id == null) return null;
-		for (LabelPreset preset : presets) {
-			if (preset != null && id.equals(preset.id)) return preset;
 		}
 		return null;
 	}

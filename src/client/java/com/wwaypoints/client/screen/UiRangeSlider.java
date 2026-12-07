@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
-public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbstractWidget implements DefaultSetting {
+public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbstractWidget implements DefaultSetting, UiInlineNumberInput {
 	private enum Handle {
 		START,
 		END
@@ -190,18 +190,6 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 		setter.accept(start, end);
 	}
 
-	private Component sliderMessage() {
-		if (messageSupplier != null) {
-			Component c = messageSupplier.get();
-			if (c != null) {
-				return c;
-			}
-		}
-		float start = getStart();
-		float end = getEnd();
-		return Component.literal(String.format(java.util.Locale.ROOT, "%.1f -> %.1f", start, end));
-	}
-
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event != null && editingHandle != null && event.button() == 0 && !isMouseOver(event.x(), event.y())) {
@@ -252,9 +240,7 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 
 	@Override
 	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		int x = getX();
 		int y = getY();
-		int w = getWidth();
 		int h = getHeight();
 
 		boolean hovered = isMouseOver(mouseX, mouseY);
@@ -299,17 +285,17 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 		drawKnob(guiGraphics, renderEndX - knobW / 2, knobY, knobW, knobH, active, hovered || draggingHandle == Handle.END);
 
 		int textColor = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
-		renderValueBox(guiGraphics, Handle.START, x, y, w, textColor);
-		renderArrow(guiGraphics, x, y, w, textColor);
-		renderValueBox(guiGraphics, Handle.END, x, y, w, textColor);
+		renderValueBox(guiGraphics, Handle.START, textColor);
+		renderArrow(guiGraphics, textColor);
+		renderValueBox(guiGraphics, Handle.END, textColor);
 	}
 
 	private int valueBoxWidth() {
-		return Math.max(38, Math.min(54, (getWidth() - 30) / 2));
+		return Math.max(1, Math.min(54, (getWidth() - valueBoxGap()) / 2));
 	}
 
 	private int valueBoxGap() {
-		return 20;
+		return Math.min(20, Math.max(0, getWidth() - 2));
 	}
 
 	private int valueBoxX(Handle handle) {
@@ -346,15 +332,15 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 		return null;
 	}
 
-	private void renderArrow(GuiGraphics g, int x, int y, int w, int textColor) {
+	private void renderArrow(GuiGraphics g, int textColor) {
 		net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
 		String arrow = "\u2192";
-		int ax = getX() + getWidth() / 2 - font.width(arrow) / 2;
-		int ay = valueBoxY() + Math.max(0, (valueBoxHeight() - font.lineHeight) / 2);
+		int ax = valueBoxX(Handle.START) + valueBoxWidth() + (valueBoxGap() - font.width(arrow)) / 2;
+		int ay = UiSliderLayout.textY(getY(), getHeight(), font.lineHeight);
 		g.drawString(font, Component.literal(arrow), ax, ay, active ? textColor : 0xFF6C7A8B, false);
 	}
 
-	private void renderValueBox(GuiGraphics g, Handle handle, int x, int y, int w, int textColor) {
+	private void renderValueBox(GuiGraphics g, Handle handle, int textColor) {
 		net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
 		int bx = valueBoxX(handle);
 		int by = valueBoxY();
@@ -364,26 +350,24 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 		if (editing) {
 			g.fill(bx, by, bx + bw, by + bh, 0xB0101010);
 			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, bx, by, bw, bh, 0xCC9FD5FF);
-		} else {
-			g.fill(bx, by, bx + bw, by + bh, active ? 0x24101010 : 0x18101010);
+			UiSliderUtil.renderInlineText(g, font, bx, by, bw, bh, inlineText, "", inlineCaret, inlineSelectionAll, 0xFFFFFFFF);
+			return;
 		}
-		String text = editing ? inlineText : valueText(handle);
-		int tx = bx + Math.max(3, (bw - font.width(text)) / 2);
-		int ty = by + Math.max(0, (bh - font.lineHeight) / 2);
-		if (editing && inlineSelectionAll && !text.isEmpty()) {
-			int sw = Math.min(bw - 6, font.width(text));
-			g.fill(tx - 1, ty - 1, tx + sw + 1, ty + font.lineHeight, 0x904C8FD8);
-		}
-		g.drawString(font, Component.literal(text), tx, ty, editing || active ? 0xFFFFFFFF : textColor, false);
-		if (editing && !inlineSelectionAll && (System.currentTimeMillis() / 450L) % 2L == 0L) {
-			int caret = Mth.clamp(inlineCaret, 0, text.length());
-			int cx = tx + font.width(text.substring(0, caret));
-			if (caret < text.length()) {
-				g.fill(cx, ty - 1, cx + 1, ty + font.lineHeight, 0xFFFFFFFF);
-			} else {
-				g.fill(cx, ty + font.lineHeight, cx + Math.max(4, font.width("_")), ty + font.lineHeight + 1, 0xFFFFFFFF);
-			}
-		}
+		g.fill(bx, by, bx + bw, by + bh, active ? 0x24101010 : 0x18101010);
+		int textWidth = bw - 6;
+		if (textWidth <= 0) return;
+		String text = displayText(font, handle, textWidth);
+		int tx = bx + (bw - font.width(text)) / 2;
+		int ty = UiSliderLayout.textY(getY(), getHeight(), font.lineHeight);
+		g.drawString(font, text, tx, ty, active ? 0xFFFFFFFF : textColor, false);
+	}
+
+	private String displayText(net.minecraft.client.gui.Font font, Handle handle, int width) {
+		String text = valueText(handle);
+		if (font.width(text) <= width) return text;
+		float value = handle == Handle.START ? getStart() : getEnd();
+		String compact = String.format(java.util.Locale.ROOT, "%.2e", value);
+		return UiRenderUtil.ellipsize(font, compact, width);
 	}
 
 	private void beginInlineEdit(Handle handle) {
@@ -414,6 +398,14 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 		return true;
 	}
 
+	private boolean cancelInlineEdit() {
+		if (editingHandle == null) return false;
+		editingHandle = null;
+		inlineSelectionAll = false;
+		setFocused(false);
+		return true;
+	}
+
 	@Override
 	public void setFocused(boolean focused) {
 		if (!focused && editingHandle != null) {
@@ -424,6 +416,9 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 	}
 
 	@Override
+	public boolean isEditingValue() { return editingHandle != null; }
+
+	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
 		if (editingHandle != null && event != null) {
 			int key = event.key();
@@ -431,9 +426,11 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 				return commitInlineEdit();
 			}
 			if (key == GLFW.GLFW_KEY_ESCAPE) {
-				editingHandle = null;
-				inlineSelectionAll = false;
-				setFocused(false);
+				return cancelInlineEdit();
+			}
+			if (UiInputUtil.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
+				inlineCaret = inlineText.length();
+				inlineSelectionAll = true;
 				return true;
 			}
 			if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {

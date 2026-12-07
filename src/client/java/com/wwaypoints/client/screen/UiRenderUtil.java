@@ -1,9 +1,42 @@
 package com.wwaypoints.client.screen;
 
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
+
+import java.util.ArrayList;
+import java.util.List;
 
 final class UiRenderUtil {
 	private UiRenderUtil() {
+	}
+
+	// The bitmap font's line height includes two rows of line spacing.
+	static int centeredTextY(int top, int height, int lineHeight) {
+		return top + Math.max(0, (height - lineHeight + 3) / 2);
+	}
+
+	static String ellipsize(Font font, String text, int width) {
+		if (width <= 0) return "";
+		if (font.width(text) <= width) return text;
+		String suffix = "\u2026";
+		int suffixWidth = font.width(suffix);
+		return width >= suffixWidth ? font.plainSubstrByWidth(text, width - suffixWidth) + suffix
+			: font.plainSubstrByWidth(text, width);
+	}
+
+	static List<FormattedCharSequence> wrapWithEllipsis(Font font, String text, int width, int maxLines) {
+		var lines = font.getSplitter().splitLines(Component.literal(text), width, Style.EMPTY);
+		int count = Math.min(lines.size(), maxLines);
+		List<FormattedCharSequence> visible = new ArrayList<>(count);
+		for (int i = 0; i < count; i++) {
+			String line = lines.get(i).getString();
+			if (i == count - 1 && count < lines.size()) line = ellipsize(font, line + "\u2026", width);
+			visible.add(Component.literal(line).getVisualOrderText());
+		}
+		return visible;
 	}
 
 	static void renderCleanOutline(GuiGraphics guiGraphics, int x, int y, int w, int h, int color) {
@@ -84,10 +117,6 @@ final class UiRenderUtil {
 		float area = Math.max(1.0F, (float)(rx1 - rx0) * (ry1 - ry0));
 		float t = ow * oh / area;
 		return t < 0.0F ? 0.0F : (t > 1.0F ? 1.0F : t);
-	}
-
-	static double clampDouble(double value, double min, double max) {
-		return Math.max(min, Math.min(max, value));
 	}
 
 	static int clampInt(int value, int min, int max) {

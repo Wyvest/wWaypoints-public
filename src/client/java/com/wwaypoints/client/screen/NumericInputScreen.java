@@ -79,12 +79,16 @@ public final class NumericInputScreen extends ScaledModalScreen {
 		this(parent, title, prompt, initialValue, defaultValue, allowBlank, filter, null, onApply);
 	}
 
+	@Override protected int minimumLayoutWidth() { return ModalFormActions.minimumPanelWidth(padding) + 24; }
+	@Override protected int minimumLayoutHeight() { return minimumPanelHeight + 24; }
+
 	@Override
 	protected void initModal() {
 		int fieldH = buttonHeight;
+		String value = field == null ? initialValue : field.getValue();
 
 		field = new EditBox(this.font, panelX + padding, panelY + 56, panelWidth - padding * 2, fieldH, Component.literal("Value"));
-		field.setValue(initialValue);
+		field.setValue(value);
 		field.setFocused(true);
 		field.setCursorPosition(field.getValue().length());
 		if (filter != null) {
@@ -95,6 +99,7 @@ public final class NumericInputScreen extends ScaledModalScreen {
 		setFocused(field);
 
 		okButton = ModalFormActions.addOkResetCancel(this, this::apply, this::resetToDefault, this::closeToParent);
+		addModalWidget(UiDialogClose.button(panelX + panelWidth, panelY, PANEL_HEADER_HEIGHT, this::closeToParent));
 		validateAndUpdate();
 	}
 
@@ -142,8 +147,8 @@ public final class NumericInputScreen extends ScaledModalScreen {
 		apply();
 	}
 
-	protected boolean submitOnEnter() {
-		return true;
+	@Override protected boolean submitOnEnter() {
+		return field != null && field.isFocused();
 	}
 
 	@Override

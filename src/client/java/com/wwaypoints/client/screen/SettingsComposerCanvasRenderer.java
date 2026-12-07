@@ -26,7 +26,7 @@ final class SettingsComposerCanvasRenderer {
 		int badgeW = textW + pad * 2;
 		int badgeH = 14;
 		int badgeX = canvasX + canvasW - badgeW - 6;
-		int badgeY = canvasY - 4;
+		int badgeY = canvasY - SettingsComposerPanelGeometry.PANEL_BORDER_INSET + 1;
 		if (badgeRect != null && badgeRect.length >= 4) {
 			badgeRect[0] = badgeX;
 			badgeRect[1] = badgeY;
@@ -39,7 +39,7 @@ final class SettingsComposerCanvasRenderer {
 		g.fill(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH, fill);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, badgeX, badgeY, badgeW, badgeH, hovered ? -7829368 : 0);
 		int color = zoomed ? -11756801 : (hovered ? -1 : -4208688);
-		g.drawString(font, Component.literal(zoomText), badgeX + pad, badgeY + (badgeH - 9) / 2 + 1, color, false);
+		g.drawString(font, Component.literal(zoomText), badgeX + pad, UiRenderUtil.centeredTextY(badgeY, badgeH, font.lineHeight), color, false);
 	}
 
 	static void renderBackground(

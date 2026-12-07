@@ -73,6 +73,13 @@ class UiSelectionKeyboardTest {
 		dropdown.keyPressed(key(GLFW.GLFW_KEY_SPACE));
 		dropdown.keyPressed(key(GLFW.GLFW_KEY_ESCAPE));
 		assertEquals(1, changes.get());
+		dropdown.keyPressed(key(GLFW.GLFW_KEY_DOWN));
+		assertTrue(UiDropdown.isAnyMenuOpen());
+		assertEquals("A", dropdown.getValue());
+		assertEquals(1, changes.get());
+		dropdown.keyPressed(key(GLFW.GLFW_KEY_ENTER));
+		assertEquals("B", dropdown.getValue());
+		assertEquals(2, changes.get());
 	}
 
 	@Test void unavailableDropdownsDoNotOpenOrChange() {

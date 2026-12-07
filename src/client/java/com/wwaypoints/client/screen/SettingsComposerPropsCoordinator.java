@@ -88,7 +88,7 @@ final class SettingsComposerPropsCoordinator {
 			Integer baseY = screen.composerPropsScrollBaseYByWidget.get(widget);
 			if (baseY != null) {
 				int yy = (int)Math.round(baseY - screen.composerPropsScroll);
-				boolean inViewport = intersectsViewport(yy, widget.getHeight(), screen.composerPropsScrollTop, screen.composerPropsScrollBottom);
+				boolean inViewport = controlFitsViewport(yy, widget.getHeight(), screen.composerPropsScrollTop, screen.composerPropsScrollBottom);
 				boolean desiredVisible = screen.composerPropsScrollDesiredVisible.getOrDefault(widget, widget.visible);
 				boolean desiredActive = screen.composerPropsScrollDesiredActive.getOrDefault(widget, widget.active);
 				String disclosureKey = screen.composerPropsDisclosureKeyByWidget.get(widget);
@@ -108,6 +108,10 @@ final class SettingsComposerPropsCoordinator {
 				widget.active = desiredActive && inViewport;
 			}
 		}
+	}
+
+	static boolean controlFitsViewport(int widgetTop, int widgetHeight, int viewportTop, int viewportBottom) {
+		return widgetHeight > 0 && widgetTop >= viewportTop && widgetTop + widgetHeight <= viewportBottom;
 	}
 
 	static boolean intersectsViewport(int widgetTop, int widgetHeight, int viewportTop, int viewportBottom) {

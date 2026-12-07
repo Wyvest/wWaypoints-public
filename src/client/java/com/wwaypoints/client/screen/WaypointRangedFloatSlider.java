@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderButton {
+final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderButton implements UiInlineNumberInput {
 	private final Supplier<Float> getter;
 	private final Consumer<Float> setter;
 	private final float min;
@@ -283,6 +283,9 @@ final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.Compa
 	}
 
 	@Override
+	public boolean isEditingValue() { return inlineEditing; }
+
+	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
 		if (!inlineEditing || event == null) {
 			return super.keyPressed(event);
@@ -454,30 +457,7 @@ final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.Compa
 		double defaultValue01
 	) {
 		renderUiSliderContents(guiGraphics, x, y, width, height, sliderValue, defaultValue01, null, false, false);
-		var font = Minecraft.getInstance().font;
-		String raw = value != null ? value : "";
-		int boxWidth = Mth.clamp(font.width(raw) + 12, 38, Math.max(38, width - 32));
-		int boxHeight = UiSliderLayout.valueBoxHeight(height);
-		int boxX = x + Math.max(0, (width - boxWidth) / 2);
-		int boxY = y;
-		guiGraphics.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, active ? 0xB0101010 : 0x70101010);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, boxX, boxY, boxWidth, boxHeight, active ? 0xCC69B0FF : 0x60708090);
-		int textX = boxX + Math.max(3, (boxWidth - font.width(raw)) / 2);
-		int textY = boxY + Math.max(0, (boxHeight - font.lineHeight) / 2);
-		if (selectionAll && !raw.isEmpty()) {
-			int selectionWidth = Math.min(boxWidth - 10, font.width(raw));
-			guiGraphics.fill(textX - 1, textY - 1, textX + selectionWidth + 1, textY + font.lineHeight, 0x904C8FD8);
-		}
-		guiGraphics.drawString(font, Component.literal(raw), textX, textY, active ? 0xFFFFFFFF : 0xFFB8C4D0, false);
-		if ((System.currentTimeMillis() / 450L) % 2L == 0L && !selectionAll) {
-			int clampedCaret = Mth.clamp(caret, 0, raw.length());
-			int caretX = textX + font.width(raw.substring(0, clampedCaret));
-			if (clampedCaret < raw.length()) {
-				guiGraphics.fill(caretX, textY - 1, caretX + 1, textY + font.lineHeight, 0xFFFFFFFF);
-			} else {
-				guiGraphics.fill(caretX, textY + font.lineHeight, caretX + Math.max(4, font.width("_")), textY + font.lineHeight + 1, 0xFFFFFFFF);
-			}
-		}
+		UiSliderUtil.renderInlineEditBox(guiGraphics, x, y, width, height, value, "", caret, selectionAll, active);
 	}
 
 	private static int moveInlineCaret(String value, int caret, int key) {

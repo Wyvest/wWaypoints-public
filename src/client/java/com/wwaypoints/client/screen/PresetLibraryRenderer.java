@@ -43,7 +43,6 @@ final class PresetLibraryRenderer {
 		com.wwaypoints.client.compat.GuiCompat.pose(g).scale(scale, scale);
 		com.wwaypoints.client.compat.GuiCompat.pose(g).translate(-(x + modalW / 2.0F), -(y + modalH / 2.0F));
 		renderModalFrame(g, "Create From", x, y, modalW, modalH, 44);
-		drawModalCloseX(g, x + modalW - 27, y + 16, mouseX, mouseY);
 		int contentX = x + 24;
 		int headerY = y + 45;
 		g.drawString(font, Component.literal("Choose a built-in preset to use as a starting point."), contentX, headerY, UiTheme.TEXT_MUTED, false);
@@ -52,33 +51,21 @@ final class PresetLibraryRenderer {
 		}
 		renderCreateFromNameField(g);
 
-		int count = Math.max(1, screen.builtInRows.size());
-		int gap = 12;
-		int cardTop = screen.createCardTop();
-		int detailsH = 58;
+		var cards = screen.createCards();
+		int detailsH = screen.compactCreateModal() ? 46 : 58;
 		int detailsY = screen.createDetailsY();
-		int availableW = modalW - 48;
-		int cardW = Math.max(104, Math.min(132, (availableW - gap * (count - 1)) / count));
-		int totalW = cardW * count + gap * (count - 1);
-		int cardX = x + (modalW - totalW) / 2;
-		int cardH = Math.max(110, Math.min(150, detailsY - cardTop - 26));
 
 		for (int i = 0; i < screen.builtInRows.size(); i++) {
 			BuiltInPresets.Definition def = screen.builtInRows.get(i);
-			int cardXPos = cardX + i * (cardW + gap);
 			boolean selected = screen.selectedBuiltIn != null && screen.selectedBuiltIn.builtInId().equals(def.builtInId());
-			boolean hovered = mouseX >= cardXPos && mouseX <= cardXPos + cardW && mouseY >= cardTop && mouseY <= cardTop + cardH;
-			renderBuiltInPresetCard(g, def, cardXPos, cardTop, cardW, cardH, selected, hovered);
+			renderBuiltInPresetCard(g, def, cards.x(i), cards.y(), cards.width(), cards.height(),
+				selected, cards.contains(i, mouseX, mouseY));
+			if (screen.nameDialogs.cardFocused(i)) {
+				UiRenderUtil.renderCleanOutline(g, cards.x(i), cards.y(), cards.width(), cards.height(), UiTheme.ACCENT);
+			}
 		}
 		renderSelectedBuiltInPanel(g, contentX, detailsY, modalW - 48, detailsH);
-		int buttonY = y + modalH - 34;
-		int createW = 80;
-		int cancelW = 80;
-		int gapButtons = 8;
-		int createX = x + modalW - 24 - createW;
-		int cancelX = createX - gapButtons - cancelW;
-		renderModalButton(g, cancelX, buttonY, cancelW, 22, "Cancel", false, true, mouseX, mouseY);
-		renderModalButton(g, createX, buttonY, createW, 22, "Create", false, true, screen.selectedBuiltIn != null, mouseX, mouseY);
+		screen.nameDialogs.renderActions(g, mouseX, mouseY);
 		com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 	}
 
@@ -102,7 +89,7 @@ final class PresetLibraryRenderer {
 		com.wwaypoints.client.compat.GuiCompat.pose(g).scale(scale, scale);
 		com.wwaypoints.client.compat.GuiCompat.pose(g).translate(-(x + modalW / 2.0F), -(y + modalH / 2.0F));
 		renderModalFrame(g, "Import Preset", x, y, modalW, modalH, 44);
-		drawModalCloseX(g, x + modalW - 27, y + 16, mouseX, mouseY);
+		UiDialogClose.render(g, x + modalW, y, PresetLibraryScreenState.MODAL_HEADER_HEIGHT, mouseX, mouseY);
 
 		int dropX = x + 18;
 		int dropY = y + 46;
@@ -153,18 +140,10 @@ final class PresetLibraryRenderer {
 		com.wwaypoints.client.compat.GuiCompat.pose(g).scale(scale, scale);
 		com.wwaypoints.client.compat.GuiCompat.pose(g).translate(-(x + modalW / 2.0F), -(y + modalH / 2.0F));
 		renderModalFrame(g, "Name Copied Preset", x, y, modalW, modalH, 44);
-		drawModalCloseX(g, x + modalW - 27, y + 16, mouseX, mouseY);
 		g.drawString(font, Component.literal("Choose a name for the copied preset."), x + 24, y + 48, UiTheme.TEXT_MUTED, false);
 		renderDuplicateNameField(g);
 
-		int buttonY = y + modalH - 36;
-		int copyW = 82;
-		int cancelW = 82;
-		int gap = 8;
-		int copyX = x + modalW - 24 - copyW;
-		int cancelX = copyX - gap - cancelW;
-		renderModalButton(g, cancelX, buttonY, cancelW, 24, "Cancel", false, true, mouseX, mouseY);
-		renderCopyButton(g, copyX, buttonY, copyW, 24, mouseX, mouseY);
+		screen.nameDialogs.renderActions(g, mouseX, mouseY);
 		com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 	}
 
@@ -230,165 +209,14 @@ final class PresetLibraryRenderer {
 		renderPresetPreviewFit(g, preset.composition, preset.globals, preset, x + 5, y + 5, w - 10, h - 10, 50);
 	}
 
-	void renderDeletePresetModal(GuiGraphics g, int mouseX, int mouseY) {
-		if (screen.deleteModalPreset == null) return;
-        var pointer = new UiDropdownPointer(mouseX, mouseY, PresetLibraryDropdownInput.capturesPointer(screen));
-        mouseX = pointer.backgroundX(); mouseY = pointer.backgroundY();
-		com.wwaypoints.client.compat.GuiCompat.beginOverlay(g);
-		int modalW = screen.deleteModalW();
-		int modalH = screen.deleteModalH();
-		int x = screen.deleteModalX();
-		int y = screen.deleteModalY();
-		float modalT = smoothAnimationProgress(screen.deleteModalOpenedAtMs, 170L);
-		int dimAlpha = (int)(0x22 + 0x66 * modalT);
-		int dimX = screen.embeddedMode ? screen.modalViewportX : screen.panelX;
-		int dimY = screen.embeddedMode ? screen.modalViewportY : screen.panelY;
-		int dimW = screen.embeddedMode ? screen.modalViewportW : screen.panelW;
-		int dimH = screen.embeddedMode ? screen.modalViewportH : screen.panelH;
-		g.fill(dimX, dimY, dimX + dimW, dimY + dimH, (dimAlpha << 24));
-		float scale = 0.94F + 0.06F * modalT;
-		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
-		com.wwaypoints.client.compat.GuiCompat.pose(g).translate(x + modalW / 2.0F, y + modalH / 2.0F);
-		com.wwaypoints.client.compat.GuiCompat.pose(g).scale(scale, scale);
-		com.wwaypoints.client.compat.GuiCompat.pose(g).translate(-(x + modalW / 2.0F), -(y + modalH / 2.0F));
-		renderModalFrame(g, "Delete Preset", x, y, modalW, modalH, 54);
-		drawModalCloseX(g, x + modalW - 27, y + 16, mouseX, mouseY);
-
-		String name = screen.deleteModalPreset.name != null && !screen.deleteModalPreset.name.isBlank() ? screen.deleteModalPreset.name : "Preset";
-		if (screen.deleteModalShowImpact) {
-			g.drawString(font, Component.literal("Are you sure you want to delete " + name + "?"), x + 18, y + 50, UiTheme.TEXT, false);
-		} else {
-			g.drawString(font, Component.literal("You have modified this preset."), x + 18, y + 48, UiTheme.TEXT, false);
-			g.drawString(font, Component.literal("Are you sure you want to delete " + name + "?"), x + 18, y + 64, UiTheme.TEXT_MUTED, false);
-		}
-
-		int labelY = y + 72;
-		if (screen.deleteModalShowImpact) {
-			int countsX = x + 18;
-			int countsY = y + 72;
-			int countsW = modalW - 36;
-			int countsH = 62;
-			g.fill(countsX, countsY, countsX + countsW, countsY + countsH, UiTheme.CONTROL_BG);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, countsX, countsY, countsW, countsH, UiTheme.CONTROL_BORDER);
-			com.wwaypoints.client.compat.GuiCompat.blit(g, PresetLibraryScreen.GLOBAL_ICON, countsX + 13, countsY + 12, 0.0F, 0.0F, 16, 16, 16, 16, UiTheme.TEXT);
-			com.wwaypoints.client.compat.GuiCompat.blit(g, PresetLibraryScreen.DATA_ICON, countsX + 13, countsY + 38, 0.0F, 0.0F, 16, 16, 16, 16, UiTheme.TEXT);
-			g.drawString(font, Component.literal("This world: " + formatWaypointCount(screen.deleteModalCounts.currentWorld())), countsX + 40, countsY + 16, UiTheme.TEXT_MUTED, false);
-			g.drawString(font, Component.literal("Other saves: " + formatWaypointCount(screen.deleteModalCounts.otherWorlds())), countsX + 40, countsY + 42, UiTheme.TEXT_MUTED, false);
-
-			labelY = y + 152;
-			g.drawString(font, Component.literal("Remap these waypoints to:"), x + 18, labelY, UiTheme.TEXT_MUTED, false);
-			renderDeleteReplacementDropdown(g, x + 18, labelY + 18, modalW - 36, 46, mouseX, mouseY);
-		}
-
-		int buttonY = y + modalH - 42;
-		int deleteW = 146;
-		int cancelW = 102;
-		int gap = 10;
-		int deleteX = x + 18;
-		int cancelX = x + modalW - 18 - cancelW;
-		boolean deleteActive = screen.deleteModalCounts.total() <= 0 || screen.deleteModalReplacement != null;
-		renderModalButton(g, deleteX, buttonY, deleteW, 28, "Delete Preset", true, deleteActive, mouseX, mouseY);
-		renderModalButton(g, cancelX, buttonY, cancelW, 28, "Cancel", false, true, mouseX, mouseY);
-		if (screen.deleteModalShowImpact) {
-			renderDeleteReplacementDropdownMenu(g, x + 18, labelY + 18, modalW - 36, 46, pointer.x(), pointer.y());
-		}
-		com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
-	}
-
-	private float deleteDropdownAnimationProgress() {
-		if (screen.deleteModalDropdownOpen) {
-			return smoothAnimationProgress(screen.deleteModalDropdownOpenedAtMs, 150L);
-		}
-		if (screen.deleteModalDropdownClosedAtMs > 0L) {
-			return 1.0F - smoothAnimationProgress(screen.deleteModalDropdownClosedAtMs, 130L);
-		}
-		return 0.0F;
-	}
-
-	void renderDeleteReplacementDropdown(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY) {
-		boolean active = !screen.deleteModalReplacements.isEmpty();
-		int bg = active ? UiTheme.CONTROL_BG : UiTheme.CONTROL_BG_DISABLED;
-		g.fill(x, y, x + w, y + h, bg);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, active ? UiTheme.CONTROL_BORDER : UiTheme.CONTROL_BORDER);
-		if (screen.deleteModalReplacement != null) {
-			renderPresetPreviewBox(g, screen.deleteModalReplacement, x + 1, y + 1, h - 2, h - 2);
-			String label = LabelPresetStore.displayName(screen.deleteModalReplacement);
-			int labelX = x + h + 10;
-			int maxW = Math.max(20, w - h - 34);
-			if (font.width(label) > maxW && maxW > font.width("...")) {
-				label = font.plainSubstrByWidth(label, maxW - font.width("...")) + "...";
-			}
-			g.drawString(font, Component.literal(label), labelX, y + (h - font.lineHeight) / 2, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
-		}
-		drawDownChevron(g, x + w - 18, y + h / 2 - 2, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
-		if (!screen.deleteModalDropdownOpen || !active) return;
-	}
-
-	void renderDeleteReplacementDropdownMenu(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY) {
-		boolean active = !screen.deleteModalReplacements.isEmpty();
-		float openT = deleteDropdownAnimationProgress();
-		if (openT <= 0.01F || !active) return;
-		int rowH = 46;
-		int maxVisible = Math.min(4, screen.deleteModalReplacements.size());
-		int menuY = y + h + 3;
-		int menuH = maxVisible * rowH;
-		int maxScroll = Math.max(0, screen.deleteModalReplacements.size() * rowH - menuH);
-		screen.deleteModalDropdownScroll = UiListViewport.clampPixelScroll(screen.deleteModalDropdownScroll, maxScroll);
-		int visibleH = Math.max(1, (int)Math.round(menuH * openT));
-		g.fill(x, menuY, x + w, menuY + visibleH, UiTheme.POPUP_PANEL_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, menuY, w, visibleH, UiTheme.PANEL_BORDER);
-		g.enableScissor(x, menuY, x + w, menuY + visibleH);
-		int start = Math.max(0, (int)(screen.deleteModalDropdownScroll / rowH));
-		int offset = -(int)Math.round(screen.deleteModalDropdownScroll - start * rowH);
-		for (int i = start; i < screen.deleteModalReplacements.size(); i++) {
-			LabelPreset preset = screen.deleteModalReplacements.get(i);
-			int rowY = menuY + offset + (i - start) * rowH;
-			if (rowY >= menuY + menuH) break;
-			if (rowY + rowH <= menuY) continue;
-			boolean hovered = screen.deleteModalDropdownOpen && mouseX >= x && mouseX <= x + w && mouseY >= Math.max(menuY, rowY) && mouseY <= Math.min(menuY + visibleH, rowY + rowH);
-			g.fill(x + 1, rowY + 1, x + w - 1, rowY + rowH - 1, hovered ? UiTheme.CONTROL_BG_HOVER : 0x00111111);
-			renderPresetPreviewBox(g, preset, x + 1, rowY + 1, rowH - 2, rowH - 2);
-			String label = LabelPresetStore.displayName(preset);
-			int maxW = Math.max(20, w - rowH - 14);
-			if (font.width(label) > maxW && maxW > font.width("...")) {
-				label = font.plainSubstrByWidth(label, maxW - font.width("...")) + "...";
-			}
-			g.drawString(font, Component.literal(label), x + rowH + 10, rowY + (rowH - font.lineHeight) / 2, UiTheme.TEXT, false);
-		}
-		if (maxScroll > 0) {
-			int trackX = x + w - 5;
-			UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(
-				menuY,
-				menuH,
-				menuH,
-				screen.deleteModalReplacements.size() * rowH,
-				screen.deleteModalDropdownScroll,
-				18
-			);
-			g.fill(trackX, menuY + 2, trackX + 2, menuY + visibleH - 2, 0x50353D48);
-			if (thumb != null) {
-				g.fill(trackX, thumb.y(), trackX + 2, Math.min(menuY + visibleH, thumb.y() + thumb.height()), 0xB0AEB8C4);
-			}
-		}
-		g.disableScissor();
-	}
-
 	private void renderModalFrame(GuiGraphics g, String title, int x, int y, int w, int h, int footerHeight) {
 		g.fill(x - 4, y - 4, x + w + 4, y + h + 4, UiTheme.POPUP_PANEL_SHADOW);
 		g.fill(x, y, x + w, y + h, UiTheme.POPUP_PANEL_BG);
-		g.fill(x, y, x + w, y + 36, UiTheme.POPUP_HEADER_BG);
+		g.fill(x, y, x + w, y + PresetLibraryScreenState.MODAL_HEADER_HEIGHT, UiTheme.POPUP_HEADER_BG);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, UiTheme.PANEL_BORDER);
-		g.drawString(font, Component.literal(title), x + 24, y + 16, UiTheme.TEXT, false);
-		g.hLine(x + 1, x + w - 2, y + 36, UiTheme.PANEL_BORDER);
+		g.drawString(font, Component.literal(title), x + 24, UiRenderUtil.centeredTextY(y, PresetLibraryScreenState.MODAL_HEADER_HEIGHT, font.lineHeight), UiTheme.TEXT, false);
+		g.hLine(x + 1, x + w - 2, y + PresetLibraryScreenState.MODAL_HEADER_HEIGHT, UiTheme.PANEL_BORDER);
 		g.hLine(x + 18, x + w - 19, y + h - footerHeight, UiTheme.PANEL_BORDER);
-	}
-
-	private void renderCopyButton(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY) {
-		boolean hovered = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-		g.fill(x, y, x + w, y + h, hovered ? 0x8C3A5A86 : 0x7A2F4A72);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, hovered ? 0x8069B0FF : 0x4069B0FF);
-		g.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
-		g.drawCenteredString(font, Component.literal("Copy"), x + w / 2, y + (h - font.lineHeight) / 2 + 1, UiTheme.TEXT);
 	}
 
 	void renderModalButton(GuiGraphics g, int x, int y, int w, int h, String label, boolean danger, boolean active, int mouseX, int mouseY) {
@@ -446,23 +274,6 @@ final class PresetLibraryRenderer {
 			g.fill(x, py, x + 1, Math.min(py + dash, y + h), color);
 			g.fill(x + w - 1, py, x + w, Math.min(py + dash, y + h), color);
 		}
-	}
-
-	private void drawModalCloseX(GuiGraphics g, int x, int y, int mouseX, int mouseY) {
-		boolean hovered = mouseX >= x - 8 && mouseX <= x + 18 && mouseY >= y - 8 && mouseY <= y + 18;
-		if (hovered) g.fill(x - 5, y - 5, x + 17, y + 17, UiTheme.CONTROL_BG_HOVER);
-		com.wwaypoints.client.compat.GuiCompat.blit(g, SettingsTopControlsFactory.closeIcon(), x - 2, y - 2,
-			0.0F, 0.0F, 16, 16, 16, 16, hovered ? UiTheme.TEXT : UiTheme.TEXT_MUTED);
-	}
-
-	private static void drawDownChevron(GuiGraphics g, int x, int y, int color) {
-		g.fill(x, y, x + 10, y + 2, color);
-		g.fill(x + 2, y + 2, x + 8, y + 4, color);
-		g.fill(x + 4, y + 4, x + 6, y + 6, color);
-	}
-
-	private static String formatWaypointCount(int count) {
-		return count + " waypoint" + (count == 1 ? "" : "s");
 	}
 
 	static float smoothAnimationProgress(long startedAtMs, long durationMs) {
@@ -523,15 +334,17 @@ final class PresetLibraryRenderer {
 		int border = selected ? UiTheme.CONTROL_BORDER_STRONG_HOVER : (hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
 		g.fill(x, y, x + w, y + h, bg);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, border);
-		int previewH = Math.max(58, h - 44);
-		renderChecker(g, x + 1, y + 1, w - 2, previewH, 8);
-		renderBuiltInPresetPreview(g, def, x + 8, y + 10, w - 16, Math.max(34, previewH - 14));
+		int labelHeight = Math.min(28, h);
+		int previewH = Math.max(0, h - labelHeight - 2);
+		if (previewH > 0) renderChecker(g, x + 1, y + 1, w - 2, previewH, 8);
+		if (w > 16 && previewH > 14) renderBuiltInPresetPreview(g, def, x + 8, y + 8, w - 16, previewH - 14);
 		String label = def != null ? def.displayName() : "";
 		int maxLabelW = Math.max(20, w - 14);
 		if (font.width(label) > maxLabelW && maxLabelW > font.width("...")) {
 			label = font.plainSubstrByWidth(label, maxLabelW - font.width("...")) + "...";
 		}
-		g.drawCenteredString(font, Component.literal(label), x + w / 2, y + h - 22, selected ? UiTheme.TEXT : UiTheme.TEXT_MUTED);
+		g.drawCenteredString(font, Component.literal(label), x + w / 2,
+			UiRenderUtil.centeredTextY(y + h - labelHeight - 1, labelHeight, font.lineHeight), selected ? UiTheme.TEXT : UiTheme.TEXT_MUTED);
 	}
 
 	void renderSelectedBuiltInPanel(GuiGraphics g, int x, int y, int w, int h) {
@@ -539,13 +352,15 @@ final class PresetLibraryRenderer {
 		g.fill(x, y, x + w, y + h, UiTheme.CONTROL_BG);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, UiTheme.CONTROL_BORDER);
 		int iconX = x + 24;
-		int iconY = y + 21;
+		int iconY = y + (h - 16) / 2;
 		com.wwaypoints.client.compat.GuiCompat.blit(g, PresetLibraryScreen.GLOBAL_ICON, iconX, iconY,
 			0.0F, 0.0F, 16, 16, 16, 16, UiTheme.TEXT);
 		String title = def != null ? def.displayName() : "Select a preset";
 		int textX = x + 52;
-		g.drawString(font, Component.literal(title), textX, y + 13, UiTheme.TEXT, false);
-		g.drawString(font, Component.literal(descriptionForBuiltIn(def)), textX, y + 33, UiTheme.TEXT_MUTED, false);
+		int titleY = UiRenderUtil.centeredTextY(y, h, font.lineHeight + 17);
+		g.drawString(font, Component.literal(title), textX, titleY, UiTheme.TEXT, false);
+		g.drawString(font, UiRenderUtil.ellipsize(font, descriptionForBuiltIn(def), w - 64),
+			textX, titleY + 17, UiTheme.TEXT_MUTED, false);
 	}
 
 	void renderBuiltInPresetPreview(GuiGraphics g, BuiltInPresets.Definition def, int x, int y, int w, int h) {

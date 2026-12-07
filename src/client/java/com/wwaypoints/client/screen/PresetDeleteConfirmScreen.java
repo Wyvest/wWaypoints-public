@@ -1,137 +1,164 @@
 package com.wwaypoints.client.screen;
 
-import org.lwjgl.glfw.GLFW;
-
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
 
-public final class PresetDeleteConfirmScreen extends com.wwaypoints.client.compat.CompatScreen {
-	private static final int PANEL_W = 320;
-	private static final int PANEL_H = 126;
-	private static final int PAD = 12;
+final class PresetDeleteConfirmScreen extends ScaledModalScreen {
+	private static final int WIDTH = 356;
+	private static final int COMPACT_WIDTH = 270;
+	private static final int REMAP_HEIGHT = 218;
+	private static final int CONFIRM_HEIGHT = 126;
+	private static final int CONTENT_INSET = 16;
+	private static final int REPLACEMENT_TOP = 131;
+	private static final int PREVIEW_SIZE = 30;
 
-	public record AffectCounts(int currentWorld, int otherWorlds) {
-		public int total() {
+	record AffectCounts(int currentWorld, int otherWorlds) {
+		int total() {
 			return currentWorld + otherWorlds;
 		}
 	}
 
-	private final Screen parent;
 	private final LabelPreset preset;
 	private final AffectCounts counts;
 	private final List<LabelPreset> replacements;
+	private final PresetLibraryRenderer previewRenderer;
 	private final Consumer<LabelPreset> onConfirm;
-	private final Runnable onCancel;
 	private LabelPreset selectedReplacement;
-	private int panelX;
-	private int panelY;
-	private int panelW;
-	private int panelH;
 
-	public PresetDeleteConfirmScreen(
-		Screen parent,
-		LabelPreset preset,
-		AffectCounts counts,
-		List<LabelPreset> replacements,
-		Consumer<LabelPreset> onConfirm,
-		Runnable onCancel
-	) {
-		super(Component.literal("Delete Preset?"));
-		this.parent = parent;
+	PresetDeleteConfirmScreen(Screen parent, LabelPreset preset, AffectCounts counts,
+		List<LabelPreset> replacements, PresetLibraryRenderer previewRenderer, Consumer<LabelPreset> onConfirm) {
+		super(parent, Component.literal("Delete Preset"), WIDTH, dialogHeight(counts), dialogHeight(counts));
 		this.preset = preset;
-		this.counts = counts != null ? counts : new AffectCounts(0, 0);
-		this.replacements = replacements != null ? replacements : List.of();
-		this.selectedReplacement = this.replacements.isEmpty() ? null : this.replacements.get(0);
+		this.counts = counts;
+		this.replacements = replacements;
+		this.previewRenderer = previewRenderer;
 		this.onConfirm = onConfirm;
-		this.onCancel = onCancel;
+		if (requiresRemap()) selectedReplacement = replacements.get(0);
+	}
+
+	private static int dialogHeight(AffectCounts counts) {
+		return counts.total() > 0 ? REMAP_HEIGHT : CONFIRM_HEIGHT;
+	}
+
+	private boolean requiresRemap() {
+		return counts.total() > 0;
 	}
 
 	@Override
-	protected void init() {
-		this.clearWidgets();
-		layoutPanel();
-
-		int dropdownY = panelY + 70;
-		int dropdownW = panelW - PAD * 2;
-		UiDropdown<LabelPreset> replacement = new UiDropdown<>(
-			panelX + PAD, dropdownY, dropdownW, 18,
-			replacements,
-			selectedReplacement,
-			LabelPresetStore::displayName,
-			p -> selectedReplacement = p
-		);
-		replacement.active = !replacements.isEmpty();
-		addRenderableWidget(replacement);
-
-		int btnY = panelY + panelH - 25;
-		int cancelW = 70;
-		int deleteW = 104;
-		int gap = 7;
-		int cancelX = panelX + panelW - PAD - cancelW;
-		int deleteX = cancelX - gap - deleteW;
-		UiButton delete = new UiButton(deleteX, btnY, deleteW, 18, Component.literal("Remap & Delete"), () -> resolve(true), false, UiButton.Style.DANGER);
-		delete.active = selectedReplacement != null;
-		addRenderableWidget(delete);
-		addRenderableWidget(new UiButton(cancelX, btnY, cancelW, 18, Component.literal("Cancel"), () -> resolve(false)));
+	protected int minimumLayoutWidth() {
+		return COMPACT_WIDTH + 24;
 	}
 
-	private void layoutPanel() {
-		panelW = Math.min(PANEL_W, Math.max(256, this.width - 32));
-		panelH = PANEL_H;
-		panelX = (this.width - panelW) / 2;
-		panelY = (this.height - panelH) / 2;
+	@Override
+	protected int minimumLayoutHeight() {
+		return minimumPanelHeight + 24;
 	}
 
-	private void resolve(boolean confirmed) {
-		if (confirmed && onConfirm != null) {
-			onConfirm.accept(selectedReplacement);
-		} else if (!confirmed && onCancel != null) {
-			onCancel.run();
-		} else if (this.minecraft != null) {
-			ScreenPopupHost.closeTo(parent);
+	@Override
+	protected void initModal() {
+		UiDropdown.closeAnyMenu();
+		int x = panelX + CONTENT_INSET;
+		int right = panelX + panelWidth - CONTENT_INSET;
+		int footerY = panelY + panelHeight - CONTENT_INSET - buttonHeight;
+
+		addModalWidget(new UiButton(right - 90, footerY, 90, buttonHeight, Component.literal("Cancel"), this::closeToParent));
+		if (requiresRemap()) {
+			int dropdownX = x + PREVIEW_SIZE + 6;
+			int dropdownWidth = right - dropdownX;
+			addModalWidget(new UiDropdown<>(dropdownX, panelY + REPLACEMENT_TOP, dropdownWidth, PREVIEW_SIZE,
+				replacements, selectedReplacement,
+				replacement -> UiRenderUtil.ellipsize(font, LabelPresetStore.displayName(replacement), dropdownWidth - PREVIEW_SIZE - 30),
+				replacement -> selectedReplacement = replacement)
+				.withPreviews((graphics, replacement, px, py, pw, ph, alpha) ->
+					previewRenderer.renderPresetPreviewBox(graphics, replacement, px, py, pw, ph), PREVIEW_SIZE - 6, PREVIEW_SIZE)
+				.withMaxVisibleRows(4));
 		}
+		addModalWidget(new UiButton(x, footerY, 128, buttonHeight,
+			Component.literal(requiresRemap() ? "Remap & Delete" : "Delete Preset"),
+			() -> {
+				onConfirm.accept(selectedReplacement);
+				closeToParent();
+			}, false, UiButton.Style.DANGER));
+		addModalWidget(UiDialogClose.button(panelX + panelWidth, panelY, PANEL_HEADER_HEIGHT, this::closeToParent));
 	}
 
 	@Override
-	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+	protected void renderModalHeaderTitle(GuiGraphics graphics) {
+		graphics.drawString(font, title, panelX + CONTENT_INSET,
+			UiRenderUtil.centeredTextY(panelY, PANEL_HEADER_HEIGHT, font.lineHeight), UiTheme.TEXT, false);
+	}
+
+	@Override
+	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		int x = panelX + CONTENT_INSET;
+		int width = panelWidth - CONTENT_INSET * 2;
+		String prefix = "Delete ";
+		String name = UiRenderUtil.ellipsize(font, LabelPresetStore.displayName(preset), width - font.width(prefix + "?"));
+		graphics.drawString(font, prefix + name + "?", x, panelY + 39, UiTheme.TEXT, false);
+		if (!requiresRemap()) {
+			graphics.drawString(font, "You have modified this preset.", x, panelY + 56, UiTheme.TEXT_MUTED, false);
+			return;
+		}
+
+		int countsY = panelY + 56;
+		graphics.fill(x, countsY, x + width, countsY + 48, UiTheme.CONTROL_BG);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, countsY, width, 48, UiTheme.CONTROL_BORDER);
+		drawCount(graphics, PresetLibraryScreen.GLOBAL_ICON, x + 10, countsY + 4, "This world", counts.currentWorld());
+		drawCount(graphics, PresetLibraryScreen.DATA_ICON, x + 10, countsY + 24, "Other saves", counts.otherWorlds());
+		graphics.drawString(font, "Remap these waypoints to:", x, panelY + 115, UiTheme.TEXT_MUTED, false);
+		previewRenderer.renderPresetPreviewBox(graphics, selectedReplacement, x, panelY + REPLACEMENT_TOP, PREVIEW_SIZE, PREVIEW_SIZE);
+	}
+
+	private void drawCount(GuiGraphics graphics, net.minecraft.resources.Identifier icon, int x, int y, String label, int count) {
+		com.wwaypoints.client.compat.GuiCompat.blit(graphics, icon, x, y + 2, 0F, 0F, 16, 16, 16, 16, UiTheme.TEXT);
+		graphics.drawString(font, label + ": " + count + (count == 1 ? " waypoint" : " waypoints"),
+			x + 24, UiRenderUtil.centeredTextY(y, 20, font.lineHeight), UiTheme.TEXT_MUTED, false);
+	}
+
+	@Override
+	protected void renderModalOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
+		UiDropdown.renderGlobalMenu(graphics, mouseX, mouseY);
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
 		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && UiDropdown.isAnyMenuOpen()) {
 			UiDropdown.closeAnyMenu();
-			return true;
-		}
-		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
-			resolve(false);
 			return true;
 		}
 		return super.keyPressed(event);
 	}
 
 	@Override
-	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-		if (UiDropdown.handleGlobalClick(event, doubleClick)) {
-			return true;
-		}
-		return super.mouseClicked(event, doubleClick);
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		return UiDropdown.handleGlobalClick(scaleDropdownEvent(event), doubleClick) || super.mouseClicked(event, doubleClick);
 	}
 
 	@Override
-	public boolean mouseScrolled(
-		double mouseX,
-		double mouseY,
+	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+		return UiDropdown.handleGlobalDrag(scaleDropdownEvent(event)) || super.mouseDragged(event, dragX, dragY);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		return UiDropdown.handleGlobalRelease(event) || super.mouseReleased(event);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY,
 		//? if >=1.20.2
 		double deltaX,
 		double deltaY
 	) {
-		//? if <1.20.2
-		//double deltaX = 0.0;
-		if (UiDropdown.handleGlobalScroll(mouseX, mouseY, deltaY)) {
-			return true;
-		}
+		if (UiDropdown.handleGlobalScroll(mouseX / screenScale, mouseY / screenScale, deltaY)) return true;
 		//? if >=1.20.2 {
 		return super.mouseScrolled(mouseX, mouseY, deltaX, deltaY);
 		//?} else {
@@ -139,45 +166,13 @@ public final class PresetDeleteConfirmScreen extends com.wwaypoints.client.compa
 		*///?}
 	}
 
-	@Override
-	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        var pointer = UiDropdownPointer.capture(mouseX, mouseY);
-        mouseX = pointer.backgroundX(); mouseY = pointer.backgroundY();
-		layoutPanel();
-		if (!ScreenPopupHost.isRenderingHostedPopup()) {
-			g.fill(0, 0, this.width, this.height, 0x78000000);
-		}
-		g.fill(panelX - 3, panelY - 3, panelX + panelW + 3, panelY + panelH + 3,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x24000000);
-		g.fill(panelX, panelY, panelX + panelW, panelY + panelH,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : 0xC0101010);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, panelX, panelY, panelW, panelH, 0x38FFFFFF);
-		g.fill(panelX, panelY, panelX + 2, panelY + panelH, 0xA0FF6B6B);
-
-		String pname = preset != null && preset.name != null ? preset.name : "(unknown)";
-		int contentX = panelX + PAD;
-		int y = panelY + 11;
-		g.drawString(this.font, Component.literal("Delete preset"), contentX, y, UiTheme.TEXT_SUBTLE, false);
-		y += 14;
-		g.drawString(this.font, Component.literal("Delete ").append(Component.literal(pname).withStyle(ChatFormatting.YELLOW)).append("?"), contentX, y, UiTheme.TEXT, false);
-
-		y += 14;
-		g.drawString(this.font, Component.literal(formatCount(counts.currentWorld()) + " in this world use this preset."), contentX, y, UiTheme.TEXT_MUTED, false);
-		y += 12;
-		g.drawString(this.font, Component.literal(formatCount(counts.otherWorlds()) + " in other saves use this preset."), contentX, y, UiTheme.TEXT_MUTED, false);
-		y += 12;
-		g.drawString(this.font, Component.literal("Remap them to:"), contentX, y, UiTheme.TEXT_SUBTLE, false);
-
-		super.render(g, mouseX, mouseY, delta);
-		UiDropdown.renderGlobalMenu(g, pointer.x(), pointer.y());
+	private MouseButtonEvent scaleDropdownEvent(MouseButtonEvent event) {
+		return event == null ? null : new MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
 	}
 
 	@Override
-	public boolean isPauseScreen() {
-		return true;
-	}
-
-	private static String formatCount(int count) {
-		return count + " waypoint" + (count == 1 ? "" : "s");
+	public void removed() {
+		UiDropdown.closeAnyMenu();
+		super.removed();
 	}
 }

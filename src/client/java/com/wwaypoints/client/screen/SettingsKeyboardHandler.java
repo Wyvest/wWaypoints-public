@@ -14,7 +14,16 @@ final class SettingsKeyboardHandler {
 	}
 
 	static boolean keyPressed(SettingsScreen screen, KeyEvent event, Function<KeyEvent, Boolean> fallback) {
-		if (SettingsPageRouter.showingEmbeddedPresetLibrary(screen) && screen.embeddedPresetLibrary != null && screen.embeddedPresetLibrary.keyPressed(event)) {
+		var library = SettingsPageRouter.showingEmbeddedPresetLibrary(screen) ? screen.embeddedPresetLibrary : null;
+		if (library != null && screen.getFocused() != null && event != null && event.key() == GLFW.GLFW_KEY_TAB) {
+			boolean forward = (event.modifiers() & GLFW.GLFW_MOD_SHIFT) == 0;
+			if (screen.nextFocusPath(new net.minecraft.client.gui.navigation.FocusNavigationEvent.TabNavigation(forward)) == null) {
+				screen.setFocused(null);
+			}
+		}
+		if (library != null
+			&& (screen.getFocused() == null || library.hasOpenModal() || library.editingPresetKeyMapping != null)
+			&& library.keyPressed(event)) {
 			return true;
 		}
 		if (SettingsTemplatesPage.handleImportModalKey(screen, event)) {
@@ -32,6 +41,7 @@ final class SettingsKeyboardHandler {
 		if (handleGlobalEscapeKey(screen, event)) {
 			return true;
 		}
+		if (UiInlineNumberInput.handleFocusedKey(screen, event)) return true;
 		if (handleStylistEditBoxEnterKey(screen, event)) {
 			return true;
 		}
@@ -69,6 +79,10 @@ final class SettingsKeyboardHandler {
 		}
 		if (UiDropdown.isAnyMenuOpen()) {
 			UiDropdown.closeAnyMenu();
+			return true;
+		}
+		if (screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && screen.composerPreviewColorPickerOpen) {
+			screen.composerClosePreviewColorPicker();
 			return true;
 		}
 		if (screen.isSearchActive()) {

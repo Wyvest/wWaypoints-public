@@ -47,20 +47,6 @@ final class SettingsScreenLifecycle {
 		return screen;
 	}
 
-	static SettingsScreen reopen(SettingsScreen source) {
-		SettingsScreen screen = new SettingsScreen(source.parent);
-		screen.page = source.page;
-		screen.developerPage = source.developerPage;
-		screen.lastPage = source.lastPage;
-		screen.importSubTab = source.importSubTab;
-		screen.forceComposerStylist = source.forceComposerStylist;
-		screen.popupLabelEditor = source.popupLabelEditor;
-		screen.detachedStylistWaypoint = source.detachedStylistWaypoint;
-		screen.detachedStylistOnSave = source.detachedStylistOnSave;
-		screen.specialStylistKind = source.specialStylistKind;
-		return screen;
-	}
-
 	static void close(SettingsScreen screen) {
 		SettingsSearchInteractionCoordinator.resetPointerCursor(screen);
 		ModConfig config = WaypointsClient.getConfig();

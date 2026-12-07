@@ -19,11 +19,4 @@ class UiRenderUtilTest {
 		assertEquals(1.0f, UiRenderUtil.overlapRatio(0, 0, 10, 10, -5, -5, 15, 15));
 		assertEquals(0.0f, UiRenderUtil.overlapRatio(0, 0, 0, 10, 0, 0, 10, 10));
 	}
-
-	@Test
-	void clampDoubleBoundsValues() {
-		assertEquals(0.0, UiRenderUtil.clampDouble(-1.0, 0.0, 10.0));
-		assertEquals(5.0, UiRenderUtil.clampDouble(5.0, 0.0, 10.0));
-		assertEquals(10.0, UiRenderUtil.clampDouble(11.0, 0.0, 10.0));
-	}
 }

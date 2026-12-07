@@ -6,6 +6,12 @@ import net.minecraft.network.chat.Component;
 
 final class TemplateCardText {
     private TemplateCardText() {}
+
+    static int renameFieldTop(int titleY, int fieldHeight) {
+        // Vanilla's bordered EditBox centers an eight-pixel text region.
+        return titleY - (fieldHeight - 8) / 2;
+    }
+
     static Component title(Font font, String name, int width) {
         String text = name != null ? name : "Template";
         Component full = Component.literal(text).withStyle(ChatFormatting.BOLD);

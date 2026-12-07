@@ -49,6 +49,7 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 	private final List<String> cells = new ArrayList<>();
 	private final HashSet<String> pinnedSet = new HashSet<>();
 	private int scrollRow;
+	private int keyboardCell = -1;
 	private int cell;
 	private int pad;
 	private float screenScale = 1.0f;
@@ -192,6 +193,7 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 		pinnedFiltered.clear();
 		otherFiltered.clear();
 		cells.clear();
+		keyboardCell = -1;
 		separatorStartCell = -1;
 		separatorEndCell = -1;
 		var cfg = WaypointsClient.getConfig();
@@ -280,6 +282,33 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+			if (contextMenuOpen) {
+				closeContextMenu();
+				return true;
+			}
+			if (zoomMenuOpen) {
+				zoomMenuOpen = false;
+				return true;
+			}
+		}
+		if (event != null && !contextMenuOpen && !zoomMenuOpen) {
+			if (keyboardCell >= 0 && getFocused() == null && UiKeyActivation.isActivation(event)) {
+				select(cells.get(keyboardCell));
+				return true;
+			}
+			int step = IconGridLayout.arrowStep(event.key(), cols);
+			boolean fromSearch = searchBox != null && searchBox.isFocused()
+				&& event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN;
+			if (step != 0 && cols > 0 && (getFocused() == null || fromSearch)) {
+				keyboardCell = IconGridLayout.moveFocus(cells, keyboardCell, step);
+				if (keyboardCell >= 0) {
+					setFocused(null);
+					scrollRow = IconGridLayout.revealRow(keyboardCell / cols, scrollRow, visibleRows, rowsTotal());
+					return true;
+				}
+			}
+		}
 		if (event != null && (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER)
 			&& searchBox != null && searchBox.isFocused() && !searchBox.getValue().isBlank()) {
 			for (var entry : cells) if (entry != null) { select(entry); return true; }
@@ -293,6 +322,7 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 		if (event == null) {
 			return false;
 		}
+		keyboardCell = -1;
 		net.minecraft.client.input.MouseButtonEvent e = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
 		if (contextMenuOpen) {
 			if (handleContextMenuClick(e.x(), e.y(), e.button())) {
@@ -519,7 +549,7 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 			this.font,
 			cells,
 			new IconGridRenderer.Grid(gridX, gridY, gridW, gridH, cell, cols, visibleRows, scrollRow, gridX, gridY, gridX + gridW, gridY + gridH),
-			hoverIdx,
+			keyboardCell >= 0 && getFocused() == null ? keyboardCell : hoverIdx,
 			separatorStartCell,
 			separatorEndCell,
 			"All Images",

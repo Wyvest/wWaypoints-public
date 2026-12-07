@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.function.BooleanSupplier;
@@ -39,14 +40,21 @@ final class SharePlayerRowButton extends com.wwaypoints.client.compat.CompatAbst
 	}
 
 	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (!UiKeyActivation.canActivate(this, event)) return super.keyPressed(event);
+		if (onPress != null) onPress.run();
+		return true;
+	}
+
+	@Override
 	public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		int x = getX();
 		int y = getY();
 		int width = getWidth();
 		int height = getHeight();
 		boolean chosen = selected != null && selected.getAsBoolean();
-		int background = chosen ? 0x80304462 : (isHovered ? 0x701D2630 : 0x5015191F);
-		int border = chosen ? 0xFF4DA3FF : (isHovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
+		int background = chosen ? 0x80304462 : ((isHovered || isFocused()) ? 0x701D2630 : 0x5015191F);
+		int border = chosen ? 0xFF4DA3FF : ((isHovered || isFocused()) ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
 
 		graphics.fill(x, y, x + width, y + height, background);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, border);
@@ -60,10 +68,10 @@ final class SharePlayerRowButton extends com.wwaypoints.client.compat.CompatAbst
 		int textWidth = Math.max(0, x + width - 20 - SELECT_BOX_SIZE - textX);
 		int textY = y + (height - font.lineHeight) / 2 + 1;
 		if (!accountStatus.isEmpty()) textY = y + (height - font.lineHeight * 2 - 3) / 2;
-		graphics.drawString(font, font.plainSubstrByWidth(username, textWidth), textX, textY,
+		graphics.drawString(font, UiRenderUtil.ellipsize(font, username, textWidth), textX, textY,
 			active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
 		if (!accountStatus.isEmpty()) {
-			graphics.drawString(font, font.plainSubstrByWidth(accountStatus, textWidth), textX,
+			graphics.drawString(font, UiRenderUtil.ellipsize(font, accountStatus, textWidth), textX,
 				textY + font.lineHeight + 3, "Patreon".equals(accountStatus) ? 0xFFFFC857 : UiTheme.TEXT_MUTED, false);
 		}
 

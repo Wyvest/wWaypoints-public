@@ -13,13 +13,10 @@ final class TemplateEditorRenderSupport {
 	static void renderFrame(GuiGraphics g, Font font, Component title, float scale, int width, int height, int x, int y, int w, int h, int headerH) {
 		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix(); com.wwaypoints.client.compat.GuiCompat.pose(g).scale(scale, scale); g.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);
 		g.fill(x - 8, y - 8, x + w + 8, y + h + 8, 0xE80B0D10); com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x - 8, y - 8, w + 16, h + 16, 0x80606A75);
-		g.fill(x, y, x + w, y + h, 0x70101010); com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, UiTheme.PANEL_BORDER);
-		g.fill(x, y, x + w, y + headerH, UiTheme.PANEL_HEADER_BG); g.drawCenteredString(font, title, x + w / 2, y + 5, UiTheme.TEXT);
-	}
-
-	static String ellipsize(Font font, String text, int width) {
-		String value = text != null ? text : ""; if (width <= 0) return ""; String dots = "...";
-		return font.width(value) > width && width > font.width(dots) ? font.plainSubstrByWidth(value, width - font.width(dots)) + dots : font.plainSubstrByWidth(value, width);
+		g.fill(x, y, x + w, y + h, UiTheme.POPUP_PANEL_BG | 0xFF000000);
+		g.fill(x, y, x + w, y + headerH, UiTheme.PANEL_HEADER_BG);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, UiTheme.PANEL_BORDER);
+		g.drawCenteredString(font, title, x + w / 2, UiRenderUtil.centeredTextY(y, headerH, font.lineHeight), UiTheme.TEXT);
 	}
 
 	static void renderSubtitle(GuiGraphics g, Font font, int x, int y, int headerH, int pad) {
@@ -55,7 +52,4 @@ final class TemplateEditorRenderSupport {
 		if (nameW > 0) g.drawString(font, Component.literal(label), layout.nameX(), y + (rowH - font.lineHeight) / 2 - 1, UiTheme.TEXT, false);
 	}
 
-	static void renderImportModal(GuiGraphics g, Font font, boolean open, int panelX, int panelY, int panelW, int panelH, int x, int y, int w, int h, long opened, int mouseX, int mouseY) {
-		if (open) ImportDropModalUi.render(g, font, panelX, panelY, panelW, panelH, x, y, w, h, opened, mouseX, mouseY, "Import Template", "Drag and drop your .wtemplate file here");
-	}
 }

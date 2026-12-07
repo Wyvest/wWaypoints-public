@@ -7,6 +7,9 @@ import net.minecraft.network.chat.Component;
 
 /** Shared visual hierarchy for the data transfer dialogs. Coordinates are menu-local. */
 public final class ImportUiChrome {
+	static final int HEADER_HEIGHT = 28;
+	public static final int ACTION_FOOTER_HEIGHT = 44;
+
 	private ImportUiChrome() {}
 
 	public interface ScaleOwner { float importUiScale(); }
@@ -19,17 +22,25 @@ public final class ImportUiChrome {
 	}
 
 	public static void frame(GuiGraphics g, Font font, Component title, int x, int y, int w, int h) {
-		frame(g, font, title, x, y, w, h, 44);
+		frame(g, font, title, x, y, w, h, ACTION_FOOTER_HEIGHT);
 	}
 
 	public static void frame(GuiGraphics g, Font font, Component title, int x, int y, int w, int h, int footerHeight) {
 		g.fill(x - 4, y - 4, x + w + 4, y + h + 4, UiTheme.POPUP_PANEL_SHADOW);
 		g.fill(x, y, x + w, y + h, UiTheme.POPUP_PANEL_BG);
+		g.fill(x, y, x + w, y + HEADER_HEIGHT, UiTheme.POPUP_HEADER_BG);
 		GuiCompat.renderOutline(g, x, y, w, h, UiTheme.PANEL_BORDER);
-		g.fill(x, y, x + w, y + 28, UiTheme.POPUP_HEADER_BG);
-		g.drawString(font, title, x + 14, y + 10, UiTheme.TEXT, false);
-		g.hLine(x + 1, x + w - 2, y + 28, UiTheme.PANEL_BORDER);
+		g.drawString(font, title, x + 14, UiRenderUtil.centeredTextY(y, HEADER_HEIGHT, font.lineHeight), UiTheme.TEXT, false);
+		g.hLine(x + 1, x + w - 2, y + HEADER_HEIGHT, UiTheme.PANEL_BORDER);
 		g.hLine(x + 14, x + w - 15, y + h - footerHeight, UiTheme.PANEL_BORDER);
+	}
+
+	public static UiTextureButton closeButton(int right, int top, Runnable close) {
+		return UiDialogClose.button(right, top, HEADER_HEIGHT, close);
+	}
+
+	public static int footerActionTop(int bottom, int footerHeight, int actionHeight) {
+		return bottom - (footerHeight + actionHeight) / 2;
 	}
 
 	public static void section(GuiGraphics g, Font font, String title, int x, int y) {

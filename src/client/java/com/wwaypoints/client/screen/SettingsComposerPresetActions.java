@@ -23,18 +23,12 @@ final class SettingsComposerPresetActions {
 	private SettingsComposerPresetActions() {
 	}
 
-	static void buildLabelPresetBar(SettingsScreen screen, ModConfig cfg, int x, int y, int w, int h) {
+	static void buildLabelPresetBar(SettingsScreen screen, int selectorX, int manageX, int right, int y, int h) {
 		LabelPresetStore.ensureLoaded();
 		java.util.List<LabelPreset> presets = LabelPresetStore.visiblePresets();
 		LabelPreset preset = screen.activeLabelPreset;
-		// Composer panels render their frame 6px outside the logical panel bounds.
-		int barX = x - 6;
-		int barW = w + 12;
-		int manageW = Math.min(260, Math.max(210, Math.round(w * 0.28F)));
-		int gap = 8;
-		int selectorW = Math.max(140, barW - manageW - gap);
-		int selectorX = barX;
-		int manageX = barX + barW - manageW;
+		int selectorW = manageX - selectorX - SettingsComposerPanelGeometry.PRESET_BAR_GAP;
+		int manageW = right - manageX;
 
 		if (screen.composerPresetRenameActive && preset != null) {
 			screen.composerPresetRenameBox = new OffsetEditBox(screen.composerFont(), selectorX, y, selectorW, h, Component.literal("Preset name"), 2)
@@ -92,19 +86,14 @@ final class SettingsComposerPresetActions {
 		screen.composerAddRenderableWidget(library);
 	}
 
-	static void buildDetachedLabelPresetBar(SettingsScreen screen, ModConfig cfg, int x, int y, int w, int h) {
+	static void buildDetachedLabelPresetBar(SettingsScreen screen, int selectorX, int manageX, int right, int y, int h) {
 		LabelPresetStore.ensureLoaded();
 		java.util.List<LabelPreset> presets = LabelPresetStore.visiblePresets();
 		Waypoint waypoint = screen.detachedStylistWaypoint;
 		LabelPreset preset = waypoint != null && waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : screen.activeLabelPreset;
 		screen.activeLabelPreset = preset;
-		int barX = x - 6;
-		int barW = w + 12;
-		int manageW = Math.min(260, Math.max(210, Math.round(w * 0.28F)));
-		int gap = 8;
-		int selectorW = Math.max(140, barW - manageW - gap);
-		int selectorX = barX;
-		int manageX = barX + barW - manageW;
+		int selectorW = manageX - selectorX - SettingsComposerPanelGeometry.PRESET_BAR_GAP;
+		int manageW = right - manageX;
 		boolean waypointCustomized = waypoint != null && preset != null && !screen.detachedWaypointMatchesPreset();
 		Function<LabelPreset, String> detachedPresetLabel = p -> {
 			String label = LabelPresetStore.displayName(p);
@@ -150,7 +139,7 @@ final class SettingsComposerPresetActions {
 				g.fill(bx, by + bh - 1, bx + bw, by + bh, 0x404C9AFF);
 				g.fill(bx, by, bx + 1, by + bh, 0x404C9AFF);
 				g.fill(bx + bw - 1, by, bx + bw, by + bh, 0x404C9AFF);
-				g.drawString(screen.composerFont(), this.getMessage(), bx + 8, by + (bh - 8) / 2, UiTheme.TEXT, false);
+				g.drawString(screen.composerFont(), this.getMessage(), bx + 8, UiRenderUtil.centeredTextY(by, bh, screen.composerFont().lineHeight), UiTheme.TEXT, false);
 			}
 
 			@Override
@@ -197,14 +186,16 @@ final class SettingsComposerPresetActions {
 		);
 		int resetPropW = Math.min(240, screen.composerPropsPanelW - 16);
 		int resetPropX = screen.composerPropsPanelX + (screen.composerPropsPanelW - resetPropW) / 2;
-		int resetPropY = screen.composerPropsPanelY + screen.composerPropsPanelH - rowH - 8;
+		int resetPropY = screen.composerPropsPanelY + screen.composerPropsPanelH - rowH - SettingsComposerPanelGeometry.FOOTER_INSET;
+		boolean showApply = detachedMode && !hasSelectionForReset && !screen.specialStylistActive();
+		int applyY = resetPropY - rowH - SettingsComposerPanelGeometry.FOOTER_BUTTON_GAP;
+		screen.composerPropsScrollBottom = (showApply ? applyY : resetPropY) - SettingsComposerPanelGeometry.FOOTER_INSET;
 		String resetPropLabel = resetLabel(detachedMode, screen.composerSelection, screen::composerKindLabel);
 		Runnable resetPropsAction = detachedMode
 			? detachedResetAction(screen, cfg, comp, hasSelectionForReset)
 			: primaryResetAction(screen, cfg, comp, hasSelectionForReset);
 
-		if (detachedMode && !hasSelectionForReset && !screen.specialStylistActive()) {
-			int applyY = resetPropY - rowH - 6;
+		if (showApply) {
 			AbstractWidget applyPresetBtn = new ComposerResetButton(
 				resetPropX,
 				applyY,
@@ -477,17 +468,6 @@ final class SettingsComposerPresetActions {
 			}
 		}
 		return true;
-	}
-
-	static boolean primaryGlobalsMatchPresetOrigin(LabelPreset preset, ModConfig cfg) {
-		if (preset == null || cfg == null) {
-			return false;
-		}
-		LabelGlobals origin = LabelPresetStore.originGlobalsForPreset(preset);
-		if (origin == null) {
-			return false;
-		}
-		return LabelGlobals.equals(LabelGlobals.fromConfig(cfg), origin);
 	}
 
 	static boolean primaryPresetMatchesResetSource(LabelPreset preset, ModConfig cfg, LabelComposition comp) {

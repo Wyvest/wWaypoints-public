@@ -191,6 +191,7 @@ public final class SettingsExtensions {
 		}
 		SettingsSearchCoordinator.clearState(screen);
 		screen.contentScroll = 0;
+		screen.page = SettingsScreen.Page.GENERAL;
 		ACTIVE.put(screen, entry);
 		String primarySig = SettingsNavigationModel.stripSignature(screen.tabStripRows);
 		String secondarySig = SettingsNavigationModel.stripSignature(screen.secondaryTabStripRows);

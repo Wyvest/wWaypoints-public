@@ -24,6 +24,7 @@ final class PresetLibraryKeybindController {
 		if (event == null || screen.editingPresetKeyMapping == null) {
 			return false;
 		}
+		if (event.key() == screen.presetCaptureStartingKey) return true;
 		KeyMapping mapping = screen.editingPresetKeyMapping;
 		if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
 			WaypointsClient.rebindKeyMapping(mapping, null);
@@ -33,8 +34,7 @@ final class PresetLibraryKeybindController {
 				WaypointsClient.rebindKeyMapping(mapping, key);
 			}
 		}
-		screen.editingPresetKeyMapping = null;
-		screen.init();
+		finish(screen);
 		return true;
 	}
 
@@ -42,11 +42,14 @@ final class PresetLibraryKeybindController {
 		if (event == null || screen == null || screen.editingPresetKeyMapping == null) {
 			return false;
 		}
+		if (event.key() == screen.presetCaptureStartingKey) {
+			screen.presetCaptureStartingKey = GLFW.GLFW_KEY_UNKNOWN;
+			return true;
+		}
 		InputConstants.Key key = WaypointsClient.resolveInputKey(event);
 		if (key != null) {
 			WaypointsClient.rebindKeyMapping(screen.editingPresetKeyMapping, key);
-			screen.editingPresetKeyMapping = null;
-			screen.init();
+			finish(screen);
 		}
 		return true;
 	}
@@ -56,8 +59,13 @@ final class PresetLibraryKeybindController {
 			return false;
 		}
 		WaypointsClient.rebindKeyMapping(screen.editingPresetKeyMapping, InputConstants.Type.MOUSE.getOrCreate(event.button()));
-		screen.editingPresetKeyMapping = null;
-		screen.init();
+		finish(screen);
 		return true;
+	}
+
+	private static void finish(PresetLibraryScreen screen) {
+		screen.editingPresetKeyMapping = null;
+		screen.presetCaptureStartingKey = GLFW.GLFW_KEY_UNKNOWN;
+		screen.init();
 	}
 }

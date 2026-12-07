@@ -46,13 +46,13 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	static final int BASE_PANEL_W = 720;
 	static final int BASE_PANEL_H = 520;
 	static final int PAD = 12;
+	static final int MODAL_HEADER_HEIGHT = 36;
 	static final int HEADER_H = 24;
 	static final int ROW_H = 22;
 	static final int MY_PRESET_ROW_H = 74;
 	static final int BUTTON_H = 18;
 	static final int MY_PRESET_FOOTER_BUTTON_H = 22;
 	static final int NAME_FIELD_H = 20;
-	static final int PRESET_EXPORT_FORMAT_VERSION = 1;
 	static final Identifier EYE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/eye_icon.png");
 	static final Identifier EYE_CLOSED_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/eye_closed_icon.png");
 	static final Identifier SHARE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/sharing_sent.png");
@@ -97,6 +97,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	EditBox duplicateNameBox;
 	String editingPresetId;
 	KeyMapping editingPresetKeyMapping;
+	int presetCaptureStartingKey = org.lwjgl.glfw.GLFW.GLFW_KEY_UNKNOWN;
 	String draggingPresetId;
 	int dragStartIndex = -1;
 	int dragTargetIndex = -1;
@@ -110,16 +111,6 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	double myPresetScrollbarGrabOffset;
 	String lastMyPresetNameClickId;
 	long lastMyPresetNameClickMs;
-	LabelPreset deleteModalPreset;
-	PresetDeleteConfirmScreen.AffectCounts deleteModalCounts = new PresetDeleteConfirmScreen.AffectCounts(0, 0);
-	List<LabelPreset> deleteModalReplacements = List.of();
-	LabelPreset deleteModalReplacement;
-	boolean deleteModalShowImpact;
-	boolean deleteModalDropdownOpen;
-	long deleteModalOpenedAtMs;
-	long deleteModalDropdownOpenedAtMs;
-	long deleteModalDropdownClosedAtMs;
-	double deleteModalDropdownScroll;
 	boolean createModalOpen;
 	long createModalOpenedAtMs;
 	LabelPreset duplicateModalPreset;
@@ -128,13 +119,10 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	long duplicateModalOpenedAtMs;
 	boolean importModalOpen;
 	long importModalOpenedAtMs;
-	final PresetLibraryBlockPropertiesModal.State blockPropertiesModal = new PresetLibraryBlockPropertiesModal.State();
 	int renderMouseX;
 	int renderMouseY;
 	BuiltInPresets.Definition selectedBuiltIn;
 	String presetNameDraft = "";
-	boolean presetNameUserModified;
-	boolean suppressPresetNameResponder;
 	String validationError = "";
 	String statusMessage = "";
 	int statusColor = UiTheme.TEXT_MUTED;
@@ -169,23 +157,12 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 			float baseScale = UiScale.menuScaleFactor(mc, cfg);
 			int actualW = mc.getWindow().getGuiScaledWidth();
 			int actualH = mc.getWindow().getGuiScaledHeight();
-			final float targetW = 760.0F;
-			final float targetH = 560.0F;
-			float fitScale = Math.min(1.0F, Math.min(actualW / targetW, actualH / targetH));
-			screenScale = Mth.clamp(Math.min(baseScale, fitScale), 0.25F, baseScale);
-			double actualGuiScale = mc.getWindow().getGuiScale();
-			if (actualGuiScale > 0.0) {
-				int effectivePx = Math.max(1, (int)Math.floor(screenScale * actualGuiScale));
-				float snappedScale = (float)(effectivePx / actualGuiScale);
-				if (snappedScale <= screenScale) {
-					screenScale = snappedScale;
-				}
-			}
+			screenScale = ModalScaleFit.fit(baseScale, mc.getWindow().getGuiScale(), actualW, actualH, 616, 360);
 			this.width = Math.max(1, Math.round(actualW / screenScale));
 			this.height = Math.max(1, Math.round(actualH / screenScale));
 
 			panelW = Math.min(BASE_PANEL_W, Math.max(560, this.width - 56));
-			panelH = Math.min(BASE_PANEL_H, Math.max(320, this.height - 56));
+			panelH = Math.min(BASE_PANEL_H, Math.max(344, this.height - 56));
 			panelX = (this.width - panelW) / 2;
 			panelY = (this.height - panelH) / 2;
 		}
@@ -205,17 +182,17 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	}
 
 	int createNameFieldY() {
-		return createModalY() + 78;
+		return createModalY() + (compactCreateModal() ? 72 : 78);
 	}
 
 	int createModalW() {
 		int basisW = embeddedMode ? modalViewportW : panelW;
-		return Math.min(620, basisW - 80);
+		return Math.min(620, basisW - 24);
 	}
 
 	int createModalH() {
 		int basisH = embeddedMode ? modalViewportH : panelH;
-		return Math.min(360, basisH - 88);
+		return Math.min(360, basisH - 16);
 	}
 
 	int createModalX() {
@@ -226,12 +203,28 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 		return (embeddedMode ? modalViewportY : panelY) + ((embeddedMode ? modalViewportH : panelH) - createModalH()) / 2;
 	}
 
-	int createCardTop() {
-		return createNameFieldY() + NAME_FIELD_H + 26;
-	}
+	boolean compactCreateModal() { return createModalH() < 340; }
 
 	int createDetailsY() {
-		return createModalY() + createModalH() - 104;
+		return createModalY() + createModalH() - (compactCreateModal() ? 98 : 104);
+	}
+
+	CreateCards createCards() {
+		int count = Math.max(1, builtInRows.size());
+		int gap = 8;
+		int width = Math.min(132, Math.max(1, (createModalW() - 48 - gap * (count - 1)) / count));
+		int x = createModalX() + (createModalW() - width * count - gap * (count - 1)) / 2;
+		int y = createNameFieldY() + NAME_FIELD_H + 24;
+		int height = Math.min(150, Math.max(1, createDetailsY() - y - 8));
+		return new CreateCards(x, y, width, height, gap);
+	}
+
+	record CreateCards(int x, int y, int width, int height, int gap) {
+		int x(int index) { return x + index * (width + gap); }
+
+		boolean contains(int index, double mouseX, double mouseY) {
+			return UiListViewport.contains(mouseX, mouseY, x(index), y, width, height);
+		}
 	}
 
 	int duplicateNameFieldW() {
@@ -288,27 +281,6 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 
 	int myPresetFooterTextY() {
 		return panelY + panelH - PAD - MY_PRESET_FOOTER_BUTTON_H - 15;
-	}
-
-	final BuiltInPresets.Definition builtInAt(double mouseX, double mouseY) {
-		if (builtInRows.isEmpty()) return null;
-		int count = builtInRows.size();
-		int gap = 12;
-		int cardTop = createCardTop();
-		int detailsH = 58;
-		int detailsY = createDetailsY();
-		int availableW = createModalW() - 48;
-		int cardW = Math.max(104, Math.min(132, (availableW - gap * (count - 1)) / count));
-		int totalW = cardW * count + gap * (count - 1);
-		int cardX = createModalX() + (createModalW() - totalW) / 2;
-		int cardH = Math.max(110, Math.min(150, detailsY - cardTop - 26));
-		for (int i = 0; i < builtInRows.size(); i++) {
-			int x = cardX + i * (cardW + gap);
-			if (mouseX >= x && mouseX <= x + cardW && mouseY >= cardTop && mouseY <= cardTop + cardH) {
-				return builtInRows.get(i);
-			}
-		}
-		return null;
 	}
 
 	final int myPresetNameIndexAt(double mouseX, double mouseY) {
@@ -469,9 +441,8 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 			boolean intersectsViewport = !dragging && rowY + MY_PRESET_ROW_H - 4 > rowsTop && rowY < rowsBottom;
 			for (AbstractWidget widget : widgets) {
 				if (widget == null) continue;
-				widget.visible = intersectsViewport;
-				if (!intersectsViewport) continue;
 				widget.setY(rowY + (widget == renameBox ? layout.renameYOffset(MY_PRESET_ROW_H, widget.getHeight()) : layout.actionYOffset(MY_PRESET_ROW_H)));
+				widget.visible = intersectsViewport && widget.getY() < rowsBottom && widget.getY() + widget.getHeight() > rowsTop;
 				if (widget instanceof PresetActionButton actionButton) {
 					actionButton.setVerticalClip(rowsTop, rowsBottom);
 				} else if (widget instanceof UiTextureButton textureButton) {
@@ -507,28 +478,6 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 		if (nameW > 0) {
 			g.drawString(this.font, Component.literal(label), layout.nameX(), y + layout.nameYOffset(MY_PRESET_ROW_H, this.font.lineHeight), UiTheme.TEXT, false);
 		}
-	}
-
-	void closeDeleteModalDropdown() {
-		if (!deleteModalDropdownOpen) return;
-		deleteModalDropdownOpen = false;
-		deleteModalDropdownClosedAtMs = System.currentTimeMillis();
-	}
-
-	int deleteModalW() {
-		return Math.min(356, panelW - 96);
-	}
-
-	int deleteModalH() {
-		return deleteModalShowImpact ? 292 : 152;
-	}
-
-	int deleteModalX() {
-		return (embeddedMode ? modalViewportX : panelX) + ((embeddedMode ? modalViewportW : panelW) - deleteModalW()) / 2;
-	}
-
-	int deleteModalY() {
-		return (embeddedMode ? modalViewportY : panelY) + ((embeddedMode ? modalViewportH : panelH) - deleteModalH()) / 2;
 	}
 
 	final int maxReorderableMyPresetIndex() {

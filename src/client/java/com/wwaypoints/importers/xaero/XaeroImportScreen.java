@@ -1,11 +1,9 @@
 package com.wwaypoints.importers.xaero;
 
 import com.wwaypoints.WaypointsClient;
-import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.compat.GuiCompat;
 import com.wwaypoints.client.screen.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -59,6 +57,7 @@ public final class XaeroImportScreen extends com.wwaypoints.client.compat.Compat
         panelH = Math.min(height - 24, session.hasSource() ? 360 : 176);
         panelX = (width - panelW) / 2;
         panelY = (height - panelH) / 2;
+        addRenderableWidget(ImportUiChrome.closeButton(panelX + panelW, panelY, this::closeScreen));
         viewport.reset(panelY + 44, panelY + panelH - (session.hasSource() ? 76 : 52));
         if (!session.sources.isEmpty()) buildSourceForm();
         else viewport.contentBottom = viewport.top;
@@ -68,7 +67,6 @@ public final class XaeroImportScreen extends com.wwaypoints.client.compat.Compat
         if (session.phase == XaeroImportSession.Phase.IDLE) startScan();
     }
 
-    Font fontForForm() { return font; }
     <T extends AbstractWidget> T addFormWidget(T widget) {
         addRenderableWidget(widget);
         viewport.add(widget);
@@ -142,9 +140,10 @@ public final class XaeroImportScreen extends com.wwaypoints.client.compat.Compat
     private String countLabel() { int count = session.count(session.selected); return count + (count == 1 ? " waypoint" : " waypoints"); }
 
     private void buildFooter() {
-        int y = panelY + panelH - 34;
-        addRenderableWidget(new UiButton(panelX + PAD, y, 76, ROW, Component.literal("Close"), this::closeScreen));
-        UiButton rescan = new UiButton(panelX + PAD + 84, y, 76, ROW, Component.literal("Rescan"), this::startScan);
+        int y = ImportUiChrome.footerActionTop(panelY + panelH, ImportUiChrome.ACTION_FOOTER_HEIGHT, ROW);
+        int rescanX = panelX + panelW - PAD - (session.hasSource() ? 164 + 8 + 76 : 76);
+        addRenderableWidget(new UiButton(rescanX - 84, y, 76, ROW, Component.literal("Close"), this::closeScreen));
+        UiButton rescan = new UiButton(rescanX, y, 76, ROW, Component.literal("Rescan"), this::startScan);
         rescan.active = !session.busy();
         addRenderableWidget(rescan);
         importButton = null;

@@ -8,6 +8,8 @@ import net.minecraft.network.chat.Component;
 
 /** The same nonblocking sponsorship offer in the party manager and folder editors. */
 final class PartyMembershipPrompt {
+	static final int COMPACT_HEIGHT = 36;
+	static final int COMPACT_OFFSET = COMPACT_HEIGHT + 6;
 	private static final String TITLE = "Party sync is not powered";
 	private static final String DESCRIPTION = "One paid member powers live waypoints for everyone.";
 
@@ -52,6 +54,12 @@ final class PartyMembershipPrompt {
 		UiStyle.drawPanelContainer(graphics, x, y, width, height(font, width));
 		int nextY = drawWrapped(graphics, font, TITLE, x + 10, y + 12, width - 20, UiTheme.TEXT);
 		drawWrapped(graphics, font, DESCRIPTION, x + 10, nextY + 4, width - 20, UiTheme.TEXT_MUTED);
+	}
+
+	static void renderCompact(GuiGraphics graphics, Font font, int x, int y, int width) {
+		UiStyle.drawPanelContainer(graphics, x, y, width, COMPACT_HEIGHT);
+		graphics.drawString(font, TITLE, x + 10, y + 7, UiTheme.TEXT, false);
+		graphics.drawString(font, DESCRIPTION, x + 10, y + 21, UiTheme.TEXT_MUTED, false);
 	}
 
 	private static int textHeight(Font font, String text, int width) {

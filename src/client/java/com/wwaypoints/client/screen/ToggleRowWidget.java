@@ -141,10 +141,10 @@ final class ToggleRowWidget extends com.wwaypoints.client.compat.CompatAbstractW
 		int textX = x + LABEL_LEFT_PADDING;
 		if (iconRenderer != null) {
 			int iconSize = ICON_SIZE;
-			iconRenderer.render(guiGraphics, textX, y + Math.max(0, (height - iconSize) / 2) - 1, iconSize, active);
+			iconRenderer.render(guiGraphics, textX, y + Math.max(0, (height - iconSize) / 2), iconSize, active);
 			textX += iconSize + ICON_TEXT_GAP;
 		}
-		int textY = y + Math.max(0, (height - font.lineHeight) / 2) - 1;
+		int textY = UiRenderUtil.centeredTextY(y, height, font.lineHeight);
 		int maxWidth = Math.max(0, segmentX - textX - LABEL_SWITCH_GAP);
 		if (font.width(text) > maxWidth) {
 			String ellipsis = "...";

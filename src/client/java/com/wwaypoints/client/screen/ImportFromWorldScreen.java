@@ -7,18 +7,20 @@ import com.wwaypoints.client.LanWorldSession;
 import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.ModConfig;
-import com.wwaypoints.client.UiScale;
 import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.CompatScreen implements ImportUiChrome.ScaleOwner {
+	private static final int LIST_TOP_PADDING = 6;
+
 	private record WorldEntry(String key, WaypointSaveCatalog.Save save, String title, String subtitle, int waypointCount) {}
 
 	private record Row(boolean header, String headerText, WorldEntry entry) {}
@@ -30,12 +32,14 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 
 	private int panelX;
 	private int panelY;
+	private int footerHeight() { return manage && !rows.isEmpty() ? 74 : ImportUiChrome.ACTION_FOOTER_HEIGHT; }
 	private int panelW;
 	private int panelH;
 	private int listX;
 	private int listY;
 	private int listW;
 	private int listH;
+	private int statusY;
 
 	private int scrollPx;
 	private int maxScrollPx;
@@ -48,6 +52,7 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 
 	private String status;
 	private String catalogError;
+	private List<FormattedCharSequence> descriptionLines = List.of();
 	private long statusUntilMs;
 
 	public ImportFromWorldScreen(Screen parent) {
@@ -68,6 +73,7 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 	protected void init() {
 		this.clearWidgets();
 		selectionActions.clear();
+		draggingScrollbar = false;
 		UiDropdown.closeAnyMenu();
 
 		Minecraft mc = Minecraft.getInstance();
@@ -86,6 +92,9 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 		panelH = Math.max(rows.isEmpty() ? 180 : 240, panelH);
 		panelX = (this.width - panelW) / 2;
 		panelY = (this.height - panelH) / 2;
+		descriptionLines = UiRenderUtil.wrapWithEllipsis(font,
+			manage ? "Waypoint saves only. Your Minecraft worlds are unaffected." : ImportUiChrome.destination(), panelW - 28, 2);
+		addRenderableWidget(ImportUiChrome.closeButton(panelX + panelW, panelY, this::closeToParent));
 
 		int pad = 14;
 		int headerH = rows.isEmpty() ? 34 : 66;
@@ -95,12 +104,16 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 
 		int innerX = panelX + pad;
 		int innerW = panelW - pad * 2;
-		int bottomY = panelY + panelH - pad - rowH;
+		int managementHeight = manage && !rows.isEmpty() ? rowH + btnGap : 0;
+		int bottomY = ImportUiChrome.footerActionTop(panelY + panelH, footerHeight(), rowH + managementHeight) + managementHeight;
 
 		listX = innerX;
 		listY = panelY + headerH + pad;
 		listW = innerW;
-		listH = Math.max(1, bottomY - 18 - listY - (manage && !rows.isEmpty() ? rowH + btnGap : 0));
+		int statusHeight = font.lineHeight + 3;
+		int listBottom = panelY + panelH - footerHeight() - 5 - statusHeight;
+		listH = Math.max(1, listBottom - listY);
+		statusY = UiRenderUtil.centeredTextY(listBottom, statusHeight + 5, font.lineHeight);
 
 		UiButton back = new UiButton(innerX, bottomY, btnW, rowH, Component.literal("Close"), this::closeToParent);
 		addRenderableWidget(back);
@@ -166,7 +179,24 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 	}
 
 	private int rowsHeight() {
-		return rows.stream().mapToInt(row -> row.header ? 22 : 38).sum() + (rows.isEmpty() ? 0 : 6);
+		return rows.stream().mapToInt(row -> row.header ? 22 : 38).sum() + (rows.isEmpty() ? 0 : LIST_TOP_PADDING);
+	}
+
+	private void revealSelection() {
+		if (selected == null) return;
+		int top = LIST_TOP_PADDING;
+		int headerHeight = 0;
+		for (Row row : rows) {
+			if (row.entry == selected) break;
+			headerHeight = row.header ? 22 : 0;
+			top += row.header ? headerHeight : 38;
+		}
+		if (top < scrollPx) {
+			scrollPx = top - headerHeight;
+			if (scrollPx == LIST_TOP_PADDING) scrollPx = 0;
+		}
+		else if (top + 38 > scrollPx + listH) scrollPx = top + 38 - listH;
+		scrollPx = UiListViewport.clampPixelScroll(scrollPx, maxScrollPx);
 	}
 
 	private void initManagementButtons(int x, int width, int y, int height, int gap) {
@@ -187,8 +217,13 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 		if (selected == null) { setStatus("Select a save first."); return; }
 		var save = selected.save;
 		ScreenPopupHost.open(this, new SimpleNameInputScreen(this, "Rename save label", save.title(), label -> {
-			try { WaypointSaveManagement.rename(save, label); init(); setStatus("Save label updated."); }
-			catch (java.io.IOException failure) { setStatus(failure.getMessage()); }
+			try {
+				WaypointSaveManagement.rename(save, label);
+				init();
+				revealSelection();
+				setStatus("Save label updated.");
+			}
+			catch (java.io.IOException failure) { showSaveFailure("Could not rename this save. Check that the waypoint folder is writable.", failure); }
 			ScreenPopupHost.closeTo(this);
 		}));
 	}
@@ -205,7 +240,7 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 						WaypointSaveManagement.archive(save, active == null ? null : ModPaths.worldDir(active.kind(), active.safeName()));
 						init();
 						setStatus("Waypoint save deleted; recovery copy retained.");
-					} catch (java.io.IOException failure) { setStatus(failure.getMessage()); }
+					} catch (java.io.IOException failure) { showSaveFailure("Could not delete this save. Check that the waypoint folder is writable.", failure); }
 				}
 				ScreenPopupHost.closeTo(this);
 			}, Component.literal("Delete save"), Component.literal("Cancel")));
@@ -225,11 +260,9 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 				if (!confirmed) { ScreenPopupHost.closeTo(this); return; }
 				try {
 					LanWorldSession.select(lanSession, create ? null : save.worldId());
-					SettingsScreen settings = new SettingsScreen(null);
-					settings.page = SettingsScreen.Page.IMPORT;
-					settings.importSubTab = 0;
-					Minecraft.getInstance().setScreen(settings);
-				} catch (java.io.IOException failure) { setStatus(failure.getMessage()); ScreenPopupHost.closeTo(this); }
+					closeToParent();
+					if (parent instanceof SettingsScreen settings) settings.init();
+				} catch (java.io.IOException failure) { showSaveFailure("Could not switch the LAN waypoint save. Your previous save is still available.", failure); ScreenPopupHost.closeTo(this); }
 			}));
 	}
 	private void openImportChoice() {
@@ -266,16 +299,12 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 			return;
 		}
 
-		String targetLabel = ImportExportDataService.currentWorldOrServerLabel(this.minecraft);
-		ScreenPopupHost.open(this, ImportDecisionScreen.choose(
-			this,
-			"Would you like to add to " + targetLabel + " or override it?",
-			"Add to " + targetLabel,
-			"Override " + targetLabel,
-			() -> onImportAdd(world),
-			() -> onImportOverride(world),
-			"Cancel",
-			() -> ScreenPopupHost.closeTo(this)
+		ScreenPopupHost.open(this, new ImportDecisionScreen(
+			this, "Import waypoints",
+			"Add waypoints or replace the destination’s waypoint save.",
+			ImportUiChrome.destination(),
+			new ImportDecisionScreen.Choice("Add waypoints", () -> onImportAdd(world)),
+			new ImportDecisionScreen.Choice("Replace waypoint save", () -> onImportOverride(world))
 		));
 	}
 
@@ -306,38 +335,24 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 			: new JsonObject();
 		boolean hasOverlaps = ImportExportDataService.hasAnyOverlapsWithCurrentWorld(dims, currentWorldId);
 		if (!hasOverlaps) {
-			int imported = ImportExportDataService.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT);
-			setStatus(imported >= 0 ? ("Import complete (" + formatWaypointCount(imported) + ").") : "Import failed.");
-			ScreenPopupHost.closeTo(this);
+			finishAdd(world, MergeConflictPolicy.KEEP_CURRENT);
 			return;
 		}
 
-		String targetLabel = ImportExportDataService.currentWorldOrServerLabel(this.minecraft);
-		ScreenPopupHost.open(this, ImportDecisionScreen.choose(this,
-			"Some waypoints will overlap in " + targetLabel + ". What would you like to do?",
-			"Keep Existing",
-			"Override Existing",
-			() -> {
-				int imported = ImportExportDataService.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT);
-				setStatus(imported >= 0 ? ("Import complete (" + formatWaypointCount(imported) + ").") : "Import failed.");
-				if (this.minecraft != null) {
-					ScreenPopupHost.closeTo(this);
-				}
-			},
-			() -> {
-				int imported = ImportExportDataService.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.OVERRIDE_CONFLICTS);
-				setStatus(imported >= 0 ? ("Import complete (" + formatWaypointCount(imported) + ").") : "Import failed.");
-				if (this.minecraft != null) {
-					ScreenPopupHost.closeTo(this);
-				}
-			},
-			"Cancel",
-			() -> {
-				if (this.minecraft != null) {
-					ScreenPopupHost.closeTo(this);
-				}
-			}
+		// Return to the saved-world host before opening its next decision.
+		ScreenPopupHost.closeTo(this);
+		ScreenPopupHost.open(this, new ImportDecisionScreen(this, "Overlapping waypoints",
+			"Some imported waypoints overlap existing waypoints.",
+			ImportUiChrome.destination(),
+			new ImportDecisionScreen.Choice("Keep existing waypoints", () -> finishAdd(world, MergeConflictPolicy.KEEP_CURRENT)),
+			new ImportDecisionScreen.Choice("Replace overlapping waypoints", () -> finishAdd(world, MergeConflictPolicy.OVERRIDE_CONFLICTS))
 		));
+	}
+
+	private void finishAdd(JsonObject world, MergeConflictPolicy policy) {
+		int imported = ImportExportDataService.applyImportSingleWorldAddToCurrent(world, policy);
+		setStatus(imported >= 0 ? ("Import complete (" + formatWaypointCount(imported) + ").") : "Import failed.");
+		ScreenPopupHost.closeTo(this);
 	}
 
 	private static String formatWaypointCount(int count) {
@@ -347,6 +362,11 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 	private void setStatus(String msg) {
 		this.status = msg;
 		this.statusUntilMs = System.currentTimeMillis() + 4000L;
+	}
+
+	private void showSaveFailure(String message, java.io.IOException failure) {
+		org.slf4j.LoggerFactory.getLogger(ImportFromWorldScreen.class).warn(message, failure);
+		setStatus(message);
 	}
 
 	private void closeToParent() {
@@ -366,13 +386,13 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 			if (handleScrollbarClick(mx, my)) {
 				return true;
 			}
-			if (mx >= listX && mx <= listX + listW && my >= listY && my <= listY + listH) {
-				int y = listY + 6 - scrollPx;
+			if (overList(mx, my)) {
+				int y = listY + LIST_TOP_PADDING - scrollPx;
 				for (Row row : rows) {
 					if (row == null) continue;
 					int h = row.header ? 22 : 38;
 					if (!row.header && row.entry != null) {
-						if (my >= y && my <= y + h) {
+						if (my >= y && my < y + h) {
 							selected = row.entry;
 							updateSelectionActions();
 							return true;
@@ -423,7 +443,7 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 		//double deltaX = 0.0;
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
-		if (mx >= listX && mx <= listX + listW && my >= listY && my <= listY + listH) {
+		if (UiListViewport.contains(mx, my, listX, listY, listW + (maxScrollPx > 0 ? 6 : 0), listH)) {
 			scrollPx = UiListViewport.scrollPixelsByWheel(scrollPx, deltaY, 18, maxScrollPx);
 			return true;
 		}
@@ -435,32 +455,24 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 	}
 
 	private boolean handleScrollbarClick(double mouseX, double mouseY) {
-		if (maxScrollPx <= 0) {
-			return false;
-		}
-		int trackX = listX + listW + 3;
-		if (!UiListViewport.scrollbarTrackContains(mouseX, mouseY, trackX, listY, listH, 5)) {
-			return false;
-		}
-		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(listY, listH, listH, rowsHeight(), scrollPx, 18);
-		if (thumb == null) {
-			return false;
-		}
-		if (mouseY >= thumb.y() && mouseY <= thumb.y() + thumb.height()) {
-			scrollbarGrabOffset = mouseY - thumb.y();
-		} else {
-			scrollbarGrabOffset = thumb.height() / 2.0;
-			scrollbarDragTo(mouseY);
-		}
+		if (maxScrollPx <= 0) return false;
+		scrollbarGrabOffset = scrollbar().grab(mouseX, mouseY, scrollPx);
+		if (scrollbarGrabOffset < 0) return false;
+		scrollbarDragTo(mouseY);
 		draggingScrollbar = true;
 		return true;
 	}
 
 	private void scrollbarDragTo(double mouseY) {
-		scrollPx = UiListViewport.clampPixelScroll(
-			(int)Math.round(UiListViewport.scrollForScrollbarClick(mouseY, scrollbarGrabOffset, listY, listH, listH, rowsHeight(), 18)),
-			maxScrollPx
-		);
+		scrollPx = UiListViewport.clampPixelScroll((int)Math.round(scrollbar().scrollAt(mouseY, scrollbarGrabOffset)), maxScrollPx);
+	}
+
+	private UiScrollTrack scrollbar() {
+		return UiScrollTrack.pixels(listX + listW + 3, listY, listY + listH, listY + listH + maxScrollPx, 18);
+	}
+
+	private boolean overList(double mouseX, double mouseY) {
+		return UiListViewport.contains(mouseX, mouseY, listX + 1, listY + 1, listW - 2, listH - 2);
 	}
 
 	@Override
@@ -475,14 +487,7 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 				int index = selected == null ? -1 : entries.indexOf(selected);
 				index = Math.max(0, Math.min(entries.size() - 1, index + (event.key() == GLFW.GLFW_KEY_DOWN ? 1 : -1)));
 				selected = entries.get(index);
-				int top = 6;
-				for (Row row : rows) {
-					if (row.entry == selected) break;
-					top += row.header ? 22 : 38;
-				}
-				if (top < scrollPx) scrollPx = top;
-				if (top + 38 > scrollPx + listH) scrollPx = top + 38 - listH;
-				recomputeScrollBounds();
+				revealSelection();
 				updateSelectionActions();
 			}
 			return true;
@@ -504,9 +509,14 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 			guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
 		}
 
-		ImportUiChrome.frame(guiGraphics, font, title, panelX, panelY, panelW, panelH, manage && !rows.isEmpty() ? 74 : 44);
-		if (!rows.isEmpty()) guiGraphics.drawString(font, font.plainSubstrByWidth(manage ? "Waypoint saves only. Your Minecraft worlds are unaffected." : ImportUiChrome.destination(), panelW - 28),
-			panelX + 14, panelY + 44, UiTheme.TEXT_SUBTLE, false);
+		ImportUiChrome.frame(guiGraphics, font, title, panelX, panelY, panelW, panelH, footerHeight());
+		if (!rows.isEmpty()) {
+			int descriptionY = panelY + 44;
+			for (var line : descriptionLines) {
+				guiGraphics.drawString(font, line, panelX + 14, descriptionY, UiTheme.TEXT_SUBTLE, false);
+				descriptionY += font.lineHeight + 3;
+			}
+		}
 		boolean hasSaves = rows.stream().anyMatch(row -> !row.header);
 		if (hasSaves) {
 			guiGraphics.fill(listX, listY, listX + listW, listY + listH, UiTheme.CONTROL_BG_DISABLED);
@@ -514,7 +524,7 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 		}
 
 		guiGraphics.enableScissor(listX + 1, listY + 1, listX + listW - 1, listY + listH - 1);
-		int y = listY + 6 - scrollPx;
+		int y = listY + LIST_TOP_PADDING - scrollPx;
 		boolean anyEntries = rows.stream().anyMatch(row -> !row.header);
 		for (Row row : rows) {
 			if (row == null) continue;
@@ -533,7 +543,7 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 			} else if (row.entry != null) {
 				anyEntries = true;
 				WorldEntry e = row.entry;
-				boolean hovered = mx >= listX && mx <= listX + listW && my >= y && my <= y + h;
+				boolean hovered = overList(mx, my) && my >= y && my < y + h;
 				boolean isSelected = selected != null && selected.key.equals(e.key);
 				int bg = isSelected ? UiTheme.ROW_SELECTED_BG : hovered ? UiTheme.ROW_HOVER_BG : 0;
 				if (bg != 0) {
@@ -554,15 +564,17 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 				if (this.font.width(drawTitle) > titleMaxW && titleMaxW > this.font.width("...")) {
 					drawTitle = this.font.plainSubstrByWidth(drawTitle, titleMaxW - this.font.width("...")) + "...";
 				}
-				guiGraphics.drawString(this.font, Component.literal(drawTitle), listX + 10, y + 6, UiTheme.TEXT, false);
+				int rowTextY = UiRenderUtil.centeredTextY(y, h, font.lineHeight + 12);
+				guiGraphics.drawString(this.font, Component.literal(drawTitle), listX + 10, rowTextY, UiTheme.TEXT, false);
 
 				String drawSub = sub;
 				if (this.font.width(drawSub) > titleMaxW && titleMaxW > this.font.width("...")) {
 					drawSub = this.font.plainSubstrByWidth(drawSub, titleMaxW - this.font.width("...")) + "...";
 				}
-				guiGraphics.drawString(this.font, Component.literal(drawSub), listX + 10, y + 18, UiTheme.TEXT_SUBTLE, false);
+				guiGraphics.drawString(this.font, Component.literal(drawSub), listX + 10, rowTextY + 12, UiTheme.TEXT_SUBTLE, false);
 
-				guiGraphics.drawString(this.font, Component.literal(countText), rightX, y + 12, UiTheme.TEXT_MUTED, false);
+				guiGraphics.drawString(this.font, Component.literal(countText), rightX,
+					UiRenderUtil.centeredTextY(y, h, font.lineHeight), UiTheme.TEXT_MUTED, false);
 			}
 
 			y += h;
@@ -573,29 +585,16 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 			ImportUiChrome.paragraph(guiGraphics, font, catalogError == null ? "Worlds and servers appear here after you save waypoints in them. Use Refresh to check again." : "Check that your waypoint files are accessible, then choose Retry.", listX + 4, listY + 32, listW - 16, UiTheme.TEXT_SUBTLE);
 		}
 		guiGraphics.disableScissor();
-		renderScrollbar(guiGraphics);
+		if (maxScrollPx > 0) scrollbar().render(guiGraphics, scrollPx, 0x3FFFFFFF, 0xB0FFFFFF);
 
 		super.render(guiGraphics, mx, my, partialTick);
 
 		if (status != null && System.currentTimeMillis() < statusUntilMs) {
-			guiGraphics.fill(listX + 1, listY + listH - 15, listX + listW - 1, listY + listH - 1, UiTheme.PANEL_BG);
 			String message = this.font.plainSubstrByWidth(status, listW - 12);
-			guiGraphics.drawCenteredString(this.font, Component.literal(message), listX + listW / 2, listY + listH - 12, UiTheme.TEXT_MUTED);
+			guiGraphics.drawCenteredString(this.font, Component.literal(message), listX + listW / 2, statusY, UiTheme.TEXT_MUTED);
 		}
 
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
-	private void renderScrollbar(GuiGraphics guiGraphics) {
-		if (maxScrollPx <= 0) {
-			return;
-		}
-		int trackX = listX + listW + 3;
-		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(listY, listH, listH, rowsHeight(), scrollPx, 18);
-		if (thumb == null) {
-			return;
-		}
-		guiGraphics.fill(trackX, listY, trackX + 2, listY + listH, 0x3FFFFFFF);
-		guiGraphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xB0FFFFFF);
-	}
 }

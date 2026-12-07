@@ -14,7 +14,7 @@ import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
 @Environment(EnvType.CLIENT)
-final class DefaultPercentSlider extends com.wwaypoints.client.compat.CompatSliderButton {
+final class DefaultPercentSlider extends com.wwaypoints.client.compat.CompatSliderButton implements UiInlineNumberInput {
    private final IntSupplier getter;
    private final IntSupplier defaultValue;
    private final IntConsumer setter;
@@ -187,6 +187,10 @@ final class DefaultPercentSlider extends com.wwaypoints.client.compat.CompatSlid
       }
    }
 
+   @Override
+   public boolean isEditingValue() { return inlineEditing; }
+
+   @Override
    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
       if (this.inlineEditing && event != null) {
          int key = event.key();

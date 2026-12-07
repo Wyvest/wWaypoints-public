@@ -55,6 +55,11 @@ final class SettingsContentRows {
 		screen.contentScroll = UiListViewport.clampPixelScroll(screen.contentScroll, screen.contentMaxScroll);
 	}
 
+	static void scrollTo(SettingsScreen screen, int scroll) {
+		screen.contentScroll = UiListViewport.clampPixelScroll(scroll, screen.contentMaxScroll);
+		applyContentScroll(screen);
+	}
+
 	static void applyContentScroll(SettingsScreen screen) {
 		SettingsContentLayout.applyContentScroll(
 			screen.contentBaseY,

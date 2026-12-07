@@ -99,6 +99,7 @@ final class SettingsScaleAnimation {
 	}
 
 	static void cancelActiveDrags(SettingsScreen screen) {
+		screen.scrollbarInput.clear();
 		screen.composerPanActive = false;
 		screen.composerDragActive = false;
 		screen.composerResizeActive = false;

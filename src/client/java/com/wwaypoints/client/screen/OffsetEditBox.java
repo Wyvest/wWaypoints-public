@@ -103,7 +103,7 @@ class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox implement
 				com.wwaypoints.client.compat.GuiCompat.blit(guiGraphics, this.leadingIcon, iconX, iconY, 0.0F, 0.0F, this.leadingIconSize, this.leadingIconSize, 16, 16, 16, 16, 0xFFB8C6D8);
 			}
 		}
-		int yOffset = this.compactChrome ? Math.max(0, (this.getHeight() - Minecraft.getInstance().font.lineHeight) / 2) + 1 : this.textYOffset;
+		int yOffset = this.compactChrome ? UiRenderUtil.centeredTextY(0, this.getHeight(), Minecraft.getInstance().font.lineHeight) : this.textYOffset;
 		int xOffset = this.compactChrome ? this.chromePadLeft : 0;
 		if (guiGraphics != null && this.glassyChrome && this.compactChrome) {
 			// Vanilla clips text/selection against widget bounds. Move those bounds rather

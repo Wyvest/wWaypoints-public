@@ -138,6 +138,8 @@ private fun PropertySections(e: OneClientEditorEngine, pickers: EditorPickers, v
 /** "Create waypoint" / "Edit folder" with its helper line and the Visible toggle at the right. */
 @Composable
 private fun ModeHeader(e: OneClientEditorEngine) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val spacing = PolyTheme.current.spacing
     val partyFolder = WaypointPartyFolderActions.isPartyFolder(e.selected, PartySyncService.get().snapshot())
     val state = WaypointListModeHeaderRenderer.state(e.multiSelectedIds.size, e.currentBulkEditCollection(), e.selected, partyFolder)
@@ -160,6 +162,8 @@ private fun ModeHeader(e: OneClientEditorEngine) {
 /** Name, coordinates and Copy Coords; folders and common bulk edits also carry their color row here. */
 @Composable
 private fun TopCard(e: OneClientEditorEngine, pickers: EditorPickers) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val spacing = PolyTheme.current.spacing
     val nameField = e.nameField ?: return
     val coords = e.xField?.visible == true
@@ -190,6 +194,8 @@ private fun TopCard(e: OneClientEditorEngine, pickers: EditorPickers) {
 
 @Composable
 private fun CoordinateFields(e: OneClientEditorEngine) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val focus = remember { List(3) { FocusRequester() } }
     val fields: List<(OneClientEditorEngine) -> EditBox?> = listOf({ it.xField }, { it.yField }, { it.zField })
     val hints = listOf(e.createHintX, e.createHintY, e.createHintZ)
@@ -269,6 +275,8 @@ private fun SharingAttribution(e: OneClientEditorEngine) {
 /** The classic footer: Warp, Send/Invite, Delete (or Disband/Leave/Stop Sharing) and Done, or Create and Cancel. */
 @Composable
 private fun Footer(e: OneClientEditorEngine) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val spacing = PolyTheme.current.spacing
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
         val create = e.createButton

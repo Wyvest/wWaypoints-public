@@ -33,6 +33,8 @@ private val PREVIEW_SIZE = 32.dp
 
 @Composable
 internal fun EditorIconPreview(e: OneClientEditorEngine, block: Boolean, custom: Boolean) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val shape = RoundedCornerShape(6.dp)
     Box(
         Modifier.size(PREVIEW_SIZE + 8.dp).border(1.dp, PolyTheme.current.borderColor, shape),

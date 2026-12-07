@@ -91,6 +91,8 @@ internal fun EditorPickerPopups(e: OneClientEditorEngine, pickers: EditorPickers
 
 @Composable
 internal fun LabelCard(e: OneClientEditorEngine, pickers: EditorPickers, modifier: Modifier) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val spacing = PolyTheme.current.spacing
     val tip = lockTip(e)
     EditorCard(modifier, "Label", toggle = {
@@ -133,6 +135,8 @@ internal const val LABEL_RIGHT_WEIGHT = 112f
 /** The nine quick swatches, the current color and the full picker; double-click edits a swatch. */
 @Composable
 internal fun ColorRow(e: OneClientEditorEngine, pickers: EditorPickers, caption: Boolean) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val spacing = PolyTheme.current.spacing
     val enabled = e.usable(e.colorEyedropperButton) && !e.isCurrentEditLocked()
     val folder = WaypointListDetailsStateController.folderEditorActive(e)
@@ -224,6 +228,8 @@ private fun editSwatch(pickers: EditorPickers, index: Int) {
 
 @Composable
 private fun PresetRow(e: OneClientEditorEngine, tip: String?) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val spacing = PolyTheme.current.spacing
     val dropdown = e.labelPresetDropdown ?: return
     val multiple = WaypointListStyleEditingController.currentBulkWaypointStyleStatus(e) == "Multiple presets"
@@ -256,6 +262,8 @@ private val MISSING: LabelPreset? = LabelPreset()
 
 @Composable
 private fun FadeRange(e: OneClientEditorEngine, tip: String?) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val slider = e.labelFadeRangeSlider
     val start = WaypointListBlockLabelEditActions.getCurrentEditLabelFadeStartEffective(e)
         ?: WaypointListBlockLabelEditActions.defaultLabelFadeStartForSelected(e)
@@ -280,6 +288,8 @@ private fun FadeRange(e: OneClientEditorEngine, tip: String?) {
 /** Icon Type, then the block / image / initial value with its preview, at the bottom of the card. */
 @Composable
 private fun IconRows(e: OneClientEditorEngine, pickers: EditorPickers, tip: String?, editLabel: (@Composable (Modifier) -> Unit)?) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val spacing = PolyTheme.current.spacing
     val typeDropdown = e.labelIconTypeDropdown ?: return
     val multipleTypes = WaypointListIconDropdownState.bulkHasMultipleIconTypes(e)

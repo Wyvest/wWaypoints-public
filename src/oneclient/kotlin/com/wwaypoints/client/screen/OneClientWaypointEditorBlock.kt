@@ -29,6 +29,8 @@ import org.lwjgl.glfw.GLFW
 
 @Composable
 internal fun BlockCard(e: OneClientEditorEngine, modifier: Modifier) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val tip = lockTip(e)
     EditorCard(modifier, "Block Display", toggle = {
         LockTip(tip) {
@@ -92,6 +94,8 @@ internal fun advancedCardShown(e: OneClientEditorEngine): Boolean =
 /** Clump Edits, Collapse Distance, the folder shortcut and Locked, in the classic order. */
 @Composable
 internal fun AdvancedCard(e: OneClientEditorEngine, modifier: Modifier = Modifier) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val clump = e.shown(e.openClumpToggleButton)
     val collapse = e.shown(e.groupCollapseDistanceSlider)
     val keybind = e.shown(e.folderKeybindRow)

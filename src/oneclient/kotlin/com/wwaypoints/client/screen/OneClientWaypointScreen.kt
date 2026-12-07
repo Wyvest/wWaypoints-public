@@ -36,8 +36,13 @@ internal class OneClientWaypointScreen(parent: Screen?) : OneClientWindowScreen(
 
     override val showHeader: Boolean get() = false
 
-    /** Scales with the classic menu so the list and details keep the classic proportions. */
-    override val dpPerClassicUnit: Float get() = DP_PER_CLASSIC_UNIT
+    /**
+     * Scales with the classic menu so the list and details keep the classic proportions. The
+     * compact classic layouts (large UI scale on a small screen) pack the same rows into fewer
+     * units, so the native content shrinks just enough to still fit without scrolling.
+     */
+    override fun dpPerClassicUnit(classicWidth: Int, classicHeight: Int): Float =
+        maxOf(DP_PER_CLASSIC_UNIT, MIN_WINDOW_DP_WIDTH / classicWidth.coerceAtLeast(1), MIN_WINDOW_DP_HEIGHT / classicHeight.coerceAtLeast(1))
 
     override fun classicSize(layoutWidth: Int, layoutHeight: Int): Pair<Int, Int> {
         val frame = WaypointListInitLayout.frame(
@@ -129,3 +134,7 @@ internal class OneClientWaypointScreen(parent: Screen?) : OneClientWindowScreen(
 
 /** Native controls (28 to 32 dp tall) then occupy about the classic 20-unit control row. */
 private const val DP_PER_CLASSIC_UNIT = 1.3f
+
+/** The native content needs about this much room: the full classic window (920 x 560) at 1.3 dp per unit. */
+private const val MIN_WINDOW_DP_WIDTH = 920f * DP_PER_CLASSIC_UNIT
+private const val MIN_WINDOW_DP_HEIGHT = 560f * DP_PER_CLASSIC_UNIT

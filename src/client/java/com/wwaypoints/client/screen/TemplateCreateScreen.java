@@ -19,6 +19,11 @@ public final class TemplateCreateScreen extends ScaledModalScreen {
 		this.onSave = onSave;
 	}
 
+	/** Constructor arguments, read by the OneClient-native window. */
+	Screen nativeParent() { return parent; }
+	String nativeDefaultName() { return defaultName; }
+	Consumer<String> nativeOnSave() { return onSave; }
+
 	@Override
 	protected void initModal() {
 		nameField = new EditBox(this.font, panelX + padding, panelY + 48, panelWidth - padding * 2, buttonHeight, Component.literal("Template Name"));

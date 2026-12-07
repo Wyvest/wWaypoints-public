@@ -51,6 +51,10 @@ public final class TemplatePickerScreen extends com.wwaypoints.client.compat.Com
 		this.onApplied = onApplied;
 	}
 
+	/** Constructor arguments, read by the OneClient-native window. */
+	Screen nativeParent() { return parent; }
+	Runnable nativeOnApplied() { return onApplied; }
+
 	@Override
 	protected void init() {
 		this.clearWidgets();

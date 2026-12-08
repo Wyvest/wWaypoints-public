@@ -266,7 +266,10 @@ private fun IconGridDialog(
                 onSubmit = { if (q.isNotEmpty()) ordered.firstOrNull()?.let { pick(it.id) } },
             )
             toolbar?.invoke()
-            Select(zoom, ZOOMS, { zoom = it }, Modifier.width(96.dp).zoomWheel(false, { zoom }) { zoom = it }, label = { "${Math.round(it * 100)}%" }, size = ControlSize.Large, contentDescription = "Zoom")
+            Select(zoom, ZOOMS, { zoom = it }, Modifier.width(96.dp).zoomWheel(false, { zoom }) { zoom = it }, label = { "${Math.round(it * 100)}%" },
+                // Wheel zoom lands between the presets; show its value like the classic button does.
+                placeholder = "${Math.round(zoom * 100)}%", size = ControlSize.Large, contentDescription = "Zoom",
+            )
         }
         extraControls?.invoke()
         if (ordered.isEmpty()) {

@@ -155,14 +155,22 @@ private fun CollapseDistance(e: OneClientEditorEngine, tip: String?, modifier: M
     val shown = dragging ?: value
     val enabled = e.usable(e.groupCollapseDistanceSlider)
     // Classic row: icon and "Collapse Distance" on the left, the slider with its value above it on the right.
-    // Like the classic slider it hints at, and opens, the right-click "Set Value" prompt.
+    // Like the classic slider it hints at, and opens, the right-click "Set Value" prompt. It opens
+    // when the right button is released: opening a screen while Compose is still delivering the
+    // press replays that press when the window returns, which reopened the prompt after OK/Cancel.
     val setValue = Modifier.pointerInput(enabled) {
         if (!enabled) return@pointerInput
         awaitPointerEventScope {
+            var armed = false
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                    OneClientEditor.act { engine -> engine.groupCollapseDistanceSlider?.openNumericInput { apply -> OneClientEditor.act { apply.run() } } }
+                when (event.type) {
+                    PointerEventType.Press -> armed = event.buttons.isSecondaryPressed
+                    PointerEventType.Exit -> armed = false
+                    PointerEventType.Release -> if (armed && !event.buttons.isSecondaryPressed) {
+                        armed = false
+                        OneClientEditor.act { engine -> engine.groupCollapseDistanceSlider?.openNumericInput { apply -> OneClientEditor.act { apply.run() } } }
+                    }
                 }
             }
         }

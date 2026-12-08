@@ -107,7 +107,7 @@ internal class ParentBackdrop(private val behind: Screen?, private val owner: Sc
     fun underlay(): ((GuiGraphics) -> Unit)? = behind?.takeIf { !failed }?.let { parent ->
         { graphics ->
             try {
-                parent.render(graphics, -99999, -99999, 0f)
+                drawAsShown(parent) { parent.render(graphics, -99999, -99999, 0f) }
             } catch (failure: RuntimeException) {
                 failed = true
                 LoggerFactory.getLogger("wwaypoints").warn("Could not draw the parent window behind a dialog", failure)
@@ -115,30 +115,54 @@ internal class ParentBackdrop(private val behind: Screen?, private val owner: Sc
         }
     }
 
+    /**
+     * The OneClient settings window draws nothing unless it is the game's current screen, so a
+     * dialog opened from it (the Data page resets, Restore) showed only the game world. It is
+     * shown as the current screen for just this draw, then the dialog is put back.
+     */
+    private inline fun drawAsShown(parent: Screen, draw: () -> Unit) {
+        val client = Minecraft.getInstance()
+        val shown = client.screen
+        if (shown === parent || parent.javaClass.name != ONECLIENT_WINDOW) return draw()
+        client.screen = parent
+        try {
+            draw()
+        } finally {
+            if (client.screen === parent) client.screen = shown
+        }
+    }
+
     /** Whether the parent window blurs the game behind it (OneClient's background blur setting). */
-    fun parentBlurs(): Boolean = (behind as? OneConfigComposeScreen)?.blurBackground ?: false
+    fun parentBlurs(): Boolean =
+        (behind as? OneConfigComposeScreen)?.blurBackground ?: ((parentBlurAlpha() ?: 0f) > 0f)
 
     /** The parent window's current blur strength, or null when it cannot be read. */
     fun parentBlurAlpha(): Float? {
-        val parent = behind as? OneConfigComposeScreen ?: return null
+        val parent = behind ?: return null
+        if (!covers(parent)) return null
         return runCatching { blurAlpha?.invoke(parent) as Float }.getOrNull()
     }
 
     private fun covers(screen: Screen): Boolean = field?.declaringClass?.isInstance(screen) == true
 
     private companion object {
-        val field by lazy {
-            runCatching {
-                Class.forName("org.polyfrost.compose.minecraft.screen.ComposeScreen")
-                    .getDeclaredField("pendingCover").apply { isAccessible = true }
-            }.getOrNull()
+        /** OneClient's own settings window (internal to OneConfig, so matched by name). */
+        const val ONECLIENT_WINDOW = "org.polyfrost.oneconfig.internal.ui.compose.impls.OneConfigUIScreen"
+
+        val composeScreen by lazy {
+            runCatching { Class.forName("org.polyfrost.compose.minecraft.screen.ComposeScreen") }.getOrNull()
         }
 
-        /** The window's own (protected) blur strength, already faded in while it was open. */
+        val field by lazy {
+            runCatching { composeScreen!!.getDeclaredField("pendingCover").apply { isAccessible = true } }.getOrNull()
+        }
+
+        /**
+         * A Compose window's own (protected) blur strength, already faded in while it was open.
+         * Declared on the base Compose screen so OneClient's settings window answers too.
+         */
         val blurAlpha by lazy {
-            runCatching {
-                OneConfigComposeScreen::class.java.getDeclaredMethod("blurAlpha").apply { isAccessible = true }
-            }.getOrNull()
+            runCatching { composeScreen!!.getDeclaredMethod("blurAlpha").apply { isAccessible = true } }.getOrNull()
         }
     }
 }

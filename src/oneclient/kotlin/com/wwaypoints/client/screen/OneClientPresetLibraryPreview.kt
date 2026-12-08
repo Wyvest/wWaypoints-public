@@ -128,11 +128,15 @@ internal fun GameLabelPreview(
     preset: LabelPreset?,
     modifier: Modifier = Modifier,
     unit: Float = 50f,
+    detail: Boolean = false,
 ) {
     McPreviewBox(
         modifier,
         { g, x, y, w, h ->
-            if (composition != null) LabelPresetPreviewRenderer.render(g, composition, globals, preset, PREVIEW_WAYPOINT, x, y, w, h, 50)
+            if (composition == null) return@McPreviewBox
+            // Detail cards (Send) fit the label once, without the distance shrink, as classic does.
+            if (detail) LabelPresetPreviewRenderer.renderDetail(g, composition, globals, preset, PREVIEW_WAYPOINT, x, y, w, h, unit.toInt())
+            else LabelPresetPreviewRenderer.render(g, composition, globals, preset, PREVIEW_WAYPOINT, x, y, w, h, 50)
         },
     ) {
         LabelPresetPreview(composition, globals, LabelPresetColorService.previewRgb(preset), Modifier.fillMaxSize(), unit)

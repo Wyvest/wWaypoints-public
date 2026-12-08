@@ -104,7 +104,7 @@ internal fun PresetSendBody(preset: LabelPreset, close: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(spacing.s),
         ) {
             Text(LabelPresetStore.displayName(preset), maxLines = 1, legacyFormatting = false)
-            PresetPreviewBox(preset, Modifier.fillMaxWidth().height(54.dp), 120f)
+            GameLabelPreview(preset.composition, preset.globals, preset, Modifier.fillMaxWidth().height(units(54)), 120f, detail = true)
         }
         Text("Minecraft username")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {

@@ -30,8 +30,17 @@ internal abstract class OneClientDialogScreen(
     private val backdrop = ParentBackdrop(behind, this)
 
     override val pausesGame: Boolean get() = false
-    override val blurBackground: Boolean get() = behind == null
+
+    /**
+     * Over a parent window, blur the game the way that window does. The window's translucent
+     * panel shows the blurred copy of the game that this blur makes; without it the panel showed
+     * the sharp game world through it, so the dialog looked like it sat over the world.
+     */
+    override val blurBackground: Boolean get() = if (behind == null) true else backdrop.parentBlurs()
     override val dimBackground: Boolean get() = behind == null
+
+    /** Keeps the parent's blur at its full strength instead of fading it in again for the dialog. */
+    override fun blurAlpha(): Float = backdrop.parentBlurAlpha() ?: super.blurAlpha()
     override val panoramaBackground: Boolean get() = false
 
     /** Draws the parent window behind the dialog (the dialog's own scrim dims it). */
@@ -106,6 +115,15 @@ internal class ParentBackdrop(private val behind: Screen?, private val owner: Sc
         }
     }
 
+    /** Whether the parent window blurs the game behind it (OneClient's background blur setting). */
+    fun parentBlurs(): Boolean = (behind as? OneConfigComposeScreen)?.blurBackground ?: false
+
+    /** The parent window's current blur strength, or null when it cannot be read. */
+    fun parentBlurAlpha(): Float? {
+        val parent = behind as? OneConfigComposeScreen ?: return null
+        return runCatching { blurAlpha?.invoke(parent) as Float }.getOrNull()
+    }
+
     private fun covers(screen: Screen): Boolean = field?.declaringClass?.isInstance(screen) == true
 
     private companion object {
@@ -113,6 +131,13 @@ internal class ParentBackdrop(private val behind: Screen?, private val owner: Sc
             runCatching {
                 Class.forName("org.polyfrost.compose.minecraft.screen.ComposeScreen")
                     .getDeclaredField("pendingCover").apply { isAccessible = true }
+            }.getOrNull()
+        }
+
+        /** The window's own (protected) blur strength, already faded in while it was open. */
+        val blurAlpha by lazy {
+            runCatching {
+                OneConfigComposeScreen::class.java.getDeclaredMethod("blurAlpha").apply { isAccessible = true }
             }.getOrNull()
         }
     }

@@ -1,7 +1,6 @@
 package com.wwaypoints.client.screen
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -20,6 +19,7 @@ import org.polyfrost.design.ui.components.Icon
 import org.polyfrost.design.ui.components.Switch
 import org.polyfrost.design.ui.components.Text
 import org.polyfrost.design.ui.components.TooltipBox
+import org.polyfrost.design.ui.components.TooltipDefaults
 import org.polyfrost.design.ui.components.cardSurface
 import org.polyfrost.design.ui.theme.PolyTheme
 
@@ -79,9 +79,10 @@ internal fun EditorToggle(
     onToggle: () -> Unit,
 ) {
     val spacing = PolyTheme.current.spacing
-    LockTip(tooltip) {
+    LockTip(tooltip, modifier) {
         Row(
-            modifier,
+            // Full-width rows fill the space the caller gave; the compact Visible toggle wraps.
+            if (switchAtEnd) Modifier.fillMaxWidth() else Modifier,
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.s),
         ) {
@@ -107,12 +108,18 @@ internal fun EditorRow(label: String, modifier: Modifier = Modifier, trailing: @
     }
 }
 
-/** Shows the classic locked-edit tooltip over controls that a lock disables. */
+/**
+ * Shows the classic locked-edit tooltip over controls that a lock disables. The tooltip host
+ * stays in place while [text] is null (it then never opens), so locking or unlocking does not
+ * rebuild the control and reset its hover, focus or drag. [modifier] goes on the outermost node,
+ * where a parent Row's weight still applies.
+ */
 @Composable
-internal fun LockTip(text: String?, content: @Composable () -> Unit) {
-    if (text == null) {
-        content()
-        return
-    }
-    TooltipBox(text) { Box { content() } }
+internal fun LockTip(text: String?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    TooltipBox(
+        text ?: "",
+        modifier,
+        showOnFocus = text != null,
+        delayMillis = if (text != null) TooltipDefaults.delayMillis else Long.MAX_VALUE,
+    ) { content() }
 }

@@ -16,7 +16,7 @@ internal fun registerTemplateRoutes() {
     OneClientRoutes.register(TemplateEditorScreen::class.java) { classic ->
         // Opening Templates over Templates replaces it instead of stacking, so one close always leaves.
         val back = returnTo(classic.nativeParent()).let { if (it is OneClientTemplateEditorWindow) it.previous else it }
-        OneClientTemplateEditorWindow(back, classic.nativeParent(), classic.nativeOnApplied())
+        OneClientTemplateEditorWindow(back, classic.nativeParent(), classic.nativeOnApplied(), classic.nativeInitialSelection())
     }
     OneClientRoutes.register(TemplatePickerScreen::class.java) { classic ->
         OneClientTemplatePickerWindow(returnTo(classic.nativeParent()), classic.nativeParent(), classic.nativeOnApplied())

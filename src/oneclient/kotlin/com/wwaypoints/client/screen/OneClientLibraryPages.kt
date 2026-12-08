@@ -141,14 +141,12 @@ internal fun OneClientTemplatesPage() = OneClientPage {
         for (template in templates) {
             val count = template.members?.size ?: 0
             Row(template.name ?: "Template", if (count == 1) "1 waypoint" else "$count waypoints") {
-                TextButton("Edit", { openClassic { TemplateEditorScreen(it) } })
+                TextButton("Edit", { openClassic { TemplateEditorScreen(it).selecting(template.name) } })
                 TextButton("Delete", {
                     openPopup {
                         StyledConfirmPopupScreen(
-                            it, Component.literal("Delete template?"),
-                            Component.literal("Delete \"${template.name}\"? Waypoints already placed are kept."),
+                            it, Component.literal("Delete template?"), Component.literal("This cannot be undone."),
                             { confirmed -> if (confirmed) { WaypointTemplates.deleteTemplate(template.name); OneClientPages.changed() } },
-                            Component.literal("Delete"), Component.literal("Cancel"),
                         )
                     }
                 }, style = ControlStyle.Danger)

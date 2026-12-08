@@ -237,6 +237,7 @@ internal class OneClientTemplateEditorWindow(
     previous: Screen?,
     private val classicParent: Screen?,
     private val onApplied: Runnable?,
+    private val initialSelection: String? = null,
 ) : OneClientWindowScreen("Templates", previous) {
     private var ui: TemplateEditorUi? = null
 
@@ -250,7 +251,14 @@ internal class OneClientTemplateEditorWindow(
 
     @Composable
     override fun ColumnScope.Body() {
-        val state = remember { TemplateEditorUi(classicParent, onApplied, ::dismiss).also { ui = it } }
+        val state = remember {
+            TemplateEditorUi(classicParent, onApplied, ::dismiss).also {
+                ui = it
+                // Opened from a template row's Edit: select that template and scroll it into view.
+                it.selectedName = initialSelection
+                it.revealName = initialSelection
+            }
+        }
         TemplateEditorBody(state, Modifier.weight(1f))
     }
 

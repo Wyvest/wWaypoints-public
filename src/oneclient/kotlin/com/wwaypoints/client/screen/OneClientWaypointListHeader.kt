@@ -155,7 +155,7 @@ private fun CreateMenuButton(backend: OneClientWaypointListBackend) {
                 MenuAction("New Folder", run(screen::createFolderFromContext), icon = "folder", detail = "Organize waypoints inside a folder.", enabled = rootScope || folderScope, size = MenuItemSize.Regular),
                 MenuAction("New Shared Folder", run(screen::createSharedFolderFromContext), icon = "profiles", detail = "Keep a folder live with other players.", enabled = rootScope, size = MenuItemSize.Regular),
                 MenuAction("Create Group", run(screen::createGroupFromContext), icon = "group", detail = "Organize nearby waypoints into a collapsible group.", enabled = rootScope || folderScope, size = MenuItemSize.Regular),
-                MenuAction("Use Template", run(screen::openTemplatePicker), icon = "layers", detail = "Create from a saved waypoint template.", size = MenuItemSize.Regular),
+                MenuAction("Use Template", run(screen::openTemplatePicker), icon = "grid", detail = "Create from a saved waypoint template.", size = MenuItemSize.Regular),
             ),
         )
     }

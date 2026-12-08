@@ -179,7 +179,7 @@ private fun layerIconName(kind: String): String = when (kind) {
     "text" -> "text"
     "distance" -> "move"
     "shape" -> "grid"
-    else -> "layers"
+    else -> "list"
 }
 
 /** The Layers panel, laid out exactly like `SettingsComposerLayerListRenderer`. */

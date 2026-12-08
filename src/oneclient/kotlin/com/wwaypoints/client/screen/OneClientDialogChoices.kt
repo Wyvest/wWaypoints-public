@@ -219,7 +219,7 @@ internal class OneClientCreateMenuDialog(
             Action("cloud", "New Shared Folder", "Keep a folder live with other players.", root, enchanted = true) {
                 run({ list.createSharedFolderFromContext() }, false)
             }
-            Action("layers", "Create Group", "Organize nearby waypoints into a collapsible group.", root || folder) { run({ list.createGroupFromContext() }, false) }
+            Action("group", "Create Group", "Organize nearby waypoints into a collapsible group.", root || folder) { run({ list.createGroupFromContext() }, false) }
             Action("copy-plus", "Use Template", "Create from a saved waypoint template.", true) { run({ list.openTemplatePicker() }, false) }
         }
     }

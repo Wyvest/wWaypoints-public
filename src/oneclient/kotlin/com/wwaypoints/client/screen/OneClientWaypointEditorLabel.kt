@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.client.WaypointColors
+import com.wwaypoints.client.WaypointIcons
 import com.wwaypoints.client.label.compose.IconElement
 import com.wwaypoints.client.label.preset.LabelPreset
 import net.minecraft.client.Minecraft
@@ -345,13 +346,30 @@ private fun iconCaption(e: OneClientEditorEngine, multipleTypes: Boolean, source
     }
 }
 
+/**
+ * A Block dropdown value. Equal by [id] alone, so the field's copy ([header]) still matches its
+ * menu entry: classic names the default block entry "Default Block" in the list but shows the
+ * block it resolves to (the one you are looking at) in the field (`UiDropdown.isRenderingHeader`).
+ */
+private class BlockChoice(val id: String?, val header: Boolean) {
+    override fun equals(other: Any?): Boolean = other is BlockChoice && other.id == id
+    override fun hashCode(): Int = id?.hashCode() ?: 0
+}
+
 @Composable
 private fun BlockSelect(e: OneClientEditorEngine, modifier: Modifier) {
-    val values = WaypointListIconDropdownState.pinnedBlockIconValues(e)
+    val values = WaypointListIconDropdownState.pinnedBlockIconValues(e).map { BlockChoice(it, false) }
     Select(
-        WaypointListIconDropdownState.currentBlockIconDropdownValue(e), values,
-        { id -> OneClientEditor.act { WaypointListLabelStyleActions.setQuickBlockIconId(it, id) } },
-        modifier, label = { WaypointListIconDropdownState.blockIconDropdownLabel(e, it) }, enabled = e.usable(e.blockIconDropdown),
+        BlockChoice(WaypointListIconDropdownState.currentBlockIconDropdownValue(e), true), values,
+        { choice -> OneClientEditor.act { WaypointListLabelStyleActions.setQuickBlockIconId(it, choice.id) } },
+        modifier, label = { choice ->
+            if (choice.header && choice.id == WaypointListScreen.DEFAULT_BLOCK_DROPDOWN_ID) {
+                WaypointIcons.displayName(WaypointListIconDropdownState.currentDefaultBlockPreviewIconId(e))
+            } else {
+                WaypointListIconDropdownState.blockIconDropdownLabel(e, choice.id)
+            }
+        },
+        enabled = e.usable(e.blockIconDropdown),
     )
 }
 

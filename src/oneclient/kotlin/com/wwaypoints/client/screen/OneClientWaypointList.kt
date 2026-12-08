@@ -38,7 +38,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.wwaypoints.WaypointsClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.polyfrost.design.ui.components.ContextMenu
@@ -410,22 +409,4 @@ private const val HOLD_TO_CONFIRM_MS = 1000L
 @Composable
 internal fun ColorDot(rgb: Int, modifier: Modifier = Modifier) {
     Box(modifier.size(10.dp).background(Color(0xFF000000.toInt() or (rgb and 0xFFFFFF)), CircleShape))
-}
-
-internal fun deleteAllUnlocked() {
-    openPopup {
-        StyledConfirmPopupScreen(
-            it, net.minecraft.network.chat.Component.literal("Delete all unlocked waypoints?"),
-            net.minecraft.network.chat.Component.literal("This cannot be undone."),
-            { confirmed ->
-                if (confirmed) {
-                    manager.clearUnlocked()
-                    WaypointsClient.saveWaypoints()
-                    if (selectedId.value?.let(manager::getById) == null) selectedId.value = null
-                    OneClientPages.changed()
-                }
-            },
-            net.minecraft.network.chat.Component.literal("Delete"), net.minecraft.network.chat.Component.literal("Cancel"),
-        )
-    }
 }

@@ -25,6 +25,8 @@ final class PresetBlockPropertiesScreen extends ScaledModalScreen {
 		this.presetId = presetId;
 	}
 
+	String nativePresetId() { return presetId; }
+
 	@Override
 	protected void initModal() {
 		LabelPreset preset = preset();

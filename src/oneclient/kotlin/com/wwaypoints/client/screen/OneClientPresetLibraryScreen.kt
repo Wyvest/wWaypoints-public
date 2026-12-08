@@ -35,14 +35,6 @@ internal fun openNativePresetLibrary(parent: Screen?, waypointId: String?): Bool
     return true
 }
 
-/** Opens the native block properties editor for a label preset (the classic `PresetBlockPropertiesScreen`). */
-internal fun openNativePresetBlockProperties(parent: Screen?, presetId: String): Boolean {
-    if (!nativeWindowsEnabled()) return false
-    if (com.wwaypoints.client.label.preset.LabelPresetStore.findById(presetId) == null) return false
-    show(OneClientPresetBlockPropertiesWindow(parent, presetId))
-    return true
-}
-
 /** Opens the native "Send preset" window for [presetId]; false when classic should open instead. */
 internal fun openNativePresetSend(parent: Screen?, presetId: String): Boolean {
     if (!nativeWindowsEnabled()) return false

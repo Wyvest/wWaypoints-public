@@ -148,6 +148,18 @@ internal object OneClientEditor {
         persistUndo(e)
     }
 
+    /**
+     * The create menu's "Create Waypoint": opens the classic create draft, as
+     * [WaypointCreateMenuScreen] does, so Create applies the creation style, scope checks and undo.
+     */
+    fun enterCreateDraft() {
+        engine() ?: return
+        act {
+            saveIfDirty(it)
+            it.enterCreateMode(true)
+        }
+    }
+
     fun undo() = act { it.undo() }
 
     fun redo() = act { it.redo() }

@@ -39,12 +39,8 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.WaypointsClient
-import com.wwaypoints.client.Waypoint
-import com.wwaypoints.client.WaypointColors
-import com.wwaypoints.client.sharing.PartyNewWaypointPlacement
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import net.minecraft.client.Minecraft
 import org.polyfrost.design.ui.components.ContextMenu
 import org.polyfrost.design.ui.components.ControlStyle
 import org.polyfrost.design.ui.components.MenuAction
@@ -420,23 +416,4 @@ internal fun deleteAllUnlocked() {
             net.minecraft.network.chat.Component.literal("Delete"), net.minecraft.network.chat.Component.literal("Cancel"),
         )
     }
-}
-
-internal fun createAtPlayer() {
-    val client = Minecraft.getInstance()
-    val player = client.player ?: return
-    val pos = WaypointsClient.standingWaypointPos(player)
-    manager.getWaypointAt(pos)?.let {
-        selectedId.value = it.id
-        return
-    }
-    val created = manager.createWaypoint(pos, "", WaypointColors.cycle(false).rgb(), WaypointListScreen.DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL)
-    PartyNewWaypointPlacement.placeCurrent(manager, config(), created)
-    OneClientWaypointListBackend.current?.screen?.let { it.maybeAddWaypointToActiveScope(created) }
-    WaypointsClient.saveWaypoints()
-    selectedId.value = created.id
-    OneClientWaypointListBackend.current?.let {
-        it.screen.requestRefresh()
-        it.changed()
-    } ?: OneClientPages.changed()
 }

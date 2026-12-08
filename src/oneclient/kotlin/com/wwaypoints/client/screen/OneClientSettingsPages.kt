@@ -168,7 +168,7 @@ internal fun OneClientHoplitePage() = OneClientPage {
         ) { saved { cfg.hopliteNewWaypointsToParty = it } }
         SwitchRow(
             "Allow Party Members to Warp for Me",
-            "Let party members use /p warp through you when you lead a Patreon-powered party. Members share a 15-second cooldown.",
+            "Let party members use /p warp through you when you lead a Patreon-powered party. Members share a 15-second cooldown. Your warps have no cooldown.",
             live { cfg.hopliteAllowPartyWarp }, party, default = DEFAULTS.hopliteAllowPartyWarp,
         ) { saved { cfg.hopliteAllowPartyWarp = it } }
     }

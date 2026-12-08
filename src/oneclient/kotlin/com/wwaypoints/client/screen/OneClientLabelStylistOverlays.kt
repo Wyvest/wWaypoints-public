@@ -71,7 +71,7 @@ private fun StylistContextMenu(ui: StylistUiState) {
 @Composable
 private fun StylistPickers(ui: StylistUiState) {
     when (val picker = ui.picker.value) {
-        is StylistPicker.Color -> ColorPickerPopup(picker.screen.nativeInitialRgb(), false, { rgb ->
+        is StylistPicker.Color -> HsvPickerPopup(picker.screen, { rgb ->
             ui.picker.value = null
             picker.screen.nativeAccept(rgb)
             ui.classic.rebuild()

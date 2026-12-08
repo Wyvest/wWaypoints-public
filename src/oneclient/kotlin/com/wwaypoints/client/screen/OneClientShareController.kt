@@ -448,11 +448,12 @@ internal class ShareController(
 
     fun removeMember(username: String) {
         if (SharingAvailability.blocked()) return
-        val folder = sharedFolder ?: return
+        if (sharedFolder == null) return
         loading = true
         notice = "Removing $username…"
         refresh()
-        sharing.removeMember(folder, username) { result -> onClient {
+        // Party Folders are removed through the party service, as classic FolderMemberControls does.
+        FolderMemberControls.removeMember(waypoint, username) { result -> onClient {
             loading = false
             notice = if (result.successful()) result.value() else result.error()
             if (result.successful()) members = members.filterNot { it.equals(username, ignoreCase = true) }

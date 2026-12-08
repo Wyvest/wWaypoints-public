@@ -75,6 +75,8 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	private boolean importModalOpen;
 	private long importModalOpenedAtMs;
 
+	private String initialSelection;
+
 	public TemplateEditorScreen(Screen parent) {
 		this(parent, null);
 	}
@@ -85,9 +87,16 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		this.onApplied = onApplied;
 	}
 
+	/** Opens with [name] selected, as when a template row's Edit is clicked. */
+	TemplateEditorScreen selecting(String name) {
+		initialSelection = name;
+		return this;
+	}
+
 	/** Constructor arguments, read by the OneClient-native window. */
 	Screen nativeParent() { return parent; }
 	Runnable nativeOnApplied() { return onApplied; }
+	String nativeInitialSelection() { return initialSelection; }
 
 	@Override
 	protected void init() {
@@ -144,6 +153,11 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		addRenderableWidget(back);
 
 		initTemplateRowWidgets();
+		if (initialSelection != null) {
+			String name = initialSelection;
+			initialSelection = null;
+			selectTemplateByName(name);
+		}
 	}
 
 	private int sc(int v) {

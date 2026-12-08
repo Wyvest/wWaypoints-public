@@ -567,7 +567,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 				loading = true;
 				notice = "Removing " + username + "…";
 				refresh();
-				sharing.removeMember(sharedFolder, username, result -> {
+				FolderMemberControls.removeMember(waypoint, username, result -> {
 					loading = false;
 					notice = result.successful() ? result.value() : result.error();
 					if (result.successful()) {

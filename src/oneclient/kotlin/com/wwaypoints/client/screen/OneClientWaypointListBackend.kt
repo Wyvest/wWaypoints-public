@@ -309,19 +309,14 @@ internal class OneClientWaypointListBackend(front: Screen) {
         bump()
     }
 
-    /** Classic list shortcuts that no focused OneClient control consumed. */
+    /** Classic list shortcuts for a key no focused OneClient control consumed. */
     fun keyPressed(key: Int, modifiers: Int): Boolean {
         if (!ready() || key == GLFW.GLFW_KEY_ESCAPE) return false
-        val ctrl = UiInputUtil.isCtrlDown()
-        val listShortcut = ctrl && key in LIST_CTRL_KEYS
+        val listShortcut = UiInputUtil.isCtrlDown() && key in LIST_CTRL_KEYS
         if (!listShortcut && key != GLFW.GLFW_KEY_DELETE) return false
+        // No OneClient text field took the key, so a field the engine still marks focused is stale.
         if (screen.isAnyTextInputFocused) screen.clearTextInputFocus()
-        val handled = if (ctrl && key == GLFW.GLFW_KEY_V) {
-            // The create draft lives in the OneClient editor, so only the selected-waypoint and import pastes apply.
-            screen.tryPasteCoordsIntoSelectedNormalFromClipboard() || screen.tryPasteImportFromClipboard()
-        } else {
-            WaypointListKeyHandler.keyPressed(screen, Minecraft.getInstance(), KeyEvent(key, 0, modifiers)) { false }
-        }
+        val handled = WaypointListKeyHandler.keyPressed(screen, Minecraft.getInstance(), KeyEvent(key, 0, modifiers)) { false }
         if (handled) changed()
         return handled
     }

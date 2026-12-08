@@ -63,9 +63,14 @@ internal class OneClientWaypointScreen(parent: Screen?) : OneClientWindowScreen(
         backend.tick()
     }
 
-    override fun handleKeyPressed(key: Int, modifiers: Int): Boolean {
-        if (backend.keyPressed(key, modifiers)) return true
-        return super.handleKeyPressed(key, modifiers)
+    /**
+     * Focused text fields get every key first, as a focused EditBox does in the classic menu, so
+     * Delete and Ctrl+A/C/X/V/Z edit the text instead of the list. The list shortcuts run only
+     * for keys no OneClient control used.
+     */
+    override fun keyPressed(event: KeyEvent): Boolean {
+        if (super.keyPressed(event)) return true
+        return event.key() != GLFW.GLFW_KEY_ESCAPE && backend.keyPressed(event.key(), event.modifiers())
     }
 
     override fun keyReleased(event: KeyEvent): Boolean {

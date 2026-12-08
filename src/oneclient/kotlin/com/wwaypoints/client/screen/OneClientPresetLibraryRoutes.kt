@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.ClientScreenCompat
 import net.minecraft.client.Minecraft
 
 // Native routes for the presets port. Owned by that port; see OneClientRoutes.
@@ -9,8 +10,9 @@ internal fun registerPresetRoutes() {
     OneClientRoutes.register(PresetLibraryScreen::class.java) { classic ->
         if (classic.embeddedMode) return@register null
         val parent = classic.parent
-        // The hidden editor engine is never shown; return to the window that owns it.
-        val owner = if (parent is OneClientEditorEngine) Minecraft.getInstance().screen else parent
+        // Return to the window that is showing, as the other native routes do: the classic parent
+        // may be the hidden list or editor engine behind the native Waypoints window.
+        val owner = ClientScreenCompat.screen(Minecraft.getInstance()) ?: parent
         OneClientPresetLibraryWindow(owner, (parent as? WaypointListScreen)?.selected?.id)
     }
 }

@@ -18,12 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wwaypoints.client.ModPaths
 import com.wwaypoints.client.WaypointIcons
-import com.wwaypoints.client.compat.CompatId
 import net.minecraft.client.Minecraft
-import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.resources.Identifier
-import org.polyfrost.compose.backend.asComposeImageBitmap
-import org.polyfrost.compose.render.PolyBitmap
 import org.polyfrost.design.ui.components.Text
 import org.polyfrost.design.ui.components.rememberImageBitmap
 import org.polyfrost.design.ui.internal.themes.MinecraftTypography
@@ -44,7 +39,8 @@ internal fun EditorIconPreview(e: OneClientEditorEngine, block: Boolean, custom:
         contentAlignment = Alignment.Center,
     ) {
         when {
-            block -> previewBlockId(e)?.let { BlockIcon(it) }
+            // Drawn by the game's item renderer like the classic preview (3D blocks).
+            block -> previewBlockId(e)?.let { ListBlockIcon(it, PREVIEW_SIZE) }
             custom -> previewCustomFile(e)?.let { CustomIcon(it) }
             else -> InitialIcon(e)
         }
@@ -83,12 +79,6 @@ private fun CustomIcon(file: String) {
     Pixels(bitmap)
 }
 
-@Composable
-private fun BlockIcon(iconId: String) {
-    val bitmap = BlockIconBitmaps.get(iconId) ?: return
-    Pixels(bitmap)
-}
-
 /** Draws the first square frame with nearest-neighbour scaling, so pixel art stays crisp. */
 @Composable
 private fun Pixels(bitmap: ImageBitmap) {
@@ -98,31 +88,5 @@ private fun Pixels(bitmap: ImageBitmap) {
             bitmap, IntOffset.Zero, IntSize(frame, frame),
             dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.None,
         )
-    }
-}
-
-/**
- * Block icons as flat textures from the active resource packs: the item sprite when there is
- * one, otherwise the block's top or side face. The classic panel renders the 3D item model.
- */
-private object BlockIconBitmaps {
-    private val cache = HashMap<String, ImageBitmap?>()
-
-    fun get(iconId: String): ImageBitmap? = cache.getOrPut(iconId) { load(iconId) }
-
-    private fun load(iconId: String): ImageBitmap? = runCatching {
-        if (WaypointIcons.isCustomTexture(iconId)) return@runCatching read(WaypointIcons.texture(iconId))
-        val item = WaypointIcons.resolveItem(iconId) ?: return@runCatching null
-        val key = BuiltInRegistries.ITEM.getKey(item)
-        val path = key.path
-        val candidates = listOf("item/$path", "block/$path", "block/${path}_top", "block/${path}_side", "block/${path}_front", "item/${path}_00")
-        candidates.firstNotNullOfOrNull { read(CompatId.of(key.namespace, "textures/$it.png")) }
-    }.getOrNull()
-
-    private fun read(id: Identifier?): ImageBitmap? {
-        if (id == null) return null
-        val resource = Minecraft.getInstance().resourceManager.getResource(id).orElse(null) ?: return null
-        val bytes = resource.open().use { it.readBytes() }
-        return PolyBitmap.decode(bytes)?.asComposeImageBitmap()
     }
 }

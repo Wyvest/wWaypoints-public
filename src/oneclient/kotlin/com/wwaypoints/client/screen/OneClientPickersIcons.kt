@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,6 +37,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import org.polyfrost.compose.minecraft.mc.McItemIcon
 import org.polyfrost.design.ui.components.CardGrid
 import org.polyfrost.design.ui.components.ControlSize
 import org.polyfrost.design.ui.components.ControlStyle
@@ -53,6 +56,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 private const val PIN_LIMIT = 96
 private val ZOOMS = listOf(0.5f, 0.75f, 1.0f, 1.5f, 2.0f, 3.0f)
@@ -139,7 +143,27 @@ internal fun OneClientIconPicker(currentIconId: String?, onPick: (String) -> Uni
         onPick = onPick,
         onDismiss = onDismiss,
         extraControls = null,
-    ) { tile, modifier -> ItemIconImage(tile.id, modifier) }
+    ) { tile, modifier ->
+        // Classic draws each item with the game's item renderer (3D blocks); McItemIcon does the same.
+        BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+            PickerItemIcon(tile.id, minOf(maxWidth, maxHeight))
+        }
+    }
+}
+
+@Composable
+private fun PickerItemIcon(id: String, side: Dp) {
+    // Classic redraws the Default Block tile every frame, so it steps through its sample blocks
+    // once a second; tick the shown block at the same moments.
+    val shown by produceState(WaypointIcons.defaultBlockPreviewIconId(), id) {
+        if (id != WaypointIcons.DEFAULT_BLOCK_ICON_ID) return@produceState
+        while (true) {
+            delay(1000L - System.currentTimeMillis() % 1000L)
+            value = WaypointIcons.defaultBlockPreviewIconId()
+        }
+    }
+    val iconId = if (id == WaypointIcons.DEFAULT_BLOCK_ICON_ID) shown else id
+    McItemIcon(WaypointIcons.stack(iconId), Modifier.size(side), size = side)
 }
 
 /**

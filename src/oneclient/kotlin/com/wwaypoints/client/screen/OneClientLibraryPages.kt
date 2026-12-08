@@ -94,7 +94,7 @@ internal fun OneClientPresetsPage() = OneClientPage {
             TextButton("Open Label Stylist", { openClassicSettings(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) }, style = ControlStyle.Primary)
         }
         for (preset in presets) {
-            Row(LabelPresetStore.displayName(preset), if (preset.isBuiltIn) "Built-in preset" else "Custom preset") {
+            Row(LabelPresetStore.displayName(preset), if (preset.isBuiltIn) "Based on a built-in preset" else "Custom preset") {
                 if (preset.id == defaultId) Badge("Default", tone = BadgeTone.Accent)
                 TextButton("Edit", { openClassicSettings(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) })
             }

@@ -13,6 +13,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.input.KeyEvent
@@ -151,7 +155,19 @@ private fun CollapseDistance(e: OneClientEditorEngine, tip: String?, modifier: M
     val shown = dragging ?: value
     val enabled = e.usable(e.groupCollapseDistanceSlider)
     // Classic row: icon and "Collapse Distance" on the left, the slider with its value above it on the right.
-    LockTip(tip) { Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(theme.spacing.s)) {
+    // Like the classic slider it hints at, and opens, the right-click "Set Value" prompt.
+    val setValue = Modifier.pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                    OneClientEditor.act { engine -> engine.groupCollapseDistanceSlider?.openNumericInput { apply -> OneClientEditor.act { apply.run() } } }
+                }
+            }
+        }
+    }
+    LockTip(tip ?: UiSliderTooltip.hintText(), modifier) { Row(Modifier.fillMaxWidth().then(setValue), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(theme.spacing.s)) {
         Icon("group", null, Modifier.size(16.dp), tint = theme.textColorSecondary)
         Text(
             "Collapse Distance", style = PolyTheme.typography.bodyMedium, maxLines = 1,

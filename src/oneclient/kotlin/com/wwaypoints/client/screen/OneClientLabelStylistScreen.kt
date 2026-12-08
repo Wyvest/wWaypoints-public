@@ -317,6 +317,12 @@ internal class OneClientLabelStylistScreen(
      */
     private fun interceptClassicScreens() {
         val mc = Minecraft.getInstance()
+        if (SettingsPageRouter.showingEmbeddedPresetLibrary(controller)) {
+            // Classic "Back to List" turns its popup into the embedded preset list. The window
+            // only draws the composer, so show the native Preset Library in the stylist's place.
+            controller.forceComposerStylist = true
+            if (openNativePresetLibrary(parentScreen, null)) return
+        }
         val current = ClientScreenCompat.screen(mc)
         if (current === this || current !is ScreenPopupHost) return
         val content = ScreenPopupHost.activeContent(current)

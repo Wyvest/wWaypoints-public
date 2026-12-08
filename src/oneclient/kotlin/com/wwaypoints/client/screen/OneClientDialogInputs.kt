@@ -10,8 +10,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import java.util.function.BiFunction
 import java.util.function.Function
@@ -47,6 +49,41 @@ internal fun ClassicDialog(
         dismissOnEscape = onEscape != null,
         content = content,
     )
+}
+
+/**
+ * Puts the caret in a prompt's text field when it opens, as the classic prompts do. Pass
+ * [requester] as the field's focusRequester and add [modifier] to the field's modifier.
+ */
+internal class OpenFocus {
+    val requester = FocusRequester()
+    private var focused = false
+    val modifier: Modifier = Modifier.onFocusChanged { focused = it.hasFocus }
+
+    /**
+     * A dialog's body lives in its own popup layer, which is not ready when the dialog's first
+     * effect runs, so a single request found no field and typing did nothing until a click.
+     * This asks again on the next frames until the field has focus.
+     */
+    suspend fun request() {
+        repeat(OPEN_FOCUS_FRAMES) {
+            if (focused) return
+            runCatching { requester.requestFocus() }
+            withFrameNanos { }
+        }
+    }
+
+    private companion object {
+        const val OPEN_FOCUS_FRAMES = 20
+    }
+}
+
+/** An [OpenFocus] that focuses its field when first shown and again whenever [key] changes. */
+@Composable
+internal fun rememberOpenFocus(key: Any? = Unit): OpenFocus {
+    val focus = remember { OpenFocus() }
+    LaunchedEffect(key) { focus.request() }
+    return focus
 }
 
 @Composable
@@ -130,8 +167,7 @@ internal class OneClientNumericDialog(
     @Composable
     override fun Dialog() {
         val live = liveError(value)
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        val focus = rememberOpenFocus()
         ClassicDialog(
             360, 152, classic.title.string,
             buttons = {
@@ -153,10 +189,10 @@ internal class OneClientNumericDialog(
                         applyError = null
                     }
                 },
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().then(focus.modifier),
                 invalid = (applyError ?: live) != null,
                 label = prompt.string,
-                focusRequester = focus,
+                focusRequester = focus.requester,
                 onSubmit = { apply(value) },
             )
             ErrorText(applyError ?: live)
@@ -201,8 +237,7 @@ internal class OneClientRangeDialog(
     @Composable
     override fun Dialog() {
         val live = liveError(start, end)
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        val focus = rememberOpenFocus()
         val change = { setter: (String) -> Unit ->
             { next: String ->
                 if (filter == null || filter.test(next)) {
@@ -226,9 +261,9 @@ internal class OneClientRangeDialog(
         ) {
             PromptText(startPrompt.string)
             TextField(
-                start, change { start = it }, Modifier.fillMaxWidth(),
+                start, change { start = it }, Modifier.fillMaxWidth().then(focus.modifier),
                 invalid = (applyError ?: live) != null, label = startPrompt.string,
-                focusRequester = focus, onSubmit = { apply(start, end) },
+                focusRequester = focus.requester, onSubmit = { apply(start, end) },
             )
             PromptText(endPrompt.string)
             TextField(
@@ -261,8 +296,7 @@ internal class OneClientNameDialog(
 
     @Composable
     override fun Dialog() {
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        val focus = rememberOpenFocus()
         ClassicDialog(
             280, 92, prompt,
             buttons = {
@@ -271,8 +305,8 @@ internal class OneClientNameDialog(
             },
         ) {
             TextField(
-                value, { value = it.take(64) }, Modifier.fillMaxWidth(),
-                label = prompt, maxLength = 64, focusRequester = focus, onSubmit = ::confirm,
+                value, { value = it.take(64) }, Modifier.fillMaxWidth().then(focus.modifier),
+                label = prompt, maxLength = 64, focusRequester = focus.requester, onSubmit = ::confirm,
             )
         }
     }

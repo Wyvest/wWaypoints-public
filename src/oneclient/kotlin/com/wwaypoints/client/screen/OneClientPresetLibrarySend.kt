@@ -38,6 +38,7 @@ import org.polyfrost.design.ui.components.TextField
 import org.polyfrost.design.ui.components.cardSurface
 import org.polyfrost.design.ui.theme.PolyTheme
 import java.util.UUID
+import kotlinx.coroutines.delay
 
 // Native "Send preset" panel (classic PresetSendScreen): exact-account sending by Minecraft username.
 
@@ -107,11 +108,23 @@ internal fun PresetSendBody(preset: LabelPreset, close: () -> Unit) {
             GameLabelPreview(preset.composition, preset.globals, preset, Modifier.fillMaxWidth().height(units(54)), 120f, detail = true)
         }
         Text("Minecraft username")
+        // Classic shows the recipient's face 200 ms after typing stops (at once when already cached), "?" before that.
+        val typed = state.frozenTarget ?: state.target
+        var faceName by remember { mutableStateOf("") }
+        LaunchedEffect(typed, state.validTarget) {
+            faceName = ""
+            if (!state.validTarget) return@LaunchedEffect
+            if (!SharePlayerFace.cached(typed)) delay(200)
+            faceName = typed
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
             Box(
                 Modifier.size(32.dp).cardSurface(hoverGlow = false, border = CardBorder.Solid),
                 contentAlignment = Alignment.Center,
-            ) { Text(if (state.validTarget) state.target.take(1).uppercase() else "?", color = theme.mutedText) }
+            ) {
+                if (faceName.isNotEmpty()) SharePlayerFaceImage(faceName, 32.dp)
+                else Text("?", color = theme.mutedText)
+            }
             TextField(
                 state.frozenTarget ?: state.target,
                 {

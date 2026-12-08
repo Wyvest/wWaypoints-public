@@ -70,22 +70,18 @@ internal fun EditorPickerPopups(e: OneClientEditorEngine, pickers: EditorPickers
         })
     }
     if (pickers.iconPicker) {
-        val source = WaypointListIconDropdownState.currentQuickIconSource(e)
-        val current = if (source == IconElement.Source.CUSTOM) {
-            WaypointListIconDropdownState.currentCustomIconPreviewFile(e)
+        // Classic Browse opens the custom image picker for Custom icons and the item picker otherwise.
+        if (WaypointListIconDropdownState.currentQuickIconSource(e) == IconElement.Source.CUSTOM) {
+            CustomIconPickerPopup(WaypointListIconDropdownState.currentCustomIconPreviewFile(e), { name ->
+                pickers.iconPicker = false
+                OneClientEditor.act { WaypointListLabelStyleActions.setQuickCustomIconFile(it, name) }
+            }, { pickers.iconPicker = false })
         } else {
-            WaypointListIconDropdownState.currentBlockIconId(e)
+            IconPickerPopup(WaypointListIconDropdownState.currentBlockIconId(e), { id ->
+                pickers.iconPicker = false
+                OneClientEditor.act { WaypointListLabelStyleActions.setQuickBlockIconId(it, id) }
+            }, { pickers.iconPicker = false })
         }
-        IconPickerPopup(current, { id ->
-            pickers.iconPicker = false
-            OneClientEditor.act {
-                if (WaypointListIconDropdownState.currentQuickIconSource(it) == IconElement.Source.CUSTOM) {
-                    WaypointListLabelStyleActions.setQuickCustomIconFile(it, id)
-                } else {
-                    WaypointListLabelStyleActions.setQuickBlockIconId(it, id)
-                }
-            }
-        }, { pickers.iconPicker = false })
     }
 }
 

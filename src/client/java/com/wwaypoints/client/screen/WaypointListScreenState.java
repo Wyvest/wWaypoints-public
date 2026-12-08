@@ -128,6 +128,8 @@ LabelGlobals createDraftGlobals;
 	UiButton folderToggleButton;
 	UiButton addWaypointButton;
 	EditBox searchBox;
+	/** The search placeholder; the compact large layout shortens it. */
+	String searchHint = "Search...";
 	EditBox nameField;
 	EditBox xField;
 	EditBox yField;

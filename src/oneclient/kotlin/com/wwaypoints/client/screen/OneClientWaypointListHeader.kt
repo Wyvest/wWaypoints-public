@@ -109,7 +109,7 @@ private fun RowScope.HeaderControls(backend: OneClientWaypointListBackend) {
         backend.query,
         backend::search,
         Modifier.weight(1f),
-        placeholder = "Search...",
+        placeholder = screen.searchHint,
         size = ControlSize.Compact,
     )
     DimensionButton(backend, dragX, dragY)

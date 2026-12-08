@@ -1,6 +1,5 @@
 package com.wwaypoints.client.screen
 
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
@@ -46,17 +45,13 @@ import org.polyfrost.design.ui.components.EmptyState
 import org.polyfrost.design.ui.components.Icon
 import org.polyfrost.design.ui.components.IconButton
 import org.polyfrost.design.ui.components.IconButtonStyle
-import org.polyfrost.design.ui.components.ReorderState
 import org.polyfrost.design.ui.components.ScrollContainer
 import org.polyfrost.design.ui.components.Text
 import org.polyfrost.design.ui.components.TextButton
 import org.polyfrost.design.ui.components.TextField
+import org.polyfrost.design.ui.components.UiSound
 import org.polyfrost.design.ui.components.cardSurface
-import org.polyfrost.design.ui.components.rememberReorderState
-import org.polyfrost.design.ui.components.reorderHandle
-import org.polyfrost.design.ui.components.reorderItem
 import org.polyfrost.design.ui.components.selectableRow
-import org.polyfrost.design.ui.components.withItemMoved
 import org.polyfrost.design.ui.theme.PolyTheme
 
 // Rows of the OneClient Template Editor: drag handle, structure preview, bold name and summary,
@@ -72,28 +67,11 @@ private val AUTO_SCROLL_EDGE = 38.dp
 @Composable
 internal fun TemplateRows(ui: TemplateEditorUi, modifier: Modifier) {
     val spacing = PolyTheme.current.spacing
-    val stored = live { ui.templates() }
-    var local by remember { mutableStateOf<List<WaypointTemplates.Template>?>(null) }
-    var movedName by remember { mutableStateOf<String?>(null) }
-    val rows = local ?: stored
-    val reorder = rememberReorderState(
-        Orientation.Vertical,
-        { from, to ->
-            val current = local ?: stored
-            if (movedName == null) movedName = current.getOrNull(from)?.name
-            current.withItemMoved(from, to)?.let { local = it }
-        },
-        {
-            val order = local
-            val moved = movedName
-            local = null
-            movedName = null
-            if (order != null && moved != null) {
-                val target = order.indexOfFirst { it.name == moved }
-                if (target >= 0) ui.move(moved, target)
-            }
-        },
-    )
+    val rows = live { ui.templates() }
+    val reorder = rememberListReorder(spacing.xs, UiSound.SliderTick) { from, to ->
+        rows.getOrNull(from)?.name?.let { ui.move(it, to) }
+    }
+    reorder.lastIndex = rows.lastIndex
     if (rows.isEmpty()) {
         Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             EmptyState("No templates yet. Create one from a waypoint group.", icon = "grid")
@@ -139,7 +117,7 @@ private fun RevealSelected(ui: TemplateEditorUi, rows: List<WaypointTemplates.Te
  */
 @Composable
 private fun AutoScrollWhileDragging(
-    reorder: ReorderState,
+    reorder: ListReorder,
     scroll: ScrollState,
     modifier: Modifier,
     content: @Composable (Modifier) -> Unit,
@@ -172,7 +150,7 @@ private fun AutoScrollWhileDragging(
 }
 
 @Composable
-private fun TemplateRow(ui: TemplateEditorUi, template: WaypointTemplates.Template, index: Int, reorder: ReorderState) {
+private fun TemplateRow(ui: TemplateEditorUi, template: WaypointTemplates.Template, index: Int, reorder: ListReorder) {
     val theme = PolyTheme.current
     val spacing = theme.spacing
     val name = template.name
@@ -182,7 +160,7 @@ private fun TemplateRow(ui: TemplateEditorUi, template: WaypointTemplates.Templa
     Row(
         Modifier.fillMaxWidth().height(ROW_HEIGHT)
             // Drags start from the handle or the name only, as in the classic list.
-            .reorderItem(reorder, key, index, false)
+            .listReorderItem(reorder, key, index, name != null && !editing, handleOnly = true)
             .cardSurface(hoverGlow = true, border = CardBorder.Solid)
             .selectableRow(selected, { ui.select(template) }, name ?: "Template", sound = null)
             .padding(horizontal = spacing.m, vertical = spacing.s),
@@ -190,7 +168,7 @@ private fun TemplateRow(ui: TemplateEditorUi, template: WaypointTemplates.Templa
         horizontalArrangement = Arrangement.spacedBy(spacing.m),
     ) {
         Row(
-            Modifier.fillMaxHeight().reorderHandle(reorder, key, !editing).selectOnPress { ui.select(template) },
+            Modifier.fillMaxHeight().listReorderHandle(reorder, key, !editing).selectOnPress { ui.select(template) },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.m),
         ) {
@@ -204,7 +182,7 @@ private fun TemplateRow(ui: TemplateEditorUi, template: WaypointTemplates.Templa
                 TemplateRenameField(name, Modifier.fillMaxWidth(), { ui.commitRename(name, it) }, ui::cancelRename)
             } else {
                 Box(
-                    Modifier.fillMaxWidth().reorderHandle(reorder, key, name != null).doublePress {
+                    Modifier.fillMaxWidth().listReorderHandle(reorder, key, name != null).selectOnPress { ui.select(template) }.doublePress {
                         ui.select(template)
                         ui.beginRename(template)
                     },

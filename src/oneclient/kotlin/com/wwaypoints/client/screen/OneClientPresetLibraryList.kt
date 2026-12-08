@@ -57,9 +57,6 @@ import org.polyfrost.design.ui.components.TextButton
 import org.polyfrost.design.ui.components.TextField
 import org.polyfrost.design.ui.components.TooltipBox
 import org.polyfrost.design.ui.components.cardSurface
-import org.polyfrost.design.ui.components.rememberReorderState
-import org.polyfrost.design.ui.components.reorderItem
-import org.polyfrost.design.ui.components.withItemMoved
 import org.polyfrost.design.ui.theme.PolyTheme
 import org.polyfrost.oneconfig.api.ui.v1.components.KeybindField
 import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
@@ -183,28 +180,13 @@ internal fun PresetLibraryBody(
 @Composable
 private fun PresetRows(ui: PresetLibraryUi, modifier: Modifier) {
     val spacing = PolyTheme.current.spacing
-    val stored = live { LabelPresetStore.myPresets().filterNotNull() }
-    var local by remember { mutableStateOf<List<LabelPreset>?>(null) }
-    val rows = local ?: stored
-    var movedId by remember { mutableStateOf<String?>(null) }
-    val reorder = rememberReorderState(
-        androidx.compose.foundation.gestures.Orientation.Vertical,
-        { from, to ->
-            val current = local ?: stored
-            movedId = current.getOrNull(from)?.id
-            local = current.withItemMoved(from, to)
-        },
-        {
-            val order = local
-            local = null
-            val moved = movedId
-            movedId = null
-            // The store keeps the Block Only preset last, as in the classic list.
-            if (order != null && moved != null) LabelPresetStore.movePreset(moved, order.indexOfFirst { it.id == moved })
-            OneClientPages.changed()
-        },
-        null,
-    )
+    val rows = live { LabelPresetStore.myPresets().filterNotNull() }
+    val reorder = rememberListReorder(spacing.xs, null) { from, to ->
+        rows.getOrNull(from)?.id?.let { LabelPresetStore.movePreset(it, to) }
+        OneClientPages.changed()
+    }
+    // Block Only is not a drop slot, so no row can be dropped below it.
+    reorder.lastIndex = rows.indexOfLast { !LabelPresetStore.isBlockOnlyPreset(it) }
     if (rows.isEmpty()) {
         Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { EmptyState("No presets saved", icon = "paintbrush") }
         return
@@ -229,7 +211,7 @@ private fun PresetRow(
     index: Int,
     total: Int,
     visibleCount: Int,
-    reorder: org.polyfrost.design.ui.components.ReorderState,
+    reorder: ListReorder,
 ) {
     val theme = PolyTheme.current
     val spacing = theme.spacing
@@ -242,8 +224,8 @@ private fun PresetRow(
         val twoLine = maxWidth < units(480)
         Row(
             Modifier.fillMaxWidth().height(ROW_HEIGHT)
-                // Block Only is not a drop slot, so no row can be dragged below it.
-                .then(if (blockOnly) Modifier else Modifier.reorderItem(reorder, id ?: index, index, draggable))
+                // Block Only stays last and cannot be dragged.
+                .then(if (blockOnly) Modifier else Modifier.listReorderItem(reorder, id ?: index, index, draggable))
                 .cardSurface(hoverGlow = false, border = CardBorder.Solid)
                 .padding(horizontal = spacing.m, vertical = spacing.s),
             verticalAlignment = Alignment.CenterVertically,

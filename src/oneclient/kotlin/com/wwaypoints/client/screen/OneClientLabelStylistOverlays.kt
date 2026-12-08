@@ -1,6 +1,5 @@
 package com.wwaypoints.client.screen
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -8,8 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -20,66 +17,17 @@ import com.wwaypoints.render.LabelCompositionRenderer
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import org.polyfrost.design.ui.components.ContextMenu
-import org.polyfrost.design.ui.components.ControlStyle
-import org.polyfrost.design.ui.components.DialogTitle
 import org.polyfrost.design.ui.components.MenuAction
-import org.polyfrost.design.ui.components.ModalDialog
-import org.polyfrost.design.ui.components.Text
-import org.polyfrost.design.ui.components.TextButton
-import org.polyfrost.design.ui.components.TextField
-import org.polyfrost.design.ui.theme.PolyTheme
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Native layers over the stylist: inline number entry, the composer context menu, pickers. */
+/** Native layers over the stylist: the composer context menu and pickers. */
 @Composable
 internal fun StylistOverlays(ui: StylistUiState) {
     ui.frame.intValue
-    InlineEditDialog(ui)
     StylistContextMenu(ui)
     StylistPickers(ui)
-}
-
-/**
- * Classic sliders take a typed value on double-click (and range sliders per handle). The
- * native window shows that entry as a dialog; the value still commits through the slider.
- */
-@Composable
-private fun InlineEditDialog(ui: StylistUiState) {
-    // The classic state is plain Java fields; strong skipping would otherwise never rerun this.
-    ui.frame.intValue
-    val target = ui.inlineEditing() ?: return
-    var text by remember(target) { mutableStateOf(target.nativeInlineText() ?: "") }
-    val focus = remember(target) { FocusRequester() }
-    val title = when (target) {
-        is UiRangeSlider -> if (target.nativeEditingStart() == true) "Start value" else "End value"
-        is net.minecraft.client.gui.components.AbstractWidget -> target.message.string.substringBefore(':').ifBlank { "Value" }
-        else -> "Value"
-    }
-    val valid = text.trim().toFloatOrNull()?.isFinite() == true
-    fun finish(commit: Boolean) {
-        if (commit) target.nativeCommitInline(text) else target.nativeCancelInline()
-    }
-    // Classic types straight into the slider after the double-click. The dialog's field is not
-    // attached yet when an effect first runs, so focus it once it has been laid out.
-    var focused by remember(target) { mutableStateOf(false) }
-    ModalDialog(
-        onDismiss = { finish(false) },
-        title = { DialogTitle(title) },
-        buttons = {
-            TextButton("Cancel", { finish(false) }, style = ControlStyle.Secondary)
-            TextButton("Apply", { finish(true) }, style = ControlStyle.Primary, enabled = valid)
-        },
-    ) {
-        TextField(
-            text, { text = it },
-            Modifier.fillMaxWidth().focusRequester(focus).onGloballyPositioned {
-                if (!focused) focused = runCatching { focus.requestFocus() }.isSuccess
-            },
-            invalid = !valid, onSubmit = { if (valid) finish(true) },
-        )
-    }
 }
 
 /** The classic composer context menu (layer actions, canvas actions, zoom presets). */

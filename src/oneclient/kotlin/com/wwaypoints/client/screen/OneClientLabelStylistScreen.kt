@@ -10,6 +10,7 @@ import com.wwaypoints.WaypointsClient
 import com.wwaypoints.client.compat.ClientScreenCompat
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
@@ -99,7 +100,7 @@ internal class StylistUiState(val classic: LabelStylistController) {
     fun contextMenuOpen(): Boolean = classic.composerContextMenuOpen && !classic.composerContextMenuClosing
 
     /** True while a modal native layer owns all input. */
-    fun modalOpen(): Boolean = picker.value != null || inlineEditing() != null
+    fun modalOpen(): Boolean = picker.value != null
 
     fun inNativeZone(windowX: Float, windowY: Float): Boolean =
         nativeZones.values.any { it.contains(androidx.compose.ui.geometry.Offset(windowX, windowY)) } ||
@@ -173,7 +174,7 @@ internal class OneClientLabelStylistScreen(
             ui.mouseLayoutY = ui.map.layoutY(mouseY.toDouble())
         }
         super.render(guiGraphics, mouseX, mouseY, delta)
-        if (ui.map.valid && ui.picker.value == null && ui.inlineEditing() == null) {
+        if (ui.map.valid && ui.picker.value == null) {
             guiGraphics.nextStratum()
             renderStylistCanvasOverlay(ui, guiGraphics)
         }
@@ -231,6 +232,14 @@ internal class OneClientLabelStylistScreen(
     private fun rawY(event: MouseButtonEvent) = ui.map.layoutY(event.y()) * controller.screenScale
 
     override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
+        // Classic commits a typed slider value when a click lands off the slider (it moves focus);
+        // clicks on the slider itself go to it, which commits outside its value box.
+        val editing = ui.inlineEditing()
+        if (editing is AbstractWidget && ui.map.valid && !ui.modalOpen() &&
+            !editing.isMouseOver(ui.map.layoutX(event.x()), ui.map.layoutY(event.y()))
+        ) {
+            editing.nativeCommitInline(editing.nativeInlineText())
+        }
         var handled = false
         if (forwardable(event)) {
             if (event.button() == 0 && ui.textFieldFocused) ui.clearFocus()
@@ -279,6 +288,12 @@ internal class OneClientLabelStylistScreen(
         val key = event.key()
         if (ui.picker.value != null && key == GLFW.GLFW_KEY_ESCAPE) {
             ui.picker.value = null
+            return true
+        }
+        // Typing a slider value: the slider takes every key (digits, Enter, Escape, arrows), as in classic.
+        val editing = ui.inlineEditing()
+        if (editing is AbstractWidget && !ui.modalOpen()) {
+            editing.keyPressed(event)
             return true
         }
         val renameKey = controller.composerPresetRenameActive &&

@@ -353,6 +353,8 @@ final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderB
 
 	@Override public boolean nativeInlineEditing() { return inlineEditing; }
 	@Override public String nativeInlineText() { return inlineText; }
+	@Override public int nativeInlineCaret() { return inlineCaret; }
+	@Override public boolean nativeInlineSelectAll() { return inlineSelectionAll; }
 	@Override public void nativeCommitInline(String text) {
 		if (!inlineEditing) return;
 		inlineText = text != null ? text : "";

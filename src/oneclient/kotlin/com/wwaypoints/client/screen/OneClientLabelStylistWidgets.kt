@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -20,20 +21,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.client.ColorUtil
 import com.wwaypoints.client.WaypointIcons
 import com.wwaypoints.client.compat.CompatSliderButton
+import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.client.gui.components.EditBox
 import org.polyfrost.compose.minecraft.mc.McItemIcon
@@ -125,14 +131,29 @@ private fun StylistGeom.WidgetVisual(ui: StylistUiState, w: AbstractWidget, id: 
     Box(Modifier.fillMaxSize()) { when (w) {
         is EditBox -> StylistTextField(ui, w, id, size)
         is UiDropdown<*> -> StylistDropdown(ui, w, id, size)
-        is UiRangeSlider -> StylistRangeSlider(w)
+        is UiRangeSlider -> StylistRangeSlider(ui, w)
         is CompatSliderButton -> {
+            // Typed values live in plain Java fields; re-read them every frame.
+            ui.frame.intValue
+            val edit = (w as? NativeInlineEdit)?.takeIf { it.nativeInlineEditing() }
             VisualOnly(Modifier.fillMaxSize()) { source ->
-                // Classic centers the value above the track.
-                Text(
-                    w.message.string, Modifier.align(Alignment.TopCenter), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = if (w.active) theme.textColor else theme.textColorSecondary,
-                )
+                if (edit != null) {
+                    // Classic types into a value box over the label (`UiSliderUtil.renderInlineEdit`).
+                    val font = Minecraft.getInstance().font
+                    val typed = (edit.nativeInlineText() ?: "") + (edit.nativeInlineSuffix() ?: "")
+                    val boxW = (font.width(typed) + 12).coerceIn(38, max(38, w.width - 32))
+                    Box(
+                        Modifier.align(Alignment.TopCenter).size(dp(boxW), dp(UiSliderLayout.valueBoxHeight(w.height)))
+                            .themedSurface(SurfaceKind.Field, borderColor = PolyTheme.accent),
+                        contentAlignment = Alignment.Center,
+                    ) { InlineEditText(ui, edit) }
+                } else {
+                    // Classic centers the value above the track.
+                    Text(
+                        w.message.string, Modifier.align(Alignment.TopCenter), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = if (w.active) theme.textColor else theme.textColorSecondary,
+                    )
+                }
                 // Classic insets the track 8 units from each side of the row (`UiSliderUtil.renderSlider`).
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = dp(8)).wrapContentHeight(Alignment.Bottom, unbounded = true)) {
                     Slider(
@@ -326,12 +347,20 @@ private fun StylistGeom.StylistDropdown(ui: StylistUiState, raw: UiDropdown<*>, 
  * classic draws them, and the track with both handles.
  */
 @Composable
-private fun StylistGeom.StylistRangeSlider(w: UiRangeSlider) {
+private fun StylistGeom.StylistRangeSlider(ui: StylistUiState, w: UiRangeSlider) {
+    // Typed values live in plain Java fields; re-read them every frame.
+    ui.frame.intValue
     val inner = StylistGeom(u, w.x, w.y)
     for (start in listOf(true, false)) {
         val r = w.nativeValueBox(start)
-        inner.Place(r[0], r[1], r[2], r[3], Modifier.themedSurface(SurfaceKind.Field)) {
-            Text(w.nativeValueText(start), Modifier.align(Alignment.Center), style = PolyTheme.typography.small, maxLines = 1)
+        val editing = w.nativeEditingStart() == start
+        val surface = if (editing) Modifier.themedSurface(SurfaceKind.Field, borderColor = PolyTheme.accent) else Modifier.themedSurface(SurfaceKind.Field)
+        inner.Place(r[0], r[1], r[2], r[3], surface) {
+            if (editing) {
+                Box(Modifier.align(Alignment.Center)) { InlineEditText(ui, w) }
+            } else {
+                Text(w.nativeValueText(start), Modifier.align(Alignment.Center), style = PolyTheme.typography.small, maxLines = 1)
+            }
         }
     }
     val box = w.nativeValueBox(true)
@@ -353,6 +382,36 @@ private fun StylistGeom.StylistRangeSlider(w: UiRangeSlider) {
             }
         }
     }
+}
+
+/**
+ * A classic inline number entry drawn in place: the typed text with the select-all highlight or
+ * the blinking caret. The widget keeps the text and handles every key, as in classic.
+ */
+@Composable
+private fun InlineEditText(ui: StylistUiState, edit: NativeInlineEdit) {
+    // The text, caret and blink change every frame in plain Java fields.
+    ui.frame.intValue
+    val theme = PolyTheme.current
+    val text = edit.nativeInlineText() ?: ""
+    val selectAll = edit.nativeInlineSelectAll() && text.isNotEmpty()
+    val caret = edit.nativeInlineCaret().coerceIn(0, text.length)
+    val caretOn = !edit.nativeInlineSelectAll() && (System.currentTimeMillis() / 450L) % 2L == 0L
+    val highlight = PolyTheme.accent.copy(alpha = 0.45f)
+    val caretColor = theme.textColor
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    BasicText(
+        text + (edit.nativeInlineSuffix() ?: ""),
+        Modifier.drawBehind {
+            val l = layout ?: return@drawBehind
+            if (selectAll) drawRect(highlight, size = Size(l.getHorizontalPosition(text.length, true), size.height))
+            if (caretOn) drawRect(caretColor, Offset(l.getHorizontalPosition(caret, true), 0f), Size(1.dp.toPx(), size.height))
+        },
+        style = PolyTheme.typography.small.copy(color = theme.textColor),
+        maxLines = 1,
+        softWrap = false,
+        onTextLayout = { layout = it },
+    )
 }
 
 /** The fixed color palette: nine preset swatches plus the custom color slot. */

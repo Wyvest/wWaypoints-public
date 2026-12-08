@@ -525,6 +525,8 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 
 	@Override public boolean nativeInlineEditing() { return editingHandle != null; }
 	@Override public String nativeInlineText() { return inlineText; }
+	@Override public int nativeInlineCaret() { return inlineCaret; }
+	@Override public boolean nativeInlineSelectAll() { return inlineSelectionAll; }
 	@Override public void nativeCommitInline(String text) {
 		if (editingHandle == null) return;
 		inlineText = text != null ? text : "";

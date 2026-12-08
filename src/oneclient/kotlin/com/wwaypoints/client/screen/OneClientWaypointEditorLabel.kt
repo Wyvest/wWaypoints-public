@@ -30,11 +30,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.client.WaypointColors
 import com.wwaypoints.client.WaypointIcons
@@ -160,37 +161,57 @@ internal fun ColorRow(e: OneClientEditorEngine, pickers: EditorPickers, caption:
     val enabled = e.usable(e.colorEyedropperButton) && !e.isCurrentEditLocked()
     val folder = WaypointListDetailsStateController.folderEditorActive(e)
     val current = e.currentColorRgb and 0xFFFFFF
-    // Classic caps the swatch size, so a wide card (the group editor) does not stretch them.
+    // Wide editors (folders, groups, bulk edits) cap the swatches like classic, so they do not
+    // grow huge; the current color bar then takes the rest of the row, as the classic large layout does.
+    val wide = WaypointListDetailsStateController.wideCollectionEditorActive(e) || folder || e.commonBulkFieldsEditorActive()
     val maxSwatch = classicDp(WaypointListColorPickerController.colorSwatchSize(e))
     Column {
         if (caption) EditorCaption("Waypoint Color")
         LockTip(lockTip(e)) {
-            // The classic row fills the card: nine swatches, the picker button and the current color bar.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                for (index in 0 until WaypointListScreen.QUICK_COLOR_SWATCH_COUNT) {
-                    val rgb = WaypointListColorPickerController.quickColorSwatchRgb(e, index) and 0xFFFFFF
-                    Swatch(rgb, WaypointListColorPickerRenderer.swatchMatches(current, rgb), enabled, Modifier.weight(1f, fill = false).widthIn(max = maxSwatch).contextMenu {
-                        listOf(
-                            MenuAction("Edit swatch", { editSwatch(pickers, index) }, icon = "paintbrush", enabled = enabled),
-                            MenuAction("Reset swatch", {
-                                OneClientEditor.act {
-                                    WaypointListColorPickerController.openColorPresetEditor(it, index)
-                                    WaypointListColorPickerController.resetColorPresetEditSlot(it)
-                                    WaypointListColorPickerController.closeColorPresetEditor(it)
-                                    WaypointListColorPickerController.closeExpandedColorPicker(it)
-                                }
-                            }, icon = "refresh", enabled = enabled && !WaypointColors.presetMatchesDefault(folder, index)),
-                        )
-                    }) { clickSwatch(e, pickers, index) }
-                }
-                PickerButton(enabled, Modifier.weight(1f, fill = false).widthIn(max = maxSwatch)) { pickers.colorSlot = EditorPickers.CURRENT }
-                Box(
-                    Modifier.weight(0.45f, fill = false).widthIn(max = maxSwatch * 0.45f).aspectRatio(0.45f / 1.2f)
-                        .background(Color(0xFF000000.toInt() or current), RoundedCornerShape(3.dp))
-                        .border(1.dp, PolyTheme.current.borderColor, RoundedCornerShape(3.dp)),
-                )
+            // The row spans the card: nine swatches and the picker share it evenly, then the current color bar.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val gap = spacing.xs
+                val squares = WaypointListScreen.QUICK_COLOR_SWATCH_COUNT + 1
+                val even = ((maxWidth - gap * squares) / (squares + INDICATOR_SHARE)).coerceAtLeast(8.dp)
+                val size = if (wide) minOf(even, maxSwatch) else even
+                val indicator = (maxWidth - (size + gap) * squares).coerceAtLeast(size * INDICATOR_SHARE)
+                ColorRowItems(e, pickers, enabled, folder, current, size, indicator, gap)
             }
         }
+    }
+}
+
+/** Share of a swatch's width the current color bar gets when the swatches fill the row. */
+private const val INDICATOR_SHARE = 0.45f
+
+@Composable
+private fun ColorRowItems(
+    e: OneClientEditorEngine, pickers: EditorPickers, enabled: Boolean, folder: Boolean, current: Int,
+    size: Dp, indicator: Dp, gap: Dp,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+        for (index in 0 until WaypointListScreen.QUICK_COLOR_SWATCH_COUNT) {
+            val rgb = WaypointListColorPickerController.quickColorSwatchRgb(e, index) and 0xFFFFFF
+            Swatch(rgb, WaypointListColorPickerRenderer.swatchMatches(current, rgb), enabled, Modifier.size(size).contextMenu {
+                listOf(
+                    MenuAction("Edit swatch", { editSwatch(pickers, index) }, icon = "paintbrush", enabled = enabled),
+                    MenuAction("Reset swatch", {
+                        OneClientEditor.act {
+                            WaypointListColorPickerController.openColorPresetEditor(it, index)
+                            WaypointListColorPickerController.resetColorPresetEditSlot(it)
+                            WaypointListColorPickerController.closeColorPresetEditor(it)
+                            WaypointListColorPickerController.closeExpandedColorPicker(it)
+                        }
+                    }, icon = "refresh", enabled = enabled && !WaypointColors.presetMatchesDefault(folder, index)),
+                )
+            }) { clickSwatch(e, pickers, index) }
+        }
+        PickerButton(enabled, Modifier.size(size)) { pickers.colorSlot = EditorPickers.CURRENT }
+        Box(
+            Modifier.size(indicator, size)
+                .background(Color(0xFF000000.toInt() or current), RoundedCornerShape(3.dp))
+                .border(1.dp, PolyTheme.current.borderColor, RoundedCornerShape(3.dp)),
+        )
     }
 }
 

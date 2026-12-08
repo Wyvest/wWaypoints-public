@@ -13,7 +13,9 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.wwaypoints.client.ModPaths
 import com.wwaypoints.client.WaypointIcons
 import com.wwaypoints.client.compat.CompatId
@@ -24,6 +26,7 @@ import org.polyfrost.compose.backend.asComposeImageBitmap
 import org.polyfrost.compose.render.PolyBitmap
 import org.polyfrost.design.ui.components.Text
 import org.polyfrost.design.ui.components.rememberImageBitmap
+import org.polyfrost.design.ui.internal.themes.MinecraftTypography
 import org.polyfrost.design.ui.theme.PolyTheme
 import kotlin.math.min
 
@@ -56,7 +59,11 @@ private fun previewBlockId(e: OneClientEditorEngine): String? {
 private fun previewCustomFile(e: OneClientEditorEngine): String? =
     WaypointListIconDropdownState.currentCustomIconPreviewFile(e)?.takeIf { it.isNotBlank() }
 
-/** The initial in the waypoint's own color, as the classic initial preview draws it. */
+/**
+ * The initial as the classic preview draws it: white, in the Minecraft font, at the font's own
+ * size relative to the box (8 of 20 classic units). OneClient's bundled Minecraft font is used
+ * because game-drawn content here would sit on top of the Preset dropdown that opens over it.
+ */
 @Composable
 private fun InitialIcon(e: OneClientEditorEngine) {
     val text = WaypointIconPreviewModel.initialText(
@@ -64,7 +71,10 @@ private fun InitialIcon(e: OneClientEditorEngine) {
         WaypointListStyleEditingController.singleDisplayedStyleTarget(e),
         e.nameField?.value,
     )
-    Text(text, color = Color(0xFF000000.toInt() or (e.currentColorRgb and 0xFFFFFF)), style = PolyTheme.typography.titleLarge, maxLines = 1)
+    Text(
+        text, color = Color.White, maxLines = 1,
+        style = PolyTheme.typography.titleLarge.copy(fontFamily = MinecraftTypography.family, fontSize = 16.sp, fontWeight = FontWeight.Normal),
+    )
 }
 
 @Composable

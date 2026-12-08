@@ -180,6 +180,7 @@ private val extrasStatus = PageStatus()
 internal fun OneClientExtrasPage() = OneClientPage {
     val cfg = live { config() }
     val on = live { ExtraFeatures.enabled(cfg) }
+    val modAllowed = live { ServerFeaturePolicy.allowsMod() }
     Section("Extras") {
         SwitchRow(
             "Enable extra features",
@@ -205,8 +206,37 @@ internal fun OneClientExtrasPage() = OneClientPage {
         ) { saved { cfg.showHiddenPotionEffectsOnHud = it } }
     }
     Section("Toggle Sneak") {
-        ButtonRow("Toggle Sneak options", "Choose how Toggle Sneak behaves and where its indicator appears.", "Edit", on) {
-            openClassicSettings(SettingsScreen.Page.HOPLITE_EXTRAS)
+        val sneakLocked = live { !ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS) }
+        KeyRow("Hold Sneak Keybind", "Changes the key you hold to sneak. Press Esc while rebinding to clear it.", Minecraft.getInstance().options.keyShift)
+        KeyRow(
+            "Toggle Sneak Keybind", "Changes the key used to toggle sneak on or off. Press Esc while rebinding to clear it.",
+            WaypointsClient.getToggleSneakKey(), on && modAllowed,
+        )
+        SwitchRow(
+            "Stay Sneaked in Containers", "Keeps Toggle Sneak active while inventory and container screens are open.",
+            live { ToggleSneakService.staySneakedInContainersEnabled(cfg) }, on, default = DEFAULTS.toggleSneakStaySneakedInContainers,
+            restricted = sneakLocked, stored = live { cfg.toggleSneakStaySneakedInContainers },
+        ) { saved { cfg.toggleSneakStaySneakedInContainers = it } }
+        SwitchRow(
+            "Better Sneak Interactions", "Lets container clicks work with items in hand and waterlogs slabs while toggle-sneaking.",
+            live { ToggleSneakService.betterInteractionsEnabled(cfg) }, on, default = DEFAULTS.toggleSneakBetterInteractions,
+            restricted = sneakLocked, stored = live { cfg.toggleSneakBetterInteractions },
+        ) { saved { cfg.toggleSneakBetterInteractions = it } }
+        SwitchRow(
+            "Sneak Keybind Overrides", "While Toggle Sneak is enabled, tapping Sneak will cancel Toggle Sneak when you release it.",
+            live { ToggleSneakService.keybindOverridesEnabled(cfg) }, on, default = DEFAULTS.sneakKeybindOverrides,
+            restricted = sneakLocked, stored = live { cfg.sneakKeybindOverrides },
+        ) { saved { cfg.sneakKeybindOverrides = it } }
+        SelectRow(
+            "Toggle Sneak Indicator", "Show a persistent Toggle Sneak Enabled indicator above the hotbar.",
+            live { cfg.toggleSneakIndicatorMode ?: ModConfig.ToggleSneakIndicatorMode.OFF },
+            listOf(ModConfig.ToggleSneakIndicatorMode.OFF, ModConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING, ModConfig.ToggleSneakIndicatorMode.ALWAYS),
+            ::indicatorLabel, on && modAllowed, DEFAULTS.toggleSneakIndicatorMode,
+        ) { mode ->
+            saved {
+                cfg.toggleSneakIndicatorMode = mode
+                cfg.crawlToggleSneakIndicator = mode != ModConfig.ToggleSneakIndicatorMode.OFF
+            }
         }
     }
 }
@@ -226,6 +256,12 @@ private fun setExtras(cfg: ModConfig, enabled: Boolean) {
         cfg.extrasEnabled = enabled
         if (!enabled) ToggleSneakService.forceDisable(client)
     }
+}
+
+private fun indicatorLabel(mode: ModConfig.ToggleSneakIndicatorMode) = when (mode) {
+    ModConfig.ToggleSneakIndicatorMode.OFF -> "Off"
+    ModConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING -> "When Crawling"
+    ModConfig.ToggleSneakIndicatorMode.ALWAYS -> "Always"
 }
 
 /** Defaults the revert actions restore, as classic's SettingsDefaults. */

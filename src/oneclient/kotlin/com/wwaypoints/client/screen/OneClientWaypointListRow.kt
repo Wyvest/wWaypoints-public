@@ -312,7 +312,7 @@ internal fun TextureIcon(texture: Identifier, size: Dp, tint: Int) {
     McSprite(texture.toString(), Modifier.size(size), kind = McSpriteKind.Texture, size = size, tint = tint)
 }
 
-/** Lock or shared-folder access marker at the row's right edge, tinted with the waypoint colour. */
+/** Lock or shared-folder access marker at the row's right edge, tinted with the waypoint colour, as in classic. */
 @Composable
 private fun RowMarker(backend: OneClientWaypointListBackend, waypoint: Waypoint) {
     backend.observe()
@@ -326,7 +326,10 @@ private fun RowMarker(backend: OneClientWaypointListBackend, waypoint: Waypoint)
                 TextureIcon(icon, size, listArgb(waypoint.color))
             }
         }
-        waypoint.isLocked -> Icon("lock", "Locked", Modifier.padding(start = backend.dp(6)).size(size), tint = waypointColor(waypoint.color))
+        // The classic lock texture, matching the crown, pencil and eye markers drawn in this same slot.
+        waypoint.isLocked -> Box(Modifier.padding(start = backend.dp(6)).size(size), contentAlignment = Alignment.Center) {
+            TextureIcon(WaypointListScreen.LOCK_ICON_TEX, size, listArgb(waypoint.color))
+        }
     }
 }
 

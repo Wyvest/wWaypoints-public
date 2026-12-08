@@ -33,6 +33,7 @@ import org.polyfrost.design.ui.components.ControlStyle
 import org.polyfrost.design.ui.components.DialogTitle
 import org.polyfrost.design.ui.components.Icon
 import org.polyfrost.design.ui.components.ModalDialog
+import org.polyfrost.design.ui.components.Placement
 import org.polyfrost.design.ui.components.Select
 import org.polyfrost.design.ui.components.Text
 import org.polyfrost.design.ui.components.TextButton
@@ -161,6 +162,8 @@ private fun DeleteDialog(ui: PresetLibraryUi, preset: LabelPreset) {
         Select(
             replacement, replacements, { replacement = it }, Modifier.fillMaxWidth(),
             label = { LabelPresetStore.displayName(it) }, enabled = replacements.isNotEmpty(),
+            // Opens upward: the game-drawn preview below would otherwise paint over the open list.
+            placement = Placement.AboveStart,
         )
         replacement?.let { PresetPreviewBox(it, Modifier.fillMaxWidth().height(units(46))) }
     }

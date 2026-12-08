@@ -123,19 +123,6 @@ public final class SettingsExtensions {
 			y = SettingsContentRows.addToggleRow(screen, y, rowH, rowGap, label, description, getter, setter, enabled);
 		}
 
-		public void toggleWithButton(
-			String label,
-			String description,
-			BooleanSupplier getter,
-			Consumer<Boolean> setter,
-			String buttonLabel,
-			Runnable buttonAction
-		) {
-			y = SettingsContentRows.addToggleRowWithButton(
-				screen, y, rowH, rowGap, label, description, getter, setter, true,
-				buttonLabel, buttonAction);
-		}
-
 		public <T> void dropdown(
 			String label,
 			String description,

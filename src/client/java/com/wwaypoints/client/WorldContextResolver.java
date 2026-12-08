@@ -91,22 +91,6 @@ public final class WorldContextResolver {
 		}
 	}
 
-	public static String legacyWorldId(Minecraft client) {
-		if (client == null) {
-			return "default";
-		}
-		if (client.getCurrentServer() != null) {
-			return sanitizeId(client.getCurrentServer().ip);
-		}
-		try {
-			if (client.getSingleplayerServer() != null && client.getSingleplayerServer().getWorldData() != null) {
-				return sanitizeId("sp_" + client.getSingleplayerServer().getWorldData().getLevelName());
-			}
-		} catch (Exception ignored) {
-		}
-		return "local";
-	}
-
 	static String singleplayerSaveFolderName(Minecraft client) {
 		if (client == null || client.getSingleplayerServer() == null) {
 			return null;

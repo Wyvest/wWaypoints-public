@@ -15,8 +15,6 @@ import java.util.concurrent.CompletableFuture;
 
 final class SharingApiClient {
 	private static final URI API = SharingBackend.endpoint("/api/v1/sharing/");
-	static final URI EVENTS = SharingBackend.events();
-	static final URI EVENTS_V2 = SharingBackend.eventsV2();
 	static final URI STREAM = SharingBackend.stream();
 	private final SharingHttpTransport transport;
 	private static final Gson gson = new Gson();
@@ -297,13 +295,6 @@ final class SharingApiClient {
 		JsonObject body = new JsonObject();
 		body.addProperty("folder_id", folderId);
 		return request(token, "folders/leave", "POST", body).thenApply(response -> {
-			requireSuccess(response, 204);
-			return null;
-		});
-	}
-
-	CompletableFuture<Void> disbandOwned(String token) {
-		return request(token, "folders/disband-owned", "POST", new JsonObject()).thenApply(response -> {
 			requireSuccess(response, 204);
 			return null;
 		});

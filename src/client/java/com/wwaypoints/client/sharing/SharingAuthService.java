@@ -44,7 +44,6 @@ public final class SharingAuthService {
 	private volatile boolean validationRequested = true;
 	private String observedMinecraftUsername = "";
 	private volatile PatreonTransition patreonTransition = PatreonTransition.NONE;
-	private volatile URI browserUri;
 	private volatile long browserWaitUntil;
 
 	SharingAuthService(HttpClient httpClient, PatreonAuthStore authStore) {
@@ -68,16 +67,6 @@ public final class SharingAuthService {
 
 	public Snapshot snapshot() {
 		return snapshot;
-	}
-
-	/** Reopen the current ticket without restarting its bounded wait. */
-	public synchronized void openBrowser(Runnable onChanged) {
-		if (browserUri == null || endExpiredBrowserWait(flowGeneration, System.currentTimeMillis(), onChanged)) return;
-		try {
-			browserOpener.accept(browserUri);
-		} catch (Throwable ignored) {
-			fail(flowGeneration, "Could not open your browser. Check your system browser settings and try again.", onChanged);
-		}
 	}
 
 	/** A stuck browser handoff needs a fresh ticket, not another visit to the same broken page. */
@@ -366,7 +355,7 @@ public final class SharingAuthService {
 			JsonObject payload = gson.fromJson(response.body(), JsonObject.class);
 			String link = payload.has("login_path") ? string(payload, "login_path") : string(payload, "login_url");
 			URI loginUri = SharingBackend.loginUri(link);
-			beginBrowserWait(loginUri, generation, onChanged);
+			beginBrowserWait(generation, onChanged);
 			browserOpener.accept(loginUri);
 		} catch (Throwable ignored) {
 			fail(generation, "Could not open the Patreon link. Try again.", onChanged);
@@ -533,8 +522,7 @@ public final class SharingAuthService {
 		});
 	}
 
-	private synchronized void beginBrowserWait(URI uri, long generation, Runnable onChanged) {
-		browserUri = uri;
+	private synchronized void beginBrowserWait(long generation, Runnable onChanged) {
 		browserWaitUntil = System.currentTimeMillis() + BROWSER_WAIT_MS;
 		// The backend account event completes this flow; waiting sends no HTTP requests.
 		validationStarted = false;
@@ -566,7 +554,6 @@ public final class SharingAuthService {
 	}
 
 	private void clearBrowserWait() {
-		browserUri = null;
 		browserWaitUntil = 0L;
 	}
 

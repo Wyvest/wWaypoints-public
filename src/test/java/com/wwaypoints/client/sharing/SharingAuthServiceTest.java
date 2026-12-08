@@ -338,9 +338,9 @@ class SharingAuthServiceTest {
 
 	private static long browserWait(SharingAuthService service) throws Exception {
 		long generation = longField(service, "flowGeneration");
-		var method = SharingAuthService.class.getDeclaredMethod("beginBrowserWait", URI.class, long.class, Runnable.class);
+		var method = SharingAuthService.class.getDeclaredMethod("beginBrowserWait", long.class, Runnable.class);
 		method.setAccessible(true);
-		method.invoke(service, URI.create("https://api.wsmoothie.com/unlink"), generation, null);
+		method.invoke(service, generation, null);
 		return generation;
 	}
 

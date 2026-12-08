@@ -35,13 +35,6 @@ class HoplitePartyStateTest {
 	}
 
 	@Test
-	void onlyTheConfirmedLeaderGetsPartyFolderInviteControls() {
-		assertTrue(HoplitePartyIntegration.canManageInvites("wsmoothie", Set.of("wsmoothie")));
-		assertFalse(HoplitePartyIntegration.canManageInvites("wsmoothie", Set.of("memberone")));
-		assertFalse(HoplitePartyIntegration.canManageInvites("", Set.of("wsmoothie")));
-	}
-
-	@Test
 	void verifiesOnlyCommandsWhoseOutcomeCanChangeTheRoster() {
 		assertTrue(HoplitePartyState.requiresRosterVerification("party disband"));
 		assertTrue(HoplitePartyState.requiresRosterVerification("/p leave"));

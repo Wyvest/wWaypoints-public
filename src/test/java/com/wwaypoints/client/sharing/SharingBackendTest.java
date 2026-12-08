@@ -30,9 +30,9 @@ class SharingBackendTest {
 	@Test void developmentOriginsAreNormalizedAndWebSocketsFollowTheSelectedOrigin() {
 		URI origin = SharingBackend.select("https://DEV.example:443/", true);
 		assertEquals(URI.create("https://dev.example"), origin);
-		assertEquals(URI.create("wss://dev.example/api/v1/sharing/events"), SharingBackend.events(origin));
+		assertEquals(URI.create("wss://dev.example/api/v3/stream"), SharingBackend.stream(origin));
 		URI local = SharingBackend.select("http://127.0.0.1:18081", true);
-		assertEquals(URI.create("ws://127.0.0.1:18081/api/v1/sharing/events"), SharingBackend.events(local));
+		assertEquals(URI.create("ws://127.0.0.1:18081/api/v3/stream"), SharingBackend.stream(local));
 		assertEquals(URI.create("http://[::1]:8080"), SharingBackend.select("http://[::1]:8080/", true));
 	}
 

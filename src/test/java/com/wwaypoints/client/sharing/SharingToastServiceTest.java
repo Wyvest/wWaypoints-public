@@ -34,8 +34,6 @@ class SharingToastServiceTest {
 	}
 
 	@Test void deliveryFolderAndPartyNoticesUseMatchingIconsAndSeverities() {
-		SharingToastService.waypointReceived("wSmoothie");
-		assertEquals(UiToast.Icon.WAYPOINT, UiToast.current(System.currentTimeMillis()).icon());
 		SharingToastService.folderInvited("wSmoothie");
 		assertEquals(UiToast.Icon.INVITATION, UiToast.current(System.currentTimeMillis()).icon());
 		SharingToastService.folderLimitReached();

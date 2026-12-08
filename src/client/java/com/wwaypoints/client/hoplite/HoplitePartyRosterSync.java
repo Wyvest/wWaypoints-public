@@ -24,10 +24,6 @@ final class HoplitePartyRosterSync {
 		return leader == null || leader.isBlank() ? acceptedInviter : leader;
 	}
 
-	static boolean shouldEnd(boolean rosterEmpty, boolean partyWasConfirmed, boolean invitePending) {
-		return rosterEmpty && (partyWasConfirmed || !invitePending);
-	}
-
 	static boolean canCreateParty(String leader, Set<String> roster, String self, boolean paid) {
 		return paid && leader != null && !leader.isBlank() && self != null
 			&& roster.contains(leader.toLowerCase(Locale.ROOT)) && roster.contains(self.toLowerCase(Locale.ROOT));

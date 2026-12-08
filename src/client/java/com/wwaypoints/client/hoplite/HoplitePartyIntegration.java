@@ -66,9 +66,6 @@ public final class HoplitePartyIntegration {
 	public static boolean disconnectConfirmed(String username) {
 		return enabled() && STATE.disconnectConfirmed(username);
 	}
-	public static boolean hasConfirmedDisconnects() {
-		return enabled() && STATE.members().stream().anyMatch(STATE::disconnectConfirmed);
-	}
 	public static void observeConnected(Map<String, Long> observations) {
 		if (!enabled()) return;
 		long before = STATE.offlineRevision();
@@ -613,9 +610,6 @@ public final class HoplitePartyIntegration {
 			return true;
 		}
 		return false;
-	}
-	static boolean canManageInvites(String leader, Set<String> localAliases) {
-		return leader != null && !leader.isBlank() && localAliases != null && localAliases.contains(leader);
 	}
 	public static void inviteLinkedPlayer(String partyId, String username) {
 		Minecraft mc = Minecraft.getInstance();

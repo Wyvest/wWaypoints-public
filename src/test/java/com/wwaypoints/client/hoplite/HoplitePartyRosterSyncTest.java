@@ -186,13 +186,6 @@ class HoplitePartyRosterSyncTest {
 			"OtherOwner", "nickone", 2, true));
 	}
 	@Test
-	void pendingInvitePreventsPrematureFolderDisband() {
-		assertFalse(HoplitePartyRosterSync.shouldEnd(true, false, true));
-		assertTrue(HoplitePartyRosterSync.shouldEnd(true, true, true));
-		assertTrue(HoplitePartyRosterSync.shouldEnd(true, false, false));
-	}
-
-	@Test
 	void authoritativeRosterFindsBothSidesOfDesync() {
 		Set<String> party = new LinkedHashSet<>(List.of("wsmoothie", "memberone"));
 		assertEquals("OldMember", HoplitePartyRosterSync.staleFolderMember(

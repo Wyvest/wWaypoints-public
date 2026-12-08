@@ -29,8 +29,6 @@ import java.util.Map;
 public final class WaypointOverlayLabelRenderer {
 	private static final int SOFT_CAP = 200;
 	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
-	private static final float LAYER_FACING_FADE_ANGLE_DEG = 5.0F;
-	private static final float LAYER_FACING_HIDE_ANGLE_DEG = 9.0F;
 	private static final int DISTANCE_NEAR_FADE_START_BLOCKS = 20;
 	private static final int DISTANCE_NEAR_FADE_END_BLOCKS = 16;
 	private static final Map<String, DoubleRef> GROUP_MIN_DIST_SQ = new HashMap<>();

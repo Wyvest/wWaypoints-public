@@ -53,20 +53,9 @@ final class SharingBackend {
 		if (path.startsWith("/api/v1/") || path.startsWith("/api/v2/")) return "/api/v3/" + path.substring("/api/v1/".length());
 		return path;
 	}
-	static URI events() { return events(origin()); }
-	static URI events(URI origin) { return socket(origin, "/api/v1/sharing/events"); }
-
 	/** The v3 stream: the same signals as v2, plus the backend's pacing. */
 	static URI stream() { return stream(origin()); }
 	static URI stream(URI origin) { return socket(origin, "/api/v3/stream"); }
-
-	/**
-	 * The v2 stream. It carries the revision each signal refers to, so a client
-	 * that already holds that revision can skip the read entirely rather than
-	 * re-reading and being told nothing changed.
-	 */
-	static URI eventsV2() { return eventsV2(origin()); }
-	static URI eventsV2(URI origin) { return socket(origin, "/api/v2/sharing/events"); }
 
 	private static URI socket(URI origin, String path) {
 		return URI.create(("https".equals(origin.getScheme()) ? "wss" : "ws")
@@ -90,7 +79,6 @@ final class SharingBackend {
 		return URI.create(scheme + "://" + host + (port < 0 ? "" : ":" + port));
 	}
 
-	static boolean allowsLogin(URI uri) { return sameOrigin(origin(), uri); }
 	/** Keep launch tickets on the selected backend, including during the production hostname migration. */
 	static URI loginUri(String link) { return loginUri(origin(), link); }
 	static URI loginUri(URI origin, String link) {

@@ -5,7 +5,6 @@ import net.minecraft.client.Minecraft;
 
 /** Restriction notices remain visible while the rest of the mod is disabled. */
 public final class ServerPolicyFeedback {
-	public static final String DISABLED_MESSAGE = "wWaypoints is disabled by the server.";
 	private static final String TOPIC = "restrictions";
 	private ServerPolicyFeedback() {}
 

@@ -8,10 +8,6 @@ final class SharingToastService {
 	private SharingToastService() {
 	}
 
-	static void waypointReceived(String sender) {
-		show("delivery", UiToast.Icon.WAYPOINT, UiToast.Level.GOOD, "Waypoint received", sender + " has sent you a waypoint.");
-	}
-
 	static void folderInvited(String owner) {
 		show("invitations", UiToast.Icon.INVITATION, UiToast.Level.GOOD, "Shared folder invitation", owner + " has invited you to a shared folder.");
 	}

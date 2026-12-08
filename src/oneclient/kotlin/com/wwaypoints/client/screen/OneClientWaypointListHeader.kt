@@ -95,7 +95,7 @@ private fun RowScope.HeaderControls(backend: OneClientWaypointListBackend) {
         }
         IconButton(
             tooltip,
-            { screen.toggleAllFoldersFolded(); backend.changed() },
+            backend::toggleAllFolders,
             enabled = toggle.active,
             style = IconButtonStyle.Framed,
             size = ControlSize.Compact,

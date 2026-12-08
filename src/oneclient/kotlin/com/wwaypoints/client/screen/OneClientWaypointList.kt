@@ -67,8 +67,13 @@ internal fun WaypointListViewport(backend: OneClientWaypointListBackend, modifie
     LaunchedEffect(backend) {
         while (isActive) {
             val animating = backend.frame(System.currentTimeMillis())
-            if (animating) backend.bump()
-            delay(if (animating) 16L else 100L)
+            if (animating) {
+                backend.bump()
+                delay(16L)
+            } else {
+                // Idle: poll slowly, but wake at once after input so a fold animation starts on the next frame.
+                backend.awaitInput(100L)
+            }
         }
     }
     val revision = backend.revision.intValue
@@ -333,13 +338,15 @@ private fun ListContextMenu(backend: OneClientWaypointListBackend, @Suppress("UN
 }
 
 /** Scrollbar over the classic scroll offset; sizes are in viewport pixels. */
+// The classic fields are plain Java, so each getter reads [OneClientWaypointListBackend.revision]:
+// the scrollbar then re-measures when rows fold or unfold instead of keeping the old thumb.
 private class ListScrollbarAdapter(private val backend: OneClientWaypointListBackend) : ScrollbarAdapter {
     override val scrollOffset: Double
-        get() = backend.screen.listScroll * backend.unit
+        get() = backend.revision.intValue.let { backend.screen.listScroll * backend.unit }
     override val contentSize: Double
-        get() = (backend.screen.layoutContentHeight + backend.screen.listScrollPadding) * backend.unit
+        get() = backend.revision.intValue.let { (backend.screen.layoutContentHeight + backend.screen.listScrollPadding) * backend.unit }
     override val viewportSize: Double
-        get() = backend.screen.listHeight * backend.unit.toDouble()
+        get() = backend.revision.intValue.let { backend.screen.listHeight * backend.unit.toDouble() }
 
     override suspend fun scrollTo(scrollOffset: Double) {
         backend.scrollTo(scrollOffset)

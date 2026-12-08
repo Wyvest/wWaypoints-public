@@ -16,6 +16,8 @@ import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.client.input.MouseButtonInfo
 import org.lwjgl.glfw.GLFW
 import org.polyfrost.oneconfig.api.ui.v1.platform.OneConfigComposeScreen
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import java.lang.ref.WeakReference
 import kotlin.math.abs
 import kotlin.math.max
@@ -137,7 +139,36 @@ internal class OneClientWaypointListBackend(front: Screen) {
     fun changed() {
         syncSelection()
         bump()
+        wakeFrames()
         OneClientPages.changed()
+    }
+
+    /** Wakes the list's frame loop, which only polls every 100 ms while nothing animates. */
+    private val inputSignal = Channel<Unit>(Channel.CONFLATED)
+
+    fun wakeFrames() {
+        inputSignal.trySend(Unit)
+    }
+
+    suspend fun awaitInput(timeoutMs: Long) {
+        withTimeoutOrNull(timeoutMs) { inputSignal.receive() }
+    }
+
+    /**
+     * The classic fold animation advances by the time since its last update. Classic updates every
+     * frame; the idle list polls only every 100 ms, so without this a fold started between polls
+     * would skip most of its 140 ms in the first frame. Bring the clock to now before the input.
+     */
+    private fun syncFoldClock() {
+        if (ready()) screen.updateFoldAnimations()
+    }
+
+    /** The header's expand/collapse-all button. */
+    fun toggleAllFolders() {
+        if (!ready()) return
+        syncFoldClock()
+        screen.toggleAllFoldersFolded()
+        changed()
     }
 
     fun search(text: String) {
@@ -223,6 +254,7 @@ internal class OneClientWaypointListBackend(front: Screen) {
         lastPressAt = local
         dragPointer = local
         if (screen.isAnyTextInputFocused) screen.clearTextInputFocus()
+        syncFoldClock()
         val handled = screen.mouseClicked(event(local, button), doubleClick)
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && screen.contextMenuOpen) menuAnchor.value = local
         changed()
@@ -233,13 +265,17 @@ internal class OneClientWaypointListBackend(front: Screen) {
         if (!ready()) return
         dragPointer = local
         val scale = screen.screenScale.toDouble()
+        // Starting a folder drag folds it; keep that animation on the frame clock too.
+        syncFoldClock()
         screen.mouseDragged(event(local, button), delta.x / unit * scale, delta.y / unit * scale)
         bump()
+        wakeFrames()
     }
 
     fun release(local: Offset, button: Int) {
         if (!ready()) return
         dragPointer = local
+        syncFoldClock()
         screen.mouseReleased(event(local, button))
         screen.currentDropTarget = null
         changed()

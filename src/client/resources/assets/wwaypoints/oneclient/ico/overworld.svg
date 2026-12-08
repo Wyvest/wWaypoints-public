@@ -1,6 +1,6 @@
 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M1.5 12.5H14.5" stroke="#DFEAFF" stroke-opacity="0.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M2.25 12.5L5.5 8.25L8.25 11.25" stroke="#DFEAFF" stroke-opacity="0.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M6.75 12.5L10.25 7.75L13.75 12.5" stroke="#DFEAFF" stroke-opacity="0.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="11.25" cy="3.75" r="1.5" stroke="#DFEAFF" stroke-opacity="0.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8 1.75L13.75 4.875L8 8L2.25 4.875L8 1.75Z" fill="#DFEAFF" fill-opacity="0.22"/>
+<path d="M8 1.75L13.75 4.875V11.125L8 14.25L2.25 11.125V4.875L8 1.75Z" stroke="#DFEAFF" stroke-opacity="0.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2.25 4.875L8 8L13.75 4.875M8 8V14.25" stroke="#DFEAFF" stroke-opacity="0.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2.25 7.1L3.9 8V9.1L5.6 10V9.1L8 10.4L10.4 9.1V10L12.1 9.1V8L13.75 7.1" stroke="#DFEAFF" stroke-opacity="0.75" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

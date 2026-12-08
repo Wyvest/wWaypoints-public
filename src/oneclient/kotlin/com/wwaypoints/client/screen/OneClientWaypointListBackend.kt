@@ -66,7 +66,17 @@ internal class OneClientWaypointListBackend(front: Screen) {
 
     fun init() {
         val front = frontRef.get() ?: return
+        // Re-init (returning from a child window, or a resize) must keep the current selection.
+        // Without this the classic init reselects initialSelectedId, the item selected when the
+        // window first opened, so the list jumps there and the editor shows its fields.
+        val multi = if (initialized) screen.multiSelectedIds.toList() else emptyList()
+        if (initialized) screen.prepareResumeAfterChild(screen.selected == null, screen.selected?.id)
         screen.init(front.width, front.height)
+        if (multi.size > 1) {
+            screen.multiSelectedIds.clear()
+            screen.multiSelectedIds.addAll(multi.filter { WaypointsClient.waypointManager.getById(it) != null })
+            screen.updateActionButtons()
+        }
         initialized = true
         closed = false
         if (query.isNotEmpty() && screen.searchBox != null && screen.searchBox.value != query) screen.searchBox.value = query

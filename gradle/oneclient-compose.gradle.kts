@@ -38,6 +38,11 @@ dependencies {
     "clientCompileOnly"("org.polyfrost.design:design-ui:$designUiVersion") {
         exclude(group = "net.kyori")
     }
+    // OneClient notification popups, used so wWaypoints notices follow the OneClient theme.
+    "clientCompileOnly"("org.polyfrost.oneconfig:notifications:$oneClientUiVersion") {
+        exclude(group = "net.kyori")
+        exclude(group = "net.hypixel")
+    }
     "clientCompileOnly"("org.jetbrains.kotlin:kotlin-stdlib:2.4.21")
     // OneConfigComposeScreen (on PolyCompose's ComposeScreen) hosts the standalone wWaypoints windows.
     "modCompileOnly"(files(compileOnlyMod("org.polyfrost:polycompose-1.21.11-fabric:3.1.4", "polycompose")))

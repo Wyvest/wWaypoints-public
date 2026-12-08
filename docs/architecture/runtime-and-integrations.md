@@ -178,6 +178,9 @@ setting per settings section, and Mods > Waypoints shows them as tabs (General,
 Keybinds, Sharing, Presets, Hoplite, Data). A `SettingRowDecorator` replaces each
 marker with rows from OneConfig's UI kit (`OneClientRows`). OneClient draws each
 section's header and card, so these pages add nothing to the OneClient sidebar.
+Rows write through the classic helpers (`SettingsBackupActions`, `SettingsResetActions`,
+sharing and party services), offer Reset to default from the row context menu, and
+recompose only when `OneClientPageRefresh`'s snapshot of the displayed state changes.
 Without the Compose classes the tree falls back to plain page links.
 
 With Match OneClient selected in Interface, the Waypoints key and window controls

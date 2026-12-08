@@ -182,6 +182,14 @@ private fun layerIconName(kind: String): String = when (kind) {
     else -> "list"
 }
 
+/** The design-ui icon for the classic Properties title icon, or null when classic draws none. */
+private fun titleIconName(c: LabelStylistController): String? {
+    val icon = c.composerPropsTitleIcon ?: return null
+    if (icon == SettingsScreen.NAV_GLOBAL_ICON) return OneClientIcons.DIMENSION
+    val kind = listOf("icon", "text", "distance", "shape").firstOrNull { c.composerLayerIcon(it) == icon } ?: return null
+    return layerIconName(kind)
+}
+
 /** The Layers panel, laid out exactly like `SettingsComposerLayerListRenderer`. */
 @Composable
 private fun StylistGeom.Layers(ui: StylistUiState, comp: LabelComposition) {
@@ -289,7 +297,16 @@ private fun StylistGeom.PropertiesHeader(c: LabelStylistController) {
     if (!title.isNullOrEmpty()) {
         val sectionX = c.composerPropsPanelX + 4
         val sectionY = c.composerPropsTitleY - 6
-        Place(sectionX + 14, sectionY, c.composerPropsPanelW - 18, 34) {
+        // Classic draws the title's 16-unit icon (the globe for Global, the layer icon otherwise) 26 units before it.
+        val icon = titleIconName(c)
+        val iconX = sectionX + 14
+        if (icon != null) {
+            Place(iconX, sectionY + (34 - 16) / 2, 16, 16) {
+                Icon(icon, null, Modifier.fillMaxSize(), tint = theme.textColor)
+            }
+        }
+        val titleX = if (icon != null) iconX + 26 else iconX
+        Place(titleX, sectionY, c.composerPropsPanelX + c.composerPropsPanelW - 4 - titleX, 34) {
             Text(title, Modifier.align(Alignment.CenterStart), style = PolyTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val viewportH = max(1, c.composerPropsScrollBottom - c.composerPropsScrollTop)

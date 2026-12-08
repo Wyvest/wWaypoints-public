@@ -124,8 +124,9 @@ private fun StylistGeom.WidgetVisual(ui: StylistUiState, w: AbstractWidget, id: 
         is UiRangeSlider -> StylistRangeSlider(w)
         is CompatSliderButton -> {
             VisualOnly(Modifier.fillMaxSize()) { source ->
+                // Classic centers the value above the track.
                 Text(
-                    w.message.string, Modifier.align(Alignment.TopStart), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    w.message.string, Modifier.align(Alignment.TopCenter), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = if (w.active) theme.textColor else theme.textColorSecondary,
                 )
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().wrapContentHeight(Alignment.Bottom, unbounded = true)) {

@@ -7,7 +7,6 @@ import com.wwaypoints.client.label.preset.LabelPreset
 import com.wwaypoints.client.label.preset.LabelPresetStore
 import com.wwaypoints.client.sharing.PresetInvitations
 import com.wwaypoints.client.sharing.ReceivedLabelAppearance
-import com.wwaypoints.client.sharing.SharingAuthService
 import com.wwaypoints.client.sharing.SharingAvailability
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
@@ -19,47 +18,8 @@ import org.polyfrost.design.ui.components.TextButton
 
 @Composable
 internal fun OneClientSharingPage() = OneClientPage {
-    val service = SharingAuthService.get()
-    val state = live { service.snapshot() }
     val outdated = live { SharingAvailability.outdated() }
-    val refresh = { OneClientPages.changed() }
-    Section("Account") {
-        val signedIn = state.status() == SharingAuthService.Status.SIGNED_IN
-        val account = when {
-            outdated -> "Sharing needs a newer wWaypoints release."
-            state.patreonConnected() -> "${state.minecraftUsername()} · ${state.membershipTier() ?: "Patreon"} membership"
-            signedIn -> "Signed in as ${state.minecraftUsername()}. Connect Patreon for shared folders and live Party Folders."
-            state.status() == SharingAuthService.Status.WAITING -> "Finish signing in with Patreon in your browser."
-            else -> state.message()?.takeIf { it.isNotBlank() } ?: "Sharing uses your signed-in Minecraft account."
-        }
-        Row("Patreon membership", account, !outdated) {
-            if (state.patreonConnected()) {
-                TextButton("Plans", { SettingsSharingMembershipCard.openPlans() })
-                TextButton("Sign out", {
-                    val token = service.sessionToken()
-                    openPopup {
-                        StyledConfirmPopupScreen(
-                            it, Component.literal("Sign out of Patreon?"),
-                            Component.literal("This disconnects your membership from ${state.minecraftUsername()}. Your Patreon subscription is unchanged."),
-                            { confirmed -> if (confirmed && token == service.sessionToken()) service.unlinkPatreon(refresh) },
-                            Component.literal("Sign out"), Component.literal("Cancel"),
-                        )
-                    }
-                }, style = ControlStyle.Danger)
-            } else {
-                TextButton("Sign in with Patreon", {
-                    when (service.snapshot().status()) {
-                        SharingAuthService.Status.WAITING -> service.restartBrowserConnection(refresh)
-                        SharingAuthService.Status.SIGNED_IN -> service.startSignIn("", refresh)
-                        else -> service.retryMinecraftAuthentication {
-                            refresh()
-                            if (service.snapshot().status() == SharingAuthService.Status.SIGNED_IN) service.startSignIn("", refresh)
-                        }
-                    }
-                }, style = ControlStyle.Primary, enabled = !outdated)
-            }
-        }
-    }
+    Section("Account") { SharingAccount() }
     Section("Receiving") {
         val cfg = config()
         SelectRow(
@@ -74,7 +34,11 @@ internal fun OneClientSharingPage() = OneClientPage {
         }
     }
     Section("Shared folders") {
-        ButtonRow("Shared folders", "Manage your shared folders and invited members. Existing local copies are kept.", "Manage", !outdated) {
+        ButtonRow(
+            "Shared folders",
+            "Manage your shared folders and invited members. Stop sharing unused folders to free a slot. Existing local copies are kept.",
+            "Manage", !outdated,
+        ) {
             openPopup { CloudFoldersScreen(it) }
         }
     }

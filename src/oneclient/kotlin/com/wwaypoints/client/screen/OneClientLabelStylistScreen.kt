@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Rect
@@ -67,6 +68,8 @@ internal class StylistUiState(val classic: LabelStylistController) {
     val occluders = HashMap<Any, Rect>()
     val openDropdown = mutableStateOf<Any?>(null)
     val picker = mutableStateOf<StylistPicker?>(null)
+    /** Scale the classic-sized body is drawn at; popups opened from it use it so they match the controls. */
+    val contentScale = mutableFloatStateOf(1f)
     var textFieldFocused = false
     /** Clears Compose focus; classic blurs its text boxes when a click lands elsewhere. */
     var clearFocus: () -> Unit = {}

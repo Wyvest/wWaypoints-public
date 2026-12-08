@@ -132,6 +132,7 @@ internal fun ColumnScope.StylistBody(ui: StylistUiState) {
                 val maxH = if (constraints.hasBoundedHeight) constraints.maxHeight else hPx
                 val s = min(maxW.toFloat() / wPx, maxH.toFloat() / hPx)
                 placedScale = s
+                if (ui.contentScale.floatValue != s) ui.contentScale.floatValue = s
                 placedOffX = ((maxW - wPx * s) / 2f).roundToInt()
                 placedOffY = 0
                 layout(maxW, maxH) {

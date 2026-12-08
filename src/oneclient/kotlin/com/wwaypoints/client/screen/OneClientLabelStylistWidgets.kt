@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,7 +26,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.client.ColorUtil
 import com.wwaypoints.client.WaypointIcons
@@ -291,19 +294,24 @@ private fun StylistGeom.StylistDropdown(ui: StylistUiState, raw: UiDropdown<*>, 
         )
         if (expanded) {
             DisposableEffect(id) { onDispose { ui.occluders.remove(id) } }
-            DropdownMenu(
-                true,
-                { if (ui.openDropdown.value == id) ui.openDropdown.value = null },
-                dropdown.nativeOptions().map { option ->
-                    val label = dropdown.nativeOptionLabel(option) ?: ""
-                    MenuAction(label, {
-                        ui.openDropdown.value = null
-                        dropdown.nativeChoose(option)
-                    }, checked = label == header)
-                },
-                Modifier.onGloballyPositioned { ui.occluders[id] = it.boundsInWindow() },
-                matchAnchorWidth = true,
-            )
+            // The body is drawn scaled down to the classic size; popups are not, so scale their density to match.
+            val host = LocalDensity.current
+            val scaled = Density(host.density * ui.contentScale.floatValue, host.fontScale)
+            CompositionLocalProvider(LocalDensity provides scaled) {
+                DropdownMenu(
+                    true,
+                    { if (ui.openDropdown.value == id) ui.openDropdown.value = null },
+                    dropdown.nativeOptions().map { option ->
+                        val label = dropdown.nativeOptionLabel(option) ?: ""
+                        MenuAction(label, {
+                            ui.openDropdown.value = null
+                            dropdown.nativeChoose(option)
+                        }, checked = label == header)
+                    },
+                    Modifier.onGloballyPositioned { ui.occluders[id] = it.boundsInWindow() },
+                    matchAnchorWidth = true,
+                )
+            }
         }
     }
 }

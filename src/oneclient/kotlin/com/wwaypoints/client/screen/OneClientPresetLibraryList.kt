@@ -68,7 +68,7 @@ import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
 // name, keybind, show/hide, copy, share, edit, delete), the invitation banner and the footer.
 
 /** Classic rows are 74 units with a 4-unit gap; sizes below are classic units times [LIBRARY_DP_PER_UNIT]. */
-private fun units(value: Int) = (value * LIBRARY_DP_PER_UNIT).dp
+internal fun units(value: Int) = (value * LIBRARY_DP_PER_UNIT).dp
 
 private val ROW_HEIGHT = units(70)
 

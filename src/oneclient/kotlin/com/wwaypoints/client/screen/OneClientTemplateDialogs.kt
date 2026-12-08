@@ -52,7 +52,7 @@ internal fun TemplateImportDialog(ui: TemplateEditorUi) {
     val close = { ui.importOpen = false }
     ModalDialog(
         onDismiss = close,
-        width = 390.dp,
+        width = units(390),
         title = { DialogTitle("Import Template") },
         buttons = { TextButton("Cancel", close) },
         scrollBody = false,

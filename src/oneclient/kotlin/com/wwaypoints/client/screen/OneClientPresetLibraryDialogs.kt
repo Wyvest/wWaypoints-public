@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +51,7 @@ internal fun PresetLibraryDialogs(ui: PresetLibraryUi) {
     ui.blockProperties?.let { id ->
         ModalDialog(
             onDismiss = { ui.blockEdits.finish(); ui.blockProperties = null },
-            width = 460.dp,
+            width = units(460),
             title = { DialogTitle("Block Properties") },
             buttons = {
                 val model = remember(id) { PresetBlockModel(id, ui.blockEdits) }
@@ -80,7 +82,7 @@ internal fun PresetLibraryDialogs(ui: PresetLibraryUi) {
     ui.sending?.let { preset ->
         ModalDialog(
             onDismiss = { ui.sending = null },
-            width = 420.dp,
+            width = units(420),
             title = { DialogTitle("Send preset") },
             scrollBody = true,
         ) {
@@ -123,7 +125,7 @@ private fun DeleteDialog(ui: PresetLibraryUi, preset: LabelPreset) {
     val dismiss = { ui.deleting = null }
     ModalDialog(
         onDismiss = dismiss,
-        width = 356.dp,
+        width = units(356),
         title = { DialogTitle("Delete Preset") },
         buttons = {
             TextButton("Cancel", dismiss)
@@ -160,7 +162,7 @@ private fun DeleteDialog(ui: PresetLibraryUi, preset: LabelPreset) {
             replacement, replacements, { replacement = it }, Modifier.fillMaxWidth(),
             label = { LabelPresetStore.displayName(it) }, enabled = replacements.isNotEmpty(),
         )
-        replacement?.let { PresetPreviewBox(it, Modifier.fillMaxWidth().height(46.dp)) }
+        replacement?.let { PresetPreviewBox(it, Modifier.fillMaxWidth().height(units(46))) }
     }
 }
 
@@ -196,7 +198,7 @@ private fun DuplicateDialog(ui: PresetLibraryUi, source: LabelPreset) {
     }
     ModalDialog(
         onDismiss = { ui.duplicating = null },
-        width = 360.dp,
+        width = units(360),
         title = { DialogTitle("Name Copied Preset") },
         buttons = {
             TextButton("Cancel", { ui.duplicating = null })
@@ -245,7 +247,7 @@ private fun CreateFromDialog(ui: PresetLibraryUi) {
     }
     ModalDialog(
         onDismiss = { ui.creating = false },
-        width = 620.dp,
+        width = units(620),
         title = { DialogTitle("Create From") },
         buttons = {
             TextButton("Cancel", { ui.creating = false })
@@ -262,11 +264,12 @@ private fun CreateFromDialog(ui: PresetLibraryUi) {
             CharacterCount(name)
         }
         if (error.isNotEmpty()) Text(error, color = theme.error, style = PolyTheme.typography.small)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.l, Alignment.CenterHorizontally)) {
+        // Classic cards share the row evenly (104 to 132 units wide, 12 apart) and are 110 tall.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(units(12), Alignment.CenterHorizontally)) {
             for (definition in defs) {
                 val isSelected = selected?.builtInId() == definition.builtInId()
                 Card(
-                    Modifier.width(120.dp).height(132.dp),
+                    Modifier.weight(1f).widthIn(max = units(132)).height(units(110)),
                     onClick = {
                         selected = definition
                         if (!userModified) name = LabelPresetStore.suggestedNameForBuiltIn(definition.builtInId())
@@ -274,11 +277,11 @@ private fun CreateFromDialog(ui: PresetLibraryUi) {
                     },
                     label = definition.displayName(), selected = isSelected, hoverGlow = false, border = CardBorder.Solid,
                 ) {
-                    Column(Modifier.padding(spacing.m), verticalArrangement = Arrangement.spacedBy(spacing.s), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.fillMaxWidth().height(84.dp)) {
+                    Column(Modifier.padding(spacing.s), verticalArrangement = Arrangement.spacedBy(spacing.xs), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.fillMaxWidth().weight(1f)) {
                             val composition = remember(definition) { definition.factory().get() }
                             val globals = remember(definition) { definition.globalsFactory().get() }
-                            PresetCardPreview(composition, globals, Modifier.fillMaxWidth().height(84.dp))
+                            PresetCardPreview(composition, globals, Modifier.fillMaxSize())
                         }
                         Text(
                             definition.displayName(),
@@ -309,7 +312,7 @@ private fun PresetCardPreview(
     modifier: Modifier,
 ) {
     Box(modifier, contentAlignment = Alignment.Center) {
-        GameLabelPreview(composition, globals, null, Modifier.fillMaxWidth().height(84.dp), 50f)
+        GameLabelPreview(composition, globals, null, Modifier.fillMaxSize(), 50f)
     }
 }
 

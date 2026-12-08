@@ -51,13 +51,18 @@ internal fun BlockCard(e: OneClientEditorEngine, modifier: Modifier) {
             ) { OneClientEditor.act { WaypointListBlockLabelEditActions.toggleRenderThroughBlocks(it) } }
             val enabled = WaypointListBlockOpacityController.blockOpacityControlsEnabled(e)
             OpacityRow("Fill Opacity", WaypointListBlockOpacityController.getFillOpacityHeaderPercent(e), enabled, tip) { value, save ->
-                OneClientEditor.act { WaypointListBlockOpacityController.setFillOpacityHeaderPercent(it, value, save) }
+                opacityEdit(save) { WaypointListBlockOpacityController.setFillOpacityHeaderPercent(it, value, save) }
             }
             OpacityRow("Outline Opacity", WaypointListBlockOpacityController.getOutlineOpacityHeaderPercent(e), enabled, tip) { value, save ->
-                OneClientEditor.act { WaypointListBlockOpacityController.setOutlineOpacityHeaderPercent(it, value, save) }
+                opacityEdit(save) { WaypointListBlockOpacityController.setOutlineOpacityHeaderPercent(it, value, save) }
             }
         }
     }
+}
+
+/** Drag steps go through [OneClientEditor.dragStep]; the final, saving step is a full action. */
+private fun opacityEdit(save: Boolean, action: (OneClientEditorEngine) -> Unit) {
+    if (save) OneClientEditor.act(action) else OneClientEditor.dragStep(action)
 }
 
 /** A 0-100% opacity slider with its percent field, saving when a drag or edit ends like the classic header. */

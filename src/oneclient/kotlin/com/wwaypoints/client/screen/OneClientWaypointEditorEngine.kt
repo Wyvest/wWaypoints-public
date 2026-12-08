@@ -114,15 +114,40 @@ internal object OneClientEditor {
         boundId = primary.id
     }
 
+    /** True between the first step of a slider drag and its end; see [dragStep]. */
+    private var dragging = false
+
     /** Runs one classic action, sharing undo history with every other wWaypoints editor. */
     fun act(action: (OneClientEditorEngine) -> Unit) {
         val e = engine ?: return
-        syncUndoFromStore(e)
+        // A drag that never reported its end keeps its undo entry instead of losing it to the reload.
+        if (dragging) endDrag(e) else syncUndoFromStore(e)
         action(e)
         if (engine === e) e.updateActionButtons()
         persistUndo(e)
         report(e)
         OneClientPages.changed()
+    }
+
+    /**
+     * One step of a slider drag. Classic applies each drag step straight to the panel, and its
+     * edit-undo key keeps one undo entry per drag; reloading and storing the whole undo history on
+     * every step only cost time. The history is loaded at the first step and stored by [act] at the end.
+     */
+    fun dragStep(action: (OneClientEditorEngine) -> Unit) {
+        val e = engine ?: return
+        if (!dragging) {
+            syncUndoFromStore(e)
+            dragging = true
+        }
+        action(e)
+        report(e)
+        OneClientPages.changed()
+    }
+
+    private fun endDrag(e: OneClientEditorEngine) {
+        dragging = false
+        persistUndo(e)
     }
 
     /** Classic periodic work: debounced saves, deferred deletes, coordinate hints, roster refresh. */
@@ -145,6 +170,7 @@ internal object OneClientEditor {
         WaypointListDeleteActions.flushPendingDeleteAnimation(e)
         WaypointListTickController.flushPendingConfig(e)
         saveIfDirty(e)
+        dragging = false
         persistUndo(e)
     }
 

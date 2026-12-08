@@ -274,9 +274,10 @@ internal class OneClientHopliteWindow(
             enabled,
         ) {
             Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(PolyTheme.current.spacing.xs)) {
+                // The native slider orders its values low to high; classic keeps Start (fade begins) >= End.
                 RangeSlider(
-                    start, end,
-                    { s, e -> changed { a.labelFadeStartBlocks = s; a.labelFadeEndBlocks = e } },
+                    minOf(start, end), maxOf(start, end),
+                    { lo, hi -> changed { a.labelFadeStartBlocks = maxOf(lo, hi); a.labelFadeEndBlocks = minOf(lo, hi) } },
                     Modifier.fillMaxWidth(), range = 0f..10f, step = 0.1f, enabled = enabled,
                     valueText = { String.format(Locale.ROOT, "%.1f", it) },
                 )

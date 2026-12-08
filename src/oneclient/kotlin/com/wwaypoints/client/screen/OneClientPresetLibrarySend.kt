@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import com.google.gson.JsonObject
 import com.wwaypoints.client.UiScale
@@ -96,8 +95,7 @@ internal fun PresetSendBody(preset: LabelPreset, close: () -> Unit) {
     val state = remember(preset) { SendState(preset) }
     val theme = PolyTheme.current
     val spacing = theme.spacing
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val focus = rememberOpenFocus()
     val locked = state.busy || state.sent || state.frozenTarget != null
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
         Column(
@@ -131,9 +129,9 @@ internal fun PresetSendBody(preset: LabelPreset, close: () -> Unit) {
                     state.target = it
                     if (state.snapshot != null) { state.status = ""; state.failed = false }
                 },
-                Modifier.weight(1f),
+                Modifier.weight(1f).then(focus.modifier),
                 placeholder = "Minecraft username", label = "Minecraft username", maxLength = 16,
-                enabled = !locked, focusRequester = focus, onSubmit = { if (state.canSend) state.send() },
+                enabled = !locked, focusRequester = focus.requester, onSubmit = { if (state.canSend) state.send() },
             )
         }
         Text(

@@ -12,14 +12,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.WaypointsClient
 import com.wwaypoints.client.LabelPresetColorService
@@ -181,8 +179,7 @@ private fun DuplicateDialog(ui: PresetLibraryUi, source: LabelPreset) {
     val theme = PolyTheme.current
     var name by remember(source) { mutableStateOf(LabelPresetStore.suggestedCopyName(source)) }
     var error by remember(source) { mutableStateOf("") }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(source) { runCatching { focus.requestFocus() } }
+    val focus = rememberOpenFocus(source)
     val copy = {
         val id = source.id
         val normalized = LabelPresetStore.normalizePresetName(name)
@@ -211,9 +208,9 @@ private fun DuplicateDialog(ui: PresetLibraryUi, source: LabelPreset) {
         Text("Choose a name for the copied preset.", color = theme.mutedText)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(theme.spacing.m)) {
             TextField(
-                name, { name = it; error = "" }, Modifier.weight(1f),
+                name, { name = it; error = "" }, Modifier.weight(1f).then(focus.modifier),
                 placeholder = "Preset name", label = "Preset name", invalid = error.isNotEmpty(), maxLength = 32,
-                focusRequester = focus, onSubmit = copy,
+                focusRequester = focus.requester, onSubmit = copy,
             )
             CharacterCount(name)
         }
@@ -230,8 +227,7 @@ private fun CreateFromDialog(ui: PresetLibraryUi) {
     var name by remember { mutableStateOf(selected?.let { LabelPresetStore.suggestedNameForBuiltIn(it.builtInId()) } ?: "") }
     var userModified by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val focus = rememberOpenFocus()
     val create = {
         val normalized = LabelPresetStore.normalizePresetName(name)
         val definition = selected
@@ -260,9 +256,9 @@ private fun CreateFromDialog(ui: PresetLibraryUi) {
         Text("Choose a built-in preset to use as a starting point.", color = theme.mutedText)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
             TextField(
-                name, { name = it; userModified = true; error = "" }, Modifier.weight(1f),
+                name, { name = it; userModified = true; error = "" }, Modifier.weight(1f).then(focus.modifier),
                 placeholder = "Preset name", label = "Preset name", invalid = error.isNotEmpty(), maxLength = 32,
-                focusRequester = focus, onSubmit = create,
+                focusRequester = focus.requester, onSubmit = create,
             )
             CharacterCount(name)
         }

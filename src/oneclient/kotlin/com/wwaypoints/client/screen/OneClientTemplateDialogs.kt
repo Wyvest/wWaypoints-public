@@ -20,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -170,8 +169,7 @@ internal class OneClientTemplateNameWindow(
     override fun ColumnScope.Body() {
         val spacing = PolyTheme.current.spacing
         var value by remember { mutableStateOf(initial.take(32)) }
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        val focus = rememberOpenFocus()
         val submit = {
             val name = value.trim()
             if (name.isNotEmpty()) onSubmit?.accept(name)
@@ -182,7 +180,7 @@ internal class OneClientTemplateNameWindow(
             Text(kind.title, Modifier.fillMaxWidth(), color = PolyTheme.current.textColor, style = PolyTheme.typography.title, textAlign = TextAlign.Center)
             Muted(kind.label)
             // A classic EditBox keeps its default 32-character limit.
-            TextField(value, { value = it }, Modifier.fillMaxWidth(), size = ControlSize.Compact, maxLength = 32, focusRequester = focus, onSubmit = { submit() })
+            TextField(value, { value = it }, Modifier.fillMaxWidth().then(focus.modifier), size = ControlSize.Compact, maxLength = 32, focusRequester = focus.requester, onSubmit = { submit() })
             Box(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.s, Alignment.CenterHorizontally)) {
                 TextButton("Cancel", ::dismiss, Modifier.width(88.dp), size = ControlSize.Compact)

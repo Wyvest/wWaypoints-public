@@ -54,6 +54,9 @@ internal class TemplateEditorUi(
     var statusId by mutableStateOf(0)
     var selectedName by mutableStateOf<String?>(null)
     var editingName by mutableStateOf<String?>(null)
+        private set
+    /** The open rename field's text, kept here so any action can save it first. */
+    var renameDraft by mutableStateOf("")
     var importOpen by mutableStateOf(false)
     /** A delete confirmation is showing; Delete must not queue another. */
     var confirming by mutableStateOf(false)
@@ -96,9 +99,9 @@ internal class TemplateEditorUi(
 
     /** `deleteSelected`: the classic "Delete template?" confirmation, then the store delete. */
     fun delete(template: WaypointTemplates.Template?) {
+        commitRename()
         val name = template?.name ?: return
         select(template)
-        editingName = null
         if (confirming) return
         confirming = true
         Confirm.ask(
@@ -122,15 +125,20 @@ internal class TemplateEditorUi(
 
     fun beginRename(template: WaypointTemplates.Template) {
         val name = template.name?.takeIf { it.isNotBlank() } ?: return
+        commitRename()
         select(template)
+        renameDraft = name
         editingName = name
     }
 
-    /** `commitInlineRename`: a blank value keeps the old name. */
-    fun commitRename(oldName: String, value: String) {
-        if (editingName != oldName) return
+    /**
+     * `commitInlineRename`: saves the open rename (a blank value keeps the old name). Every
+     * action and closing the window run it first, so a typed name is never lost.
+     */
+    fun commitRename() {
+        val oldName = editingName ?: return
         editingName = null
-        val trimmed = value.trim()
+        val trimmed = renameDraft.trim()
         if (trimmed.isNotEmpty()) {
             WaypointTemplates.renameTemplate(oldName, trimmed)
             selectByName(trimmed)
@@ -264,6 +272,12 @@ internal class OneClientTemplateEditorWindow(
         return super.handleKeyPressed(keyCode, modifiers)
     }
 
+    override fun removed() {
+        // Classic closing (Done or the close button) saves an open rename first.
+        ui?.commitRename()
+        super.removed()
+    }
+
     override fun onFilesDrop(paths: List<Path>) {
         val state = ui ?: return
         Minecraft.getInstance().execute { state.filesDropped(paths) }
@@ -312,8 +326,8 @@ private fun TemplateFooter(ui: TemplateEditorUi) {
             color = theme.mutedText, style = PolyTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(theme.spacing.m, Alignment.End)) {
-            TextButton("Import", { ui.editingName = null; ui.importOpen = true }, leading = { Icon(OneClientIcons.DOWNLOAD, null, Modifier.size(16.dp)) })
-            TextButton("Done", { ui.editingName = null; ui.close() })
+            TextButton("Import", { ui.commitRename(); ui.importOpen = true }, leading = { Icon(OneClientIcons.DOWNLOAD, null, Modifier.size(16.dp)) })
+            TextButton("Done", { ui.commitRename(); ui.close() })
         }
     }
 }

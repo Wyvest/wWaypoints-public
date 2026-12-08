@@ -179,7 +179,7 @@ private fun TemplateRow(ui: TemplateEditorUi, template: WaypointTemplates.Templa
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
             if (editing && name != null) {
-                TemplateRenameField(name, Modifier.fillMaxWidth(), { ui.commitRename(name, it) }, ui::cancelRename)
+                TemplateRenameField(ui, Modifier.fillMaxWidth())
             } else {
                 Box(
                     Modifier.fillMaxWidth().listReorderHandle(reorder, key, name != null).selectOnPress { ui.select(template) }.doublePress {
@@ -198,8 +198,8 @@ private fun TemplateRow(ui: TemplateEditorUi, template: WaypointTemplates.Templa
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        TextButton("Use", { ui.editingName = null; ui.apply(template) }, size = ControlSize.Compact, leading = { Icon("right-arrow", null, Modifier.size(14.dp)) })
-        IconButton("upload", "Export", { ui.editingName = null; ui.export(template) }, style = IconButtonStyle.Framed, size = ControlSize.Compact)
+        TextButton("Use", { ui.commitRename(); ui.apply(template) }, size = ControlSize.Compact, leading = { Icon("right-arrow", null, Modifier.size(14.dp)) })
+        IconButton("upload", "Export", { ui.commitRename(); ui.export(template) }, style = IconButtonStyle.Framed, size = ControlSize.Compact)
         TemplateGroupPresetButton(template) {
             ui.select(template)
             ui.changed()
@@ -231,38 +231,27 @@ private fun Modifier.doublePress(onDouble: () -> Unit): Modifier = pointerInput(
 
 /** Inline rename: Enter or clicking away commits, Escape cancels, at most 64 characters. */
 @Composable
-private fun TemplateRenameField(initial: String, modifier: Modifier, onCommit: (String) -> Unit, onCancel: () -> Unit) {
-    var value by remember { mutableStateOf(initial) }
+private fun TemplateRenameField(ui: TemplateEditorUi, modifier: Modifier) {
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
-    var finished by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     TextField(
-        value, { value = it },
+        ui.renameDraft, { ui.renameDraft = it },
         modifier
             .onPreviewKeyEvent {
                 if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
-                    finished = true
-                    onCancel()
+                    ui.cancelRename()
                     true
                 } else false
             }
             .onFocusChanged {
                 if (it.hasFocus) focused = true
-                else if (focused && !finished) {
-                    finished = true
-                    onCommit(value)
-                }
+                else if (focused) ui.commitRename()
             },
         placeholder = "Template name",
         size = ControlSize.Compact,
         maxLength = 64,
         focusRequester = focus,
-        onSubmit = {
-            if (!finished) {
-                finished = true
-                onCommit(value)
-            }
-        },
+        onSubmit = { ui.commitRename() },
     )
 }

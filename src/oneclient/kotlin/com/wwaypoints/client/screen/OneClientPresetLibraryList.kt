@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -72,6 +71,9 @@ import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
 private fun units(value: Int) = (value * LIBRARY_DP_PER_UNIT).dp
 
 private val ROW_HEIGHT = units(70)
+
+/** Text alpha of a hidden preset's name and drag handle. */
+private const val HIDDEN_ALPHA = 0.6f
 
 /** State shared by the library body and its dialogs. */
 internal class PresetLibraryUi(val parent: Screen?, val close: () -> Unit) {
@@ -239,13 +241,12 @@ private fun PresetRow(
                 // Block Only is not a drop slot, so no row can be dragged below it.
                 .then(if (blockOnly) Modifier else Modifier.reorderItem(reorder, id ?: index, index, draggable))
                 .cardSurface(hoverGlow = false, border = CardBorder.Solid)
-                .graphicsLayer { alpha = if (visible) 1f else 0.6f }
                 .padding(horizontal = spacing.m, vertical = spacing.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.m),
         ) {
             Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) {
-                if (!blockOnly) Icon("dots-grid", "Drag to reorder", Modifier.size(16.dp), tint = if (visible) theme.textColorSecondary else theme.mutedText)
+                if (!blockOnly) Icon("dots-grid", "Drag to reorder", Modifier.size(16.dp), tint = if (visible) theme.textColorSecondary else theme.mutedText.copy(alpha = HIDDEN_ALPHA))
             }
             PresetPreviewBox(preset, Modifier.size(if (twoLine) units(56) else units(60)))
             if (twoLine) {
@@ -286,7 +287,8 @@ private fun NameCell(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Boolea
     ) {
         Text(
             LabelPresetStore.displayNameWithState(preset),
-            color = if (visible) theme.textColor else theme.mutedText,
+            // Classic greys out only the name and handle of a hidden preset; its buttons stay normal.
+            color = if (visible) theme.textColor else theme.mutedText.copy(alpha = HIDDEN_ALPHA),
             style = PolyTheme.typography.body,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

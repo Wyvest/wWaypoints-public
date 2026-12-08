@@ -67,6 +67,7 @@ internal fun OneClientSharingPage() = OneClientPage {
             live { cfg.receivedLabelAppearance ?: ReceivedLabelAppearance.EXACT },
             listOf(ReceivedLabelAppearance.EXACT, ReceivedLabelAppearance.BEST_FIT),
             { if (it == ReceivedLabelAppearance.BEST_FIT) "Match my presets" else "As received" },
+            default = SettingsDefaults.CONFIG.receivedLabelAppearance ?: ReceivedLabelAppearance.EXACT,
         ) { saved { cfg.receivedLabelAppearance = it } }
         ButtonRow("Who can send to you", "Choose who may send you waypoints, presets and folder invitations.", "Edit", !outdated) {
             openClassicSettings(SettingsScreen.Page.SHARING)

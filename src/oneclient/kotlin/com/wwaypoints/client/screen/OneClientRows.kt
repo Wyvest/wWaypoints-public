@@ -25,6 +25,8 @@ import org.polyfrost.design.ui.components.CardBorder
 import org.polyfrost.design.ui.components.ControlRow
 import org.polyfrost.design.ui.components.ControlStyle
 import org.polyfrost.design.ui.components.Divider
+import org.polyfrost.design.ui.components.MenuAction
+import org.polyfrost.design.ui.components.contextMenu
 import org.polyfrost.oneconfig.api.ui.v1.components.KeybindField
 import org.polyfrost.design.ui.components.SectionHeader
 import org.polyfrost.design.ui.components.Select
@@ -104,16 +106,29 @@ private fun SectionScope.separator() {
     if (rows++ > 0) Divider(Modifier.padding(horizontal = PolyTheme.current.spacing.l))
 }
 
+/**
+ * OneClient's own setting-row affordance for classic's revert button: right-click the row for
+ * "Reset to default", available once the value differs from its default.
+ */
+private fun Modifier.resettable(modified: Boolean, enabled: Boolean, onReset: (() -> Unit)?): Modifier =
+    if (onReset == null) this
+    else contextMenu { listOf(MenuAction("Reset to default", onReset, icon = "refresh", enabled = enabled && modified)) }
+
 @Composable
 internal fun SectionScope.SwitchRow(
     label: String,
     description: String?,
     checked: Boolean,
     enabled: Boolean = true,
+    default: Boolean? = null,
     onChange: (Boolean) -> Unit,
 ) {
+    val reset = default?.let { { onChange(it) } }
     separator()
-    ToggleRow(label, checked, onChange, description = description, enabled = enabled, control = ToggleControl.Switch, framed = false)
+    ToggleRow(
+        label, checked, onChange, Modifier.resettable(default != null && checked != default, enabled, reset),
+        description = description, enabled = enabled, control = ToggleControl.Switch, framed = false,
+    )
 }
 
 @Composable
@@ -121,10 +136,12 @@ internal fun SectionScope.Row(
     label: String,
     description: String?,
     enabled: Boolean = true,
+    modified: Boolean = false,
+    onReset: (() -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit,
 ) {
     separator()
-    ControlRow(label, description = description, enabled = enabled, trailing = trailing)
+    ControlRow(label, Modifier.resettable(modified, enabled, onReset), description = description, enabled = enabled, trailing = trailing)
 }
 
 @Composable
@@ -147,8 +164,9 @@ internal fun <T> SectionScope.SelectRow(
     options: List<T>,
     name: (T) -> String,
     enabled: Boolean = true,
+    default: T? = null,
     onSelect: (T) -> Unit,
-) = Row(label, description, enabled) {
+) = Row(label, description, enabled, default != null && selected != default, default?.let { { onSelect(it) } }) {
     Select(selected, options, onSelect, Modifier.width(180.dp), label = name, enabled = enabled)
 }
 
@@ -160,8 +178,9 @@ internal fun SectionScope.SliderRow(
     range: IntRange,
     enabled: Boolean = true,
     format: (Int) -> String = { it.toString() },
+    default: Int? = null,
     onChange: (Int) -> Unit,
-) = Row(label, description, enabled) {
+) = Row(label, description, enabled, default != null && value != default, default?.let { { onChange(it) } }) {
     Slider(
         value.toFloat(),
         { onChange(it.toInt()) },

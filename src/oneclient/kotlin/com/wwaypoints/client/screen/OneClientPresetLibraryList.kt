@@ -392,10 +392,10 @@ private fun PresetKeybind(preset: LabelPreset, modifier: Modifier) {
         if (it.type == InputConstants.Type.MOUSE) OneConfigKeybind(null, intArrayOf(it.value), 0, 0L) { false }
         else OneConfigKeybind(intArrayOf(it.value), null, 0, 0L) { false }
     }
-    TooltipBox(
-        if (mapping == null) "Restart Minecraft to register this preset keybind." else null,
-        modifier,
-    ) {
+    // Classic: the bound key on hover, or why the field is disabled.
+    val tooltip = if (mapping == null) "Restart Minecraft to register this preset keybind."
+    else "Keybind: " + live { WaypointsClient.getKeybindDisplayLabel(mapping).string }
+    TooltipBox(tooltip, modifier) {
         KeybindField(bind, { changed ->
             if (mapping == null) return@KeybindField
             val code = changed?.keyCodes?.firstOrNull()

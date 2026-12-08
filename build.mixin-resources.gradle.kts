@@ -87,6 +87,7 @@ tasks.named<ProcessResources>("processResources") {
 			"BiomeManagerAccessor",
 			"BitmapProviderGlyphAccessor",
 			"ChatListenerCoordsMixin",
+			"MinecraftNativeScreenRouteMixin",
 			"HopliteCaptureCommandsMixin",
 			"HopliteMenuScanMixin",
 			"BlockItemInvoker",

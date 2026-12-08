@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.WaypointsClient
 import com.wwaypoints.client.UiScale
-import com.wwaypoints.client.Waypoint
 import com.wwaypoints.client.label.preset.LabelPreset
 import com.wwaypoints.client.label.preset.LabelPresetStore
 import net.minecraft.client.gui.screens.Screen
@@ -31,15 +30,15 @@ import org.polyfrost.design.ui.theme.PolyTheme
 import java.util.Locale
 import kotlin.math.abs
 
-// Native "Block Properties" editors, ported from the classic PresetBlockPropertiesScreen and
-// WaypointBlockPropertiesScreen. Both share one rows composable over a small model.
+// Native "Block Properties" editor for label presets, ported from the classic
+// PresetBlockPropertiesScreen. The rows composable reads and writes through a small model.
 
-/** What the block-properties rows read and write; one implementation per classic screen. */
+/** What the block-properties rows read and write. */
 internal interface BlockPropertiesModel {
     val applyLabel: String
     /** Block Display cannot be toggled (the Block Only preset). */
     val blockDisplayLocked: Boolean
-    /** Nothing here can be edited (locked or dynamic-Y waypoints). */
+    /** Nothing here can be edited (the preset no longer exists). */
     val editable: Boolean
     val hasThickness: Boolean
     val defaultThroughWalls: Boolean
@@ -102,95 +101,6 @@ internal class PresetBlockModel(private val presetId: String, private val edits:
 
     override fun begin() = edits.begin()
     override fun finish() = edits.finish()
-}
-
-internal class WaypointBlockModel(private val waypointId: String) : BlockPropertiesModel {
-    private fun waypoint(): Waypoint? = WaypointsClient.waypointManager?.getById(waypointId)
-    private fun change(edit: (Waypoint) -> Unit) {
-        val waypoint = waypoint() ?: return
-        if (!editable) return
-        edit(waypoint)
-        WaypointsClient.saveWaypoints()
-        OneClientPages.changed()
-    }
-
-    override val applyLabel get() = "Apply to All"
-    override val blockDisplayLocked get() = false
-    override val editable: Boolean
-        get() {
-            val waypoint = waypoint() ?: return false
-            return !WaypointListEditState.isWaypointLockedIncludingContainers(waypoint) &&
-                !(waypoint.type == Waypoint.Type.NORMAL && waypoint.isDynamicY)
-        }
-    override val hasThickness get() = false
-    override val defaultThroughWalls get() = WaypointsClient.getConfig().renderThroughWalls
-
-    private fun mode() = WaypointListRules.normalizeDisplayMode(waypoint()?.displayMode ?: Waypoint.DisplayMode.BOTH)
-
-    override fun blockDisplay() = editable && mode().includesBlock()
-    override fun setBlockDisplay(on: Boolean) = change {
-        val next = WaypointListRules.displayModeFromBooleans(mode().includesLabel(), on)
-        it.displayMode = next
-        if (next.includesLabel() && it.labelType == Waypoint.LabelType.NONE) it.labelType = Waypoint.LabelType.INITIAL
-    }
-
-    override fun throughWalls(): Boolean {
-        val waypoint = waypoint() ?: return false
-        if (!editable) return false
-        return if (waypoint.hasRenderThroughWallsOverride()) java.lang.Boolean.TRUE == waypoint.renderThroughWallsOverride else defaultThroughWalls
-    }
-
-    override fun setThroughWalls(on: Boolean) = change {
-        if (on == defaultThroughWalls) it.clearRenderThroughWallsOverride() else it.renderThroughWallsOverride = on
-    }
-
-    override fun fill() = waypoint()?.let { if (it.hasFillOpacityPercentOverride()) it.fillOpacityPercentOverride else null } ?: globalFill
-    override fun setFill(value: Int) = change {
-        val pct = value.coerceIn(0, 100)
-        if (pct == globalFill) it.clearFillOpacityPercentOverride() else it.fillOpacityPercentOverride = pct
-    }
-
-    override fun outline() = waypoint()?.let { if (it.hasOutlineOpacityPercentOverride()) it.outlineOpacityPercentOverride else null } ?: globalOutline
-    override fun setOutline(value: Int) = change {
-        val pct = value.coerceIn(0, 100)
-        if (pct == globalOutline) it.clearOutlineOpacityPercentOverride() else it.outlineOpacityPercentOverride = pct
-    }
-
-    override fun canApply() = WaypointsClient.waypointManager != null && waypoint() != null
-
-    override fun apply() {
-        val manager = WaypointsClient.waypointManager ?: return
-        val blockEnabled = blockDisplay()
-        val throughWalls = throughWalls()
-        val fill = fill().coerceIn(0, 100)
-        val outline = outline().coerceIn(0, 100)
-        var changed = false
-        for (waypoint in manager.internal) {
-            if (waypoint.type == Waypoint.Type.GROUP || waypoint.type == Waypoint.Type.FOLDER || waypoint.isLocked) continue
-            val current = WaypointListRules.normalizeDisplayMode(waypoint.displayMode)
-            val next = WaypointListRules.displayModeFromBooleans(current.includesLabel(), blockEnabled)
-            if (waypoint.displayMode != next) { waypoint.displayMode = next; changed = true }
-            if (throughWalls == defaultThroughWalls) {
-                if (waypoint.hasRenderThroughWallsOverride()) { waypoint.clearRenderThroughWallsOverride(); changed = true }
-            } else if (!waypoint.hasRenderThroughWallsOverride() || waypoint.renderThroughWallsOverride != throughWalls) {
-                waypoint.renderThroughWallsOverride = throughWalls; changed = true
-            }
-            if (fill == globalFill) {
-                if (waypoint.hasFillOpacityPercentOverride()) { waypoint.clearFillOpacityPercentOverride(); changed = true }
-            } else if (!waypoint.hasFillOpacityPercentOverride() || waypoint.fillOpacityPercentOverride != fill) {
-                waypoint.fillOpacityPercentOverride = fill; changed = true
-            }
-            if (outline == globalOutline) {
-                if (waypoint.hasOutlineOpacityPercentOverride()) { waypoint.clearOutlineOpacityPercentOverride(); changed = true }
-            } else if (!waypoint.hasOutlineOpacityPercentOverride() || waypoint.outlineOpacityPercentOverride != outline) {
-                waypoint.outlineOpacityPercentOverride = outline; changed = true
-            }
-        }
-        if (changed) {
-            WaypointsClient.saveWaypoints()
-            OneClientPages.changed()
-        }
-    }
 }
 
 private fun thicknessText(value: Float, overridden: Boolean) =
@@ -270,7 +180,7 @@ private fun blockPropertiesWindowUnits(height: Int): Pair<Int, Int> {
     return classicWindowUnits(BlockPropertiesUi.WIDTH, height, fitted)
 }
 
-/** Shared window shell for the two block-properties editors. */
+/** Window shell for the block-properties editor. */
 internal abstract class OneClientBlockPropertiesWindow(
     parent: Screen?,
     private val classicHeight: Int,
@@ -297,12 +207,6 @@ internal abstract class OneClientBlockPropertiesWindow(
         model().finish()
         super.removed()
     }
-}
-
-internal class OneClientWaypointBlockPropertiesWindow(parent: Screen?, private val waypointId: String) :
-    OneClientBlockPropertiesWindow(parent, BlockPropertiesUi.WAYPOINT_HEIGHT) {
-    private val model = WaypointBlockModel(waypointId)
-    override fun model(): BlockPropertiesModel = model
 }
 
 internal class OneClientPresetBlockPropertiesWindow(parent: Screen?, private val presetId: String) :

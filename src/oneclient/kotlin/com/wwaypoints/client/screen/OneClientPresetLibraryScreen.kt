@@ -35,17 +35,6 @@ internal fun openNativePresetLibrary(parent: Screen?, waypointId: String?): Bool
     return true
 }
 
-/**
- * Opens the OneClient-native block properties editor for [waypointId].
- * Returns false when unavailable, so the caller opens the classic screen.
- */
-internal fun openNativeBlockProperties(parent: Screen?, waypointId: String): Boolean {
-    if (!nativeWindowsEnabled()) return false
-    if (WaypointsClient.waypointManager?.getById(waypointId) == null) return false
-    show(OneClientWaypointBlockPropertiesWindow(parent, waypointId))
-    return true
-}
-
 /** Opens the native block properties editor for a label preset (the classic `PresetBlockPropertiesScreen`). */
 internal fun openNativePresetBlockProperties(parent: Screen?, presetId: String): Boolean {
     if (!nativeWindowsEnabled()) return false

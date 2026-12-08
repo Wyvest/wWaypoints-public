@@ -1,6 +1,27 @@
 package com.wwaypoints.client.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.style.TextOverflow
+import org.polyfrost.compose.minecraft.mc.McItemIcon
+import org.polyfrost.design.ui.components.ControlSize
+import org.polyfrost.design.ui.components.FieldState
+import org.polyfrost.design.ui.components.SelectDefaults
+import org.polyfrost.design.ui.components.Text
+import org.polyfrost.design.ui.components.DropdownMenu
+import org.polyfrost.design.ui.components.fieldFrame
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import org.polyfrost.design.ui.components.TooltipBox
 import org.polyfrost.design.ui.components.Icon
 import androidx.compose.foundation.layout.fillMaxSize
@@ -350,30 +371,70 @@ private fun iconCaption(e: OneClientEditorEngine, multipleTypes: Boolean, source
 }
 
 /**
- * A Block dropdown value. Equal by [id] alone, so the field's copy ([header]) still matches its
- * menu entry: classic names the default block entry "Default Block" in the list but shows the
- * block it resolves to (the one you are looking at) in the field (`UiDropdown.isRenderingHeader`).
+ * The classic Block dropdown: the field shows only the name (`showHeaderIcon(false)`), every menu row
+ * shows its block icon. design-ui's [Select] has no per-row content, so this pairs a [fieldFrame]
+ * field with a [DropdownMenu] whose [MenuAction] rows carry the item in their leading slot.
+ * Classic names the default entry "Default Block" in the list but shows the block it resolves to in
+ * the field (`UiDropdown.isRenderingHeader`).
  */
-private class BlockChoice(val id: String?, val header: Boolean) {
-    override fun equals(other: Any?): Boolean = other is BlockChoice && other.id == id
-    override fun hashCode(): Int = id?.hashCode() ?: 0
-}
-
 @Composable
 private fun BlockSelect(e: OneClientEditorEngine, modifier: Modifier) {
-    val values = WaypointListIconDropdownState.pinnedBlockIconValues(e).map { BlockChoice(it, false) }
-    Select(
-        BlockChoice(WaypointListIconDropdownState.currentBlockIconDropdownValue(e), true), values,
-        { choice -> OneClientEditor.act { WaypointListLabelStyleActions.setQuickBlockIconId(it, choice.id) } },
-        modifier, label = { choice ->
-            if (choice.header && choice.id == WaypointListScreen.DEFAULT_BLOCK_DROPDOWN_ID) {
-                WaypointIcons.displayName(WaypointListIconDropdownState.currentDefaultBlockPreviewIconId(e))
-            } else {
-                WaypointListIconDropdownState.blockIconDropdownLabel(e, choice.id)
+    // The value lives in the Java engine (Browse also changes it): re-read it on every editor change.
+    live { }
+    val theme = PolyTheme.current
+    val enabled = e.usable(e.blockIconDropdown)
+    val current = WaypointListIconDropdownState.currentBlockIconDropdownValue(e)
+    val values = WaypointListIconDropdownState.pinnedBlockIconValues(e)
+    val header = if (current == WaypointListScreen.DEFAULT_BLOCK_DROPDOWN_ID) {
+        WaypointIcons.displayName(WaypointListIconDropdownState.currentDefaultBlockPreviewIconId(e))
+    } else {
+        WaypointListIconDropdownState.blockIconDropdownLabel(e, current)
+    }
+    var open by remember { mutableStateOf(false) }
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    val focused by source.collectIsFocusedAsState()
+    Box(modifier) {
+        Row(
+            Modifier.fillMaxWidth().height(ControlSize.Regular.height)
+                .fieldFrame(FieldState.of(hovered && enabled, open || focused, false))
+                .onKeyEvent {
+                    val opens = it.key == Key.Enter || it.key == Key.NumPadEnter || it.key == Key.Spacebar || it.key == Key.DirectionDown
+                    if (enabled && !open && opens && it.type == KeyEventType.KeyDown) { open = true; true } else false
+                }
+                .focusable(enabled, source)
+                .hoverable(source, enabled)
+                .clickable(source, null, enabled) { open = !open }
+                .padding(horizontal = SelectDefaults.horizontalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SelectDefaults.leadingLabelSpacing),
+        ) {
+            // Select's value colours: muted when disabled, full when hovered or open, secondary at rest.
+            val color = when {
+                !enabled -> theme.mutedText
+                hovered || open -> theme.textColor
+                else -> theme.textColorSecondary
             }
-        },
-        enabled = e.usable(e.blockIconDropdown),
-    )
+            Text(header, Modifier.weight(1f), color = color, style = PolyTheme.typography.body, maxLines = 1, overflow = TextOverflow.Ellipsis, legacyFormatting = false)
+            Icon("down", null, Modifier.size(14.dp), tint = color)
+        }
+        DropdownMenu(
+            open, { open = false },
+            values.map { id ->
+                MenuAction(
+                    WaypointListIconDropdownState.blockIconDropdownLabel(e, id), {
+                        open = false
+                        OneClientEditor.act { WaypointListLabelStyleActions.setQuickBlockIconId(it, id) }
+                    },
+                    checked = id == current,
+                    leading = {
+                        McItemIcon(WaypointIcons.stack(WaypointListIconDropdownState.resolveBlockDropdownIconId(e, id)), Modifier.size(16.dp))
+                    },
+                )
+            },
+            matchAnchorWidth = true,
+        )
+    }
 }
 
 @Composable

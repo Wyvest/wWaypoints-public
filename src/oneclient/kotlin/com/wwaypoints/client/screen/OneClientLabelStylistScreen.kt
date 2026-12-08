@@ -37,6 +37,19 @@ internal fun openNativeLabelStylist(parent: Screen?, waypointId: String?): Boole
     return true
 }
 
+/**
+ * Opens the native stylist on the label preset [presetId], as classic `labelPresetStylist` does:
+ * the preset becomes the active one and the global stylist edits it. False when unavailable.
+ */
+internal fun openNativePresetStylist(parent: Screen?, presetId: String): Boolean {
+    if (!OneConfigSettingsEntry.nativeUi()) return false
+    WaypointsClient.getConfig()?.let {
+        it.activeLabelPresetId = presetId
+        WaypointsClient.saveConfig()
+    }
+    return openNativeLabelStylist(parent, null)
+}
+
 /** A picker the classic stylist asked for, shown natively over the window. */
 internal sealed interface StylistPicker {
     class Color(val screen: HsvColorPickerScreen) : StylistPicker

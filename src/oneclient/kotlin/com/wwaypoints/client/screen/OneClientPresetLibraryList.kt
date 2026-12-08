@@ -130,9 +130,10 @@ internal class PresetLibraryUi(val parent: Screen?, val close: () -> Unit) {
             return
         }
         close()
-        val host = parent
+        // Opened from the native stylist: switch its headless classic stylist to this preset, as classic does.
+        val host = (parent as? OneClientLabelStylistScreen)?.controller ?: parent
         if (host is PresetLibraryScreen.PresetLibraryParent) host.openPresetForEditing(id)
-        else ScreenPopupHost.open(host, SettingsScreen.labelPresetStylist(host, id))
+        else if (!openNativePresetStylist(parent, id)) ScreenPopupHost.open(parent, SettingsScreen.labelPresetStylist(parent, id))
     }
 }
 

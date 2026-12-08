@@ -329,9 +329,20 @@ private fun ListContextMenu(backend: OneClientWaypointListBackend, @Suppress("UN
         expanded = true,
         offset = IntOffset(anchor.x.roundToInt(), anchor.y.roundToInt()),
         onDismiss = backend::dismissMenu,
-        entries = actions.map { action -> MenuAction(action.label, { backend.runMenuAction(action) }, danger = action.destructive) },
+        entries = actions.map { action ->
+            // Classic colours some entries itself, e.g. "Remove from Group / Folder" in orange.
+            val tinted = action.colorOverride != NO_COLOR_OVERRIDE
+            MenuAction(
+                action.label, { backend.runMenuAction(action) },
+                danger = action.destructive || tinted,
+                dangerColor = if (tinted) Color(action.colorOverride) else Color.Unspecified,
+            )
+        },
     )
 }
+
+/** [ContextAction.colorOverride] when the entry keeps the menu's own colour. */
+private const val NO_COLOR_OVERRIDE = -1
 
 /** Scrollbar over the classic scroll offset; sizes are in viewport pixels. */
 // The classic fields are plain Java, so each getter reads [OneClientWaypointListBackend.revision]:

@@ -388,6 +388,7 @@ internal fun DeleteUnlockedButton(backend: OneClientWaypointListBackend, modifie
     Box(modifier) {
         TextButton(
             "Delete All Unlocked Waypoints",
+            "trash",
             {},
             Modifier.fillMaxWidth(),
             style = ControlStyle.Danger,

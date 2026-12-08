@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -167,7 +168,7 @@ internal fun PresetLibraryBody(
     LaunchedEffect(Unit) {
         LabelPresetStore.ensureLoaded()
         WaypointsClient.syncPresetCreateKeybindings()
-        // Invitations count down and arrive from outside Compose.
+        // Invitations arrive and expire outside Compose; the banner ticks its own countdown.
         var seen = -1L
         while (true) {
             val revision = PresetInvitations.get().revision()
@@ -444,7 +445,15 @@ private fun InvitationBanner(ui: PresetLibraryUi) {
     if (items.isEmpty()) return
     val index = ui.invitationIndex.coerceIn(0, items.lastIndex)
     val item = items[index]
-    val remaining = live { PresetInvitations.get().remainingSeconds(item.id()) }
+    // Classic redraws the countdown every frame; re-reading it four times a second keeps each step on time.
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(item.id()) {
+        while (true) {
+            delay(250)
+            tick++
+        }
+    }
+    val remaining = live { tick; PresetInvitations.get().remainingSeconds(item.id()) }
     if (remaining == 0) return
     val valid = remember(item.id()) {
         runCatching { com.wwaypoints.client.label.preset.SharedPresetSnapshot.preview(item.payload()) }.isSuccess

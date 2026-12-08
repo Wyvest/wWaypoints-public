@@ -36,6 +36,7 @@ import org.polyfrost.design.ui.components.MenuItemSize
 import org.polyfrost.design.ui.components.SearchField
 import org.polyfrost.design.ui.components.Text
 import org.polyfrost.design.ui.components.TextButton
+import org.polyfrost.design.ui.components.TooltipPlacement
 import org.polyfrost.design.ui.theme.PolyTheme
 
 // Title, breadcrumb and control row above the OneClient waypoint list, mirroring the classic
@@ -81,6 +82,7 @@ private fun RowScope.HeaderControls(backend: OneClientWaypointListBackend) {
             style = IconButtonStyle.Framed,
             size = ControlSize.Compact,
             selected = overBack,
+            tooltipPlacement = HEADER_TOOLTIP,
         )
     }
     val toggle = screen.folderToggleButton
@@ -97,6 +99,7 @@ private fun RowScope.HeaderControls(backend: OneClientWaypointListBackend) {
             enabled = toggle.active,
             style = IconButtonStyle.Framed,
             size = ControlSize.Compact,
+            tooltipPlacement = HEADER_TOOLTIP,
         ) { _ ->
             Icon(OneClientIcons.folder(screen.folderToggleIconTexture()), null, Modifier.size(16.dp))
         }
@@ -119,6 +122,7 @@ private fun RowScope.HeaderControls(backend: OneClientWaypointListBackend) {
                 { screen.openInvitationInbox(); backend.changed() },
                 style = IconButtonStyle.Framed,
                 size = ControlSize.Compact,
+                tooltipPlacement = TooltipPlacement.AboveEnd,
             ) { _ ->
                 TextureIcon(
                     if (incoming > 0) INVITATION_ICON else SharingInvitationButton.OUTGOING_ICON,
@@ -147,7 +151,7 @@ private fun CreateMenuButton(backend: OneClientWaypointListBackend) {
         backend.changed()
     }
     Box {
-        IconButton("plus", "Create…", { open = !open }, style = IconButtonStyle.Framed, size = ControlSize.Compact, selected = open)
+        IconButton("plus", "Create…", { open = !open }, style = IconButtonStyle.Framed, size = ControlSize.Compact, selected = open, tooltipPlacement = HEADER_TOOLTIP)
         DropdownMenu(
             expanded = open,
             onDismiss = { open = false },
@@ -233,5 +237,11 @@ internal fun WaypointModeHeader(backend: OneClientWaypointListBackend, modifier:
         if (state.helperText().isNotBlank()) Muted(state.helperText())
     }
 }
+
+/**
+ * The list's left-hand buttons sit at the window's left edge, so a centred tooltip would hang
+ * past it and cover the first rows. Like the classic vanilla tooltip, open above, extending right.
+ */
+private val HEADER_TOOLTIP = TooltipPlacement.AboveStart
 
 private val INVITATION_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/invitation.png")

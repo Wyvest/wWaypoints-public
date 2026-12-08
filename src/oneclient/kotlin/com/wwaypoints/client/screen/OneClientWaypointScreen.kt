@@ -23,6 +23,7 @@ import org.polyfrost.design.ui.components.BadgeTone
 import org.polyfrost.design.ui.components.Divider
 import org.polyfrost.design.ui.components.IconButton
 import org.polyfrost.design.ui.components.Text
+import org.polyfrost.design.ui.components.TooltipPlacement
 import org.polyfrost.design.ui.theme.PolyTheme
 
 /**
@@ -116,12 +117,13 @@ internal class OneClientWaypointScreen(parent: Screen?) : OneClientWindowScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box {
-                    IconButton("settings", "Settings", ::openSettings)
+                    // At the window's right edge a centred tooltip would hang past it.
+                    IconButton("settings", "Settings", ::openSettings, tooltipPlacement = TooltipPlacement.BelowEnd)
                     if (invites > 0) {
                         Badge(invites.toString(), Modifier.align(Alignment.TopStart).offset(x = (-4).dp, y = (-2).dp), tone = BadgeTone.Danger)
                     }
                 }
-                IconButton("close", "Close wWaypoints", ::dismiss)
+                IconButton("close", "Close wWaypoints", ::dismiss, tooltipPlacement = TooltipPlacement.BelowEnd)
             }
         }
     }

@@ -13,6 +13,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
 import com.wwaypoints.WaypointsClient
 import com.wwaypoints.client.label.compose.ShapeElement
@@ -47,6 +48,8 @@ internal fun StylistOverlays(ui: StylistUiState) {
  */
 @Composable
 private fun InlineEditDialog(ui: StylistUiState) {
+    // The classic state is plain Java fields; strong skipping would otherwise never rerun this.
+    ui.frame.intValue
     val target = ui.inlineEditing() ?: return
     var text by remember(target) { mutableStateOf(target.nativeInlineText() ?: "") }
     val focus = remember(target) { FocusRequester() }
@@ -78,6 +81,8 @@ private fun InlineEditDialog(ui: StylistUiState) {
 /** The classic composer context menu (layer actions, canvas actions, zoom presets). */
 @Composable
 private fun StylistContextMenu(ui: StylistUiState) {
+    // Read the per-frame tick: the menu state lives in classic fields Compose cannot observe.
+    ui.frame.intValue
     val c = ui.classic
     if (!ui.contextMenuOpen() || !ui.map.valid) return
     val x = ui.map.windowX(c.composerContextMenuX.toDouble()).roundToInt()
@@ -98,10 +103,16 @@ private fun StylistContextMenu(ui: StylistUiState) {
         )
     }
     DisposableEffect(Unit) { onDispose { ui.occluders.remove("context") } }
-    ContextMenu(
-        true, IntOffset(x, y), { SettingsComposerContextMenu.closeImmediate(c) }, entries,
-        Modifier.onGloballyPositioned { ui.occluders["context"] = it.boundsInWindow() },
-    )
+    // ContextMenu places its point relative to its own layout position (the end of the window
+    // column), so anchor it with a zero-size box and subtract that box's window position.
+    var origin by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    androidx.compose.foundation.layout.Box(Modifier.onGloballyPositioned { origin = it.positionInWindow() }) {
+        val at = origin ?: return@Box
+        ContextMenu(
+            true, IntOffset(x - at.x.roundToInt(), y - at.y.roundToInt()), { SettingsComposerContextMenu.closeImmediate(c) }, entries,
+            Modifier.onGloballyPositioned { ui.occluders["context"] = it.boundsInWindow() },
+        )
+    }
 }
 
 /** Color and icon pickers the classic composer opened, shown with the OneClient pickers. */

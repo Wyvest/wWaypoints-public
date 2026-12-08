@@ -127,6 +127,9 @@ internal fun AdvancedCard(e: OneClientEditorEngine, modifier: Modifier = Modifie
 
 @Composable
 private fun LockedToggle(e: OneClientEditorEngine, modifier: Modifier) {
+    // Its parameters never change when the lock does, so without its own subscription Compose
+    // skips it and the switch keeps showing the state from when the panel was built.
+    live { }
     val on = e.isCurrentLockEnabled()
     EditorToggle("Locked", on, e.usable(e.lockedToggleRow), modifier, icon = if (on) "lock" else "unlock", switchAtEnd = true) {
         OneClientEditor.act { it.toggleCurrentLock() }
@@ -135,6 +138,8 @@ private fun LockedToggle(e: OneClientEditorEngine, modifier: Modifier) {
 
 @Composable
 private fun CollapseDistance(e: OneClientEditorEngine, tip: String?, modifier: Modifier) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val theme = PolyTheme.current
     val value = WaypointListSpecialPropertyActions.getSelectedGroupCollapseDistance(e)
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -167,6 +172,8 @@ private fun CollapseDistance(e: OneClientEditorEngine, tip: String?, modifier: M
  */
 @Composable
 internal fun FolderShortcut(e: OneClientEditorEngine) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val spacing = PolyTheme.current.spacing
     val name = e.selected?.folderNavigationKeybind
     val key = name?.takeIf { it.isNotBlank() }?.let { runCatching { InputConstants.getKey(it) }.getOrNull() }

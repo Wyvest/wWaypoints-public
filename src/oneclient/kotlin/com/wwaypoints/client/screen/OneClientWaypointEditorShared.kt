@@ -85,6 +85,8 @@ internal object OneClientEditorSharing {
 /** The party Warp button, placed before Invite in the footer of a party folder. */
 @Composable
 internal fun WarpButton(e: OneClientEditorEngine) {
+    // Engine and sharing state are plain Java; re-read them whenever the editor reports a change.
+    live { }
     val editor = e.sharedFolderEditor ?: return
     if (!editor.active() || !OneClientEditorSharing.party(e.selected)) return
     val reason = OneClientEditorSharing.warpDisabledReason()
@@ -95,6 +97,8 @@ internal fun WarpButton(e: OneClientEditorEngine) {
 
 @Composable
 internal fun SharedFolderSections(e: OneClientEditorEngine) {
+    // Engine and sharing state are plain Java; re-read them whenever the editor reports a change.
+    live { }
     val folder = e.selected ?: return
     val party = OneClientEditorSharing.party(folder)
     if (party && PartyMembershipPrompt.visible()) {
@@ -115,6 +119,7 @@ internal fun SharedFolderSections(e: OneClientEditorEngine) {
 /** One row per member with the classic inline role, Transfer and Remove/Cancel controls. */
 @Composable
 private fun Members(e: OneClientEditorEngine, folder: Waypoint, party: Boolean) {
+    live { }
     val spacing = PolyTheme.current.spacing
     val people = FolderPeoplePreview.rows(folder)
     if (people.isEmpty()) {

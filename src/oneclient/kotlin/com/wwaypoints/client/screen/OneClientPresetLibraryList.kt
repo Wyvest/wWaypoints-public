@@ -339,8 +339,10 @@ private fun RowActions(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Bool
             if (visible(preset)) "eye" else "eye-off",
             if (preset.visibleInLists) "Hide preset" else "Show preset",
             {
-                if (id != null && LabelPresetStore.setVisibleInLists(id, !preset.visibleInLists)) {
-                    preset.visibleInLists = !preset.visibleInLists
+                // The store updates the shared preset object; flipping it again here would undo it in memory.
+                val next = !preset.visibleInLists
+                if (id != null && LabelPresetStore.setVisibleInLists(id, next)) {
+                    preset.visibleInLists = next
                     ui.changed()
                 }
             },

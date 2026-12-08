@@ -2,11 +2,15 @@ package com.wwaypoints.client.screen
 
 import androidx.compose.runtime.Composable
 import com.wwaypoints.client.WaypointTemplates
+import com.wwaypoints.client.compat.ClientScreenCompat
+import com.wwaypoints.client.label.preset.LabelPreset
 import com.wwaypoints.client.label.preset.LabelPresetStore
 import com.wwaypoints.client.sharing.PresetInvitations
 import com.wwaypoints.client.sharing.ReceivedLabelAppearance
 import com.wwaypoints.client.sharing.SharingAuthService
 import com.wwaypoints.client.sharing.SharingAvailability
+import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import org.polyfrost.design.ui.components.Badge
 import org.polyfrost.design.ui.components.BadgeTone
@@ -91,15 +95,36 @@ internal fun OneClientPresetsPage() = OneClientPage {
         }
         Row("Preset library", "Presets set how new waypoint labels and blocks look.") {
             TextButton("Manage Presets", { openClassic { PresetLibraryScreen(it) } })
-            TextButton("Open Label Stylist", { openClassicSettings(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) }, style = ControlStyle.Primary)
+            TextButton("Open Label Stylist", { openActiveStylist() }, style = ControlStyle.Primary)
         }
         for (preset in presets) {
             Row(LabelPresetStore.displayName(preset), if (preset.isBuiltIn) "Based on a built-in preset" else "Custom preset") {
                 if (preset.id == defaultId) Badge("Default", tone = BadgeTone.Accent)
-                TextButton("Edit", { openClassicSettings(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) })
+                TextButton("Edit", { editPreset(preset) })
             }
         }
     }
+}
+
+/** The stylist on the active preset; classic Settings shows it as its Waypoint Presets page. */
+private fun openActiveStylist() = onScreen { parent ->
+    if (!openNativeLabelStylist(parent, null)) openClassicSettings(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST)
+}
+
+/** Classic `labelPresetStylist`: the clicked preset becomes active and the stylist edits it. */
+private fun editPreset(preset: LabelPreset) {
+    val id = preset.id ?: return
+    onScreen { parent ->
+        // Block-only presets have no label; the preset library edits their block properties.
+        if (LabelPresetStore.isBlockOnlyPreset(preset)) Minecraft.getInstance().setScreen(PresetLibraryScreen(parent))
+        else if (!openNativePresetStylist(parent, id)) ScreenPopupHost.open(parent, SettingsScreen.labelPresetStylist(parent, id))
+    }
+}
+
+/** Runs [action] on the client thread with the screen showing then (the OneClient window). */
+internal fun onScreen(action: (Screen?) -> Unit) {
+    val client = Minecraft.getInstance()
+    client.execute { action(ClientScreenCompat.screen(client)) }
 }
 
 @Composable

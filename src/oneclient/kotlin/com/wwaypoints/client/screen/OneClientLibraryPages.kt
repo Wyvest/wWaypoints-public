@@ -30,7 +30,7 @@ internal fun OneClientSharingPage() = OneClientPage {
             default = SettingsDefaults.CONFIG.receivedLabelAppearance ?: ReceivedLabelAppearance.EXACT,
         ) { saved { cfg.receivedLabelAppearance = it } }
         ButtonRow("Who can send to you", "Choose who may send you waypoints, presets and folder invitations.", "Edit", !outdated) {
-            openClassicSettings(SettingsScreen.Page.SHARING)
+            openClassic { OneClientPartyReceivePolicyWindow(it) }
         }
     }
     Section("Shared folders") {

@@ -35,25 +35,6 @@ internal fun openNativePresetLibrary(parent: Screen?, waypointId: String?): Bool
     return true
 }
 
-/**
- * Opens the OneClient-native block properties editor for [waypointId].
- * Returns false when unavailable, so the caller opens the classic screen.
- */
-internal fun openNativeBlockProperties(parent: Screen?, waypointId: String): Boolean {
-    if (!nativeWindowsEnabled()) return false
-    if (WaypointsClient.waypointManager?.getById(waypointId) == null) return false
-    show(OneClientWaypointBlockPropertiesWindow(parent, waypointId))
-    return true
-}
-
-/** Opens the native block properties editor for a label preset (the classic `PresetBlockPropertiesScreen`). */
-internal fun openNativePresetBlockProperties(parent: Screen?, presetId: String): Boolean {
-    if (!nativeWindowsEnabled()) return false
-    if (com.wwaypoints.client.label.preset.LabelPresetStore.findById(presetId) == null) return false
-    show(OneClientPresetBlockPropertiesWindow(parent, presetId))
-    return true
-}
-
 /** Opens the native "Send preset" window for [presetId]; false when classic should open instead. */
 internal fun openNativePresetSend(parent: Screen?, presetId: String): Boolean {
     if (!nativeWindowsEnabled()) return false
@@ -124,6 +105,8 @@ internal class OneClientPresetLibraryWindow(
     }
 
     override fun removed() {
+        // Classic closing (Done or the close button) saves an open rename first.
+        ui?.commitRename()
         ui?.finishEdits()
         super.removed()
     }

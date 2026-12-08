@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -84,6 +85,9 @@ internal class PresetLibraryUi(val parent: Screen?, val close: () -> Unit) {
     var sending by mutableStateOf<LabelPreset?>(null)
     var confirmingDelete by mutableStateOf<LabelPreset?>(null)
     var editingId by mutableStateOf<String?>(null)
+        private set
+    /** The open rename field's text, kept here so any action can save it first. */
+    var renameDraft by mutableStateOf("")
     var busyInvitation by mutableStateOf(false)
     var invitationIndex by mutableStateOf(0)
     val blockEdits = BlockPropertiesEditSession()
@@ -112,16 +116,33 @@ internal class PresetLibraryUi(val parent: Screen?, val close: () -> Unit) {
         OneClientPages.changed()
     }
 
-    fun commitRename(id: String, value: String) {
+    /** Opens the inline rename for [preset], saving any other open rename first. */
+    fun startRename(preset: LabelPreset) {
+        val id = preset.id ?: return
+        commitRename()
+        renameDraft = preset.name ?: ""
+        editingId = id
+    }
+
+    /**
+     * Classic `commitInlineRename`: saves the open rename (a blank name keeps the old one).
+     * Every action and click outside the field runs it first, so a typed name is never lost.
+     */
+    fun commitRename() {
+        val id = editingId ?: return
         editingId = null
-        val name = value.trim()
+        val name = renameDraft.trim()
         if (name.isNotEmpty()) LabelPresetStore.renamePreset(id, name)
         changed()
     }
 
+    fun cancelRename() {
+        editingId = null
+    }
+
     fun edit(preset: LabelPreset) {
         val id = preset.id ?: return
-        editingId = null
+        commitRename()
         if (LabelPresetStore.isBlockOnlyPreset(preset)) {
             blockProperties = id
             return
@@ -147,7 +168,7 @@ internal fun PresetLibraryBody(
     LaunchedEffect(Unit) {
         LabelPresetStore.ensureLoaded()
         WaypointsClient.syncPresetCreateKeybindings()
-        // Invitations count down and arrive from outside Compose.
+        // Invitations arrive and expire outside Compose; the banner ticks its own countdown.
         var seen = -1L
         while (true) {
             val revision = PresetInvitations.get().revision()
@@ -253,7 +274,7 @@ private fun NameCell(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Boolea
     val theme = PolyTheme.current
     val id = preset.id
     if (editing && id != null) {
-        RenameField(preset.name ?: "", modifier, { ui.commitRename(id, it) }, { ui.editingId = null })
+        RenameField(ui, modifier)
         return
     }
     var lastDown = remember { 0L }
@@ -265,7 +286,7 @@ private fun NameCell(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Boolea
                 val now = System.currentTimeMillis()
                 if (!blockOnly && id != null && now - lastDown <= 450L) {
                     lastDown = 0L
-                    ui.editingId = id
+                    ui.startRename(preset)
                 } else lastDown = now
             }
         },
@@ -283,40 +304,30 @@ private fun NameCell(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Boolea
     }
 }
 
+/** Enter or focus loss saves, Escape cancels; the text lives in [PresetLibraryUi.renameDraft]. */
 @Composable
-private fun RenameField(initial: String, modifier: Modifier, onCommit: (String) -> Unit, onCancel: () -> Unit) {
-    var value by remember { mutableStateOf(initial) }
+private fun RenameField(ui: PresetLibraryUi, modifier: Modifier) {
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
-    var finished by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     TextField(
-        value, { value = it },
+        ui.renameDraft, { ui.renameDraft = it },
         modifier
             .onPreviewKeyEvent {
                 if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
-                    finished = true
-                    onCancel()
+                    ui.cancelRename()
                     true
                 } else false
             }
             .onFocusChanged {
                 if (it.hasFocus) focused = true
-                else if (focused && !finished) {
-                    finished = true
-                    onCommit(value)
-                }
+                else if (focused) ui.commitRename()
             },
         placeholder = "Preset name",
         size = ControlSize.Compact,
         maxLength = 64,
         focusRequester = focus,
-        onSubmit = {
-            if (!finished) {
-                finished = true
-                onCommit(value)
-            }
-        },
+        onSubmit = { ui.commitRename() },
     )
 }
 
@@ -333,6 +344,7 @@ private fun RowActions(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Bool
             {
                 // The store updates the shared preset object; flipping it again here would undo it in memory.
                 val next = !preset.visibleInLists
+                ui.commitRename()
                 if (id != null && LabelPresetStore.setVisibleInLists(id, next)) {
                     preset.visibleInLists = next
                     ui.changed()
@@ -344,14 +356,14 @@ private fun RowActions(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Bool
         )
         IconButton(
             "copy", "Copy Preset", {
-                ui.editingId = null
+                ui.commitRename()
                 ui.duplicating = preset
             },
             enabled = !blockOnly && id != null, style = IconButtonStyle.Framed,
         )
         IconButton(
             "upload", "Share Preset", {
-                ui.editingId = null
+                ui.commitRename()
                 ui.sending = preset
             },
             enabled = sharingOk && !blockOnly && id != null, style = IconButtonStyle.Framed,
@@ -359,7 +371,7 @@ private fun RowActions(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Bool
         IconButton("paintbrush", "Edit Preset", { ui.edit(preset) }, style = IconButtonStyle.Framed)
         IconButton(
             "trash", "Delete Preset", {
-                ui.editingId = null
+                ui.commitRename()
                 openDeleteConfirmation(ui, preset)
             },
             enabled = !blockOnly && total > 1, style = IconButtonStyle.Framed, danger = true,
@@ -380,10 +392,10 @@ private fun PresetKeybind(preset: LabelPreset, modifier: Modifier) {
         if (it.type == InputConstants.Type.MOUSE) OneConfigKeybind(null, intArrayOf(it.value), 0, 0L) { false }
         else OneConfigKeybind(intArrayOf(it.value), null, 0, 0L) { false }
     }
-    TooltipBox(
-        if (mapping == null) "Restart Minecraft to register this preset keybind." else null,
-        modifier,
-    ) {
+    // Classic: the bound key on hover, or why the field is disabled.
+    val tooltip = if (mapping == null) "Restart Minecraft to register this preset keybind."
+    else "Keybind: " + live { WaypointsClient.getKeybindDisplayLabel(mapping).string }
+    TooltipBox(tooltip, modifier) {
         KeybindField(bind, { changed ->
             if (mapping == null) return@KeybindField
             val code = changed?.keyCodes?.firstOrNull()
@@ -414,12 +426,12 @@ private fun PresetFooter(ui: PresetLibraryUi) {
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton("Done", {
-                ui.editingId = null
+                ui.commitRename()
                 ui.notifyParent()
                 ui.close()
             })
             Box(Modifier.weight(1f))
-            TextButton("Create New", { ui.editingId = null; ui.creating = true }, style = ControlStyle.Primary, leading = { Icon("plus", null, Modifier.size(16.dp)) })
+            TextButton("Create New", { ui.commitRename(); ui.creating = true }, style = ControlStyle.Primary, leading = { Icon("plus", null, Modifier.size(16.dp)) })
         }
     }
 }
@@ -433,7 +445,15 @@ private fun InvitationBanner(ui: PresetLibraryUi) {
     if (items.isEmpty()) return
     val index = ui.invitationIndex.coerceIn(0, items.lastIndex)
     val item = items[index]
-    val remaining = live { PresetInvitations.get().remainingSeconds(item.id()) }
+    // Classic redraws the countdown every frame; re-reading it four times a second keeps each step on time.
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(item.id()) {
+        while (true) {
+            delay(250)
+            tick++
+        }
+    }
+    val remaining = live { tick; PresetInvitations.get().remainingSeconds(item.id()) }
     if (remaining == 0) return
     val valid = remember(item.id()) {
         runCatching { com.wwaypoints.client.label.preset.SharedPresetSnapshot.preview(item.payload()) }.isSuccess

@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.wwaypoints.WaypointsClient
 import com.wwaypoints.client.WaypointIcons
 import com.wwaypoints.client.WaypointTemplates
+import kotlinx.coroutines.delay
 import net.minecraft.client.gui.screens.Screen
 import org.polyfrost.compose.minecraft.mc.McItemIcon
 import org.polyfrost.design.ui.components.CardBorder
@@ -36,6 +39,7 @@ import org.polyfrost.design.ui.components.ScrollContainer
 import org.polyfrost.design.ui.components.Text
 import org.polyfrost.design.ui.components.TextButton
 import org.polyfrost.design.ui.components.cardSurface
+import org.polyfrost.design.ui.components.popupSurface
 import org.polyfrost.design.ui.components.selectableRow
 import org.polyfrost.design.ui.theme.PolyTheme
 
@@ -45,11 +49,21 @@ import org.polyfrost.design.ui.theme.PolyTheme
 /** Classic rows are 26 layout units tall. */
 private val PICKER_ROW_HEIGHT = 26.dp
 
+/** How long the classic list shows a status toast. */
+private const val STATUS_MILLIS = 2800L
+
 internal class OneClientTemplatePickerWindow(
     previous: Screen?,
     private val classicParent: Screen?,
     private val onApplied: Runnable?,
 ) : OneClientWindowScreen("Use Template", previous) {
+    /**
+     * Message shown over the list. Classic reports a blocked apply on the waypoint list drawn
+     * behind its popup; the native list is hidden behind this window, so the picker shows it.
+     */
+    private val status = mutableStateOf("")
+    private val statusId = mutableIntStateOf(0)
+
     override fun classicSize(layoutWidth: Int, layoutHeight: Int): Pair<Int, Int> = templatePickerUnits()
 
     @Composable
@@ -59,6 +73,11 @@ internal class OneClientTemplatePickerWindow(
         val templates = live { WaypointTemplates.all().filterNotNull() }
         var selectedName by remember { mutableStateOf<String?>(null) }
         val selected = templates.firstOrNull { it.name != null && it.name == selectedName }
+        LaunchedEffect(statusId.intValue) {
+            val id = statusId.intValue
+            delay(STATUS_MILLIS)
+            if (id == statusId.intValue) status.value = ""
+        }
         Box(Modifier.fillMaxWidth().weight(1f).cardSurface(hoverGlow = false, border = CardBorder.Solid)) {
             if (templates.isEmpty()) {
                 Box(Modifier.fillMaxWidth().padding(spacing.l), contentAlignment = Alignment.Center) { EmptyState("No templates yet") }
@@ -73,6 +92,14 @@ internal class OneClientTemplatePickerWindow(
                         }
                     }
                 }
+            }
+            if (status.value.isNotEmpty()) {
+                Text(
+                    status.value,
+                    Modifier.align(Alignment.TopCenter).padding(top = spacing.xs).popupSurface().padding(horizontal = spacing.m, vertical = spacing.xs),
+                    color = theme.textColorSecondary, style = PolyTheme.typography.small, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, legacyFormatting = false,
+                )
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.s, Alignment.CenterHorizontally)) {
@@ -90,7 +117,10 @@ internal class OneClientTemplatePickerWindow(
             OneClientPages.changed()
             dismiss()
         } else {
-            list?.showStatusToast("Cannot apply template: waypoints in the way")
+            val message = "Cannot apply template: waypoints in the way"
+            list?.showStatusToast(message)
+            status.value = message
+            statusId.intValue++
         }
     }
 }

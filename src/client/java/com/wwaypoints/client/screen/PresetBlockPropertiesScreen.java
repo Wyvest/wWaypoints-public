@@ -25,6 +25,8 @@ final class PresetBlockPropertiesScreen extends ScaledModalScreen {
 		this.presetId = presetId;
 	}
 
+	String nativePresetId() { return presetId; }
+
 	@Override
 	protected void initModal() {
 		LabelPreset preset = preset();
@@ -46,7 +48,7 @@ final class PresetBlockPropertiesScreen extends ScaledModalScreen {
 			current.blockRender = !current.blockRender;
 			edits.save(current);
 			refreshState();
-		}).withDefault(() -> true);
+		}).withDefault(() -> PresetBlockPropertiesActions.DEFAULT_BLOCK_DISPLAY);
 		BlockPropertiesUi.addPresetBlockDisplayRow(this::addModalWidget, blockDisplayToggle, x, y, w, LabelPresetStore.isBlockOnlyPreset(preset));
 		y += rowH + gap;
 
@@ -56,7 +58,7 @@ final class PresetBlockPropertiesScreen extends ScaledModalScreen {
 			current.blockThroughWalls = !current.blockThroughWalls;
 			edits.save(current);
 			refreshState();
-		}).withDefault(() -> false);
+		}).withDefault(() -> PresetBlockPropertiesActions.DEFAULT_THROUGH_WALLS);
 		BlockPropertiesUi.addRow(this::addModalWidget, throughWallsToggle, x, y, w, "Through Walls", "Show highlights behind blocks.");
 		y += rowH + gap;
 

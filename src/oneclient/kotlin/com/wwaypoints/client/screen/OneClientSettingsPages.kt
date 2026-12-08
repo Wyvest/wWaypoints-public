@@ -12,7 +12,10 @@ import com.wwaypoints.client.ToggleSneakService
 import com.wwaypoints.client.UiScale
 import com.wwaypoints.client.compat.OneConfigThemeBridge
 import com.wwaypoints.client.label.preset.LabelPresetStore
+import com.wwaypoints.protocol.WaypointsFeature
+import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
+import net.minecraft.network.chat.Component
 import org.polyfrost.design.ui.components.Switch
 import org.polyfrost.design.ui.components.TextButton
 
@@ -171,6 +174,8 @@ internal fun OneClientHoplitePage() = OneClientPage {
     }
 }
 
+private val extrasStatus = PageStatus()
+
 @Composable
 internal fun OneClientExtrasPage() = OneClientPage {
     val cfg = live { config() }
@@ -180,25 +185,15 @@ internal fun OneClientExtrasPage() = OneClientPage {
             "Enable extra features",
             "Enable additional features unrelated to waypoints." + if (on) "" else " Some servers may ban you for using these features.",
             on, default = false,
-        ) { enabled ->
-            val client = Minecraft.getInstance()
-            if (!enabled) {
-                try {
-                    SneakKeybindMigration.restoreHoldIfNeeded(client, WaypointsClient.getToggleSneakKey())
-                } catch (failure: IllegalStateException) {
-                    return@SwitchRow
-                }
-            }
-            saved {
-                cfg.extrasEnabled = enabled
-                if (!enabled) ToggleSneakService.forceDisable(client)
-            }
-        }
+        ) { enabled -> setExtras(cfg, enabled) }
+        StatusRow(extrasStatus)
     }
     Section("Extra features") {
+        // ON means the sign editor is suppressed; a server that blocks sign changes reads OFF and locks the row.
         SwitchRow(
             "Disable Sign GUI popup", "Placing signs will not open the sign editor. A server can turn this feature off.",
             live { ServerFeaturePolicy.suppressesSignEditor(cfg) }, on, default = !DEFAULTS.signGuiPopup,
+            restricted = live { !ServerFeaturePolicy.allows(WaypointsFeature.SIGN_MODIFICATIONS) }, stored = live { !cfg.signGuiPopup },
         ) { saved { cfg.signGuiPopup = !it } }
         SwitchRow(
             "Nick Hider", "Show your real account name, skin and cape locally instead of a server nick.",
@@ -213,6 +208,23 @@ internal fun OneClientExtrasPage() = OneClientPage {
         ButtonRow("Toggle Sneak options", "Choose how Toggle Sneak behaves and where its indicator appears.", "Edit", on) {
             openClassicSettings(SettingsScreen.Page.HOPLITE_EXTRAS)
         }
+    }
+}
+
+/** Classic's master switch: turning extras off first restores the vanilla hold-to-sneak key, or says why it can't. */
+private fun setExtras(cfg: ModConfig, enabled: Boolean) {
+    val client = Minecraft.getInstance()
+    if (!enabled) {
+        try {
+            SneakKeybindMigration.restoreHoldIfNeeded(client, WaypointsClient.getToggleSneakKey())
+        } catch (failure: IllegalStateException) {
+            extrasStatus.show(Component.literal(failure.message ?: ""), ChatFormatting.RED)
+            return
+        }
+    }
+    saved {
+        cfg.extrasEnabled = enabled
+        if (!enabled) ToggleSneakService.forceDisable(client)
     }
 }
 

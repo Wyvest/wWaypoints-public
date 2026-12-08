@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -25,7 +27,10 @@ import org.polyfrost.design.ui.components.CardBorder
 import org.polyfrost.design.ui.components.ControlRow
 import org.polyfrost.design.ui.components.ControlStyle
 import org.polyfrost.design.ui.components.Divider
+import org.polyfrost.design.ui.components.Icon
 import org.polyfrost.design.ui.components.MenuAction
+import org.polyfrost.design.ui.components.Switch
+import org.polyfrost.design.ui.components.TooltipBox
 import org.polyfrost.design.ui.components.contextMenu
 import org.polyfrost.oneconfig.api.ui.v1.components.KeybindField
 import org.polyfrost.design.ui.components.SectionHeader
@@ -67,12 +72,20 @@ internal fun OneClientPage(content: @Composable ColumnScope.() -> Unit) {
         }
     }
     val inSegment = LocalSection.current != null
-    Column(
-        Modifier.fillMaxWidth().padding(bottom = if (inSegment) 0.dp else PolyTheme.current.spacing.l),
-        verticalArrangement = Arrangement.spacedBy(PolyTheme.current.spacing.xl),
-        content = content,
-    )
+    CompositionLocalProvider(LocalModAllowed provides live { ServerFeaturePolicy.allowsMod() }) {
+        Column(
+            Modifier.fillMaxWidth().padding(bottom = if (inSegment) 0.dp else PolyTheme.current.spacing.l),
+            verticalArrangement = Arrangement.spacedBy(PolyTheme.current.spacing.xl),
+            content = content,
+        )
+    }
 }
+
+/**
+ * False while the server has turned wWaypoints off. Changes are refused then (see [saved]), so
+ * setting rows show classic's "Restricted by server" lock instead of silently ignoring clicks.
+ */
+internal val LocalModAllowed = staticCompositionLocalOf { true }
 
 /**
  * The section a OneClient marker row renders. OneClient's mod page draws that section's
@@ -114,6 +127,14 @@ private fun Modifier.resettable(modified: Boolean, enabled: Boolean, onReset: ((
     if (onReset == null) this
     else contextMenu { listOf(MenuAction("Reset to default", onReset, icon = "refresh", enabled = enabled && modified)) }
 
+/** Classic's lock for a setting the server has turned off, with the same "Restricted by server" tip. */
+@Composable
+internal fun RestrictedLock() {
+    TooltipBox(SettingsServerRestriction.LABEL) {
+        Icon("lock", SettingsServerRestriction.LABEL, Modifier.size(16.dp))
+    }
+}
+
 @Composable
 internal fun SectionScope.SwitchRow(
     label: String,
@@ -121,13 +142,27 @@ internal fun SectionScope.SwitchRow(
     checked: Boolean,
     enabled: Boolean = true,
     default: Boolean? = null,
+    /** Turned off by the server: the switch is locked and says why. */
+    restricted: Boolean = false,
+    /** The saved choice when it differs from what is shown (a server lock reads OFF). */
+    stored: Boolean = checked,
     onChange: (Boolean) -> Unit,
 ) {
+    val locked = restricted || !LocalModAllowed.current
+    val active = enabled && !locked
     val reset = default?.let { { onChange(it) } }
+    if (locked) {
+        Row(label, description, enabled = false, modified = default != null && stored != default, onReset = reset) {
+            // The row adds the lock itself while the whole mod is off; don't show two.
+            if (LocalModAllowed.current || reset == null) RestrictedLock()
+            Switch(checked, onChange, enabled = false, stateLabel = false)
+        }
+        return
+    }
     separator()
     ToggleRow(
-        label, checked, onChange, Modifier.resettable(default != null && checked != default, enabled, reset),
-        description = description, enabled = enabled, control = ToggleControl.Switch, framed = false,
+        label, checked, onChange, Modifier.resettable(default != null && stored != default, active, reset),
+        description = description, enabled = active, control = ToggleControl.Switch, framed = false,
     )
 }
 
@@ -141,7 +176,12 @@ internal fun SectionScope.Row(
     trailing: @Composable RowScope.() -> Unit,
 ) {
     separator()
-    ControlRow(label, Modifier.resettable(modified, enabled, onReset), description = description, enabled = enabled, trailing = trailing)
+    // A setting row (one with a default) is locked while the server has turned wWaypoints off.
+    val locked = onReset != null && !LocalModAllowed.current
+    ControlRow(label, Modifier.resettable(modified, enabled && !locked, onReset), description = description, enabled = enabled && !locked) {
+        if (locked) RestrictedLock()
+        trailing()
+    }
 }
 
 @Composable
@@ -167,7 +207,7 @@ internal fun <T> SectionScope.SelectRow(
     default: T? = null,
     onSelect: (T) -> Unit,
 ) = Row(label, description, enabled, default != null && selected != default, default?.let { { onSelect(it) } }) {
-    Select(selected, options, onSelect, Modifier.width(180.dp), label = name, enabled = enabled)
+    Select(selected, options, onSelect, Modifier.width(180.dp), label = name, enabled = enabled && LocalModAllowed.current)
 }
 
 @Composable
@@ -187,7 +227,7 @@ internal fun SectionScope.SliderRow(
         Modifier.width(220.dp),
         range = range.first.toFloat()..range.last.toFloat(),
         step = 1f,
-        enabled = enabled,
+        enabled = enabled && LocalModAllowed.current,
         valueText = { format(it.toInt()) },
     )
 }

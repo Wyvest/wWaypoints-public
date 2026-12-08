@@ -48,7 +48,7 @@ internal object OneClientPageRefresh {
             SharingAuthService.get().snapshot(),
             SharingAvailability.outdated(),
             ServerFeaturePolicy.allowsMod(),
-            cfg?.let(ServerFeaturePolicy::suppressesSignEditor),
+            ServerFeaturePolicy.disabledMask(),
             LabelPresetStore.myPresets().map { listOf(it?.id, it?.name, it?.isBuiltIn) },
             LabelPresetStore.defaultPreset()?.id,
             pending.map { it.id() },

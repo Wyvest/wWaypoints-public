@@ -648,7 +648,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		}
 		boolean tab = event != null && event.key() == GLFW.GLFW_KEY_TAB && editingPresetId == null;
 		if (tab) {
-			boolean forward = (event.modifiers() & GLFW.GLFW_MOD_SHIFT) == 0;
+			boolean forward = !com.wwaypoints.client.compat.InputCompat.isShiftDown(event);
 			if (PresetLibraryMyPresetRows.tabToAdjacentRow(this, forward)) return true;
 			if (embeddedMode && getFocused() != null
 				&& nextFocusPath(new net.minecraft.client.gui.navigation.FocusNavigationEvent.TabNavigation(forward)) == null) {

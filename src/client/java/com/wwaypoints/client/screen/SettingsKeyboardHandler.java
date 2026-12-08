@@ -16,7 +16,7 @@ final class SettingsKeyboardHandler {
 	static boolean keyPressed(SettingsScreen screen, KeyEvent event, Function<KeyEvent, Boolean> fallback) {
 		var library = SettingsPageRouter.showingEmbeddedPresetLibrary(screen) ? screen.embeddedPresetLibrary : null;
 		if (library != null && screen.getFocused() != null && event != null && event.key() == GLFW.GLFW_KEY_TAB) {
-			boolean forward = (event.modifiers() & GLFW.GLFW_MOD_SHIFT) == 0;
+			boolean forward = !com.wwaypoints.client.compat.InputCompat.isShiftDown(event);
 			if (screen.nextFocusPath(new net.minecraft.client.gui.navigation.FocusNavigationEvent.TabNavigation(forward)) == null) {
 				screen.setFocused(null);
 			}

@@ -107,7 +107,11 @@ internal class PresetLibraryUi(val parent: Screen?, val close: () -> Unit) {
         (parent as? PresetLibraryScreen.PresetLibraryParent)?.onPresetLibraryClosed()
     }
 
-    fun changed() = OneClientPages.changed()
+    /** Classic re-syncs preset keybinds on every rebuild, so new and copied presets get a key slot. */
+    fun changed() {
+        WaypointsClient.syncPresetCreateKeybindings()
+        OneClientPages.changed()
+    }
 
     fun commitRename(id: String, value: String) {
         editingId = null
@@ -382,7 +386,7 @@ private fun visible(preset: LabelPreset) = preset.visibleInLists
 @Composable
 private fun PresetKeybind(preset: LabelPreset, modifier: Modifier) {
     val id = preset.id
-    val mapping = remember(id) { if (id != null) WaypointsClient.getPresetCreateWaypointKey(id) else null }
+    val mapping = live { if (id != null) WaypointsClient.getPresetCreateWaypointKey(id) else null }
     val key = live { mapping?.let { InputConstants.getKey(it.saveString()) } }
     val bind = key?.takeIf { it != InputConstants.UNKNOWN }?.let {
         if (it.type == InputConstants.Type.MOUSE) OneConfigKeybind(null, intArrayOf(it.value), 0, 0L) { false }

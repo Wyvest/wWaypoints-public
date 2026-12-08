@@ -321,6 +321,17 @@ internal class OneClientWaypointListBackend(front: Screen) {
         return handled
     }
 
+    /**
+     * Classic Escape order before the window closes: an open classic menu closes first, then an
+     * unfinished create draft opens the "Waypoint not created" confirmation.
+     */
+    fun escape(modifiers: Int): Boolean {
+        if (!ready()) return false
+        val handled = WaypointListKeyHandler.keyPressed(screen, Minecraft.getInstance(), KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, modifiers)) { false }
+        if (handled) changed()
+        return handled
+    }
+
     fun keyReleased(key: Int, modifiers: Int) {
         if (ready()) screen.keyReleased(KeyEvent(key, 0, modifiers))
     }

@@ -73,6 +73,15 @@ internal class OneClientWaypointScreen(parent: Screen?) : OneClientWindowScreen(
         return event.key() != GLFW.GLFW_KEY_ESCAPE && backend.keyPressed(event.key(), event.modifiers())
     }
 
+    /**
+     * Reached for Escape only after OneClient's own menus and popups passed on it. Like the
+     * classic menu, an unfinished create draft then asks before the window closes.
+     */
+    override fun handleKeyPressed(key: Int, modifiers: Int): Boolean {
+        if (key == GLFW.GLFW_KEY_ESCAPE && backend.escape(modifiers)) return true
+        return super.handleKeyPressed(key, modifiers)
+    }
+
     override fun keyReleased(event: KeyEvent): Boolean {
         backend.keyReleased(event.key(), event.modifiers())
         return super.keyReleased(event)

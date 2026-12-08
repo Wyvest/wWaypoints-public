@@ -294,10 +294,13 @@ private fun StylistGeom.StylistDropdown(ui: StylistUiState, raw: UiDropdown<*>, 
         )
         if (expanded) {
             DisposableEffect(id) { onDispose { ui.occluders.remove(id) } }
-            // The body is drawn scaled down to the classic size; popups are not, so scale their density to match.
+            // The body is drawn scaled down to the classic size, but popups are not: scale their density to
+            // match, and anchor them to a box of the button's on-screen size (the popup measures its anchor
+            // unscaled, which made the menu twice as wide and placed it too low).
+            val scale = ui.contentScale.floatValue
             val host = LocalDensity.current
-            val scaled = Density(host.density * ui.contentScale.floatValue, host.fontScale)
-            CompositionLocalProvider(LocalDensity provides scaled) {
+            val scaled = Density(host.density * scale, host.fontScale)
+            Box(Modifier.fillMaxSize(scale)) { CompositionLocalProvider(LocalDensity provides scaled) {
                 DropdownMenu(
                     true,
                     { if (ui.openDropdown.value == id) ui.openDropdown.value = null },
@@ -311,7 +314,7 @@ private fun StylistGeom.StylistDropdown(ui: StylistUiState, raw: UiDropdown<*>, 
                     Modifier.onGloballyPositioned { ui.occluders[id] = it.boundsInWindow() },
                     matchAnchorWidth = true,
                 )
-            }
+            } }
         }
     }
 }

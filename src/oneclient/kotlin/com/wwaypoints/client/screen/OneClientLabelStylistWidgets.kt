@@ -319,7 +319,10 @@ private fun StylistGeom.StylistDropdown(ui: StylistUiState, raw: UiDropdown<*>, 
     }
 }
 
-/** `UiRangeSlider`: the two value boxes and the track with both handles. */
+/**
+ * `UiRangeSlider`: the two value boxes centred above the track with an arrow between them, as
+ * classic draws them, and the track with both handles.
+ */
 @Composable
 private fun StylistGeom.StylistRangeSlider(w: UiRangeSlider) {
     val inner = StylistGeom(u, w.x, w.y)
@@ -328,6 +331,14 @@ private fun StylistGeom.StylistRangeSlider(w: UiRangeSlider) {
         inner.Place(r[0], r[1], r[2], r[3], Modifier.themedSurface(SurfaceKind.Field)) {
             Text(w.nativeValueText(start), Modifier.align(Alignment.Center), style = PolyTheme.typography.small, maxLines = 1)
         }
+    }
+    val box = w.nativeValueBox(true)
+    val arrowEnd = w.nativeValueBox(false)
+    inner.Place(box[0] + box[2], box[1], max(1, arrowEnd[0] - box[0] - box[2]), box[3]) {
+        Icon(
+            "right-arrow", null, Modifier.align(Alignment.Center).size(dp(box[3]) * 0.7f),
+            tint = if (w.active) PolyTheme.current.textColor else PolyTheme.current.textColorSecondary,
+        )
     }
     val track = w.nativeTrack()
     val trackW = max(1, track[2])

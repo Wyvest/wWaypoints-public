@@ -314,12 +314,16 @@ internal class OneClientWaypointListBackend(front: Screen) {
         applyGeometry()
         val scale = screen.screenScale.toDouble()
         screen.mouseScrolled(classicX(local.x) * scale, classicY(local.y) * scale, 0.0, notches.toDouble())
+        // Row positions are cached per scroll offset and the idle frame loop no longer redraws,
+        // so lay the rows out for the new offset before this redraw.
+        screen.ensureLayoutCache()
         bump()
     }
 
     fun scrollTo(offsetPx: Double) {
         if (!ready()) return
         screen.listScroll = screen.clampListScroll(offsetPx / unit, screen.layoutContentHeight.roundToInt())
+        screen.ensureLayoutCache()
         bump()
     }
 

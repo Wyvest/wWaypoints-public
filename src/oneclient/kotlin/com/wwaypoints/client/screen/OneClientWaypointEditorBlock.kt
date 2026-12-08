@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.input.KeyEvent
+import org.polyfrost.design.ui.components.Icon
 import org.polyfrost.design.ui.components.NumberField
 import org.polyfrost.design.ui.components.Slider
 import org.polyfrost.design.ui.components.Switch
@@ -109,35 +111,54 @@ internal fun AdvancedCard(e: OneClientEditorEngine, modifier: Modifier = Modifie
                 Modifier.fillMaxWidth(), icon = "dots-grid", tooltip = tip, switchAtEnd = true,
             ) { OneClientEditor.act { WaypointListSpecialPropertyActions.toggleOpenClump(it) } }
         }
-        if (collapse) CollapseDistance(e, tip)
-        if (keybind) FolderShortcut(e)
-        if (locked) {
-            val on = e.isCurrentLockEnabled()
-            EditorToggle("Locked", on, e.usable(e.lockedToggleRow), Modifier.fillMaxWidth(), icon = if (on) "lock" else "unlock", switchAtEnd = true) {
-                OneClientEditor.act { it.toggleCurrentLock() }
+        // Classic puts Collapse Distance and Locked side by side in the group editor.
+        if (collapse && locked) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PolyTheme.current.spacing.l)) {
+                CollapseDistance(e, tip, Modifier.weight(1f))
+                LockedToggle(e, Modifier.weight(1f))
             }
+        } else if (collapse) {
+            CollapseDistance(e, tip, Modifier.fillMaxWidth())
         }
+        if (keybind) FolderShortcut(e)
+        if (locked && !collapse) LockedToggle(e, Modifier.fillMaxWidth())
     }
 }
 
 @Composable
-private fun CollapseDistance(e: OneClientEditorEngine, tip: String?) {
+private fun LockedToggle(e: OneClientEditorEngine, modifier: Modifier) {
+    val on = e.isCurrentLockEnabled()
+    EditorToggle("Locked", on, e.usable(e.lockedToggleRow), modifier, icon = if (on) "lock" else "unlock", switchAtEnd = true) {
+        OneClientEditor.act { it.toggleCurrentLock() }
+    }
+}
+
+@Composable
+private fun CollapseDistance(e: OneClientEditorEngine, tip: String?, modifier: Modifier) {
+    val theme = PolyTheme.current
     val value = WaypointListSpecialPropertyActions.getSelectedGroupCollapseDistance(e)
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = dragging ?: value
-    LockTip(tip) {
-        Column {
+    val enabled = e.usable(e.groupCollapseDistanceSlider)
+    // Classic row: icon and "Collapse Distance" on the left, the slider with its value above it on the right.
+    LockTip(tip) { Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(theme.spacing.s)) {
+        Icon("group", null, Modifier.size(16.dp), tint = theme.textColorSecondary)
+        Text(
+            "Collapse Distance", style = PolyTheme.typography.bodyMedium, maxLines = 1,
+            color = if (enabled) theme.textColor else theme.textColorSecondary,
+        )
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             EditorCaption(WaypointListSpecialPropertyActions.groupCollapseDistanceLabel(e, shown).string)
             Slider(
                 shown, { dragging = it }, Modifier.fillMaxWidth(), range = 8f..128f, step = 1f,
-                enabled = e.usable(e.groupCollapseDistanceSlider),
+                enabled = enabled,
                 onValueChangeFinished = {
                     dragging?.let { picked -> OneClientEditor.act { WaypointListSpecialPropertyActions.setSelectedGroupCollapseDistance(it, picked) } }
                     dragging = null
                 },
             )
         }
-    }
+    } }
 }
 
 /**

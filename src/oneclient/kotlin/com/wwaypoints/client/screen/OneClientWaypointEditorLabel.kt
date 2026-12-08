@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -138,6 +139,8 @@ internal fun ColorRow(e: OneClientEditorEngine, pickers: EditorPickers, caption:
     val enabled = e.usable(e.colorEyedropperButton) && !e.isCurrentEditLocked()
     val folder = WaypointListDetailsStateController.folderEditorActive(e)
     val current = e.currentColorRgb and 0xFFFFFF
+    // Classic caps the swatch size, so a wide card (the group editor) does not stretch them.
+    val maxSwatch = classicDp(WaypointListColorPickerController.colorSwatchSize(e))
     Column {
         if (caption) EditorCaption("Waypoint Color")
         LockTip(lockTip(e)) {
@@ -145,7 +148,7 @@ internal fun ColorRow(e: OneClientEditorEngine, pickers: EditorPickers, caption:
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 for (index in 0 until WaypointListScreen.QUICK_COLOR_SWATCH_COUNT) {
                     val rgb = WaypointListColorPickerController.quickColorSwatchRgb(e, index) and 0xFFFFFF
-                    Swatch(rgb, WaypointListColorPickerRenderer.swatchMatches(current, rgb), enabled, Modifier.weight(1f).contextMenu {
+                    Swatch(rgb, WaypointListColorPickerRenderer.swatchMatches(current, rgb), enabled, Modifier.weight(1f, fill = false).widthIn(max = maxSwatch).contextMenu {
                         listOf(
                             MenuAction("Edit swatch", { editSwatch(pickers, index) }, icon = "paintbrush", enabled = enabled),
                             MenuAction("Reset swatch", {
@@ -159,9 +162,9 @@ internal fun ColorRow(e: OneClientEditorEngine, pickers: EditorPickers, caption:
                         )
                     }) { clickSwatch(e, pickers, index) }
                 }
-                PickerButton(enabled, Modifier.weight(1f)) { pickers.colorSlot = EditorPickers.CURRENT }
+                PickerButton(enabled, Modifier.weight(1f, fill = false).widthIn(max = maxSwatch)) { pickers.colorSlot = EditorPickers.CURRENT }
                 Box(
-                    Modifier.weight(0.45f).aspectRatio(0.45f / 1.2f)
+                    Modifier.weight(0.45f, fill = false).widthIn(max = maxSwatch * 0.45f).aspectRatio(0.45f / 1.2f)
                         .background(Color(0xFF000000.toInt() or current), RoundedCornerShape(3.dp))
                         .border(1.dp, PolyTheme.current.borderColor, RoundedCornerShape(3.dp)),
                 )

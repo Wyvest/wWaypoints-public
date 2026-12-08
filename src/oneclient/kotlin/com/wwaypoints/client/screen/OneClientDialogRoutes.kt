@@ -13,5 +13,4 @@ internal fun registerDialogRoutes() {
     OneClientRoutes.register(PresetDeleteConfirmScreen::class.java) { OneClientPresetDeleteDialog(it) }
     OneClientRoutes.register(WaypointCreateMenuScreen::class.java) { OneClientCreateMenuDialog(it) }
     OneClientRoutes.register(ImportFromWorldScreen::class.java) { OneClientImportWorldWindow(it) }
-    OneClientRoutes.register(HopliteAppearanceScreen::class.java) { OneClientHopliteWindow(it) }
 }

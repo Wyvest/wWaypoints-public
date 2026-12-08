@@ -69,7 +69,10 @@ import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
 // The "My presets" list of the OneClient Preset Library: the classic rows (drag handle, preview,
 // name, keybind, show/hide, copy, share, edit, delete), the invitation banner and the footer.
 
-private val ROW_HEIGHT = 70.dp
+/** Classic rows are 74 units with a 4-unit gap; sizes below are classic units times [LIBRARY_DP_PER_UNIT]. */
+private fun units(value: Int) = (value * LIBRARY_DP_PER_UNIT).dp
+
+private val ROW_HEIGHT = units(70)
 
 /** State shared by the library body and its dialogs. */
 internal class PresetLibraryUi(val parent: Screen?, val close: () -> Unit) {
@@ -226,7 +229,7 @@ private fun PresetRow(
     val editing = id != null && ui.editingId == id
     val draggable = !blockOnly && !editing && id != null
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val twoLine = maxWidth < 480.dp
+        val twoLine = maxWidth < units(480)
         Row(
             Modifier.fillMaxWidth().height(ROW_HEIGHT)
                 .reorderItem(reorder, id ?: index, index, draggable)
@@ -237,9 +240,9 @@ private fun PresetRow(
             horizontalArrangement = Arrangement.spacedBy(spacing.m),
         ) {
             Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) {
-                if (!blockOnly) Icon("dots-vertical", "Drag to reorder", Modifier.size(16.dp), tint = if (visible) theme.textColorSecondary else theme.mutedText)
+                if (!blockOnly) Icon("dots-grid", "Drag to reorder", Modifier.size(16.dp), tint = if (visible) theme.textColorSecondary else theme.mutedText)
             }
-            PresetPreviewBox(preset, Modifier.size(if (twoLine) 56.dp else 60.dp))
+            PresetPreviewBox(preset, Modifier.size(if (twoLine) units(56) else units(60)))
             if (twoLine) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     NameCell(ui, preset, blockOnly, visible, editing, Modifier.fillMaxWidth())
@@ -330,7 +333,7 @@ private fun RowActions(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Bool
     val id = preset.id
     val sharingOk = !SharingAvailability.outdated()
     Row(horizontalArrangement = Arrangement.spacedBy(spacing.s), verticalAlignment = Alignment.CenterVertically) {
-        PresetKeybind(preset, Modifier.width(if (compact) 96.dp else 110.dp))
+        PresetKeybind(preset, Modifier.width(if (compact) units(96) else units(110)))
         IconButton(
             if (visible(preset)) "eye" else "eye-off",
             if (preset.visibleInLists) "Hide preset" else "Show preset",
@@ -395,7 +398,7 @@ private fun PresetKeybind(preset: LabelPreset, modifier: Modifier) {
             }
             WaypointsClient.rebindKeyMapping(mapping, next)
             OneClientPages.changed()
-        }, Modifier.fillMaxWidth(), enabled = mapping != null, singleKey = true, size = ControlSize.Compact)
+        }, Modifier.fillMaxWidth(), enabled = mapping != null, conflict = false, singleKey = true, size = ControlSize.Compact)
     }
 }
 

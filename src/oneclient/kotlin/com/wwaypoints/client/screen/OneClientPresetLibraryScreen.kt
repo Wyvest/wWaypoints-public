@@ -105,6 +105,10 @@ internal class OneClientPresetLibraryWindow(
 
     override fun classicSize(layoutWidth: Int, layoutHeight: Int): Pair<Int, Int> = classicLibraryUnits()
 
+    /** Classic proportions at the main window's 1.3 dp per unit; small classic panels shrink the content to fit. */
+    override fun dpPerClassicUnit(classicWidth: Int, classicHeight: Int): Float =
+        maxOf(LIBRARY_DP_PER_UNIT, 560f * LIBRARY_DP_PER_UNIT / classicWidth.coerceAtLeast(1), 320f * LIBRARY_DP_PER_UNIT / classicHeight.coerceAtLeast(1))
+
     @Composable
     override fun subtitle(): String = "Manage, reorder, and share your waypoint presets."
 
@@ -125,3 +129,6 @@ internal class OneClientPresetLibraryWindow(
         super.removed()
     }
 }
+
+/** Native dp per classic layout unit in the Preset Library, matching the Waypoints window. */
+internal const val LIBRARY_DP_PER_UNIT = 1.3f

@@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft
 // These signatures are the contract the editor calls; the pickers port fills them in.
 
 /**
- * The HSV color picker shown over the window, with the quick swatches of the classic picker.
+ * The waypoint list's HSV color picker shown over the window, with its quick swatches.
  * [onPick] receives an RGB color (no alpha); [onDismiss] closes it. The classic "eyedropper"
  * button only toggles the expanded picker (it never samples the screen), so the picker itself
  * is the dialog: S/V square, hue rail, hex field and editable quick swatches.
@@ -19,6 +19,15 @@ import net.minecraft.client.Minecraft
 @Composable
 internal fun ColorPickerPopup(initialRgb: Int, folder: Boolean, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     OneClientColorPicker(initialRgb, folder, onPick, onDismiss)
+}
+
+/**
+ * Classic `HsvColorPickerScreen` (stylist, preset and Hoplite colors): square, hue rail, hex,
+ * Cancel and Done only. It has no quick colors, so it never changes the global quick colors.
+ */
+@Composable
+internal fun HsvPickerPopup(classic: HsvColorPickerScreen, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    OneClientColorPicker(classic.nativeInitialRgb(), false, onPick, onDismiss, quickColors = false, title = classic.title.string)
 }
 
 /**

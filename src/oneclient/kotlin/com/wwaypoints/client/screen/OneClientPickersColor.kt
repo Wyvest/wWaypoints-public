@@ -51,9 +51,20 @@ private val HUE_STOPS = listOf(0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0
 
 private fun rgbColor(rgb: Int) = Color(0xFF000000.toInt() or (rgb and 0xFFFFFF))
 
-/** Classic HSV picker (square, hue rail, hex, quick swatches) as a design-ui dialog. */
+/**
+ * Classic HSV picker (square, hue rail, hex) as a design-ui dialog. [quickColors] adds the waypoint
+ * list picker's editable quick-color swatches, which change the global quick colors; the standalone
+ * classic `HsvColorPickerScreen` has none and writes nothing but its own result.
+ */
 @Composable
-internal fun OneClientColorPicker(initialRgb: Int, folder: Boolean, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+internal fun OneClientColorPicker(
+    initialRgb: Int,
+    folder: Boolean,
+    onPick: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    quickColors: Boolean = true,
+    title: String? = null,
+) {
     val theme = PolyTheme.current
     val start = remember { ColorUtil.rgbToHsv(initialRgb and 0xFFFFFF) }
     var hue by remember { mutableFloatStateOf(start[0]) }
@@ -109,7 +120,7 @@ internal fun OneClientColorPicker(initialRgb: Int, folder: Boolean, onPick: (Int
     ModalDialog(
         onDismiss = onDismiss,
         width = dialogWidth.coerceAtLeast(300.dp),
-        title = { Text(if (folder) "Folder Color" else "Pick Color", style = PolyTheme.typography.titleLarge) },
+        title = { Text(title ?: if (folder) "Folder Color" else "Pick Color", style = PolyTheme.typography.titleLarge) },
         scrollBody = false,
         buttons = {
             TextButton("Cancel", { if (editSlot >= 0) endEdit(); onDismiss() }, style = ControlStyle.Secondary)
@@ -129,7 +140,7 @@ internal fun OneClientColorPicker(initialRgb: Int, folder: Boolean, onPick: (Int
                     Modifier.size(56.dp).background(rgbColor(rgb), theme.shapes.medium)
                         .border(1.dp, theme.borderColor, theme.shapes.medium),
                 )
-                Text(
+                if (quickColors) Text(
                     if (editSlot >= 0) "Editing preset ${editSlot + 1}" else if (folder) "Folder" else "Waypoint",
                     color = theme.textColorSecondary,
                     style = PolyTheme.typography.caption,
@@ -159,6 +170,7 @@ internal fun OneClientColorPicker(initialRgb: Int, folder: Boolean, onPick: (Int
             onSubmit = { if (editSlot < 0) { onPick(rgb); onDismiss() } },
             leading = { Box(Modifier.size(16.dp).background(rgbColor(rgb)).border(1.dp, theme.borderColor)) },
         )
+        if (!quickColors) return@ModalDialog
         Text(
             if (editSlot >= 0) "Editing a quick color. Changes save immediately; press Done editing to return."
             else "Quick colors: click to use, double-click or right-click to edit a slot.",

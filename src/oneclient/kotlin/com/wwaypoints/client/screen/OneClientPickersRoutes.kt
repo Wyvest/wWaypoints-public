@@ -45,8 +45,8 @@ internal class OneClientColorPickerHost(
     @Composable
     override fun Dialog() {
         WindowScale {
-            ColorPickerPopup(
-                classic.nativeInitialRgb(), false,
+            HsvPickerPopup(
+                classic,
                 onPick = { rgb -> classic.nativeAccept(rgb) },
                 onDismiss = { if (!finished) { finished = true; closeToParent() } },
             )

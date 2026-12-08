@@ -60,21 +60,21 @@ internal object OneClientEditorSharing {
 
     fun party(folder: Waypoint?): Boolean = SharedFolderModeService.mode(folder) == SharedFolderModeService.Mode.PARTY
 
-    /** Warp request state shared between recompositions, like the classic PartyWarpAction. */
-    var warpPending by mutableStateOf(false)
+    /** Folders with a Warp request in flight, like the classic per-folder PartyWarpAction. */
+    private val warpPending = mutableStateMapOf<String, Boolean>()
 
-    fun warpDisabledReason(): String = when {
+    fun warpDisabledReason(folderId: String?): String = when {
         SharingAvailability.blocked() -> SharingAvailability.hint()
-        warpPending -> "Requesting party warp…"
+        folderId != null && warpPending[folderId] == true -> "Requesting party warp…"
         else -> PartyWarpService.get().disabledReason()
     }
 
-    fun requestWarp() {
-        if (warpDisabledReason().isNotEmpty()) return
-        warpPending = true
+    fun requestWarp(folderId: String) {
+        if (warpDisabledReason(folderId).isNotEmpty()) return
+        warpPending[folderId] = true
         PartyWarpService.get().request { result ->
             Minecraft.getInstance().execute {
-                warpPending = false
+                warpPending.remove(folderId)
                 Toasts.show(if (result.successful()) result.value() else result.error())
                 OneClientPages.changed()
             }
@@ -89,9 +89,10 @@ internal fun WarpButton(e: OneClientEditorEngine) {
     live { }
     val editor = e.sharedFolderEditor ?: return
     if (!editor.active() || !OneClientEditorSharing.party(e.selected)) return
-    val reason = OneClientEditorSharing.warpDisabledReason()
+    val folderId = e.selected?.id ?: return
+    val reason = OneClientEditorSharing.warpDisabledReason(folderId)
     LockTip(reason.ifEmpty { "Warp party to leader's lobby." }) {
-        TextButton("Warp", "lightning-01", OneClientEditorSharing::requestWarp, enabled = reason.isEmpty())
+        TextButton("Warp", "lightning-01", { OneClientEditorSharing.requestWarp(folderId) }, enabled = reason.isEmpty())
     }
 }
 

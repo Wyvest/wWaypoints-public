@@ -100,14 +100,13 @@ internal fun classicLibraryUnits(): Pair<Int, Int> {
 internal class OneClientPresetLibraryWindow(
     private val parentScreen: Screen?,
     private val waypointId: String?,
-) : OneClientWindowScreen("Waypoint Presets", parentScreen, "layers") {
+) : OneClientWindowScreen("Waypoint Presets", parentScreen) {
     private var ui: PresetLibraryUi? = null
 
     override fun classicSize(layoutWidth: Int, layoutHeight: Int): Pair<Int, Int> = classicLibraryUnits()
 
     /** Classic proportions at the main window's 1.3 dp per unit; small classic panels shrink the content to fit. */
-    override fun dpPerClassicUnit(classicWidth: Int, classicHeight: Int): Float =
-        maxOf(LIBRARY_DP_PER_UNIT, 560f * LIBRARY_DP_PER_UNIT / classicWidth.coerceAtLeast(1), 320f * LIBRARY_DP_PER_UNIT / classicHeight.coerceAtLeast(1))
+    override fun dpPerClassicUnit(classicWidth: Int, classicHeight: Int): Float = libraryDpPerUnit(classicWidth, classicHeight)
 
     @Composable
     override fun subtitle(): String = "Manage, reorder, and share your waypoint presets."
@@ -132,3 +131,10 @@ internal class OneClientPresetLibraryWindow(
 
 /** Native dp per classic layout unit in the Preset Library, matching the Waypoints window. */
 internal const val LIBRARY_DP_PER_UNIT = 1.3f
+
+/**
+ * Content scale of the library-sized windows (Presets and Templates share the classic panel):
+ * classic proportions at [LIBRARY_DP_PER_UNIT], shrinking the content when the panel is small.
+ */
+internal fun libraryDpPerUnit(classicWidth: Int, classicHeight: Int): Float =
+    maxOf(LIBRARY_DP_PER_UNIT, 560f * LIBRARY_DP_PER_UNIT / classicWidth.coerceAtLeast(1), 320f * LIBRARY_DP_PER_UNIT / classicHeight.coerceAtLeast(1))

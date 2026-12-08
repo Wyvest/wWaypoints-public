@@ -2,17 +2,21 @@ package com.wwaypoints.client.screen
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -30,6 +34,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.WaypointsClient
@@ -54,7 +59,6 @@ import org.polyfrost.compose.backend.asComposeImageBitmap
 import org.polyfrost.compose.minecraft.mc.McItemIcon
 import org.polyfrost.compose.render.PolyBitmap
 import org.polyfrost.design.ui.components.rememberImageBitmap
-import org.polyfrost.design.ui.components.transparencyCheckerboard
 import org.polyfrost.design.ui.theme.PolyTheme
 import java.nio.file.Path as FilePath
 import kotlin.math.abs
@@ -67,20 +71,71 @@ import kotlin.math.roundToInt
 
 private const val BASE_ICON_PX = 16f
 
-/** A preview tile: transparency checkerboard with the preset's label (or block box) fitted inside. */
+/**
+ * The classic preview tile background: a quiet two-tone dark checker (classic's own tones), not
+ * design-ui's high-contrast transparency grid. It stays dark in light themes because it is a
+ * canvas standing in for the world behind a label: white label text must read as it does in game.
+ */
+@Composable
+internal fun Modifier.previewTile(cell: Dp = 8.dp): Modifier {
+    val theme = PolyTheme.current
+    val shape = theme.shapes.small
+    val alt = PREVIEW_CANVAS_ALT
+    return clip(shape).background(PREVIEW_CANVAS).drawBehind {
+        val side = cell.toPx()
+        if (side <= 0f) return@drawBehind
+        var row = 0
+        var y = 0f
+        while (y < size.height) {
+            var x = if (row % 2 == 0) 0f else side
+            while (x < size.width) {
+                drawRect(alt, Offset(x, y), Size(min(side, size.width - x), min(side, size.height - y)))
+                x += side * 2
+            }
+            y += side
+            row++
+        }
+    }.border(1.dp, theme.borderColor, shape)
+}
+
+// Classic's checker tones (0x2C343C / 0x363F47) laid over its dark panel.
+private val PREVIEW_CANVAS = Color(0xFF1E2329)
+private val PREVIEW_CANVAS_ALT = Color(0xFF262C33)
+
+/** A preview tile with the preset's label (or block box) fitted inside, inset like the classic card. */
 @Composable
 internal fun PresetPreviewBox(preset: LabelPreset?, modifier: Modifier = Modifier, unit: Float = 50f) {
-    val theme = PolyTheme.current
-    Box(
-        modifier.transparencyCheckerboard(8.dp).border(1.dp, theme.borderColor, theme.shapes.small).clipToBounds(),
-        contentAlignment = Alignment.Center,
+    BoxWithConstraints(modifier.previewTile().clipToBounds(), contentAlignment = Alignment.Center) {
+        if (preset == null) return@BoxWithConstraints
+        // Classic insets the label 5 and the block 3 layout units inside a 60-unit tile.
+        val side = min(maxWidth.value, maxHeight.value)
+        if (LabelPresetStore.isBlockOnlyPreset(preset)) BlockOnlyPreview(preset, Modifier.fillMaxSize().padding((side * 3f / 60f).dp))
+        else GameLabelPreview(preset.composition, preset.globals, preset, Modifier.fillMaxSize().padding((side * 5f / 60f).dp), unit)
+    }
+}
+
+/** The sample waypoint the classic library previews use ("wWaypoint", 50 blocks away). */
+private val PREVIEW_WAYPOINT = Waypoint("preset_create_preview", BlockPos.ZERO, "w", 0x4CAEFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL)
+
+/**
+ * A preset's label drawn by the game exactly as the classic library draws it (the in-world
+ * renderer and the Minecraft font), falling back to Compose drawing outside wWaypoints windows.
+ */
+@Composable
+internal fun GameLabelPreview(
+    composition: LabelComposition?,
+    globals: LabelGlobals?,
+    preset: LabelPreset?,
+    modifier: Modifier = Modifier,
+    unit: Float = 50f,
+) {
+    McPreviewBox(
+        modifier,
+        { g, x, y, w, h ->
+            if (composition != null) LabelPresetPreviewRenderer.render(g, composition, globals, preset, PREVIEW_WAYPOINT, x, y, w, h, 50)
+        },
     ) {
-        if (preset == null) return@Box
-        if (LabelPresetStore.isBlockOnlyPreset(preset)) BlockOnlyPreview(preset, Modifier.fillMaxSize())
-        else LabelPresetPreview(
-            preset.composition, preset.globals, LabelPresetColorService.previewRgb(preset),
-            Modifier.fillMaxSize(), unit,
-        )
+        LabelPresetPreview(composition, globals, LabelPresetColorService.previewRgb(preset), Modifier.fillMaxSize(), unit)
     }
 }
 

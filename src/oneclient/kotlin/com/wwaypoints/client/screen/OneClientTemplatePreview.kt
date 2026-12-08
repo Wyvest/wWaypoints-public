@@ -37,7 +37,6 @@ import org.polyfrost.design.ui.components.ScrollContainer
 import org.polyfrost.design.ui.components.Text
 import org.polyfrost.design.ui.components.popupSurface
 import org.polyfrost.design.ui.components.selectableRow
-import org.polyfrost.design.ui.components.transparencyCheckerboard
 import org.polyfrost.design.ui.theme.PolyTheme
 import kotlin.math.max
 import kotlin.math.min
@@ -71,7 +70,7 @@ private fun thumbFor(template: WaypointTemplates.Template, pixels: Int): Thumb {
 internal fun TemplateStructureThumbnail(template: WaypointTemplates.Template, modifier: Modifier = Modifier) {
     val theme = PolyTheme.current
     Box(
-        modifier.transparencyCheckerboard(8.dp).border(1.dp, theme.borderColor, theme.shapes.small).clipToBounds(),
+        modifier.previewTile().clipToBounds(),
         contentAlignment = Alignment.Center,
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
@@ -104,7 +103,7 @@ internal fun templatePresetChoices(template: WaypointTemplates.Template): Pair<L
 internal fun TemplateGroupPresetButton(template: WaypointTemplates.Template, changed: () -> Unit) {
     val theme = PolyTheme.current
     val spacing = theme.spacing
-    AnchoredPopupButton("layers", "Group preset", style = IconButtonStyle.Framed, size = ControlSize.Compact) { close ->
+    AnchoredPopupButton("paintbrush", "Group preset", style = IconButtonStyle.Framed, size = ControlSize.Compact) { close ->
         val (choices, selected) = remember(template, template.group) { templatePresetChoices(template) }
         Column(
             Modifier.width(260.dp).popupSurface().padding(spacing.s),

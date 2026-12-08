@@ -274,7 +274,7 @@ private fun blockPropertiesWindowUnits(height: Int): Pair<Int, Int> {
 internal abstract class OneClientBlockPropertiesWindow(
     parent: Screen?,
     private val classicHeight: Int,
-) : OneClientWindowScreen("Block Properties", parent, "layers") {
+) : OneClientWindowScreen("Block Properties", parent) {
     protected abstract fun model(): BlockPropertiesModel
 
     override fun classicSize(layoutWidth: Int, layoutHeight: Int): Pair<Int, Int> = blockPropertiesWindowUnits(classicHeight)

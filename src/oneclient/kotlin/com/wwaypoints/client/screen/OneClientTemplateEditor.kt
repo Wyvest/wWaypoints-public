@@ -237,10 +237,13 @@ internal class OneClientTemplateEditorWindow(
     previous: Screen?,
     private val classicParent: Screen?,
     private val onApplied: Runnable?,
-) : OneClientWindowScreen("Templates", previous, "layers") {
+) : OneClientWindowScreen("Templates", previous) {
     private var ui: TemplateEditorUi? = null
 
     override fun classicSize(layoutWidth: Int, layoutHeight: Int): Pair<Int, Int> = templateEditorUnits()
+
+    /** Same classic proportions as the Preset Library, whose panel and rows classic shares. */
+    override fun dpPerClassicUnit(classicWidth: Int, classicHeight: Int): Float = libraryDpPerUnit(classicWidth, classicHeight)
 
     @Composable
     override fun subtitle(): String = "Manage, reorder, and share your templates."
@@ -298,15 +301,17 @@ private fun TemplateEditorBody(ui: TemplateEditorUi, modifier: Modifier) {
 @Composable
 private fun TemplateFooter(ui: TemplateEditorUi) {
     val theme = PolyTheme.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(theme.spacing.m)) {
-        Box(Modifier.weight(1f)) {
-            // The hint gives way to the status toast, as in the classic footer.
-            if (ui.status.isEmpty()) {
-                Text("Drag and drop to reorder templates.", color = theme.mutedText, style = PolyTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+    // Classic layout: the hint on its own line, then Import and Done at the bottom right.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(theme.spacing.s)) {
+        // The hint gives way to the status toast, as in the classic footer.
+        Text(
+            if (ui.status.isEmpty()) "Drag and drop to reorder templates." else "",
+            color = theme.mutedText, style = PolyTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(theme.spacing.m, Alignment.End)) {
+            TextButton("Import", { ui.editingName = null; ui.importOpen = true }, leading = { Icon(OneClientIcons.DOWNLOAD, null, Modifier.size(16.dp)) })
+            TextButton("Done", { ui.editingName = null; ui.close() })
         }
-        TextButton("Import", { ui.editingName = null; ui.importOpen = true }, leading = { Icon("down", null, Modifier.size(16.dp)) })
-        TextButton("Done", { ui.editingName = null; ui.close() })
     }
 }
 

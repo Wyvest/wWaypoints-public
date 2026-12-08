@@ -16,6 +16,7 @@ internal object OneClientIcons {
     const val NETHER = ROOT + "nether.svg"
     const val END = ROOT + "end.svg"
     const val DIMENSION = ROOT + "dimension.svg"
+    const val DOWNLOAD = ROOT + "download.svg"
 
     private var registered = false
 
@@ -23,7 +24,7 @@ internal object OneClientIcons {
         if (registered) return
         registered = true
         PolyTheme.registerPixelIcons(
-            listOf(FOLDER, FOLDER_OPEN, OVERWORLD, NETHER, END, DIMENSION)
+            listOf(FOLDER, FOLDER_OPEN, OVERWORLD, NETHER, END, DIMENSION, DOWNLOAD)
                 .associateWith { it.replace(ROOT, ROOT + "minecraft/") },
         )
     }

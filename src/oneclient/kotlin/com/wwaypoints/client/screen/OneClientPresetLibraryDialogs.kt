@@ -26,7 +26,7 @@ import com.wwaypoints.client.label.preset.LabelPreset
 import com.wwaypoints.client.label.preset.LabelPresetStore
 import org.polyfrost.design.ui.components.Card
 import org.polyfrost.design.ui.components.CardBorder
-import org.polyfrost.design.ui.components.Confirm
+import org.polyfrost.design.ui.components.ConfirmDialog
 import org.polyfrost.design.ui.components.ControlStyle
 import org.polyfrost.design.ui.components.DialogTitle
 import org.polyfrost.design.ui.components.Icon
@@ -61,6 +61,22 @@ internal fun PresetLibraryDialogs(ui: PresetLibraryUi) {
             BlockPropertiesRows(remember(id) { PresetBlockModel(id, ui.blockEdits) })
         }
     }
+    ui.confirmingDelete?.let { preset ->
+        val name = preset.name?.takeIf { it.isNotBlank() } ?: "Preset"
+        ConfirmDialog(
+            "Delete Preset",
+            "You have modified this preset.\nAre you sure you want to delete $name?",
+            "Delete Preset",
+            {
+                ui.confirmingDelete = null
+                PresetDeletionService.applyDeletion(preset, null)
+                ui.changed()
+            },
+            { ui.confirmingDelete = null },
+            danger = true,
+            icon = "trash",
+        )
+    }
     ui.sending?.let { preset ->
         ModalDialog(
             onDismiss = { ui.sending = null },
@@ -92,15 +108,8 @@ internal fun openDeleteConfirmation(ui: PresetLibraryUi, preset: LabelPreset) {
         ui.deleting = preset
         return
     }
-    val name = preset.name?.takeIf { it.isNotBlank() } ?: "Preset"
-    Confirm.ask(
-        "Delete Preset",
-        "You have modified this preset.\nAre you sure you want to delete $name?",
-        "Delete Preset",
-        { PresetDeletionService.applyDeletion(preset, null); ui.changed() },
-        ControlStyle.Danger,
-        "trash",
-    )
+    // An in-window dialog (not the global Confirm host) so game-drawn previews stay below it.
+    ui.confirmingDelete = preset
 }
 
 @Composable
@@ -142,7 +151,7 @@ private fun DeleteDialog(ui: PresetLibraryUi, preset: LabelPreset) {
                 Text("This world: ${waypointCount(counts.currentWorld())}", color = theme.textColorSecondary)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
-                Icon("layers", null, Modifier.size(16.dp), tint = theme.textColor)
+                Icon("folder", null, Modifier.size(16.dp), tint = theme.textColor)
                 Text("Other saves: ${waypointCount(counts.otherWorlds())}", color = theme.textColorSecondary)
             }
         }
@@ -284,7 +293,7 @@ private fun CreateFromDialog(ui: PresetLibraryUi) {
             Modifier.fillMaxWidth().cardSurface(hoverGlow = false, border = CardBorder.Solid).padding(spacing.l),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.l),
         ) {
-            Icon("layers", null, Modifier.size(16.dp), tint = theme.textColor)
+            Icon("info", null, Modifier.size(16.dp), tint = theme.textColor)
             Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 Text(selected?.displayName() ?: "Select a preset", legacyFormatting = false)
                 Text(descriptionFor(selected), color = theme.mutedText, style = PolyTheme.typography.small)
@@ -300,7 +309,7 @@ private fun PresetCardPreview(
     modifier: Modifier,
 ) {
     Box(modifier, contentAlignment = Alignment.Center) {
-        LabelPresetPreview(composition, globals, LabelPresetColorService.previewRgb(null), Modifier.fillMaxWidth().height(84.dp), 50f)
+        GameLabelPreview(composition, globals, null, Modifier.fillMaxWidth().height(84.dp), 50f)
     }
 }
 

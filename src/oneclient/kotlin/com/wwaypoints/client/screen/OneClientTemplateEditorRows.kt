@@ -63,8 +63,9 @@ import org.polyfrost.design.ui.theme.PolyTheme
 // then Use, Export, Group preset and Delete, as in the classic `MyPresetRowLayout.forTemplatePicker`.
 
 /** Classic row pitch is 74 with a 4-unit gap, so each card is 70 tall. */
-private val ROW_HEIGHT = 70.dp
-private val PREVIEW_SIZE = 60.dp
+/** The classic row (shared with the Preset Library) in classic units. */
+private val ROW_HEIGHT = (70 * LIBRARY_DP_PER_UNIT).dp
+private val PREVIEW_SIZE = (60 * LIBRARY_DP_PER_UNIT).dp
 /** The classic list scrolls by one row while a drag is within 38 units of either edge. */
 private val AUTO_SCROLL_EDGE = 38.dp
 
@@ -95,7 +96,7 @@ internal fun TemplateRows(ui: TemplateEditorUi, modifier: Modifier) {
     )
     if (rows.isEmpty()) {
         Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            EmptyState("No templates yet. Create one from a waypoint group.", icon = "layers")
+            EmptyState("No templates yet. Create one from a waypoint group.", icon = "grid")
         }
         return
     }
@@ -194,7 +195,7 @@ private fun TemplateRow(ui: TemplateEditorUi, template: WaypointTemplates.Templa
             horizontalArrangement = Arrangement.spacedBy(spacing.m),
         ) {
             Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) {
-                Icon("dots-vertical", "Drag to reorder", Modifier.size(16.dp), tint = theme.textColorSecondary)
+                Icon("dots-grid", "Drag to reorder", Modifier.size(16.dp), tint = theme.textColorSecondary)
             }
             TemplateStructureThumbnail(template, Modifier.size(PREVIEW_SIZE))
         }
@@ -225,7 +226,7 @@ private fun TemplateRow(ui: TemplateEditorUi, template: WaypointTemplates.Templa
             ui.select(template)
             ui.changed()
         }
-        IconButton("trash", "Delete", { ui.delete(template) }, style = IconButtonStyle.Framed, size = ControlSize.Compact, danger = true)
+        IconButton("trash", "Delete", { ui.delete(template) }, style = IconButtonStyle.Framed, size = ControlSize.Compact, danger = true, restTint = PolyTheme.current.error)
     }
 }
 

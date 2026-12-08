@@ -84,6 +84,7 @@ internal class PresetLibraryUi(val parent: Screen?, val close: () -> Unit) {
     var deleting by mutableStateOf<LabelPreset?>(null)
     var blockProperties by mutableStateOf<String?>(null)
     var sending by mutableStateOf<LabelPreset?>(null)
+    var confirmingDelete by mutableStateOf<LabelPreset?>(null)
     var editingId by mutableStateOf<String?>(null)
     var busyInvitation by mutableStateOf(false)
     var invitationIndex by mutableStateOf(0)
@@ -96,6 +97,11 @@ internal class PresetLibraryUi(val parent: Screen?, val close: () -> Unit) {
     }
 
     fun finishEdits() = blockEdits.finish()
+
+    /** Whether a dialog covers the list, so game-drawn previews under it are hidden. */
+    val dialogOpen: Boolean
+        get() = creating || duplicating != null || deleting != null || blockProperties != null ||
+            sending != null || confirmingDelete != null
 
     /** Mirrors the classic `onPresetLibraryClosed` refresh the parent screen expects. */
     fun notifyParent() {
@@ -162,7 +168,7 @@ internal fun PresetLibraryBody(
         PresetRows(ui, Modifier.weight(1f))
         PresetFooter(ui)
     }
-    PresetLibraryDialogs(ui)
+    McPreviewLayer(ui.dialogOpen) { PresetLibraryDialogs(ui) }
 }
 
 @Composable
@@ -196,7 +202,7 @@ private fun PresetRows(ui: PresetLibraryUi, modifier: Modifier) {
         null,
     )
     if (rows.isEmpty()) {
-        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { EmptyState("No presets saved", icon = "layers") }
+        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { EmptyState("No presets saved", icon = "paintbrush") }
         return
     }
     val visibleCount = PresetDeletionService.visiblePresetCount(rows)
@@ -368,6 +374,8 @@ private fun RowActions(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Bool
                 openDeleteConfirmation(ui, preset)
             },
             enabled = !blockOnly && total > 1, style = IconButtonStyle.Framed, danger = true,
+            // Classic draws delete red at rest, not only on hover.
+            restTint = PolyTheme.current.error,
         )
     }
 }
@@ -405,23 +413,25 @@ private fun PresetKeybind(preset: LabelPreset, modifier: Modifier) {
 @Composable
 private fun PresetFooter(ui: PresetLibraryUi) {
     val theme = PolyTheme.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(theme.spacing.m)) {
-        TextButton("Done", {
-            ui.editingId = null
-            ui.notifyParent()
-            ui.close()
-        })
-        Box(Modifier.weight(1f)) {
-            if (ui.status.isNotEmpty()) {
-                Text(
-                    ui.status, color = if (ui.statusError) theme.error else theme.textColor, style = PolyTheme.typography.small,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-            } else {
-                Text("Drag and drop to reorder presets.", color = theme.mutedText, style = PolyTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+    // Classic layout: the hint (or status) on its own line, then Done on the left and Create New on the right.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(theme.spacing.s)) {
+        if (ui.status.isNotEmpty()) {
+            Text(
+                ui.status, color = if (ui.statusError) theme.error else theme.textColor, style = PolyTheme.typography.small,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        } else {
+            Text("Drag and drop to reorder presets.", color = theme.mutedText, style = PolyTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        TextButton("Create New", { ui.editingId = null; ui.creating = true }, style = ControlStyle.Primary, leading = { Icon("plus", null, Modifier.size(16.dp)) })
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton("Done", {
+                ui.editingId = null
+                ui.notifyParent()
+                ui.close()
+            })
+            Box(Modifier.weight(1f))
+            TextButton("Create New", { ui.editingId = null; ui.creating = true }, style = ControlStyle.Primary, leading = { Icon("plus", null, Modifier.size(16.dp)) })
+        }
     }
 }
 

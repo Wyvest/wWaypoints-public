@@ -138,7 +138,9 @@ public final class WaypointSharingService {
 		if (client == null || client.player == null || client.level == null) return;
 		SharingWorldContext context = context(client);
 		if (context == null || !context.valid()) {
-			stream.reset();
+			// No world to share in, but the account channel (preset invitations, messages) still applies.
+			if (!auth.sessionToken().isBlank()) auth.ensureValidated(null);
+			acceptStreamRefresh(stream.tickAccount());
 			return;
 		}
 		selectSharingContext(context);

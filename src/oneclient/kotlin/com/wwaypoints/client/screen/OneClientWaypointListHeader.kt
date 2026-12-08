@@ -31,6 +31,7 @@ import org.polyfrost.design.ui.components.Icon
 import org.polyfrost.design.ui.components.IconButton
 import org.polyfrost.design.ui.components.IconButtonStyle
 import org.polyfrost.design.ui.components.MenuAction
+import org.polyfrost.design.ui.components.MenuItem
 import org.polyfrost.design.ui.components.MenuItemSize
 import org.polyfrost.design.ui.components.SearchField
 import org.polyfrost.design.ui.components.Text
@@ -182,21 +183,22 @@ private fun DimensionButton(backend: OneClientWaypointListBackend, dragX: Double
             leading = { DimensionIcon(current) },
             trailing = { Icon("down", null, Modifier.size(12.dp)) },
         )
-        DropdownMenu(
-            expanded = open,
-            onDismiss = { open = false },
-            entries = DimensionOption.valuesList().map { option ->
-                MenuAction(
+        // Classic marks the current dimension by filling its row, with no tick column, so the
+        // native rows use the menu's selected fill instead of `checked`.
+        DropdownMenu(expanded = open, onDismiss = { open = false }) {
+            DimensionOption.valuesList().forEach { option ->
+                MenuItem(
                     option.label,
                     {
+                        open = false
                         dropdown.withDefault(option).revertToDefault()
                         backend.changed()
                     },
-                    checked = option.dimensionId == current.dimensionId,
+                    selected = option.dimensionId == current.dimensionId,
                     leading = { DimensionIcon(option) },
                 )
-            },
-        )
+            }
+        }
     }
 }
 

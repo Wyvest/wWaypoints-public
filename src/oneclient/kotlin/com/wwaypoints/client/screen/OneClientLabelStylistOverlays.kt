@@ -3,7 +3,6 @@ package com.wwaypoints.client.screen
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,7 +61,9 @@ private fun InlineEditDialog(ui: StylistUiState) {
     fun finish(commit: Boolean) {
         if (commit) target.nativeCommitInline(text) else target.nativeCancelInline()
     }
-    LaunchedEffect(target) { runCatching { focus.requestFocus() } }
+    // Classic types straight into the slider after the double-click. The dialog's field is not
+    // attached yet when an effect first runs, so focus it once it has been laid out.
+    var focused by remember(target) { mutableStateOf(false) }
     ModalDialog(
         onDismiss = { finish(false) },
         title = { DialogTitle(title) },
@@ -72,7 +73,10 @@ private fun InlineEditDialog(ui: StylistUiState) {
         },
     ) {
         TextField(
-            text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus),
+            text, { text = it },
+            Modifier.fillMaxWidth().focusRequester(focus).onGloballyPositioned {
+                if (!focused) focused = runCatching { focus.requestFocus() }.isSuccess
+            },
             invalid = !valid, onSubmit = { if (valid) finish(true) },
         )
     }

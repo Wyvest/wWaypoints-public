@@ -13,6 +13,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.input.KeyEvent
@@ -51,13 +55,18 @@ internal fun BlockCard(e: OneClientEditorEngine, modifier: Modifier) {
             ) { OneClientEditor.act { WaypointListBlockLabelEditActions.toggleRenderThroughBlocks(it) } }
             val enabled = WaypointListBlockOpacityController.blockOpacityControlsEnabled(e)
             OpacityRow("Fill Opacity", WaypointListBlockOpacityController.getFillOpacityHeaderPercent(e), enabled, tip) { value, save ->
-                OneClientEditor.act { WaypointListBlockOpacityController.setFillOpacityHeaderPercent(it, value, save) }
+                opacityEdit(save) { WaypointListBlockOpacityController.setFillOpacityHeaderPercent(it, value, save) }
             }
             OpacityRow("Outline Opacity", WaypointListBlockOpacityController.getOutlineOpacityHeaderPercent(e), enabled, tip) { value, save ->
-                OneClientEditor.act { WaypointListBlockOpacityController.setOutlineOpacityHeaderPercent(it, value, save) }
+                opacityEdit(save) { WaypointListBlockOpacityController.setOutlineOpacityHeaderPercent(it, value, save) }
             }
         }
     }
+}
+
+/** Drag steps go through [OneClientEditor.dragStep]; the final, saving step is a full action. */
+private fun opacityEdit(save: Boolean, action: (OneClientEditorEngine) -> Unit) {
+    if (save) OneClientEditor.act(action) else OneClientEditor.dragStep(action)
 }
 
 /** A 0-100% opacity slider with its percent field, saving when a drag or edit ends like the classic header. */
@@ -127,6 +136,9 @@ internal fun AdvancedCard(e: OneClientEditorEngine, modifier: Modifier = Modifie
 
 @Composable
 private fun LockedToggle(e: OneClientEditorEngine, modifier: Modifier) {
+    // Its parameters never change when the lock does, so without its own subscription Compose
+    // skips it and the switch keeps showing the state from when the panel was built.
+    live { }
     val on = e.isCurrentLockEnabled()
     EditorToggle("Locked", on, e.usable(e.lockedToggleRow), modifier, icon = if (on) "lock" else "unlock", switchAtEnd = true) {
         OneClientEditor.act { it.toggleCurrentLock() }
@@ -135,13 +147,27 @@ private fun LockedToggle(e: OneClientEditorEngine, modifier: Modifier) {
 
 @Composable
 private fun CollapseDistance(e: OneClientEditorEngine, tip: String?, modifier: Modifier) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val theme = PolyTheme.current
     val value = WaypointListSpecialPropertyActions.getSelectedGroupCollapseDistance(e)
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = dragging ?: value
     val enabled = e.usable(e.groupCollapseDistanceSlider)
     // Classic row: icon and "Collapse Distance" on the left, the slider with its value above it on the right.
-    LockTip(tip) { Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(theme.spacing.s)) {
+    // Like the classic slider it hints at, and opens, the right-click "Set Value" prompt.
+    val setValue = Modifier.pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                    OneClientEditor.act { engine -> engine.groupCollapseDistanceSlider?.openNumericInput { apply -> OneClientEditor.act { apply.run() } } }
+                }
+            }
+        }
+    }
+    LockTip(tip ?: UiSliderTooltip.hintText(), modifier) { Row(Modifier.fillMaxWidth().then(setValue), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(theme.spacing.s)) {
         Icon("group", null, Modifier.size(16.dp), tint = theme.textColorSecondary)
         Text(
             "Collapse Distance", style = PolyTheme.typography.bodyMedium, maxLines = 1,
@@ -167,6 +193,8 @@ private fun CollapseDistance(e: OneClientEditorEngine, tip: String?, modifier: M
  */
 @Composable
 internal fun FolderShortcut(e: OneClientEditorEngine) {
+    // Engine state is plain Java; re-read it whenever the editor reports a change.
+    live { }
     val spacing = PolyTheme.current.spacing
     val name = e.selected?.folderNavigationKeybind
     val key = name?.takeIf { it.isNotBlank() }?.let { runCatching { InputConstants.getKey(it) }.getOrNull() }

@@ -14,6 +14,11 @@ final class UiSliderTooltip {
 	private UiSliderTooltip() {
 	}
 
+	/** The hint text, for slider ports that draw their own tooltip. */
+	static String hintText() {
+		return RIGHT_CLICK_HINT.getString();
+	}
+
 	static boolean isSliderWidget(AbstractWidget widget) {
 		return widget instanceof AbstractSliderButton || widget instanceof UiRangeSlider;
 	}

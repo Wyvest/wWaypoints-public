@@ -109,7 +109,7 @@ private fun RowScope.HeaderControls(backend: OneClientWaypointListBackend) {
         backend.query,
         backend::search,
         Modifier.weight(1f),
-        placeholder = "Search...",
+        placeholder = screen.searchHint,
         size = ControlSize.Compact,
     )
     DimensionButton(backend, dragX, dragY)
@@ -156,7 +156,7 @@ private fun CreateMenuButton(backend: OneClientWaypointListBackend) {
             expanded = open,
             onDismiss = { open = false },
             entries = listOf(
-                MenuAction("Create Waypoint", run(::createAtPlayer), icon = "plus", detail = "Place a waypoint at the selected location.", size = MenuItemSize.Regular),
+                MenuAction("Create Waypoint", run(OneClientEditor::enterCreateDraft), icon = "plus", detail = "Place a waypoint at the selected location.", size = MenuItemSize.Regular),
                 MenuAction("New Folder", run(screen::createFolderFromContext), icon = "folder", detail = "Organize waypoints inside a folder.", enabled = rootScope || folderScope, size = MenuItemSize.Regular),
                 MenuAction("New Shared Folder", run(screen::createSharedFolderFromContext), icon = "profiles", detail = "Keep a folder live with other players.", enabled = rootScope, size = MenuItemSize.Regular),
                 MenuAction("Create Group", run(screen::createGroupFromContext), icon = "group", detail = "Organize nearby waypoints into a collapsible group.", enabled = rootScope || folderScope, size = MenuItemSize.Regular),

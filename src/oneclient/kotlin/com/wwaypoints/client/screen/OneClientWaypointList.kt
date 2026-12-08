@@ -38,13 +38,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.wwaypoints.WaypointsClient
-import com.wwaypoints.client.Waypoint
-import com.wwaypoints.client.WaypointColors
-import com.wwaypoints.client.sharing.PartyNewWaypointPlacement
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import net.minecraft.client.Minecraft
 import org.polyfrost.design.ui.components.ContextMenu
 import org.polyfrost.design.ui.components.ControlStyle
 import org.polyfrost.design.ui.components.MenuAction
@@ -333,9 +328,20 @@ private fun ListContextMenu(backend: OneClientWaypointListBackend, @Suppress("UN
         expanded = true,
         offset = IntOffset(anchor.x.roundToInt(), anchor.y.roundToInt()),
         onDismiss = backend::dismissMenu,
-        entries = actions.map { action -> MenuAction(action.label, { backend.runMenuAction(action) }, danger = action.destructive) },
+        entries = actions.map { action ->
+            // Classic colours some entries itself, e.g. "Remove from Group / Folder" in orange.
+            val tinted = action.colorOverride != NO_COLOR_OVERRIDE
+            MenuAction(
+                action.label, { backend.runMenuAction(action) },
+                danger = action.destructive || tinted,
+                dangerColor = if (tinted) Color(action.colorOverride) else Color.Unspecified,
+            )
+        },
     )
 }
+
+/** [ContextAction.colorOverride] when the entry keeps the menu's own colour. */
+private const val NO_COLOR_OVERRIDE = -1
 
 /** Scrollbar over the classic scroll offset; sizes are in viewport pixels. */
 // The classic fields are plain Java, so each getter reads [OneClientWaypointListBackend.revision]:
@@ -381,6 +387,7 @@ internal fun DeleteUnlockedButton(backend: OneClientWaypointListBackend, modifie
     Box(modifier) {
         TextButton(
             "Delete All Unlocked Waypoints",
+            "trash",
             {},
             Modifier.fillMaxWidth(),
             style = ControlStyle.Danger,
@@ -402,41 +409,4 @@ private const val HOLD_TO_CONFIRM_MS = 1000L
 @Composable
 internal fun ColorDot(rgb: Int, modifier: Modifier = Modifier) {
     Box(modifier.size(10.dp).background(Color(0xFF000000.toInt() or (rgb and 0xFFFFFF)), CircleShape))
-}
-
-internal fun deleteAllUnlocked() {
-    openPopup {
-        StyledConfirmPopupScreen(
-            it, net.minecraft.network.chat.Component.literal("Delete all unlocked waypoints?"),
-            net.minecraft.network.chat.Component.literal("This cannot be undone."),
-            { confirmed ->
-                if (confirmed) {
-                    manager.clearUnlocked()
-                    WaypointsClient.saveWaypoints()
-                    if (selectedId.value?.let(manager::getById) == null) selectedId.value = null
-                    OneClientPages.changed()
-                }
-            },
-            net.minecraft.network.chat.Component.literal("Delete"), net.minecraft.network.chat.Component.literal("Cancel"),
-        )
-    }
-}
-
-internal fun createAtPlayer() {
-    val client = Minecraft.getInstance()
-    val player = client.player ?: return
-    val pos = WaypointsClient.standingWaypointPos(player)
-    manager.getWaypointAt(pos)?.let {
-        selectedId.value = it.id
-        return
-    }
-    val created = manager.createWaypoint(pos, "", WaypointColors.cycle(false).rgb(), WaypointListScreen.DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL)
-    PartyNewWaypointPlacement.placeCurrent(manager, config(), created)
-    OneClientWaypointListBackend.current?.screen?.let { it.maybeAddWaypointToActiveScope(created) }
-    WaypointsClient.saveWaypoints()
-    selectedId.value = created.id
-    OneClientWaypointListBackend.current?.let {
-        it.screen.requestRefresh()
-        it.changed()
-    } ?: OneClientPages.changed()
 }

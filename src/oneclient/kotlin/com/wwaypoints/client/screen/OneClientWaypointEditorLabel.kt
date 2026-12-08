@@ -319,9 +319,11 @@ private fun FadeRange(e: OneClientEditorEngine, tip: String?) {
         }) {
             EditorCaption(WaypointListBlockLabelEditActions.labelFadeRangeLabel(e).string)
             RangeSlider(
-                start, end, { s, t -> OneClientEditor.act { WaypointListBlockLabelEditActions.setCurrentEditLabelFadeRange(it, s, t) } },
+                start, end, { s, t -> OneClientEditor.dragStep { WaypointListBlockLabelEditActions.setCurrentEditLabelFadeRange(it, s, t) } },
                 Modifier.fillMaxWidth(), range = 0f..10f, step = 0.1f, enabled = e.usable(slider),
                 valueText = { "%.1f".format(it) },
+                // Stores the drag's single undo entry and refreshes the panel once the drag ends.
+                onValueChangeFinished = { OneClientEditor.act { } },
             )
         }
     }

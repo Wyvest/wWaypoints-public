@@ -60,21 +60,21 @@ internal object OneClientEditorSharing {
 
     fun party(folder: Waypoint?): Boolean = SharedFolderModeService.mode(folder) == SharedFolderModeService.Mode.PARTY
 
-    /** Warp request state shared between recompositions, like the classic PartyWarpAction. */
-    var warpPending by mutableStateOf(false)
+    /** Folders with a Warp request in flight, like the classic per-folder PartyWarpAction. */
+    private val warpPending = mutableStateMapOf<String, Boolean>()
 
-    fun warpDisabledReason(): String = when {
+    fun warpDisabledReason(folderId: String?): String = when {
         SharingAvailability.blocked() -> SharingAvailability.hint()
-        warpPending -> "Requesting party warp…"
+        folderId != null && warpPending[folderId] == true -> "Requesting party warp…"
         else -> PartyWarpService.get().disabledReason()
     }
 
-    fun requestWarp() {
-        if (warpDisabledReason().isNotEmpty()) return
-        warpPending = true
+    fun requestWarp(folderId: String) {
+        if (warpDisabledReason(folderId).isNotEmpty()) return
+        warpPending[folderId] = true
         PartyWarpService.get().request { result ->
             Minecraft.getInstance().execute {
-                warpPending = false
+                warpPending.remove(folderId)
                 Toasts.show(if (result.successful()) result.value() else result.error())
                 OneClientPages.changed()
             }
@@ -85,16 +85,21 @@ internal object OneClientEditorSharing {
 /** The party Warp button, placed before Invite in the footer of a party folder. */
 @Composable
 internal fun WarpButton(e: OneClientEditorEngine) {
+    // Engine and sharing state are plain Java; re-read them whenever the editor reports a change.
+    live { }
     val editor = e.sharedFolderEditor ?: return
     if (!editor.active() || !OneClientEditorSharing.party(e.selected)) return
-    val reason = OneClientEditorSharing.warpDisabledReason()
+    val folderId = e.selected?.id ?: return
+    val reason = OneClientEditorSharing.warpDisabledReason(folderId)
     LockTip(reason.ifEmpty { "Warp party to leader's lobby." }) {
-        TextButton("Warp", "lightning-01", OneClientEditorSharing::requestWarp, enabled = reason.isEmpty())
+        TextButton("Warp", "lightning-01", { OneClientEditorSharing.requestWarp(folderId) }, enabled = reason.isEmpty())
     }
 }
 
 @Composable
 internal fun SharedFolderSections(e: OneClientEditorEngine) {
+    // Engine and sharing state are plain Java; re-read them whenever the editor reports a change.
+    live { }
     val folder = e.selected ?: return
     val party = OneClientEditorSharing.party(folder)
     if (party && PartyMembershipPrompt.visible()) {
@@ -115,6 +120,7 @@ internal fun SharedFolderSections(e: OneClientEditorEngine) {
 /** One row per member with the classic inline role, Transfer and Remove/Cancel controls. */
 @Composable
 private fun Members(e: OneClientEditorEngine, folder: Waypoint, party: Boolean) {
+    live { }
     val spacing = PolyTheme.current.spacing
     val people = FolderPeoplePreview.rows(folder)
     if (people.isEmpty()) {

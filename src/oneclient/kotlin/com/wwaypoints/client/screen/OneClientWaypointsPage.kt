@@ -10,11 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import org.polyfrost.design.ui.components.Text
 import org.polyfrost.design.ui.components.popupSurface
 import org.polyfrost.design.ui.theme.PolyTheme
@@ -27,13 +25,6 @@ import org.polyfrost.design.ui.theme.PolyTheme
 @Composable
 internal fun OneClientWaypointsMenu(backend: OneClientWaypointListBackend, modifier: Modifier = Modifier) {
     backend.observe()
-    LaunchedEffect(Unit) {
-        // Keeps the editor's live values (distance, sharing state) fresh, as before.
-        while (true) {
-            delay(500)
-            OneClientPages.changed()
-        }
-    }
     val screen = backend.screen
     val ready = backend.ready()
     val listWeight = if (ready) screen.listWidth.toFloat().coerceAtLeast(1f) else 0.3f

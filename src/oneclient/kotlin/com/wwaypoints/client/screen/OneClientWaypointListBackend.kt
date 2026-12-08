@@ -122,13 +122,41 @@ internal class OneClientWaypointListBackend(front: Screen) {
         if (initialized) WaypointListTickController.persistUndoHistoryForCurrentContext(screen)
     }
 
+    /** The [viewStamp] the list last redrew for. */
+    private var drawnStamp = Long.MIN_VALUE
+
+    /**
+     * Classic periodic work, then a redraw only if something the list shows changed: a rebuild
+     * (live refresh, deferred delete), selection, invitations, a toast, or the hovered row's
+     * distance while the player moves. An idle window no longer redraws every tick.
+     */
     fun tick() {
         if (!ready()) return
         val pendingDelete = screen.pendingDeleteCommitAtMs > 0L
         screen.tick()
         // A committed delete animation removes waypoints; the editor must drop them at once.
         if (pendingDelete && screen.pendingDeleteCommitAtMs == 0L) OneClientPages.changed()
-        bump()
+        val stamp = viewStamp()
+        if (stamp != drawnStamp) {
+            drawnStamp = stamp
+            bump()
+        }
+        OneClientEditor.afterTick(screen)
+    }
+
+    private fun viewStamp(): Long {
+        val pointer = hover
+        val hovered = if (pointer != null && !screen.draggingActive) screen.entryAt(classicX(pointer.x), classicY(pointer.y)) else null
+        val distance = hovered?.let { WaypointListHoverDistance.label(screen, it.waypoint, true) } ?: ""
+        val toggle = screen.folderToggleButton
+        return WaypointListViewStamp.of(
+            WaypointListViewStamp.entries(screen.listEntries),
+            screen.liveRefreshHash, distance, screen.selected?.id, screen.passiveSelectedId, screen.multiSelectedIds.toSet(),
+            screen.renderedInvitationCount, screen.renderedIncomingInvitationCount, screen.invitationButton?.visible,
+            screen.pendingDeleteCommitAtMs, toggle?.visible, toggle?.active,
+            // The toast must disappear when it expires, after the frame loop has gone idle.
+            screen.statusToastText?.takeIf { System.currentTimeMillis() <= screen.statusToastUntilMs },
+        )
     }
 
     fun bump() {
@@ -309,19 +337,25 @@ internal class OneClientWaypointListBackend(front: Screen) {
         bump()
     }
 
-    /** Classic list shortcuts that no focused OneClient control consumed. */
+    /** Classic list shortcuts for a key no focused OneClient control consumed. */
     fun keyPressed(key: Int, modifiers: Int): Boolean {
         if (!ready() || key == GLFW.GLFW_KEY_ESCAPE) return false
-        val ctrl = UiInputUtil.isCtrlDown()
-        val listShortcut = ctrl && key in LIST_CTRL_KEYS
+        val listShortcut = UiInputUtil.isCtrlDown() && key in LIST_CTRL_KEYS
         if (!listShortcut && key != GLFW.GLFW_KEY_DELETE) return false
+        // No OneClient text field took the key, so a field the engine still marks focused is stale.
         if (screen.isAnyTextInputFocused) screen.clearTextInputFocus()
-        val handled = if (ctrl && key == GLFW.GLFW_KEY_V) {
-            // The create draft lives in the OneClient editor, so only the selected-waypoint and import pastes apply.
-            screen.tryPasteCoordsIntoSelectedNormalFromClipboard() || screen.tryPasteImportFromClipboard()
-        } else {
-            WaypointListKeyHandler.keyPressed(screen, Minecraft.getInstance(), KeyEvent(key, 0, modifiers)) { false }
-        }
+        val handled = WaypointListKeyHandler.keyPressed(screen, Minecraft.getInstance(), KeyEvent(key, 0, modifiers)) { false }
+        if (handled) changed()
+        return handled
+    }
+
+    /**
+     * Classic Escape order before the window closes: an open classic menu closes first, then an
+     * unfinished create draft opens the "Waypoint not created" confirmation.
+     */
+    fun escape(modifiers: Int): Boolean {
+        if (!ready()) return false
+        val handled = WaypointListKeyHandler.keyPressed(screen, Minecraft.getInstance(), KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, modifiers)) { false }
         if (handled) changed()
         return handled
     }

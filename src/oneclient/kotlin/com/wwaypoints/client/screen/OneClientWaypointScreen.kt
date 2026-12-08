@@ -63,8 +63,22 @@ internal class OneClientWaypointScreen(parent: Screen?) : OneClientWindowScreen(
         backend.tick()
     }
 
+    /**
+     * Focused text fields get every key first, as a focused EditBox does in the classic menu, so
+     * Delete and Ctrl+A/C/X/V/Z edit the text instead of the list. The list shortcuts run only
+     * for keys no OneClient control used.
+     */
+    override fun keyPressed(event: KeyEvent): Boolean {
+        if (super.keyPressed(event)) return true
+        return event.key() != GLFW.GLFW_KEY_ESCAPE && backend.keyPressed(event.key(), event.modifiers())
+    }
+
+    /**
+     * Reached for Escape only after OneClient's own menus and popups passed on it. Like the
+     * classic menu, an unfinished create draft then asks before the window closes.
+     */
     override fun handleKeyPressed(key: Int, modifiers: Int): Boolean {
-        if (backend.keyPressed(key, modifiers)) return true
+        if (key == GLFW.GLFW_KEY_ESCAPE && backend.escape(modifiers)) return true
         return super.handleKeyPressed(key, modifiers)
     }
 

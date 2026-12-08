@@ -139,6 +139,14 @@ final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.Compa
 	}
 
 	private void openNumericInput() {
+		openNumericInput(Runnable::run);
+	}
+
+	/**
+	 * The right-click "Set Value" prompt. {@code applyRunner} runs the typed value's apply step,
+	 * so a caller such as the OneClient editor can wrap it in its own edit bookkeeping.
+	 */
+	void openNumericInput(Consumer<Runnable> applyRunner) {
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft == null) {
 			return;
@@ -156,7 +164,11 @@ final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.Compa
 			false,
 			NumericInputScreen.floatFilter(),
 			allowTypedOutsideRange ? null : this::validateRange,
-			this::applyTypedValue
+			text -> {
+				String[] error = new String[1];
+				applyRunner.accept(() -> error[0] = applyTypedValue(text));
+				return error[0];
+			}
 		));
 	}
 

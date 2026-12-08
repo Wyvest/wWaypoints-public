@@ -6,6 +6,11 @@ import com.wwaypoints.client.compat.GuiCompat
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
+import com.wwaypoints.client.sharing.PartySyncService
+import com.wwaypoints.client.sharing.PartyWarpService
+import com.wwaypoints.client.sharing.PresetInvitations
+import com.wwaypoints.client.sharing.SharingAvailability
+import net.minecraft.client.gui.components.EditBox
 import org.polyfrost.design.ui.components.Toasts
 
 /**
@@ -150,18 +155,67 @@ internal object OneClientEditor {
         persistUndo(e)
     }
 
-    /** Classic periodic work: debounced saves, deferred deletes, coordinate hints, roster refresh. */
+    /** Classic periodic work for an engine the waypoint list does not tick. */
     fun tick() {
         val e = engine ?: return
         e.tick()
-        report(e)
+        afterTick(e)
     }
 
-    /** Re-applies the classic visibility rules after changes made outside the panel. */
-    fun refresh() {
-        val e = engine ?: return
-        e.updateActionButtons()
-        OneClientPages.changed()
+    private var ticks = 0
+    private var slowStamp = 0L
+    private var drawnStamp = Long.MIN_VALUE
+
+    /**
+     * After the classic tick: passes on toasts and selection, and redraws the panel only when
+     * something it shows changed. Coordinate hints and waypoint data are checked every tick (the
+     * create hints follow the player); the classic visibility rules and the sharing, party and
+     * invitation state that arrive from the network are re-read every [REFRESH_TICKS] ticks.
+     */
+    fun afterTick(screen: WaypointListScreen) {
+        val e = engine?.takeIf { it === screen } ?: return
+        report(e)
+        if (++ticks % REFRESH_TICKS == 0) {
+            e.updateActionButtons()
+            slowStamp = slowStamp(e)
+        }
+        val stamp = WaypointListViewStamp.of(
+            slowStamp, e.createHintsActive, e.createHintX, e.createHintY, e.createHintZ,
+            e.liveRefreshHash, e.selected?.id, e.dirty,
+        )
+        if (stamp != drawnStamp) {
+            drawnStamp = stamp
+            OneClientPages.changed()
+        }
+    }
+
+    private fun slowStamp(e: OneClientEditorEngine): Long {
+        val parts = ArrayList<Any?>()
+        val widgets = e.detailsScrollState.widgets() + listOf(
+            e.nameField, e.xField, e.yField, e.zField, e.copyCoordsButton, e.waypointVisibleToggle,
+            e.createButton, e.deleteButton, e.shareButton, e.closeButton,
+        )
+        for (widget in widgets) {
+            if (widget == null) continue
+            parts += widget.visible
+            parts += widget.active
+            parts += if (widget is EditBox) widget.value else widget.message.string
+        }
+        parts += SharingAvailability.blocked()
+        parts += PartySyncService.get().snapshot()
+        parts += PartyMembershipPrompt.visible()
+        parts += PartyWarpService.get().disabledReason()
+        parts += PresetInvitations.get().count()
+        parts += OneClientEditorSharing.attribution(e)
+        val folder = e.selected
+        if (folder != null && e.sharedFolderEditor?.active() == true) {
+            val now = System.currentTimeMillis()
+            for (row in FolderPeoplePreview.rows(folder)) {
+                parts += row
+                parts += PartyMemberPresence.offlineLabel(row.offlineUntilMs(), now)
+            }
+        }
+        return WaypointListViewStamp.of(0L, *parts.toTypedArray())
     }
 
     /** Saves and stores undo history; the engine stays usable for popups that still point at it. */
@@ -224,3 +278,6 @@ internal object OneClientEditor {
         WaypointUndoHistoryStore.persistCurrent(e.undoStack, e.redoStack)
     }
 }
+
+/** Ticks between re-reads of the classic visibility rules and network-driven state (500 ms). */
+private const val REFRESH_TICKS = 10

@@ -76,11 +76,10 @@ private fun EditorHost(ids: Set<String>?) {
         e
     }
     LaunchedEffect(e) {
-        var ticks = 0
-        while (true) {
+        // The waypoint list already ticks the engine it shares with this editor.
+        while (OneClientWaypointListBackend.current?.screen !== e) {
             delay(50)
             OneClientEditor.tick()
-            if (++ticks % 10 == 0) OneClientEditor.refresh()
         }
     }
     DisposableEffect(e) { onDispose { OneClientEditor.flush(e) } }

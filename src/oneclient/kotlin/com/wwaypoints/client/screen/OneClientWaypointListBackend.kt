@@ -122,13 +122,41 @@ internal class OneClientWaypointListBackend(front: Screen) {
         if (initialized) WaypointListTickController.persistUndoHistoryForCurrentContext(screen)
     }
 
+    /** The [viewStamp] the list last redrew for. */
+    private var drawnStamp = Long.MIN_VALUE
+
+    /**
+     * Classic periodic work, then a redraw only if something the list shows changed: a rebuild
+     * (live refresh, deferred delete), selection, invitations, a toast, or the hovered row's
+     * distance while the player moves. An idle window no longer redraws every tick.
+     */
     fun tick() {
         if (!ready()) return
         val pendingDelete = screen.pendingDeleteCommitAtMs > 0L
         screen.tick()
         // A committed delete animation removes waypoints; the editor must drop them at once.
         if (pendingDelete && screen.pendingDeleteCommitAtMs == 0L) OneClientPages.changed()
-        bump()
+        val stamp = viewStamp()
+        if (stamp != drawnStamp) {
+            drawnStamp = stamp
+            bump()
+        }
+        OneClientEditor.afterTick(screen)
+    }
+
+    private fun viewStamp(): Long {
+        val pointer = hover
+        val hovered = if (pointer != null && !screen.draggingActive) screen.entryAt(classicX(pointer.x), classicY(pointer.y)) else null
+        val distance = hovered?.let { WaypointListHoverDistance.label(screen, it.waypoint, true) } ?: ""
+        val toggle = screen.folderToggleButton
+        return WaypointListViewStamp.of(
+            WaypointListViewStamp.entries(screen.listEntries),
+            screen.liveRefreshHash, distance, screen.selected?.id, screen.passiveSelectedId, screen.multiSelectedIds.toSet(),
+            screen.renderedInvitationCount, screen.renderedIncomingInvitationCount, screen.invitationButton?.visible,
+            screen.pendingDeleteCommitAtMs, toggle?.visible, toggle?.active,
+            // The toast must disappear when it expires, after the frame loop has gone idle.
+            screen.statusToastText?.takeIf { System.currentTimeMillis() <= screen.statusToastUntilMs },
+        )
     }
 
     fun bump() {

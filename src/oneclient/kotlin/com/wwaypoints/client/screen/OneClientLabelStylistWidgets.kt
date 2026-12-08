@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
@@ -132,7 +133,8 @@ private fun StylistGeom.WidgetVisual(ui: StylistUiState, w: AbstractWidget, id: 
                     w.message.string, Modifier.align(Alignment.TopCenter), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = if (w.active) theme.textColor else theme.textColorSecondary,
                 )
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().wrapContentHeight(Alignment.Bottom, unbounded = true)) {
+                // Classic insets the track 8 units from each side of the row (`UiSliderUtil.renderSlider`).
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = dp(8)).wrapContentHeight(Alignment.Bottom, unbounded = true)) {
                     Slider(
                         w.nativeSliderValue().toFloat(), {}, Modifier.fillMaxWidth(), enabled = w.active,
                         interactionSource = source, size = ControlSize.Compact, sound = null,

@@ -280,22 +280,25 @@ private fun TemplateEditorBody(ui: TemplateEditorUi, modifier: Modifier) {
             if (id == ui.statusId) ui.status = ""
         }
     }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            TemplateRows(ui, Modifier.fillMaxSize())
-            // The classic status toast sits centered at the top of the list.
-            if (ui.status.isNotEmpty()) {
-                Text(
-                    ui.status,
-                    Modifier.align(Alignment.TopCenter).popupSurface().padding(horizontal = spacing.m, vertical = spacing.xs),
-                    color = statusColor(ui.statusTone), style = PolyTheme.typography.small, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, legacyFormatting = false,
-                )
+    // One box, so the import dialog never adds a gap to the window's spaced column.
+    Box(modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                TemplateRows(ui, Modifier.fillMaxSize())
+                // The classic status toast sits centered at the top of the list.
+                if (ui.status.isNotEmpty()) {
+                    Text(
+                        ui.status,
+                        Modifier.align(Alignment.TopCenter).popupSurface().padding(horizontal = spacing.m, vertical = spacing.xs),
+                        color = statusColor(ui.statusTone), style = PolyTheme.typography.small, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, legacyFormatting = false,
+                    )
+                }
             }
+            TemplateFooter(ui)
         }
-        TemplateFooter(ui)
+        if (ui.importOpen) TemplateImportDialog(ui)
     }
-    if (ui.importOpen) TemplateImportDialog(ui)
 }
 
 @Composable

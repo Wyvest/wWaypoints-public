@@ -168,12 +168,15 @@ internal fun PresetLibraryBody(
         }
     }
     DisposableEffect(Unit) { onDispose { ui.finishEdits() } }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
-        if (!SharingAvailability.blocked()) InvitationBanner(ui)
-        PresetRows(ui, Modifier.weight(1f))
-        PresetFooter(ui)
+    // One box, so the dialogs never add a gap to the window's spaced column (the footer jumped when one opened).
+    Box(modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+            if (!SharingAvailability.blocked()) InvitationBanner(ui)
+            PresetRows(ui, Modifier.weight(1f))
+            PresetFooter(ui)
+        }
+        McPreviewLayer(ui.dialogOpen) { PresetLibraryDialogs(ui) }
     }
-    McPreviewLayer(ui.dialogOpen) { PresetLibraryDialogs(ui) }
 }
 
 @Composable

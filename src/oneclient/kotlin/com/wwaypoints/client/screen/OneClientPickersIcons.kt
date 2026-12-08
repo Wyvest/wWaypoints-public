@@ -21,13 +21,17 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.WaypointsClient
 import com.wwaypoints.client.ModPaths
 import com.wwaypoints.client.PinnedItems
+import com.wwaypoints.client.UiScale
 import com.wwaypoints.client.WaypointIcons
 import com.wwaypoints.client.label.CustomIconFiles
 import com.wwaypoints.client.label.CustomIcons
+import net.minecraft.client.Minecraft
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
@@ -72,6 +76,23 @@ private fun Modifier.zoomWheel(ctrlOnly: Boolean, zoom: () -> Float, setZoom: (F
             }
         }
     }
+
+/**
+ * Classic icon pickers are their own screens drawn at the plain menu scale
+ * (`UiScale.menuScaleFactor`), not at the main window's fitted scale that [classicDp] uses, so
+ * their cells are larger. Converts classic picker units to dp at that scale.
+ */
+private class PickerScale(private val pxPerUnit: Float, private val density: Float, val widthUnits: Float, val heightUnits: Float) {
+    fun dp(units: Float): Dp = (units * pxPerUnit / density).dp
+}
+
+@Composable
+private fun rememberPickerScale(): PickerScale {
+    val mc = Minecraft.getInstance()
+    val scale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig()).coerceAtLeast(0.25f)
+    val gui = mc.window.guiScale.toFloat().coerceAtLeast(1f)
+    return PickerScale(scale * gui, LocalDensity.current.density, mc.window.width / (scale * gui), mc.window.height / (scale * gui))
+}
 
 internal class IconTile(val id: String, val label: String, val searchLower: String)
 
@@ -245,10 +266,17 @@ private fun IconGridDialog(
         onDismiss()
     }
 
-    val cell = classicDp(baseCell * zoom)
+    // Classic panel: 620x420 units, at most the screen less 24; the grid fills it below the
+    // header, search row and Back button (94 units), and each item is inset 2 units in its cell.
+    val picker = rememberPickerScale()
+    val panelW = minOf(620f, maxOf(220f, picker.widthUnits - 24f))
+    val panelH = minOf(420f, maxOf(180f, picker.heightUnits - 24f))
+    val cell = picker.dp(Math.round(baseCell * zoom).coerceAtLeast(8).toFloat())
+    val gap = theme.spacing.l
+    val tileSize = (cell - gap).coerceAtLeast(8.dp)
     ModalDialog(
         onDismiss = onDismiss,
-        width = classicDp(620).coerceAtMost(windowDp() * 0.96f),
+        width = picker.dp(panelW).coerceAtMost(windowDp() * 0.96f),
         title = { Text(title, style = PolyTheme.typography.titleLarge) },
         scrollBody = false,
         buttons = { TextButton("Back", onDismiss, style = ControlStyle.Secondary) },
@@ -273,21 +301,23 @@ private fun IconGridDialog(
         }
         extraControls?.invoke()
         if (ordered.isEmpty()) {
-            Box(Modifier.fillMaxWidth().height(classicDp(240)), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(picker.dp(panelH - 94f)), contentAlignment = Alignment.Center) {
                 Text(emptyText, color = theme.textColorSecondary)
             }
         } else {
             CardGrid(
                 items = ordered,
                 key = { it.id },
-                modifier = Modifier.fillMaxWidth().height(classicDp(260)).zoomWheel(true, { zoom }) { zoom = it },
-                minCellWidth = cell + 8.dp,
+                modifier = Modifier.fillMaxWidth().height(picker.dp(panelH - 94f)).zoomWheel(true, { zoom }) { zoom = it },
+                // CardGrid puts spacing.l between cells; shrink each tile by it so tile plus gap is the
+                // classic cell, giving classic's column count and pitch.
+                minCellWidth = tileSize,
                 group = { if (it.id in topIds) pinnedLabel else allHeader },
             ) { tile ->
                 val isPinned = tile.id in pinned
                 TooltipBox(tile.label + if (isPinned) " (Pinned)" else "") {
                     Box(
-                        Modifier.size(cell)
+                        Modifier.size(tileSize)
                             .selectableCard(tile.id == current, { pick(tile.id) }, tile.label)
                             .contextMenu(enabled = canPin(tile.id)) {
                                 listOf(
@@ -299,7 +329,7 @@ private fun IconGridDialog(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        image(tile, Modifier.fillMaxSize().padding(4.dp))
+                        image(tile, Modifier.fillMaxSize().padding(((picker.dp(4f) - gap) / 2).coerceAtLeast(0.dp)))
                     }
                 }
             }

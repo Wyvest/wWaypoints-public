@@ -17,6 +17,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.WaypointsClient
 import com.wwaypoints.client.ModPaths
@@ -48,6 +52,26 @@ import java.util.Locale
 
 private const val PIN_LIMIT = 96
 private val ZOOMS = listOf(0.5f, 0.75f, 1.0f, 1.5f, 2.0f, 3.0f)
+
+/**
+ * Classic zoom wheel: each notch scales by 1.1 within 50-300%. With [ctrlOnly] (the grid) only
+ * Ctrl+wheel zooms, so the plain wheel still scrolls; the event is taken before the grid scrolls.
+ */
+private fun Modifier.zoomWheel(ctrlOnly: Boolean, zoom: () -> Float, setZoom: (Float) -> Unit): Modifier =
+    pointerInput(ctrlOnly) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type != PointerEventType.Scroll) continue
+                if (ctrlOnly && !(event.keyboardModifiers.isCtrlPressed || UiInputUtil.isCtrlDown())) continue
+                val change = event.changes.firstOrNull() ?: continue
+                val dy = -change.scrollDelta.y
+                if (dy == 0f) continue
+                setZoom((zoom() * if (dy > 0f) 1.1f else 1f / 1.1f).coerceIn(ZOOMS.first(), ZOOMS.last()))
+                event.changes.forEach { it.consume() }
+            }
+        }
+    }
 
 internal class IconTile(val id: String, val label: String, val searchLower: String)
 
@@ -242,7 +266,7 @@ private fun IconGridDialog(
                 onSubmit = { if (q.isNotEmpty()) ordered.firstOrNull()?.let { pick(it.id) } },
             )
             toolbar?.invoke()
-            Select(zoom, ZOOMS, { zoom = it }, Modifier.width(96.dp), label = { "${Math.round(it * 100)}%" }, size = ControlSize.Large, contentDescription = "Zoom")
+            Select(zoom, ZOOMS, { zoom = it }, Modifier.width(96.dp).zoomWheel(false, { zoom }) { zoom = it }, label = { "${Math.round(it * 100)}%" }, size = ControlSize.Large, contentDescription = "Zoom")
         }
         extraControls?.invoke()
         if (ordered.isEmpty()) {
@@ -253,7 +277,7 @@ private fun IconGridDialog(
             CardGrid(
                 items = ordered,
                 key = { it.id },
-                modifier = Modifier.fillMaxWidth().height(classicDp(260)),
+                modifier = Modifier.fillMaxWidth().height(classicDp(260)).zoomWheel(true, { zoom }) { zoom = it },
                 minCellWidth = cell + 8.dp,
                 group = { if (it.id in topIds) pinnedLabel else allHeader },
             ) { tile ->

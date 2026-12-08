@@ -135,6 +135,7 @@ internal class OneClientConfirmDialog(
 internal class OneClientNumericDialog(
     private val classic: NumericInputScreen,
 ) : OneClientDialogScreen(classic.title.string, classic.classicField<Screen>("parent")) {
+    override val overParent: Boolean get() = false
     private val prompt: Component = classic.classicField("prompt") ?: Component.literal("Value")
     private val initialValue: String = classic.classicField("initialValue") ?: ""
     private val defaultValue: String = classic.classicField("defaultValue") ?: ""
@@ -204,6 +205,7 @@ internal class OneClientNumericDialog(
 internal class OneClientRangeDialog(
     private val classic: RangeInputScreen,
 ) : OneClientDialogScreen(classic.title.string, classic.classicField<Screen>("parent")) {
+    override val overParent: Boolean get() = false
     private val startPrompt: Component = classic.classicField("startPrompt") ?: Component.literal("Start")
     private val endPrompt: Component = classic.classicField("endPrompt") ?: Component.literal("End")
     private val defaultStart: String = classic.classicField("defaultStart") ?: ""

@@ -36,15 +36,26 @@ internal abstract class OneClientDialogScreen(
      * panel shows the blurred copy of the game that this blur makes; without it the panel showed
      * the sharp game world through it, so the dialog looked like it sat over the world.
      */
-    override val blurBackground: Boolean get() = if (behind == null) true else backdrop.parentBlurs()
-    override val dimBackground: Boolean get() = behind == null
+    override val blurBackground: Boolean get() = when {
+        !overParent -> false
+        behind == null -> true
+        else -> backdrop.parentBlurs()
+    }
+    override val dimBackground: Boolean get() = behind == null || !overParent
+
+    /**
+     * False for prompts that classic opens as their own screen (Set Value, range input): those show
+     * the dimmed game world, not the window they came from. Navigation still returns to [behind].
+     */
+    protected open val overParent: Boolean get() = true
 
     /** Keeps the parent's blur at its full strength instead of fading it in again for the dialog. */
-    override fun blurAlpha(): Float = backdrop.parentBlurAlpha() ?: super.blurAlpha()
+    override fun blurAlpha(): Float =
+        if (overParent) backdrop.parentBlurAlpha() ?: super.blurAlpha() else super.blurAlpha()
     override val panoramaBackground: Boolean get() = false
 
     /** Draws the parent window behind the dialog (the dialog's own scrim dims it). */
-    override val underlay: ((GuiGraphics) -> Unit)? get() = backdrop.underlay()
+    override val underlay: ((GuiGraphics) -> Unit)? get() = if (overParent) backdrop.underlay() else null
 
     /** Navigates back exactly like the classic modal's `closeToParent()`. */
     protected fun closeToParent() {

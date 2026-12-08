@@ -21,9 +21,8 @@ import org.polyfrost.design.ui.components.ControlRow
 import org.polyfrost.design.ui.components.ControlStyle
 import org.polyfrost.design.ui.components.Divider
 import org.polyfrost.design.ui.components.Slider
+import org.polyfrost.design.ui.components.Switch
 import org.polyfrost.design.ui.components.TextButton
-import org.polyfrost.design.ui.components.ToggleControl
-import org.polyfrost.design.ui.components.ToggleRow
 import org.polyfrost.design.ui.components.TooltipBox
 import org.polyfrost.design.ui.components.Text
 import org.polyfrost.design.ui.theme.PolyTheme
@@ -41,6 +40,8 @@ internal interface BlockPropertiesModel {
     /** Nothing here can be edited (the preset no longer exists). */
     val editable: Boolean
     val hasThickness: Boolean
+    /** Values the Block Display and Render Through Walls Reset buttons restore. */
+    val defaultBlockDisplay: Boolean
     val defaultThroughWalls: Boolean
     val globalFill: Int get() = WaypointsClient.getConfig().fillOpacityPercent
     val globalOutline: Int get() = WaypointsClient.getConfig().outlineOpacityPercent
@@ -76,7 +77,8 @@ internal class PresetBlockModel(private val presetId: String, private val edits:
     override val blockDisplayLocked get() = LabelPresetStore.isBlockOnlyPreset(preset())
     override val editable get() = preset() != null
     override val hasThickness get() = true
-    override val defaultThroughWalls get() = false
+    override val defaultBlockDisplay get() = PresetBlockPropertiesActions.DEFAULT_BLOCK_DISPLAY
+    override val defaultThroughWalls get() = PresetBlockPropertiesActions.DEFAULT_THROUGH_WALLS
 
     override fun blockDisplay() = preset()?.let { LabelPresetStore.isBlockOnlyPreset(it) || it.blockRender } ?: false
     override fun setBlockDisplay(on: Boolean) = save { if (!LabelPresetStore.isBlockOnlyPreset(it)) it.blockRender = on }
@@ -116,18 +118,14 @@ internal fun BlockPropertiesRows(model: BlockPropertiesModel, modifier: Modifier
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s)) {
         val locked = model.blockDisplayLocked
         val displayRow = @Composable {
-            ToggleRow(
-                "Block Display", blockOn, { model.setBlockDisplay(it) },
-                description = "Show the block highlight.", enabled = editable && !locked,
-                control = ToggleControl.Switch, framed = true,
-            )
+            DefaultToggleRow("Block Display", "Show the block highlight.", blockOn, model.defaultBlockDisplay, editable && !locked) {
+                model.setBlockDisplay(it)
+            }
         }
         if (locked) TooltipBox("Block Display must stay on for the Block Only preset.") { displayRow() } else displayRow()
-        ToggleRow(
-            "Render Through Walls", live { model.throughWalls() }, { model.setThroughWalls(it) },
-            description = "Show highlights behind blocks.", enabled = dependent,
-            control = ToggleControl.Switch, framed = true,
-        )
+        DefaultToggleRow("Render Through Walls", "Show highlights behind blocks.", live { model.throughWalls() }, model.defaultThroughWalls, dependent) {
+            model.setThroughWalls(it)
+        }
         OpacityRow("Fill Opacity", "Block fill transparency.", live { model.fill() }, dependent, model, model.globalFill) { model.setFill(it) }
         OpacityRow("Outline Opacity", "Block edge transparency.", live { model.outline() }, dependent, model, model.globalOutline) { model.setOutline(it) }
         if (model.hasThickness) {
@@ -144,6 +142,20 @@ internal fun BlockPropertiesRows(model: BlockPropertiesModel, modifier: Modifier
             }
         }
     }
+}
+
+/** A switch row with the classic revert: Reset shows while the value differs from its default. */
+@Composable
+private fun DefaultToggleRow(
+    label: String,
+    description: String,
+    checked: Boolean,
+    default: Boolean,
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit,
+) = ControlRow(label, description = description, enabled = enabled) {
+    if (checked != default) TextButton("Reset", { onChange(default) }, enabled = enabled)
+    Switch(checked, onChange, enabled = enabled, stateLabel = false)
 }
 
 @Composable

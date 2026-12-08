@@ -100,7 +100,7 @@ final class PresetLibraryBlockPropertiesModal {
 			current.blockRender = !current.blockRender;
 			screen.blockPropertiesModal.edits.save(current);
 			refresh(screen);
-		}).withDefault(() -> true);
+		}).withDefault(() -> PresetBlockPropertiesActions.DEFAULT_BLOCK_DISPLAY);
 		BlockPropertiesUi.addPresetBlockDisplayRow(widget -> addRowWidget(screen, widget), state.blockDisplayToggle, x, y, w, LabelPresetStore.isBlockOnlyPreset(preset));
 		y += rowH + gap;
 
@@ -112,7 +112,7 @@ final class PresetLibraryBlockPropertiesModal {
 			current.blockThroughWalls = !current.blockThroughWalls;
 			screen.blockPropertiesModal.edits.save(current);
 			refresh(screen);
-		}).withDefault(() -> false);
+		}).withDefault(() -> PresetBlockPropertiesActions.DEFAULT_THROUGH_WALLS);
 		BlockPropertiesUi.addRow(widget -> addRowWidget(screen, widget), state.throughWallsToggle, x, y, w, "Through Walls", "Show highlights behind blocks.");
 		y += rowH + gap;
 

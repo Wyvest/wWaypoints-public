@@ -8,6 +8,10 @@ import java.util.Objects;
 
 /** Shared bulk-edit rules for both preset block-property editors. */
 final class PresetBlockPropertiesActions {
+	/** Block Display and Render Through Walls reset to these in every preset block-properties editor. */
+	static final boolean DEFAULT_BLOCK_DISPLAY = true;
+	static final boolean DEFAULT_THROUGH_WALLS = false;
+
 	private PresetBlockPropertiesActions() {}
 
 	static boolean canApply(LabelPreset source, List<LabelPreset> targets, ModConfig config) {

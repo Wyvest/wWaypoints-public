@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,7 +84,9 @@ private fun EditorHost(ids: Set<String>?) {
         }
     }
     DisposableEffect(e) { onDispose { OneClientEditor.flush(e) } }
-    DetailsPanel(e)
+    // Binding fills the engine's plain Java fields, which Compose cannot observe; rebuild the panel
+    // for each selection (as classic rebuilds its widgets) so no field keeps the previous item.
+    key(ids) { DetailsPanel(e) }
 }
 
 @Composable

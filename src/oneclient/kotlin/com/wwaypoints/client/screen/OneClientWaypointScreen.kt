@@ -128,7 +128,8 @@ internal class OneClientWaypointScreen(parent: Screen?) : OneClientWindowScreen(
 
     private fun openSettings() {
         if (backend.ready()) WaypointListTickController.flushPendingConfig(backend.screen)
-        OneClientPages.open(OneClientPages.GENERAL)
+        // The gear's badge means an invitation is waiting; land where it can be reviewed.
+        OneClientPages.open(if (PresetInvitations.get().count() > 0) OneClientPages.PRESETS else OneClientPages.GENERAL)
     }
 }
 

@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen
 import androidx.compose.runtime.Composable
 import com.wwaypoints.client.WaypointTemplates
 import com.wwaypoints.client.label.preset.LabelPresetStore
+import com.wwaypoints.client.sharing.PresetInvitations
 import com.wwaypoints.client.sharing.ReceivedLabelAppearance
 import com.wwaypoints.client.sharing.SharingAuthService
 import com.wwaypoints.client.sharing.SharingAvailability
@@ -78,7 +79,16 @@ internal fun OneClientSharingPage() = OneClientPage {
 internal fun OneClientPresetsPage() = OneClientPage {
     val presets = live { LabelPresetStore.myPresets().filterNotNull() }
     val defaultId = live { LabelPresetStore.defaultPreset()?.id }
+    val invitations = live { PresetInvitations.get().snapshot() }
     Section("My presets") {
+        // Classic Settings pins this route above its pages; OneClient owns this page's chrome.
+        invitations.firstOrNull()?.let { first ->
+            val title = if (invitations.size == 1) "${first.sender()} sent you a preset" else "${invitations.size} preset invitations"
+            val left = live { PresetInvitations.get().remainingSeconds(first.id()) }
+            Row(title, "Review in wWaypoints presets · ${left}s left") {
+                TextButton("Review", { openClassic { PresetLibraryScreen(it) } }, style = ControlStyle.Primary)
+            }
+        }
         Row("Preset library", "Presets set how new waypoint labels and blocks look.") {
             TextButton("Manage Presets", { openClassic { PresetLibraryScreen(it) } })
             TextButton("Open Label Stylist", { openClassicSettings(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) }, style = ControlStyle.Primary)

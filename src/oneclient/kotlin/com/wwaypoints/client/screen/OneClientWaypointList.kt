@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -35,6 +36,7 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -73,6 +75,7 @@ internal fun WaypointListViewport(backend: OneClientWaypointListBackend, modifie
     }
     val revision = backend.revision.intValue
     val theme = PolyTheme.current
+    val focus = LocalFocusManager.current
     Box(
         modifier.fillMaxSize().clipToBounds()
             .background(theme.textColor.copy(alpha = 0.03f), theme.shapes.small)
@@ -84,7 +87,7 @@ internal fun WaypointListViewport(backend: OneClientWaypointListBackend, modifie
                     backend.viewportSize = it.size
                     backend.viewportOrigin = it.positionInWindow()
                 }
-                .listPointerInput(backend),
+                .listPointerInput(backend, focus),
         ) {
             if (backend.ready()) ListContent(backend, revision)
         }
@@ -100,8 +103,12 @@ internal fun WaypointListViewport(backend: OneClientWaypointListBackend, modifie
     }
 }
 
-/** Forwards presses, drags, releases and wheel turns to the classic list, in viewport pixels. */
-private fun Modifier.listPointerInput(backend: OneClientWaypointListBackend): Modifier = pointerInput(backend) {
+/**
+ * Forwards presses, drags, releases and wheel turns to the classic list, in viewport pixels. A
+ * press also ends text editing, as a classic list click does, so Delete and Ctrl shortcuts that
+ * follow act on the list instead of the search or name field.
+ */
+private fun Modifier.listPointerInput(backend: OneClientWaypointListBackend, focus: FocusManager): Modifier = pointerInput(backend, focus) {
     awaitPointerEventScope {
         val down = BooleanArray(3)
         var last = Offset.Zero
@@ -126,6 +133,7 @@ private fun Modifier.listPointerInput(backend: OneClientWaypointListBackend): Mo
                     var pressed = false
                     for (button in 0 until 3) {
                         if (now[button] && !down[button]) {
+                            if (!pressed) focus.clearFocus()
                             backend.press(pos, button)
                             pressed = true
                         } else if (!now[button] && down[button]) {

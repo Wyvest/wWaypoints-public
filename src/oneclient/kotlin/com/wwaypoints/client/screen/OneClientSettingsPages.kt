@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import com.wwaypoints.WaypointsClient
 import com.wwaypoints.client.ExtraFeatures
 import com.wwaypoints.client.ModConfig
@@ -85,9 +86,11 @@ internal fun OneClientNotificationsPage() = OneClientPage {
 internal fun OneClientKeybindsPage() = OneClientPage {
     val cfg = live { config() }
     Section("Create wWaypoint") {
-        val presets = live {
+        val presets = live { LabelPresetStore.myPresets().filter { it?.id != null } }
+        // Classic registers the per-preset keybinds once when the page is built; here, when the presets change.
+        LaunchedEffect(presets.map { it.id }) {
             WaypointsClient.syncPresetCreateKeybindings()
-            LabelPresetStore.myPresets().filter { it?.id != null }
+            OneClientPages.changed()
         }
         for (preset in presets) {
             val name = LabelPresetStore.displayName(preset)

@@ -14,7 +14,9 @@ import kotlin.math.roundToInt
 
 internal fun registerTemplateRoutes() {
     OneClientRoutes.register(TemplateEditorScreen::class.java) { classic ->
-        OneClientTemplateEditorWindow(returnTo(classic.nativeParent()), classic.nativeParent(), classic.nativeOnApplied())
+        // Opening Templates over Templates replaces it instead of stacking, so one close always leaves.
+        val back = returnTo(classic.nativeParent()).let { if (it is OneClientTemplateEditorWindow) it.previous else it }
+        OneClientTemplateEditorWindow(back, classic.nativeParent(), classic.nativeOnApplied())
     }
     OneClientRoutes.register(TemplatePickerScreen::class.java) { classic ->
         OneClientTemplatePickerWindow(returnTo(classic.nativeParent()), classic.nativeParent(), classic.nativeOnApplied())

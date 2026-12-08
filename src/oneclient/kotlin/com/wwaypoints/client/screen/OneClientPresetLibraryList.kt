@@ -43,7 +43,6 @@ import com.wwaypoints.client.sharing.PresetInvitations
 import com.wwaypoints.client.sharing.PresetSharingService
 import com.wwaypoints.client.sharing.SharingAvailability
 import kotlinx.coroutines.delay
-import kotlin.math.max
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import org.polyfrost.design.ui.components.CardBorder
@@ -190,13 +189,8 @@ private fun PresetRows(ui: PresetLibraryUi, modifier: Modifier) {
             local = null
             val moved = movedId
             movedId = null
-            if (order != null && moved != null) {
-                // The Block Only preset always stays last, as in the classic list.
-                val blockOnlyAt = order.indexOfFirst { LabelPresetStore.isBlockOnlyPreset(it) }
-                val limit = if (blockOnlyAt < 0) order.lastIndex else max(0, blockOnlyAt - 1)
-                val target = order.indexOfFirst { it.id == moved }.coerceIn(0, limit)
-                LabelPresetStore.movePreset(moved, target)
-            }
+            // The store keeps the Block Only preset last, as in the classic list.
+            if (order != null && moved != null) LabelPresetStore.movePreset(moved, order.indexOfFirst { it.id == moved })
             OneClientPages.changed()
         },
         null,
@@ -238,7 +232,8 @@ private fun PresetRow(
         val twoLine = maxWidth < units(480)
         Row(
             Modifier.fillMaxWidth().height(ROW_HEIGHT)
-                .reorderItem(reorder, id ?: index, index, draggable)
+                // Block Only is not a drop slot, so no row can be dragged below it.
+                .then(if (blockOnly) Modifier else Modifier.reorderItem(reorder, id ?: index, index, draggable))
                 .cardSurface(hoverGlow = false, border = CardBorder.Solid)
                 .graphicsLayer { alpha = if (visible) 1f else 0.6f }
                 .padding(horizontal = spacing.m, vertical = spacing.s),

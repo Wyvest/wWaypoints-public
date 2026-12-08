@@ -105,6 +105,8 @@ internal class OneClientPresetLibraryWindow(
     }
 
     override fun removed() {
+        // Classic closing (Done or the close button) saves an open rename first.
+        ui?.commitRename()
         ui?.finishEdits()
         super.removed()
     }

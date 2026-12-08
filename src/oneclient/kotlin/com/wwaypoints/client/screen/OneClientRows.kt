@@ -56,12 +56,12 @@ internal fun <T> live(read: () -> T): T {
 
 /** A wWaypoints tab body; OneClient's mod page supplies the scrolling and gutters. */
 @Composable
-internal fun OneClientPage(refreshMillis: Long = 1000L, content: @Composable ColumnScope.() -> Unit) {
+internal fun OneClientPage(content: @Composable ColumnScope.() -> Unit) {
     LaunchedEffect(Unit) {
-        // Picks up changes made by keybinds, sharing callbacks and other screens.
+        // Picks up changes made by keybinds, sharing callbacks and other screens, only when there are some.
         while (true) {
-            delay(refreshMillis)
-            OneClientPages.changed()
+            delay(250L)
+            OneClientPageRefresh.poll()
         }
     }
     val inSegment = LocalSection.current != null

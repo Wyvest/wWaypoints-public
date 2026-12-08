@@ -193,38 +193,6 @@ internal fun OneClientExtrasPage() = OneClientPage {
     }
 }
 
-@Composable
-internal fun OneClientDataPage() = OneClientPage {
-    Section("Complete backup") {
-        ButtonRow("Back up all wWaypoints data", "Back up your worlds, settings, presets, templates and icons to move between your own devices.", "Back up") {
-            openClassicSettings(SettingsScreen.Page.IMPORT)
-        }
-        ButtonRow("Restore backup", "Restore your wWaypoints data and settings from a backup. A recovery copy is saved first.", "Restore") {
-            openClassicSettings(SettingsScreen.Page.IMPORT)
-        }
-    }
-    Section("Import waypoints") {
-        ButtonRow("Import From Another World", "Import from any recognized waypoint save, including previous LAN sessions and legacy saves.", "Open") {
-            openPopup { ImportFromWorldScreen(it) }
-        }
-        ButtonRow("Import from Xaero's Minimap", "Imports Xaero minimap waypoints. Read-only: does not modify Xaero files.", "Open") {
-            openPopup { com.wwaypoints.importers.xaero.XaeroImportScreen(it) }
-        }
-        ButtonRow("Manage Saves", "Browse, import, rename labels, or delete waypoint saves.", "Manage") {
-            openPopup { ImportFromWorldScreen.manageSaves(it) }
-        }
-    }
-    Section("Reset") {
-        ButtonRow("Reset All Settings", SettingsResetDescription.SETTINGS, "Reset settings") {
-            openClassicSettings(SettingsScreen.Page.IMPORT)
-        }
-        ButtonRow(
-            "Factory Reset wWaypoints", "Deletes all wWaypoints save data, settings, presets, templates, custom icons, and backups.",
-            "Factory Reset", style = org.polyfrost.design.ui.components.ControlStyle.Danger,
-        ) { openClassicSettings(SettingsScreen.Page.IMPORT) }
-    }
-}
-
 /** Death and Hoplite "Configure": the native stylist when available, else the classic popup. */
 private fun openSpecialStylist(kind: HopliteAppearanceScreen.Kind) {
     if (!openNativeSpecialStylist(Minecraft.getInstance().screen, kind)) openPopup { SettingsScreen.specialLabelStylist(it, kind) }

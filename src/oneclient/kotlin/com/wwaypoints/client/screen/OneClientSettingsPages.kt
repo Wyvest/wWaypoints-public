@@ -23,7 +23,7 @@ internal fun OneClientGeneralPage() = OneClientPage {
             saved { SettingsGeneralChanges.zoomWithFov(it) }
         }
         Row("Death waypoints", "Create a temporary waypoint at your death location.") {
-            TextButton("Configure", { openPopup { SettingsScreen.specialLabelStylist(it, HopliteAppearanceScreen.Kind.DEATH) } })
+            TextButton("Configure", { openSpecialStylist(HopliteAppearanceScreen.Kind.DEATH) })
             Switch(live { cfg.deathWaypoints }, { saved { SettingsGeneralChanges.deathWaypoints(it) } }, stateLabel = false)
         }
         SwitchRow("Use Block Model", "Block highlights fit slabs, stairs, buttons, and similar block shapes.", live { cfg.useBlockModel }) {
@@ -122,11 +122,11 @@ internal fun OneClientHoplitePage() = OneClientPage {
             saved { SettingsHoplitePage.applyMasterToggle(cfg, it) }
         }
         Row("Auto supply drop waypoints", "Automatically creates supply drop waypoints.", on) {
-            TextButton("Configure", { openPopup { SettingsScreen.specialLabelStylist(it, HopliteAppearanceScreen.Kind.SUPPLY_DROP) } }, enabled = on)
+            TextButton("Configure", { openSpecialStylist(HopliteAppearanceScreen.Kind.SUPPLY_DROP) }, enabled = on)
             Switch(live { cfg.hopliteAutoSupplyDropWaypoints }, { saved { cfg.hopliteAutoSupplyDropWaypoints = it } }, enabled = on, stateLabel = false)
         }
         Row("Auto pick waypoint", "Creates a waypoint when you auto-pick a block.", on) {
-            TextButton("Configure", { openPopup { SettingsScreen.specialLabelStylist(it, HopliteAppearanceScreen.Kind.AUTO_PICK) } }, enabled = on)
+            TextButton("Configure", { openSpecialStylist(HopliteAppearanceScreen.Kind.AUTO_PICK) }, enabled = on)
             Switch(live { cfg.hopliteAutoPickCreatesWaypoint }, { saved { cfg.hopliteAutoPickCreatesWaypoint = it } }, enabled = on, stateLabel = false)
         }
     }
@@ -223,4 +223,9 @@ internal fun OneClientDataPage() = OneClientPage {
             "Factory Reset", style = org.polyfrost.design.ui.components.ControlStyle.Danger,
         ) { openClassicSettings(SettingsScreen.Page.IMPORT) }
     }
+}
+
+/** Death and Hoplite "Configure": the native stylist when available, else the classic popup. */
+private fun openSpecialStylist(kind: HopliteAppearanceScreen.Kind) {
+    if (!openNativeSpecialStylist(Minecraft.getInstance().screen, kind)) openPopup { SettingsScreen.specialLabelStylist(it, kind) }
 }

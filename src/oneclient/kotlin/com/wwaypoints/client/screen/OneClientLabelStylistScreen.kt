@@ -51,6 +51,19 @@ internal fun openNativePresetStylist(parent: Screen?, presetId: String): Boolean
     return openNativeLabelStylist(parent, null)
 }
 
+/**
+ * Opens the native stylist for a death or Hoplite special waypoint, as classic
+ * `specialLabelStylist` does. False when unavailable, so the caller opens the classic one.
+ */
+internal fun openNativeSpecialStylist(parent: Screen?, kind: HopliteAppearanceScreen.Kind): Boolean {
+    if (!OneConfigSettingsEntry.nativeUi()) return false
+    val controller = LabelStylistController(parent)
+    controller.copyModeFrom(SettingsScreen.specialLabelStylist(parent, kind))
+    val client = Minecraft.getInstance()
+    client.execute { client.setScreen(OneClientLabelStylistScreen(parent, controller)) }
+    return true
+}
+
 /** A picker the classic stylist asked for, shown natively over the window. */
 internal sealed interface StylistPicker {
     class Color(val screen: HsvColorPickerScreen) : StylistPicker

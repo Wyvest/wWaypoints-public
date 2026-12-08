@@ -240,10 +240,20 @@ private fun EngineField(
     focusRequester: FocusRequester? = null,
     onEdit: (EditBox, String, String) -> Unit,
 ) {
-    val box = field(e) ?: return
+    // Subscribe to editor changes: classic code (undo, coordinate paste, bulk name sync) rewrites
+    // the EditBox without this field's parameters changing.
+    val box = live { field(e) } ?: return
+    val boxValue = box.value
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    var text by remember { mutableStateOf(box.value) }
+    var text by remember { mutableStateOf(boxValue) }
+    // While focused the field shows its own text; take the EditBox value whenever something else
+    // changed it, so a later keystroke cannot write the old text back.
+    val seen = remember { arrayOf(boxValue) }
+    if (seen[0] != boxValue) {
+        seen[0] = boxValue
+        text = boxValue
+    }
     LaunchedEffect(focused) {
         field(e)?.let {
             text = it.value
@@ -251,7 +261,7 @@ private fun EngineField(
         }
     }
     TextField(
-        if (focused) text else box.value,
+        if (focused) text else boxValue,
         { next ->
             val current = field(e) ?: return@TextField
             if (!current.isFocused) current.isFocused = true

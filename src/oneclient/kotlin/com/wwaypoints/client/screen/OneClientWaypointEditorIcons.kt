@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntOffset
@@ -56,19 +55,23 @@ private fun previewCustomFile(e: OneClientEditorEngine): String? =
     WaypointListIconDropdownState.currentCustomIconPreviewFile(e)?.takeIf { it.isNotBlank() }
 
 /**
- * The initial as the classic preview draws it: white, in the Minecraft font, at the font's own
- * size relative to the box (8 of 20 classic units). OneClient's bundled Minecraft font is used
+ * The initial as the classic preview draws it, in the Minecraft font, at the font's own size
+ * relative to the box (8 of 20 classic units). OneClient's bundled Minecraft font is used
  * because game-drawn content here would sit on top of the Preset dropdown that opens over it.
+ * Classic draws it white on its dark panel; the theme's text colour keeps it readable on light themes.
  */
 @Composable
 private fun InitialIcon(e: OneClientEditorEngine) {
-    val text = WaypointIconPreviewModel.initialText(
-        WaypointListIconDropdownState.currentBulkIconPreviewWaypoint(e),
-        WaypointListStyleEditingController.singleDisplayedStyleTarget(e),
-        e.nameField?.value,
-    )
+    // Its own subscription: this call can be skipped when only the typed name changed.
+    val text = live {
+        WaypointIconPreviewModel.initialText(
+            WaypointListIconDropdownState.currentBulkIconPreviewWaypoint(e),
+            WaypointListStyleEditingController.singleDisplayedStyleTarget(e),
+            e.nameField?.value,
+        )
+    }
     Text(
-        text, color = Color.White, maxLines = 1,
+        text, color = PolyTheme.current.textColor, maxLines = 1,
         style = PolyTheme.typography.titleLarge.copy(fontFamily = MinecraftTypography.family, fontSize = 16.sp, fontWeight = FontWeight.Normal),
     )
 }

@@ -312,25 +312,21 @@ internal fun TextureIcon(texture: Identifier, size: Dp, tint: Int) {
     McSprite(texture.toString(), Modifier.size(size), kind = McSpriteKind.Texture, size = size, tint = tint)
 }
 
-/** Lock or shared-folder access marker at the row's right edge, tinted with the waypoint colour, as in classic. */
+/**
+ * Lock or shared-folder access marker at the row's right edge, tinted with the waypoint colour.
+ * Uses the design-ui icons the native Share and editor screens use for the same ideas: star for
+ * the owner, paintbrush for an editor, eye for a viewer, and the editor's Locked lock.
+ */
 @Composable
 private fun RowMarker(backend: OneClientWaypointListBackend, waypoint: Waypoint) {
     backend.observe()
-    val access = SharedFolderVisuals.access(waypoint)
-    val size = backend.dp(16)
-    when {
-        access != null -> {
-            val icon = if (access == SharedFolderVisuals.Access.OWNER) SharedFolderVisuals.OWNER_ICON
-            else SharingPeopleRow.permissionIcon(if (access == SharedFolderVisuals.Access.EDITOR) "Editor" else "Viewer")
-            Box(Modifier.padding(start = backend.dp(6)).size(size), contentAlignment = Alignment.Center) {
-                TextureIcon(icon, size, listArgb(waypoint.color))
-            }
-        }
-        // The classic lock texture, matching the crown, pencil and eye markers drawn in this same slot.
-        waypoint.isLocked -> Box(Modifier.padding(start = backend.dp(6)).size(size), contentAlignment = Alignment.Center) {
-            TextureIcon(WaypointListScreen.LOCK_ICON_TEX, size, listArgb(waypoint.color))
-        }
+    val (icon, label) = when (SharedFolderVisuals.access(waypoint)) {
+        SharedFolderVisuals.Access.OWNER -> "star" to "Owner"
+        SharedFolderVisuals.Access.EDITOR -> "paintbrush" to "Editor"
+        SharedFolderVisuals.Access.VIEWER -> "eye" to "Viewer"
+        null -> if (waypoint.isLocked) "lock" to "Locked" else return
     }
+    Icon(icon, label, Modifier.padding(start = backend.dp(6)).size(backend.dp(16)), tint = waypointColor(waypoint.color))
 }
 
 /**

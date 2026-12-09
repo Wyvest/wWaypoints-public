@@ -14,6 +14,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.client.Waypoint
 import com.wwaypoints.client.hoplite.HoplitePartyIntegration
@@ -123,7 +131,8 @@ internal fun SharedFolderSections(e: OneClientEditorEngine) {
 @Composable
 private fun Members(e: OneClientEditorEngine, folder: Waypoint, party: Boolean) {
     live { }
-    val spacing = PolyTheme.current.spacing
+    val theme = PolyTheme.current
+    val spacing = theme.spacing
     val people = FolderPeoplePreview.rows(folder)
     if (people.isEmpty()) {
         Muted("No members yet. Use Invite to add players.")
@@ -140,7 +149,8 @@ private fun Members(e: OneClientEditorEngine, folder: Waypoint, party: Boolean) 
         val transferVisible = FolderMemberControls.transferVisible(party, owned, person.owner(), person.pending(),
             HoplitePartyIntegration.managesLinkedParty())
         val removable = owned && !person.owner()
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
+        val rowModifier = if (person.pending()) Modifier.fillMaxWidth().pendingOutline(theme.shapes.small, spacing.xs) else Modifier.fillMaxWidth()
+        Row(rowModifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
             val presence = if (party) PartyMemberPresence.tooltip(person.wwaypointsUser(), person.connected() == true, person.paid())
                 .joinToString("\n") { it.string } else null
             LockTip(presence) { SharePlayerFaceImage(person.username()) }
@@ -202,6 +212,19 @@ private fun MemberRole(person: FolderPeoplePreview.Row, party: Boolean) {
         }
     }
 }
+
+/**
+ * Classic's faint amber pending-invitation outline, drawn just outside the row so it keeps its
+ * alignment. The small vertical outset leaves a gap between two pending rows in a row.
+ */
+private fun Modifier.pendingOutline(shape: Shape, outsetX: Dp, outsetY: Dp = 2.dp): Modifier = drawBehind {
+    val x = outsetX.toPx()
+    val y = outsetY.toPx()
+    val outline = shape.createOutline(Size(size.width + 2 * x, size.height + 2 * y), layoutDirection, this)
+    translate(-x, -y) { drawOutline(outline, PENDING_OUTLINE, style = Stroke(1.dp.toPx())) }
+}
+
+private val PENDING_OUTLINE = Color(SharingPeopleRow.PENDING_OUTLINE)
 
 private class MemberState {
     var busy by mutableStateOf(false)

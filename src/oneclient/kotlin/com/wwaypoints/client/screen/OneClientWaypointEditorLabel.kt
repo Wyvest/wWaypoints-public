@@ -175,7 +175,7 @@ internal fun ColorRow(e: OneClientEditorEngine, pickers: EditorPickers, caption:
                 val even = ((maxWidth - gap * squares) / (squares + INDICATOR_SHARE)).coerceAtLeast(8.dp)
                 val size = if (wide) minOf(even, maxSwatch) else even
                 val indicator = (maxWidth - (size + gap) * squares).coerceAtLeast(size * INDICATOR_SHARE)
-                ColorRowItems(e, pickers, enabled, folder, current, size, indicator, gap)
+                ColorRowItems(e, pickers, enabled, e.isCurrentEditLocked(), folder, current, size, indicator, gap)
             }
         }
     }
@@ -186,13 +186,14 @@ private const val INDICATOR_SHARE = 0.45f
 
 @Composable
 private fun ColorRowItems(
-    e: OneClientEditorEngine, pickers: EditorPickers, enabled: Boolean, folder: Boolean, current: Int,
+    e: OneClientEditorEngine, pickers: EditorPickers, enabled: Boolean, locked: Boolean, folder: Boolean, current: Int,
     size: Dp, indicator: Dp, gap: Dp,
 ) {
+    // A lock (or read-only shared access) greys the colors like classic, not only their clicks.
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
         for (index in 0 until WaypointListScreen.QUICK_COLOR_SWATCH_COUNT) {
             val rgb = WaypointListColorPickerController.quickColorSwatchRgb(e, index) and 0xFFFFFF
-            Swatch(rgb, WaypointListColorPickerRenderer.swatchMatches(current, rgb), enabled, Modifier.size(size).contextMenu {
+            Swatch(rgb, WaypointListColorPickerRenderer.swatchMatches(current, rgb), enabled, locked, Modifier.size(size).contextMenu {
                 listOf(
                     MenuAction("Edit swatch", { editSwatch(pickers, index) }, icon = "paintbrush", enabled = enabled),
                     MenuAction("Reset swatch", {
@@ -209,7 +210,7 @@ private fun ColorRowItems(
         PickerButton(enabled, Modifier.size(size)) { pickers.colorSlot = EditorPickers.CURRENT }
         Box(
             Modifier.size(indicator, size)
-                .background(Color(0xFF000000.toInt() or current), RoundedCornerShape(3.dp))
+                .background(Color(WaypointListColorPickerRenderer.swatchFillArgb(current, locked)), RoundedCornerShape(3.dp))
                 .border(1.dp, PolyTheme.current.borderColor, RoundedCornerShape(3.dp)),
         )
     }
@@ -236,11 +237,11 @@ private fun PickerButton(enabled: Boolean, modifier: Modifier, onClick: () -> Un
 }
 
 @Composable
-private fun Swatch(rgb: Int, selected: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun Swatch(rgb: Int, selected: Boolean, enabled: Boolean, locked: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(5.dp)
     Box(
         modifier.aspectRatio(1f)
-            .background(Color(0xFF000000.toInt() or rgb), shape)
+            .background(Color(WaypointListColorPickerRenderer.swatchFillArgb(rgb, locked)), shape)
             .border(if (selected) 2.dp else 1.dp, if (selected) PolyTheme.accent else PolyTheme.current.borderColor, shape)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
     )

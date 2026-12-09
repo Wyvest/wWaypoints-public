@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +46,7 @@ import org.polyfrost.design.ui.components.itemSelection
 import org.polyfrost.design.ui.theme.PolyTheme
 import java.util.Locale
 import kotlin.math.max
+import kotlin.math.min
 
 // One row of the OneClient waypoint list, laid out in classic units so hit tests match the classic list.
 
@@ -200,19 +203,23 @@ private fun RowContent(
     }
 }
 
-/** Content of the single-row drag preview: container prefix, icon and name. */
+/**
+ * Content of the single-row drag preview: container prefix, icon and name, as wide as they need
+ * plus classic's 10-unit margin, with the name capped like classic's ellipsized preview label.
+ */
 @Composable
 internal fun DragPreviewContent(backend: OneClientWaypointListBackend, entry: ListEntry) {
     backend.observe()
+    val screen = backend.screen
     Row(
-        Modifier.fillMaxSize().padding(start = backend.dp(backend.screen.listInnerPadding + entry.indent * 14), end = backend.dp(8)),
+        Modifier.fillMaxHeight().padding(start = backend.dp(screen.listInnerPadding + entry.indent * 14), end = backend.dp(10)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ContainerPrefix(backend, entry, false)
+        ContainerPrefix(backend, entry, false, preview = true)
         RowIcon(backend, entry.waypoint, backend.dp(16), 1f)
         Text(
             WaypointListFormat.waypointLabel(entry.waypoint, WaypointsClient.waypointManager),
-            Modifier.weight(1f),
+            Modifier.widthIn(max = backend.dp(max(0, min(screen.listWidth - 40, 240)))),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             softWrap = false,
@@ -221,9 +228,13 @@ internal fun DragPreviewContent(backend: OneClientWaypointListBackend, entry: Li
     }
 }
 
-/** Folder icon or group chevron in front of container rows, at the classic fold-control position. */
+/**
+ * Folder icon or group chevron in front of container rows, at the classic fold-control position.
+ * The drag [preview] draws the open folder slightly brightened, as classic does, even though
+ * starting the drag folds the folder in the list.
+ */
 @Composable
-private fun ContainerPrefix(backend: OneClientWaypointListBackend, entry: ListEntry, dropInto: Boolean) {
+private fun ContainerPrefix(backend: OneClientWaypointListBackend, entry: ListEntry, dropInto: Boolean, preview: Boolean = false) {
     backend.observe()
     val screen = backend.screen
     val waypoint = entry.waypoint
@@ -233,11 +244,13 @@ private fun ContainerPrefix(backend: OneClientWaypointListBackend, entry: ListEn
         val folded = (!filterActive && (screen.foldedFolderIds.contains(id) || screen.closingFolderIds.contains(id))) || WaypointListRules.isHiddenInList(waypoint)
         var tint = listArgb(waypoint.color)
         if (dropInto) tint = WaypointListRules.brightenColor(tint, 0.35f)
+        if (preview) tint = WaypointListRules.brightenColor(tint, 0.2f)
         // OneClient-style folder in the folder's colour, closed or open as the classic texture would be.
         // Shared folders get the classic list's blue fade instead of a flat tint.
         val sharedGradient = SharedFolderVisuals.usesSharedGradient(waypoint)
+        val texture = if (preview) WaypointListScreen.FOLDER_OPEN_ICON_TEX else screen.folderIconTexture(id, folded)
         Icon(
-            OneClientIcons.folder(screen.folderIconTexture(id, folded)),
+            OneClientIcons.folder(texture),
             null,
             Modifier.size(backend.dp(WaypointListScreen.FOLDER_FOLD_BUTTON_W))
                 .then(if (sharedGradient) Modifier.sharedFolderGradient(tint) else Modifier),

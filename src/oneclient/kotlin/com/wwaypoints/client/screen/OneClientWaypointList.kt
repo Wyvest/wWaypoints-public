@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.v2.ScrollbarAdapter
 import androidx.compose.runtime.Composable
@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,6 +37,7 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
@@ -306,10 +308,17 @@ private fun DragPreview(backend: OneClientWaypointListBackend, multiDragging: Bo
         }
         return
     }
-    val offsetX = min(screen.dragClickOffsetX, 74)
+    // Classic sizes the preview to its content (at least 80 units) and keeps the grab point
+    // inside it (WaypointListDragPreviewRenderer.layout), instead of a list-wide bar.
+    var previewWidthPx by remember { mutableIntStateOf(0) }
     Box(
-        Modifier.offset { IntOffset((pointer.x - backend.px(offsetX)).roundToInt(), (pointer.y - backend.px(screen.dragClickOffsetY)).roundToInt()) }
-            .width(backend.dp(min(screen.listWidth, 240))).height(backend.dp(screen.listRowHeight))
+        Modifier.offset {
+            val previewUnits = previewWidthPx / backend.unit
+            val grabX = min(screen.dragClickOffsetX.toFloat(), max(6f, previewUnits - 6f))
+            IntOffset((pointer.x - backend.px(grabX)).roundToInt(), (pointer.y - backend.px(screen.dragClickOffsetY)).roundToInt())
+        }
+            .onSizeChanged { previewWidthPx = it.width }
+            .widthIn(min = backend.dp(80)).height(backend.dp(screen.listRowHeight))
             .popupSurface(theme.shapes.small)
             .then(if (invalid) Modifier.background(theme.error.copy(alpha = 0.3f), theme.shapes.small) else Modifier),
     ) {

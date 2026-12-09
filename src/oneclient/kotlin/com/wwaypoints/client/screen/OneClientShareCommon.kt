@@ -116,7 +116,8 @@ internal fun ColumnScope.SharingBlockedBody(action: String?, context: String?, o
         Text(SharingAvailability.title(), style = PolyTheme.typography.bodyMedium)
         Text(SharingAvailability.detail(), color = theme.mutedText, legacyFormatting = false)
         if (!context.isNullOrBlank()) Text(context, color = theme.mutedText, legacyFormatting = false)
-        Text(SharingUnavailableUi.LOCAL_FEATURES, color = theme.mutedText, style = PolyTheme.typography.small)
+        // Classic draws this note at full size in its subtler text colour, like the party windows.
+        Text(SharingUnavailableUi.LOCAL_FEATURES, color = theme.textColorSecondary, legacyFormatting = false)
         if (SharingAvailability.updateAvailable()) TextButton("Get update", { SharingUnavailableUi.openUpdate() })
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

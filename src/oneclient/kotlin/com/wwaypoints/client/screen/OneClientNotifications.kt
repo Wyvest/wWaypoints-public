@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.NotificationPreferences
+import net.minecraft.ChatFormatting
 import org.polyfrost.oneconfig.api.notifications.v1.Notification
 import org.polyfrost.oneconfig.api.notifications.v1.NotificationType
 import org.polyfrost.oneconfig.api.notifications.v1.Notifications
@@ -22,6 +24,22 @@ internal object OneClientNotifications : UiToast.NativeSink {
             type = type(toast.level()),
             iconName = iconName(toast.icon()),
             durationMillis = toast.lifetimeMs(),
+        )
+        shown.put(topic, notification)?.let(Notifications::dismiss)
+    }
+
+    /** A settings page's status message: green succeeded, red failed, anything else is progress. */
+    fun status(topic: String, message: String, color: ChatFormatting) {
+        if (message.isBlank()) return
+        val notification = Notifications.send(
+            title = "wWaypoints",
+            message = message,
+            type = when (color) {
+                ChatFormatting.GREEN -> NotificationType.SUCCESS
+                ChatFormatting.RED -> NotificationType.ERROR
+                else -> NotificationType.INFO
+            },
+            durationMillis = NotificationPreferences.current().durationMillis(),
         )
         shown.put(topic, notification)?.let(Notifications::dismiss)
     }

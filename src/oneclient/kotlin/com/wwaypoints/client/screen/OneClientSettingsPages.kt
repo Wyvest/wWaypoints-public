@@ -174,7 +174,7 @@ internal fun OneClientHoplitePage() = OneClientPage {
     }
 }
 
-private val extrasStatus = PageStatus()
+private val extrasStatus = PageStatus("extras")
 
 @Composable
 internal fun OneClientExtrasPage() = OneClientPage {
@@ -187,7 +187,6 @@ internal fun OneClientExtrasPage() = OneClientPage {
             "Enable additional features unrelated to waypoints." + if (on) "" else " Some servers may ban you for using these features.",
             on, default = false,
         ) { enabled -> setExtras(cfg, enabled) }
-        StatusRow(extrasStatus)
     }
     Section("Extra features") {
         // ON means the sign editor is suppressed; a server that blocks sign changes reads OFF and locks the row.

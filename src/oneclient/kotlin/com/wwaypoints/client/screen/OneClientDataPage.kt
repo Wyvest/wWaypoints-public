@@ -24,10 +24,10 @@ import org.polyfrost.design.ui.theme.PolyTheme
 import kotlin.math.floor
 
 // The Data tab. Back up, Restore and both resets run in place through the same Java actions as
-// classic Settings > Import / Export, and report on this page the way classic shows its status line.
+// classic Settings > Import / Export, and report as OneClient notifications (see PageStatus).
 
-private val backupStatus = PageStatus()
-private val resetStatus = PageStatus()
+private val backupStatus = PageStatus("backup")
+private val resetStatus = PageStatus("reset")
 
 @Composable
 internal fun OneClientDataPage() = OneClientPage {
@@ -45,7 +45,6 @@ internal fun OneClientDataPage() = OneClientPage {
                 }
             }
         }
-        StatusRow(backupStatus)
     }
     Section("Import waypoints") {
         ButtonRow("Import From Another World", "Import from any recognized waypoint save, including previous LAN sessions and legacy saves.", "Open") {
@@ -66,7 +65,6 @@ internal fun OneClientDataPage() = OneClientPage {
             "Factory Reset wWaypoints", "Deletes all wWaypoints save data, settings, presets, templates, custom icons, and backups.",
             "Factory Reset wWaypoints", style = ControlStyle.Danger,
         ) { openClassic { OneClientResetDialog(it, settingsOnly = false) } }
-        StatusRow(resetStatus)
     }
 }
 

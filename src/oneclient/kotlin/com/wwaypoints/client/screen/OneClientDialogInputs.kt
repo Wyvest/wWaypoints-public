@@ -14,6 +14,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.util.function.BiFunction
 import java.util.function.Function
@@ -28,7 +29,11 @@ import org.polyfrost.design.ui.components.TextButton
 import org.polyfrost.design.ui.components.TextField
 import org.polyfrost.design.ui.theme.PolyTheme
 
-/** A classic modal's frame as a design-ui dialog: classic width, no click-outside close. */
+/**
+ * A classic modal's frame as a design-ui dialog: classic width, no click-outside close.
+ * [minWidth] keeps the dialog from shrinking below a fixed size; classic widths scale with the
+ * GUI scale but design-ui text does not, so long button labels can stop fitting at small scales.
+ */
 @Composable
 internal fun ClassicDialog(
     classicWidth: Int,
@@ -36,9 +41,10 @@ internal fun ClassicDialog(
     title: String,
     buttons: (@Composable RowScope.() -> Unit)?,
     onEscape: (() -> Unit)? = null,
+    minWidth: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val width = minOf(classicDp(classicWidth), (windowDp() - 24.dp).coerceAtLeast(240.dp))
+    val width = minOf(maxOf(classicDp(classicWidth), minWidth), (windowDp() - 24.dp).coerceAtLeast(240.dp))
     ModalDialog(
         onDismiss = onEscape ?: {},
         modifier = Modifier.heightIn(min = minOf(classicDp(classicMinHeight), 400.dp)),

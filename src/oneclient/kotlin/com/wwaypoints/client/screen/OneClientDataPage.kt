@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import net.minecraft.client.Minecraft
 import org.polyfrost.design.ui.components.ControlStyle
+import org.polyfrost.design.ui.components.DialogDefaults
 import org.polyfrost.design.ui.components.ProgressBar
 import org.polyfrost.design.ui.components.Text
 import org.polyfrost.design.ui.components.TextButton
@@ -121,6 +122,9 @@ internal class OneClientResetDialog(
         }
         ClassicDialog(
             360, 234, SettingsResetActions.title(settingsOnly),
+            // The standard design-ui dialog width, so "Hold 3s to Factory Reset" fits beside
+            // Cancel at every GUI scale instead of being cut off.
+            minWidth = DialogDefaults.width,
             buttons = {
                 TextButton("Cancel", { closeToParent() })
                 // The press drives the countdown; a click (an early release) does nothing.

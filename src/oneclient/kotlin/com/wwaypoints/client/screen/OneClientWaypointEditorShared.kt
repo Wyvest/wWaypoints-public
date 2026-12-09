@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,7 +26,8 @@ import com.wwaypoints.client.sharing.SharingEditAttribution
 import com.wwaypoints.client.sharing.WaypointSharingService
 import net.minecraft.client.Minecraft
 import org.polyfrost.design.ui.components.Badge
-import org.polyfrost.design.ui.components.Confirm
+import org.polyfrost.design.ui.components.BadgeTone
+import org.polyfrost.design.ui.components.ConfirmDialog
 import org.polyfrost.design.ui.components.ControlStyle
 import org.polyfrost.design.ui.components.Icon
 import org.polyfrost.design.ui.components.Select
@@ -133,31 +135,34 @@ private fun Members(e: OneClientEditorEngine, folder: Waypoint, party: Boolean) 
     val blocked = SharingAvailability.blocked()
     for (person in people) {
         val name = if (party) PartyPeopleRoster.displayName(person.username(), HoplitePartyIntegration.partyMembers()) else person.username()
+        val key = person.username().lowercase(Locale.ROOT)
+        val roleEditable = FolderMemberControls.roleEditable(party, owned, person.owner(), person.pending())
+        val transferVisible = FolderMemberControls.transferVisible(party, owned, person.owner(), person.pending(),
+            HoplitePartyIntegration.managesLinkedParty())
+        val removable = owned && !person.owner()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
             val presence = if (party) PartyMemberPresence.tooltip(person.wwaypointsUser(), person.connected() == true, person.paid())
                 .joinToString("\n") { it.string } else null
-            LockTip(presence) { Icon("profiles", null, tint = PolyTheme.current.textColorSecondary) }
+            LockTip(presence) { SharePlayerFaceImage(person.username()) }
             Column(Modifier.weight(1f)) {
                 Text(name, style = PolyTheme.typography.bodyMedium, maxLines = 1)
-                val offline = PartyMemberPresence.offlineLabel(person.offlineUntilMs(), System.currentTimeMillis())
-                if (!offline.isNullOrEmpty()) Muted(offline)
+                MemberRole(person, party)
             }
-            val key = person.username().lowercase(Locale.ROOT)
-            if (FolderMemberControls.roleEditable(party, owned, person.owner(), person.pending())) {
+            // Classic marks pending rows that have no controls with an amber Pending badge.
+            if (person.pending() && !roleEditable && !transferVisible && !removable) Badge("Pending", tone = BadgeTone.Warning)
+            if (roleEditable) {
                 Select(
                     state.roles[key] ?: person.role(), listOf("Viewer", "Editor"),
                     { role -> changeRole(e, state, folder, person, role) },
                     Modifier.width(110.dp), enabled = !state.busy && !blocked,
                 )
-            } else {
-                Badge(person.role())
             }
-            if (FolderMemberControls.transferVisible(party, owned, person.owner(), person.pending(), HoplitePartyIntegration.managesLinkedParty())) {
+            if (transferVisible) {
                 LockTip(if (blocked) SharingAvailability.hint() else null) {
                     TextButton("Transfer", { transfer(e, state, folder, person) }, enabled = !state.busy && !blocked)
                 }
             }
-            if (owned && !person.owner()) {
+            if (removable) {
                 LockTip(if (blocked) SharingAvailability.hint() else null) {
                     TextButton(if (person.pending()) "Cancel" else "Remove", { remove(e, state, folder, person) },
                         style = ControlStyle.Danger, enabled = !state.busy && !blocked)
@@ -165,10 +170,42 @@ private fun Members(e: OneClientEditorEngine, folder: Waypoint, party: Boolean) 
             }
         }
     }
+    state.confirm?.let { person -> RemoveConfirm(e, state, folder, person) }
+}
+
+/**
+ * The classic role line under the name: the paid party bolt, the role icon and the role in the
+ * classic presence colour, then the inline offline status.
+ */
+@Composable
+private fun MemberRole(person: FolderPeoplePreview.Row, party: Boolean) {
+    val theme = PolyTheme.current
+    // SharingPeopleRow.roleColor: gold for a paying party member or paying owner, muted otherwise.
+    val gold = person.paid() && (person.connected() != null || person.owner())
+    val color = if (gold) theme.warning else theme.mutedText
+    val role = person.role()
+    val icon = when {
+        role.startsWith("Owner") || role.startsWith("Leader") -> "star-filled"
+        role == "Editor" -> "paintbrush"
+        role == "Viewer" -> "eye"
+        else -> null
+    }
+    val offline = PartyMemberPresence.offlineLabel(person.offlineUntilMs(), System.currentTimeMillis())
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(theme.spacing.xs)) {
+        if (party && person.paid() && !person.pending() && !person.owner()) {
+            Icon("lightning-01", null, Modifier.size(12.dp), tint = theme.warning)
+        }
+        if (icon != null) Icon(icon, null, Modifier.size(12.dp), tint = color)
+        Text(role, color = color, maxLines = 1)
+        if (!offline.isNullOrEmpty()) {
+            Text(" · $offline", color = if (person.paid()) theme.warning else theme.mutedText, maxLines = 1)
+        }
+    }
 }
 
 private class MemberState {
     var busy by mutableStateOf(false)
+    var confirm by mutableStateOf<FolderPeoplePreview.Row?>(null)
     val roles = mutableStateMapOf<String, String>()
 }
 
@@ -208,11 +245,21 @@ private fun remove(e: OneClientEditorEngine, state: MemberState, folder: Waypoin
         PartySyncService.get().removeMember(username, finish)
         return
     }
-    Confirm.ask(
+    state.confirm = person
+}
+
+/** Classic StyledConfirmPopupScreen for Remove and Cancel Invitation, with its Back button. */
+@Composable
+private fun RemoveConfirm(e: OneClientEditorEngine, state: MemberState, folder: Waypoint, person: FolderPeoplePreview.Row) {
+    val username = person.username()
+    val party = OneClientEditorSharing.party(folder)
+    val finish = { result: WaypointSharingService.Result<String> -> Minecraft.getInstance().execute { done(e, state, folder, result) } }
+    ConfirmDialog(
         (if (person.pending()) "Cancel invitation for " else "Remove ") + "$username?",
         if (person.pending()) "This invitation will no longer be usable." else "This player will lose access to the shared waypoints.",
         if (person.pending()) "Cancel Invitation" else "Remove",
         {
+            state.confirm = null
             if (!SharingAvailability.blocked() && stillSelected(e, folder)) {
                 state.busy = true
                 val sharing = WaypointSharingService.get()
@@ -223,6 +270,8 @@ private fun remove(e: OneClientEditorEngine, state: MemberState, folder: Waypoin
                 }
             }
         },
+        { state.confirm = null },
+        dismissLabel = "Back", danger = true,
     )
 }
 

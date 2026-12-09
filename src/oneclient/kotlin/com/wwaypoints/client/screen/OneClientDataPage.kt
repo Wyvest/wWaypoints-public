@@ -121,7 +121,10 @@ internal class OneClientResetDialog(
             withFrameMillis { progress = 0f; clock = now() }
         }
         ClassicDialog(
-            360, 234, SettingsResetActions.title(settingsOnly),
+            // No minimum height: the classic 234 scales with the window but this text does not,
+            // so on large windows it left a tall empty area below the buttons. The dialog fits its
+            // content like the other native dialogs instead.
+            360, 0, SettingsResetActions.title(settingsOnly),
             // The standard design-ui dialog width, so "Hold 3s to Factory Reset" fits beside
             // Cancel at every GUI scale instead of being cut off.
             minWidth = DialogDefaults.width,

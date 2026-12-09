@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
@@ -191,6 +192,10 @@ private fun DimensionButton(backend: OneClientWaypointListBackend, dragX: Double
         // native rows use the menu's selected fill instead of `checked`.
         DropdownMenu(expanded = open, onDismiss = { open = false }) {
             DimensionOption.valuesList().forEach { option ->
+                val selected = option.dimensionId == current.dimensionId
+                // The selected row's label switches to the accent text colour; the icon must follow it,
+                // or light themes draw a dark icon on the accent fill.
+                val iconTint = if (selected) PolyTheme.current.accentTextColor else Color.Unspecified
                 MenuItem(
                     option.label,
                     {
@@ -198,8 +203,8 @@ private fun DimensionButton(backend: OneClientWaypointListBackend, dragX: Double
                         dropdown.withDefault(option).revertToDefault()
                         backend.changed()
                     },
-                    selected = option.dimensionId == current.dimensionId,
-                    leading = { DimensionIcon(option) },
+                    selected = selected,
+                    leading = { DimensionIcon(option, iconTint) },
                 )
             }
         }
@@ -207,8 +212,8 @@ private fun DimensionButton(backend: OneClientWaypointListBackend, dragX: Double
 }
 
 @Composable
-private fun DimensionIcon(option: DimensionOption) {
-    Icon(OneClientIcons.dimension(option.dimensionId), null, Modifier.size(16.dp))
+private fun DimensionIcon(option: DimensionOption, tint: Color = Color.Unspecified) {
+    Icon(OneClientIcons.dimension(option.dimensionId), null, Modifier.size(16.dp), tint = tint)
 }
 
 /** The classic mode header above the editor: "Create waypoint", "Edit waypoint", bulk edits. */

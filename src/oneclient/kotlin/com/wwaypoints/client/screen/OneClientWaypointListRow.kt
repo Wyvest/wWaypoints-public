@@ -16,7 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextDecoration
@@ -230,11 +234,14 @@ private fun ContainerPrefix(backend: OneClientWaypointListBackend, entry: ListEn
         var tint = listArgb(waypoint.color)
         if (dropInto) tint = WaypointListRules.brightenColor(tint, 0.35f)
         // OneClient-style folder in the folder's colour, closed or open as the classic texture would be.
+        // Shared folders get the classic list's blue fade instead of a flat tint.
+        val sharedGradient = SharedFolderVisuals.usesSharedGradient(waypoint)
         Icon(
             OneClientIcons.folder(screen.folderIconTexture(id, folded)),
             null,
-            Modifier.size(backend.dp(WaypointListScreen.FOLDER_FOLD_BUTTON_W)),
-            tint = Color(tint),
+            Modifier.size(backend.dp(WaypointListScreen.FOLDER_FOLD_BUTTON_W))
+                .then(if (sharedGradient) Modifier.sharedFolderGradient(tint) else Modifier),
+            tint = if (sharedGradient) Color.White else Color(tint),
         )
         Spacer(Modifier.width(backend.dp(WaypointListScreen.FOLDER_ICON_TEXT_GAP)))
     } else if (entry.groupHeader) {
@@ -244,6 +251,24 @@ private fun ContainerPrefix(backend: OneClientWaypointListBackend, entry: ListEn
             SectionChevron(!folded, Modifier.size(backend.dp(10)))
         }
     }
+}
+
+/**
+ * Multiplies a white icon by the classic shared-folder strips from [SharedFolderVisuals], the
+ * same way the classic list tints each texture column, so both lists fade from blue identically.
+ */
+private fun Modifier.sharedFolderGradient(baseArgb: Int): Modifier {
+    val columns = SharedFolderVisuals.ICON_GRADIENT_COLUMNS
+    val stops = (0 until columns).flatMap { column ->
+        val color = Color(SharedFolderVisuals.iconColumnArgb(baseArgb, column, columns))
+        listOf(column / columns.toFloat() to color, (column + 1) / columns.toFloat() to color)
+    }.toTypedArray()
+    val brush = Brush.horizontalGradient(*stops)
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawRect(brush, blendMode = BlendMode.Modulate)
+        }
 }
 
 /**

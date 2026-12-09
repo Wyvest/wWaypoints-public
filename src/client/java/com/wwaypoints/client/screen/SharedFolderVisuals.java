@@ -13,6 +13,8 @@ final class SharedFolderVisuals {
 	static final float GLINT_STRENGTH = 1.5F;
 	static final Identifier OWNER_ICON = com.wwaypoints.client.compat.CompatId.of(
 		"wwaypoints", "textures/gui/icons/crown.png");
+	/** Strips per folder icon; one per texel of the classic 16px folder texture. */
+	static final int ICON_GRADIENT_COLUMNS = 16;
 	private static final int ULTRA_BLUE = 0x586BFF;
 	enum Access { OWNER, EDITOR, VIEWER }
 
@@ -52,6 +54,14 @@ final class SharedFolderVisuals {
 		if (waypoint == null || waypoint.getType() != Waypoint.Type.FOLDER) return false;
 		String partyFolderId = PartySyncService.get().snapshot().localFolderId();
 		return waypoint.getId().equals(partyFolderId);
+	}
+
+	/**
+	 * Tint for one vertical strip of a shared folder icon split into {@code columns} strips:
+	 * strongest blue on the left, close to the folder colour on the right.
+	 */
+	static int iconColumnArgb(int baseArgb, int column, int columns) {
+		return ultraGradientArgb(baseArgb, column / (float)(columns - 1));
 	}
 
 	static int ultraGradientArgb(int baseArgb, float progress) {

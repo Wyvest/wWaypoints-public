@@ -43,4 +43,15 @@ class SharedFolderVisualsTest {
 		int startRed = (start >> 16) & 0xFF;
 		assertTrue(startBlue > startRed);
 	}
+
+	@Test
+	void iconColumnsSpanTheWholeGradient() {
+		int purple = 0xFFB15AE9;
+		int last = SharedFolderVisuals.ICON_GRADIENT_COLUMNS - 1;
+
+		assertEquals(SharedFolderVisuals.ultraGradientArgb(purple, 0.0F),
+			SharedFolderVisuals.iconColumnArgb(purple, 0, SharedFolderVisuals.ICON_GRADIENT_COLUMNS));
+		assertEquals(SharedFolderVisuals.ultraGradientArgb(purple, 1.0F),
+			SharedFolderVisuals.iconColumnArgb(purple, last, SharedFolderVisuals.ICON_GRADIENT_COLUMNS));
+	}
 }

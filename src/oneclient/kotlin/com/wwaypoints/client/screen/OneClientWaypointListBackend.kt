@@ -52,7 +52,9 @@ internal class OneClientWaypointListBackend(front: Screen) {
     var unit = 1f
         private set
     var viewportSize = IntSize.Zero
+        private set
     var viewportOrigin = Offset.Zero
+        private set
 
     /** Last pointer position over the list, in viewport pixels; null when outside. */
     var hover: Offset? = null
@@ -242,12 +244,41 @@ internal class OneClientWaypointListBackend(front: Screen) {
             null
         }
         if (!screen.contextMenuOpen && menuAnchor.value != null) menuAnchor.value = null
+        redrawIfLayoutChanged()
         return screen.draggingActive || screen.marqueeActive || screen.pendingListBlankClick
             || screen.folderAnimTargets.isNotEmpty() || screen.groupAnimTargets.isNotEmpty()
             || screen.pendingDeleteCommitAtMs > 0L
             || now - screen.lastDropSuccessAtMs < 300L || now - screen.lastDropRejectedAtMs < 320L
             || now - screen.lastDimConvertHighlightAtMs < 2000L
             || (screen.statusToastText != null && now <= screen.statusToastUntilMs)
+    }
+
+    /** The [layoutStamp] the list last redrew for. */
+    private var drawnLayout = Long.MIN_VALUE
+
+    /**
+     * The scale and row positions are worked out here, after the list has been measured and the
+     * classic rows rebuilt, so the pass that drew the rows may have used an older scale or no rows
+     * at all (the window opening, a resize, a rebuild between ticks). Redraw once they settle.
+     */
+    private fun redrawIfLayoutChanged() {
+        val stamp = layoutStamp()
+        if (stamp == drawnLayout) return
+        drawnLayout = stamp
+        bump()
+    }
+
+    private fun layoutStamp(): Long = WaypointListViewStamp.of(
+        unit.toRawBits().toLong(), screen.listHeight, screen.listScroll, screen.layoutContentHeight,
+        screen.layoutRowTops, screen.layoutRowClipTops, screen.layoutRowClipBottoms,
+    )
+
+    /** Records the measured viewport; a new size is picked up by the next [frame] at once. */
+    fun measured(size: IntSize, origin: Offset) {
+        viewportOrigin = origin
+        if (size == viewportSize) return
+        viewportSize = size
+        wakeFrames()
     }
 
     fun multiDragging(): Boolean = screen.draggingActive && screen.draggingEntry?.waypoint != null && screen.dragSelectionIds.size > 1

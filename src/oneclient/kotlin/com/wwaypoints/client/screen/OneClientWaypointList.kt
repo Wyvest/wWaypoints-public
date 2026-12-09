@@ -83,10 +83,7 @@ internal fun WaypointListViewport(backend: OneClientWaypointListBackend, modifie
     ) {
         Box(
             Modifier.fillMaxSize()
-                .onGloballyPositioned {
-                    backend.viewportSize = it.size
-                    backend.viewportOrigin = it.positionInWindow()
-                }
+                .onGloballyPositioned { backend.measured(it.size, it.positionInWindow()) }
                 .listPointerInput(backend, focus),
         ) {
             if (backend.ready()) ListContent(backend, revision)

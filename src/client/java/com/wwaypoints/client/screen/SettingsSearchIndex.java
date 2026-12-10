@@ -100,7 +100,7 @@ final class SettingsSearchIndex {
 		recorder.accept("Colored Fill", "Use the waypoint color for this element's fill.");
 		recorder.accept("Colored Outline", "Use the waypoint color for this element's outline.");
 		recorder.accept("Outline", "Toggle, color, and width of the shape outline.");
-		recorder.accept("Rotate", "Rotate the shape 90Â° clockwise.");
+		recorder.accept("Rotate", "Rotate the shape 90° clockwise.");
 		recorder.accept("Color", "Chooses Random or Fixed waypoint colors for this preset.");
 		recorder.accept("Label height", "How high above the waypoint the label appears.");
 		recorder.accept("Fade Range (Blocks)", "Fade labels when close.");

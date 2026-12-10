@@ -148,7 +148,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		int maxTextWidth = Math.max(20, x + width - actionWidth - textX);
 		graphics.drawString(font, Component.literal(fit(title(invitation), maxTextWidth)), textX, y + 7, UiTheme.text(), false);
 		String countdown = invitation.expiresAtEpochMs() > 0L
-			? " Â· " + invitation.secondsRemaining(System.currentTimeMillis()) + "s"
+			? " · " + invitation.secondsRemaining(System.currentTimeMillis()) + "s"
 			: "";
 		graphics.drawString(font, Component.literal(fit(summary(invitation) + countdown, maxTextWidth)), textX, y + 21, UiTheme.textMuted(), false);
 	}
@@ -304,6 +304,6 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 			if (first.isJsonObject() && first.getAsJsonObject().has("name")) name = first.getAsJsonObject().get("name").getAsString();
 		}
 		String contents = count + (count == 1 ? " waypoint" : " waypoints");
-		return name == null || name.isBlank() ? contents : name + " Â· " + contents;
+		return name == null || name.isBlank() ? contents : name + " · " + contents;
 	}
 }

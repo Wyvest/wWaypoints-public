@@ -135,7 +135,7 @@ final class SettingsComposerMouseController {
          float[] presets = new float[]{0.25F, 0.5F, 0.75F, 1.0F, 1.5F, 2.0F, 3.0F, 4.0F};
 
          for (float p : presets) {
-            String prefix = Math.abs(screen.composerCanvasZoom - p) < 0.005F ? "Ã¢â‚¬Â¢ " : "   ";
+            String prefix = Math.abs(screen.composerCanvasZoom - p) < 0.005F ? "• " : "   ";
             zoomActions.add(
                new ComposerContextAction(prefix + Math.round(p * 100.0F) + "%", false, true, () -> screen.composerCanvasZoom = p)
             );

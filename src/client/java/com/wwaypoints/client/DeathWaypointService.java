@@ -40,14 +40,22 @@ public final class DeathWaypointService {
 		}
 		int capped = Math.max(1, Math.min(32, limit));
 
-		java.util.ArrayList<Waypoint> deaths = new java.util.ArrayList<>();
-		for (Waypoint waypoint : internal) {
+		int deathCount = 0;
+		for (int i = 0, n = internal.size(); i < n; i++) {
+			if (isDeathWaypointLike(internal.get(i))) {
+				deathCount++;
+			}
+		}
+		if (deathCount <= capped) {
+			return false;
+		}
+
+		java.util.ArrayList<Waypoint> deaths = new java.util.ArrayList<>(deathCount);
+		for (int i = 0, n = internal.size(); i < n; i++) {
+			Waypoint waypoint = internal.get(i);
 			if (isDeathWaypointLike(waypoint)) {
 				deaths.add(waypoint);
 			}
-		}
-		if (deaths.size() <= capped) {
-			return false;
 		}
 
 		Waypoint latest = null;

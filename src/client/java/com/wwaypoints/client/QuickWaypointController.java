@@ -79,9 +79,15 @@ public final class QuickWaypointController {
 		if (createWaypointKey == null) {
 			return;
 		}
+		if (createWaypointKey.isUnbound()) {
+			if (down) {
+				finishPress(client);
+			}
+			return;
+		}
 		boolean clicked = drainClicks(createWaypointKey);
-		boolean keyDown = !KeybindModifierGuard.blockingModifierDown(createWaypointKey)
-			&& (createWaypointKey.isDown() || isBoundKeyPhysicallyDown(createWaypointKey, client));
+		boolean keyDown = (createWaypointKey.isDown() || isBoundKeyPhysicallyDown(createWaypointKey, client))
+			&& !KeybindModifierGuard.blockingModifierDown(createWaypointKey);
 		if (keyDown) {
 			if (!down) {
 				beginPress(client);

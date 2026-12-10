@@ -14,6 +14,7 @@ import com.wwaypoints.client.mixin.OptionsKeyMappingsAccessor;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -37,6 +38,8 @@ public final class ModKeybindings {
 	private KeyMapping signGuiPopupToggle;
 	private final Map<String, KeyMapping> presetCreateKeys = new LinkedHashMap<>();
 	private boolean initialRegistrationComplete;
+	private long syncedPresetRevision = -1L;
+	private long presetKeysRevision;
 	private InputConstants.Key legacyCreateWaypointDefaultKey = InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_N);
 
 	public void register(int vanillaSneakOrder) {
@@ -115,17 +118,30 @@ public final class ModKeybindings {
 			.filter(mapping -> !presetCreateKeys.containsValue(mapping)).toArray(KeyMapping[]::new);
 		((OptionsKeyMappingsAccessor) mc.options).wwaypoints$setKeyMappings(retained);
 		presetCreateKeys.clear();
+		syncedPresetRevision = -1L;
+		presetKeysRevision++;
 		syncPresetCreateKeybindings();
 		KeyMapping.resetMapping();
 	}
 
+	public long presetKeysRevision() {
+		return presetKeysRevision;
+	}
+
 	public void syncPresetCreateKeybindings() {
+		if (LabelPresetStore.isLoaded() && syncedPresetRevision == LabelPresetStore.revision()) {
+			return;
+		}
 		LabelPresetStore.ensureLoaded();
+		long revision = LabelPresetStore.revision();
 		String defaultPresetId = LabelPresetStore.defaultPresetId();
-		Map<String, Integer> nameCounts = presetNameCounts();
+		List<LabelPreset> presets = LabelPresetStore.myPresets();
+		Map<String, Integer> nameCounts = PresetKeyNames.counts(presets);
 		Set<String> usedDescriptions = new HashSet<>();
 		Set<String> activePresetIds = new HashSet<>();
-		for (LabelPreset preset : LabelPresetStore.myPresets()) {
+		boolean allRegistered = true;
+		boolean keysChanged = false;
+		for (LabelPreset preset : presets) {
 			if (preset == null || preset.id == null || preset.id.isBlank()) {
 				continue;
 			}
@@ -138,9 +154,20 @@ public final class ModKeybindings {
 			KeyMapping mapping = registerPresetKeyBinding(description, defaultKey);
 			if (mapping != null) {
 				presetCreateKeys.put(preset.id, mapping);
+				keysChanged = true;
+			} else {
+				allRegistered = false;
 			}
 		}
-		presetCreateKeys.keySet().retainAll(activePresetIds);
+		if (presetCreateKeys.keySet().retainAll(activePresetIds)) {
+			keysChanged = true;
+		}
+		if (allRegistered) {
+			syncedPresetRevision = revision;
+		}
+		if (keysChanged) {
+			presetKeysRevision++;
+		}
 	}
 
 	public KeyMapping presetCreateKey(String presetId) {

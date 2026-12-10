@@ -76,7 +76,9 @@ public final class FolderNavigationKeybindService {
 		}
 		activeFolderIds.clear();
 		boolean changed = false;
-		for (Waypoint folder : manager.getWaypoints()) {
+		List<Waypoint> waypoints = manager.getInternal();
+		for (int i = 0, n = waypoints.size(); i < n; i++) {
+			Waypoint folder = waypoints.get(i);
 			if (folder == null || folder.getType() != Waypoint.Type.FOLDER || !folder.hasFolderNavigationKeybind()) {
 				continue;
 			}
@@ -145,19 +147,21 @@ public final class FolderNavigationKeybindService {
 		if (!isKeyboardBindable(key)) {
 			return false;
 		}
-		if (KeybindModifierGuard.blockingModifierDown(key)) {
-			// Folder keys are raw polls, so they need the same chord guard as the KeyMapping binds.
-			return false;
-		}
+		boolean pressed;
 		try {
-			return InputConstants.isKeyDown(client.getWindow(), key.getValue());
+			pressed = InputConstants.isKeyDown(client.getWindow(), key.getValue());
 		} catch (Throwable ignored) {
 			try {
-				return GLFW.glfwGetKey(client.getWindow().handle(), key.getValue()) == GLFW.GLFW_PRESS;
+				pressed = GLFW.glfwGetKey(client.getWindow().handle(), key.getValue()) == GLFW.GLFW_PRESS;
 			} catch (Throwable ignoredToo) {
 				return false;
 			}
 		}
+		if (!pressed) {
+			return false;
+		}
+		// Folder keys are raw polls, so they need the same chord guard as the KeyMapping binds.
+		return !KeybindModifierGuard.blockingModifierDown(key);
 	}
 
 	private record ToggleResult(boolean changed, Component feedback) {

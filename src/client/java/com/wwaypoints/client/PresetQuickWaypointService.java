@@ -27,7 +27,9 @@ public final class PresetQuickWaypointService {
 
 	private final Context context;
 	private long restoreGeneration = LiveBackupRestore.generation();
+	private long syncedPresetKeysRevision = -1L;
 	private final Map<String, QuickWaypointController> controllers = new LinkedHashMap<>();
+	private QuickWaypointController[] activeControllers = new QuickWaypointController[0];
 
 	public PresetQuickWaypointService(Context context) {
 		this.context = context;
@@ -36,25 +38,40 @@ public final class PresetQuickWaypointService {
 	public void tick(Minecraft client) {
 		if (restoreGeneration != LiveBackupRestore.generation()) {
 			controllers.clear();
+			activeControllers = new QuickWaypointController[0];
 			restoreGeneration = LiveBackupRestore.generation();
+			syncedPresetKeysRevision = -1L;
 		}
 		ModKeybindings keybindings = context.keybindings();
 		keybindings.syncPresetCreateKeybindings();
+		long keysRevision = keybindings.presetKeysRevision();
+		if (syncedPresetKeysRevision != keysRevision) {
+			syncControllers(keybindings);
+			syncedPresetKeysRevision = keysRevision;
+		}
+		for (QuickWaypointController controller : activeControllers) {
+			controller.tick(client);
+		}
+
+		KeyMapping legacyCreate = keybindings.createWaypoint();
+		while (legacyCreate != null && KeybindModifierGuard.consumeClick(legacyCreate)) {
+			// The legacy mapping is no longer registered; clear any surviving in-memory clicks.
+		}
+	}
+
+	private void syncControllers(ModKeybindings keybindings) {
 		HashSet<String> activePresetIds = new HashSet<>();
+		java.util.ArrayList<QuickWaypointController> next = new java.util.ArrayList<>();
 		for (Map.Entry<String, KeyMapping> entry : keybindings.presetCreateKeys()) {
 			String presetId = entry.getKey();
 			if (presetId == null || presetId.isBlank() || entry.getValue() == null) {
 				continue;
 			}
 			activePresetIds.add(presetId);
-			controllerFor(presetId).tick(client);
+			next.add(controllerFor(presetId));
 		}
 		controllers.keySet().removeIf(id -> !activePresetIds.contains(id));
-
-		KeyMapping legacyCreate = keybindings.createWaypoint();
-		while (legacyCreate != null && KeybindModifierGuard.consumeClick(legacyCreate)) {
-			// The legacy mapping is no longer registered; clear any surviving in-memory clicks.
-		}
+		activeControllers = next.toArray(new QuickWaypointController[0]);
 	}
 
 	private QuickWaypointController controllerFor(String presetId) {

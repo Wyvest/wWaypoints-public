@@ -51,7 +51,7 @@ public final class SystemFolderService {
 			return false;
 		}
 
-		ArrayList<Waypoint> deaths = collectNormalWaypoints(manager, deathWaypointMatcher);
+		java.util.List<Waypoint> deaths = collectNormalWaypoints(manager, deathWaypointMatcher);
 		Waypoint deathsFolder = findSystemFolder(manager, SystemFolderService::isDeathsFolder);
 
 		if (!enabled || deaths.isEmpty()) {
@@ -96,7 +96,7 @@ public final class SystemFolderService {
 			return false;
 		}
 
-		ArrayList<Waypoint> hopliteWaypoints = collectNormalWaypoints(manager, hopliteWaypointMatcher);
+		java.util.List<Waypoint> hopliteWaypoints = collectNormalWaypoints(manager, hopliteWaypointMatcher);
 		Waypoint folder = findSystemFolder(manager, SystemFolderService::isHopliteFolder);
 
 		if (!enabled || hopliteWaypoints.isEmpty()) {
@@ -144,21 +144,28 @@ public final class SystemFolderService {
 		return changed;
 	}
 
-	private static ArrayList<Waypoint> collectNormalWaypoints(WaypointManager manager, Predicate<Waypoint> matcher) {
-		ArrayList<Waypoint> matches = new ArrayList<>();
-		for (Waypoint waypoint : manager.getInternal()) {
+	private static java.util.List<Waypoint> collectNormalWaypoints(WaypointManager manager, Predicate<Waypoint> matcher) {
+		ArrayList<Waypoint> matches = null;
+		java.util.List<Waypoint> internal = manager.getInternal();
+		for (int i = 0, n = internal.size(); i < n; i++) {
+			Waypoint waypoint = internal.get(i);
 			if (waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL) {
 				continue;
 			}
 			if (matcher.test(waypoint)) {
+				if (matches == null) {
+					matches = new ArrayList<>();
+				}
 				matches.add(waypoint);
 			}
 		}
-		return matches;
+		return matches != null ? matches : java.util.List.of();
 	}
 
 	private static Waypoint findSystemFolder(WaypointManager manager, Predicate<Waypoint> folderMatcher) {
-		for (Waypoint waypoint : manager.getWaypoints()) {
+		java.util.List<Waypoint> internal = manager.getInternal();
+		for (int i = 0, n = internal.size(); i < n; i++) {
+			Waypoint waypoint = internal.get(i);
 			if (folderMatcher.test(waypoint)) {
 				return waypoint;
 			}
@@ -170,12 +177,21 @@ public final class SystemFolderService {
 		boolean changed = false;
 		FolderData data = manager.getFolderData(folder.getId());
 		if (data != null) {
-			for (String memberId : new ArrayList<>(data.getMemberIds())) {
+			ArrayList<String> toRemove = null;
+			for (String memberId : data.getMemberIds()) {
 				if (memberId == null) {
 					continue;
 				}
 				Waypoint member = manager.getById(memberId);
 				if (member == null || member.getType() != Waypoint.Type.NORMAL || !memberMatcher.test(member)) {
+					if (toRemove == null) {
+						toRemove = new ArrayList<>();
+					}
+					toRemove.add(memberId);
+				}
+			}
+			if (toRemove != null) {
+				for (String memberId : toRemove) {
 					manager.removeWaypointFromFolder(memberId);
 					changed = true;
 				}
@@ -184,7 +200,7 @@ public final class SystemFolderService {
 		return changed;
 	}
 
-	private static boolean addMissingFolderMembers(WaypointManager manager, Waypoint folder, ArrayList<Waypoint> members) {
+	private static boolean addMissingFolderMembers(WaypointManager manager, Waypoint folder, java.util.List<Waypoint> members) {
 		boolean changed = false;
 		for (Waypoint waypoint : members) {
 			if (waypoint == null) {

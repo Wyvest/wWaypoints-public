@@ -47,20 +47,31 @@ public final class LabelPresetStore {
 	public static final String BLOCK_ONLY_PRESET_ID = "wwaypoints:block_only";
 
 	private static volatile boolean loaded = false;
+	private static volatile long revision = 0L;
 	private static final List<LabelPreset> MY_PRESETS = new ArrayList<>();
 	private static final LabelPresetMigration MIGRATION = new LabelPresetMigration(MY_PRESETS);
 
 	private LabelPresetStore() {
 	}
 
+	public static boolean isLoaded() {
+		return loaded;
+	}
+
+	public static long revision() {
+		return revision;
+	}
+
 	public static synchronized void resetForTests() {
 		loaded = false;
 		MY_PRESETS.clear();
+		revision++;
 	}
 
 	public static synchronized void clearCacheForFactoryReset() {
 		loaded = false;
 		MY_PRESETS.clear();
+		revision++;
 	}
 
 	private static Path getPath() {
@@ -148,6 +159,7 @@ public final class LabelPresetStore {
 			migrated = true;
 		}
 		if (migrated || loadedFromLegacyPath) save();
+		revision++;
 	}
 
 
@@ -244,6 +256,7 @@ public final class LabelPresetStore {
 		}
 		MY_PRESETS.remove(current);
 		MY_PRESETS.add(preset);
+		revision++;
 		return true;
 	}
 
@@ -840,6 +853,7 @@ public final class LabelPresetStore {
 	}
 
 	public static synchronized void save() {
+		revision++;
 		SaveMigration.ensureOldDataBackupIfNeeded();
 		LabelPresetJsonCodec.write(getPath(), GSON, MY_PRESETS, FORMAT_VERSION, LOGGER);
 	}

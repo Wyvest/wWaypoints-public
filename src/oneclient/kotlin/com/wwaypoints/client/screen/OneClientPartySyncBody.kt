@@ -266,7 +266,7 @@ private fun PeopleRow(
                 if (paid && !pending && !owner) Icon("lightning-01", null, Modifier.size(12.dp), tint = theme.warning)
                 if (owner) Icon("star-filled", null, Modifier.size(12.dp), tint = roleColor)
                 Text(role, color = roleColor, maxLines = 1, legacyFormatting = false)
-                if (offline.isNotBlank()) FitText(" · $offline", color = roleColor)
+                if (offline.isNotBlank()) FitText("· $offline", color = roleColor)
             }
         }
         if (pending && !controls) Badge("Pending", tone = BadgeTone.Warning)

@@ -208,7 +208,7 @@ private fun MemberRole(person: FolderPeoplePreview.Row, party: Boolean) {
         if (icon != null) Icon(icon, null, Modifier.size(12.dp), tint = color)
         Text(role, color = color, maxLines = 1)
         if (!offline.isNullOrEmpty()) {
-            Text(" · $offline", color = if (person.paid()) theme.warning else theme.mutedText, maxLines = 1)
+            Text("· $offline", color = if (person.paid()) theme.warning else theme.mutedText, maxLines = 1)
         }
     }
 }

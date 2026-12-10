@@ -280,7 +280,7 @@ private fun EngineField(
 private fun SharingAttribution(e: OneClientEditorEngine) {
     val attribution = live { OneClientEditorSharing.attribution(e) } ?: return
     LockTip("${attribution.editor()} — ${attribution.action()}") {
-        org.polyfrost.design.ui.components.Icon("profiles", attribution.editor(), tint = PolyTheme.current.textColorSecondary)
+        PartyPlayerFace(attribution.editor(), null, 18.dp)
     }
 }
 

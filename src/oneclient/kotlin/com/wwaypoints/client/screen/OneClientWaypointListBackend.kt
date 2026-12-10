@@ -153,7 +153,7 @@ internal class OneClientWaypointListBackend(front: Screen) {
         val toggle = screen.folderToggleButton
         return WaypointListViewStamp.of(
             WaypointListViewStamp.entries(screen.listEntries),
-            screen.liveRefreshHash, distance, screen.selected?.id, screen.passiveSelectedId, screen.multiSelectedIds.toSet(),
+            screen.liveRefreshHash, WaypointListViewStamp.markers(screen.listEntries, WaypointListViewStamp::marker), distance, screen.selected?.id, screen.passiveSelectedId, screen.multiSelectedIds.toSet(),
             screen.renderedInvitationCount, screen.renderedIncomingInvitationCount, screen.invitationButton?.visible,
             screen.pendingDeleteCommitAtMs, toggle?.visible, toggle?.active,
             // The toast must disappear when it expires, after the frame loop has gone idle.

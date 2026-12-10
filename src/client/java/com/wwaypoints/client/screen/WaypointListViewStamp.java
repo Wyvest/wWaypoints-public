@@ -2,6 +2,8 @@ package com.wwaypoints.client.screen;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * A cheap fingerprint of what a ported list or details panel shows. The OneClient window polls
@@ -25,6 +27,28 @@ final class WaypointListViewStamp {
 			hash = hash * 31L + System.identityHashCode(entry);
 		}
 		return hash;
+	}
+
+	/**
+	 * Changes when a row's right-edge marker would: a shared folder's access (owner, editor,
+	 * viewer) can change live from another player without rebuilding the list.
+	 */
+	static long markers(List<ListEntry> entries, Function<ListEntry, Object> marker) {
+		if (entries == null) {
+			return 0L;
+		}
+		long hash = 1L;
+		for (ListEntry entry : entries) {
+			hash = hash * 31L + Objects.hashCode(marker.apply(entry));
+		}
+		return hash;
+	}
+
+	/** The marker classic draws for a row: shared-folder access, else whether it is locked. */
+	static Object marker(ListEntry entry) {
+		if (entry == null || entry.waypoint == null) return null;
+		SharedFolderVisuals.Access access = SharedFolderVisuals.access(entry.waypoint);
+		return access != null ? access : entry.waypoint.isLocked();
 	}
 
 	/** Combines an entry stamp with the other values the view draws, compared by value. */

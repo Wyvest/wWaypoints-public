@@ -31,6 +31,16 @@ class WaypointListViewStampTest {
 		assertNotEquals(WaypointListViewStamp.of(entries, "[27m]", null), WaypointListViewStamp.of(entries, "[28m]", null));
 	}
 
+	@Test
+	void markerChangeChangesTheStampWithoutARebuild() {
+		List<ListEntry> entries = List.of(entry("folder"), entry("point"));
+		long editor = WaypointListViewStamp.markers(entries, entry -> entry.waypoint.getId().equals("folder") ? "EDITOR" : null);
+		long viewer = WaypointListViewStamp.markers(entries, entry -> entry.waypoint.getId().equals("folder") ? "VIEWER" : null);
+		long editorAgain = WaypointListViewStamp.markers(entries, entry -> entry.waypoint.getId().equals("folder") ? "EDITOR" : null);
+		assertNotEquals(editor, viewer);
+		assertEquals(editor, editorAgain);
+	}
+
 	private static ListEntry entry(String id) {
 		return new ListEntry(waypoint(id), null, null, 0, false, false);
 	}

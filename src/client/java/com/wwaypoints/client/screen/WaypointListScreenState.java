@@ -321,6 +321,7 @@ LabelGlobals createDraftGlobals;
 	boolean refreshRequested;
 	long liveRefreshHash = Long.MIN_VALUE;
 	long nextLiveRefreshCheckAtMs = 0L;
+	long editAccessStamp = Long.MIN_VALUE;
 	boolean undoRedoHeld;
 	// Small in-menu status toast (for actions like templates).
 	String statusToastText;

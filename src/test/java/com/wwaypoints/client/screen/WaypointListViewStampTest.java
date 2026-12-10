@@ -41,6 +41,21 @@ class WaypointListViewStampTest {
 		assertEquals(editor, editorAgain);
 	}
 
+	@Test
+	void editAccessChangesWhenTheCurrentEditLocksOrUnlocks() {
+		List<ListEntry> entries = List.of(entry("folder"), entry("point"));
+		java.util.function.Function<ListEntry, Object> viewer = entry -> entry.waypoint.getId().equals("folder") ? "VIEWER" : null;
+		java.util.function.Function<ListEntry, Object> editor = entry -> entry.waypoint.getId().equals("folder") ? "EDITOR" : null;
+		long readOnly = WaypointListViewStamp.editAccess(entries, viewer, true);
+		long promoted = WaypointListViewStamp.editAccess(entries, editor, false);
+		// The lock alone flips when the edited item is a member of a collapsed or filtered folder.
+		long unlockedOnly = WaypointListViewStamp.editAccess(entries, viewer, false);
+		assertNotEquals(readOnly, promoted);
+		assertNotEquals(readOnly, unlockedOnly);
+		assertEquals(readOnly, WaypointListViewStamp.editAccess(entries, viewer, true));
+		assertNotEquals(promoted, WaypointListViewStamp.editAccess(entries, viewer, true));
+	}
+
 	private static ListEntry entry(String id) {
 		return new ListEntry(waypoint(id), null, null, 0, false, false);
 	}

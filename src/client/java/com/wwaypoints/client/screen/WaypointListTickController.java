@@ -53,16 +53,28 @@ final class WaypointListTickController {
 			() -> WaypointListLiveHash.compute(WaypointsClient.waypointManager)
 		);
 		screen.liveRefreshHash = decision.liveRefreshHash();
-		if (!decision.refreshNeeded()) {
-			return;
+		if (decision.refreshNeeded()) {
+			if (screen.dirty || screen.draggingActive || screen.contextMenuOpen) {
+				screen.refreshRequested = true;
+			} else {
+				screen.applySearchFilter();
+				screen.rebuildList();
+				screen.updateActionButtons();
+			}
 		}
-		if (screen.dirty || screen.draggingActive || screen.contextMenuOpen) {
-			screen.refreshRequested = true;
-			return;
-		}
-		screen.applySearchFilter();
-		screen.rebuildList();
-		screen.updateActionButtons();
+		refreshEditAccess(screen);
+	}
+
+	/**
+	 * Re-applies the lock rules when shared-folder access changes live (an owner promotes this
+	 * player to editor or demotes them to viewer), so an open editor unlocks or locks at once.
+	 */
+	private static void refreshEditAccess(WaypointListScreen screen) {
+		long stamp = WaypointListViewStamp.editAccess(screen.listEntries, WaypointListViewStamp::marker, screen.isCurrentEditLocked());
+		if (stamp == screen.editAccessStamp) return;
+		boolean first = screen.editAccessStamp == Long.MIN_VALUE;
+		screen.editAccessStamp = stamp;
+		if (!first) screen.updateActionButtons();
 	}
 
 	private static void refreshCreateCoordHintsFromPlayer(WaypointListScreen screen) {

@@ -51,6 +51,15 @@ final class WaypointListViewStamp {
 		return access != null ? access : entry.waypoint.isLocked();
 	}
 
+	/**
+	 * What a classic editor's editable state depends on besides waypoint data: each row's access
+	 * marker and whether the current edit is locked. A member promoted to editor or demoted to
+	 * viewer changes this without changing any waypoint.
+	 */
+	static long editAccess(List<ListEntry> entries, Function<ListEntry, Object> marker, boolean currentEditLocked) {
+		return of(markers(entries, marker), currentEditLocked);
+	}
+
 	/** Combines an entry stamp with the other values the view draws, compared by value. */
 	static long of(long entries, Object... parts) {
 		return entries * 31L + Arrays.deepHashCode(parts);

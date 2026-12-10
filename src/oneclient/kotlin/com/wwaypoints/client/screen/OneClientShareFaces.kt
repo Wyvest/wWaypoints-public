@@ -4,8 +4,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
@@ -16,9 +20,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.client.sharing.SharingPlayerIdentities
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import net.minecraft.client.Minecraft
-import net.minecraft.client.resources.DefaultPlayerSkin
 import net.minecraft.core.ClientAsset
 import net.minecraft.resources.Identifier
 import org.polyfrost.compose.backend.asComposeImageBitmap
@@ -31,35 +35,27 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
-import java.util.Locale
-import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.imageio.ImageIO
 
-// Real player faces for the native sharing windows. Compose cannot draw Minecraft's GPU skin
-// textures, so the face is decoded from the same skin PNG the game uses: the online player's
-// downloaded skin (from Minecraft's skin disk cache, or its texture URL), the public
-// mc-heads.net skin the classic SharePlayerFace falls back to, or the default skin by UUID.
+// Real player faces for the native windows. Classic's SharePlayerFace chooses the skin (it
+// replaces a server's default skin, such as a nick's, with the real one by UUID or name);
+// Compose cannot draw Minecraft's GPU skin textures, so the chosen skin PNG is decoded here,
+// from Minecraft's skin disk cache, its texture URL, or the game resources for a default skin.
 
 private val HTTP: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
-private val faces = ConcurrentHashMap<String, Pair<Long, ImageBitmap?>>()
+private val faces = ConcurrentHashMap<ClientAsset.Texture, Pair<Long, ImageBitmap?>>()
 private const val RETRY_FAILED_MS = 30_000L
+private const val SKIN_RECHECK_MS = 500L
 
 /** A player's face (with hat layer) at [size]; shows the initial until the skin is ready. */
 @Composable
 internal fun SharePlayerFaceImage(username: String, size: Dp = 24.dp) {
-    val key = username.lowercase(Locale.ROOT)
-    // The online skin lookup reads the tab list, so it runs here on the client thread.
-    val online = onlineSkinSource(username)
-    val image by produceState(cachedFace(key), key, online) {
-        if (value == null) value = withContext(Dispatchers.IO) { loadFace(key, username, online) }
-    }
+    val face = rememberPlayerFace(username, null)
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        val face = image
         if (face == null) {
             Text(username.take(1).uppercase(), color = PolyTheme.current.mutedText, style = PolyTheme.typography.caption)
         } else {
@@ -74,35 +70,44 @@ internal fun SharePlayerFaceImage(username: String, size: Dp = 24.dp) {
     }
 }
 
-private fun cachedFace(key: String): ImageBitmap? = faces[key]?.second
-
-private sealed interface SkinSource {
-    data class Downloaded(val url: String) : SkinSource
-    data class Resource(val path: Identifier) : SkinSource
+/**
+ * The face classic draws for [username] ([uuid] defaults to the remembered sharing id), or null
+ * while it loads. Classic re-checks every frame
+ * (a lookup or tab-list update can swap in the real skin), so the choice is re-read here too.
+ */
+@Composable
+internal fun rememberPlayerFace(username: String, uuid: String?): ImageBitmap? {
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(SKIN_RECHECK_MS)
+            tick++
+        }
+    }
+    // Read in composition: the lookup reads the tab list and registers textures on the client thread.
+    val source = remember(username, uuid, tick) {
+        SharePlayerFace.faceTexture(username, uuid ?: SharingPlayerIdentities.uuid(username))
+    }
+    val image by produceState(source?.let(::cachedFace), source) {
+        val texture = source ?: return@produceState
+        value = cachedFace(texture) ?: withContext(Dispatchers.IO) { loadFace(texture) }
+    }
+    return image
 }
 
-private fun onlineSkinSource(username: String): SkinSource? = runCatching {
-    val mc = Minecraft.getInstance()
-    val connection = mc.connection ?: return null
-    val info = connection.getPlayerInfo(username)
-        ?: connection.onlinePlayers.firstOrNull { it.profile.name().equals(username, ignoreCase = true) }
-        ?: return null
-    when (val body = info.skin.body()) {
-        is ClientAsset.DownloadedTexture -> SkinSource.Downloaded(body.url())
-        is ClientAsset.ResourceTexture -> null // default skin: try the public skin first
-        else -> null
-    }
-}.getOrNull()
+private fun cachedFace(texture: ClientAsset.Texture): ImageBitmap? = faces[texture]?.second
 
-private fun loadFace(key: String, username: String, online: SkinSource?): ImageBitmap? {
-    faces[key]?.let { (stamp, image) ->
+private fun loadFace(texture: ClientAsset.Texture): ImageBitmap? {
+    faces[texture]?.let { (stamp, image) ->
         if (image != null || System.currentTimeMillis() - stamp < RETRY_FAILED_MS) return image
     }
-    val skin = (online as? SkinSource.Downloaded)?.let { readDownloaded(it.url) }
-        ?: readPublicSkin(username)
-        ?: readResource(defaultSkin(username))
+    val skin = when (texture) {
+        is ClientAsset.DownloadedTexture -> readDownloaded(texture.url())
+        is ClientAsset.ResourceTexture -> readResource(texture.texturePath())
+        else -> null
+    }
     val face = skin?.let(::cropFace)?.let { runCatching { PolyBitmap.fromAwt(it).asComposeImageBitmap() }.getOrNull() }
-    faces[key] = System.currentTimeMillis() to face
+    faces[texture] = System.currentTimeMillis() to face
     return face
 }
 
@@ -130,16 +135,6 @@ private fun readDownloaded(url: String): BufferedImage? {
     return fetch(url)
 }
 
-private fun readPublicSkin(username: String): BufferedImage? {
-    val uuid = runCatching { UUID.fromString(SharingPlayerIdentities.uuid(username)) }.getOrNull()
-    val key = when {
-        uuid != null && uuid.version() != 3 -> uuid.toString()
-        username.matches(Regex("[A-Za-z0-9_]{3,16}")) -> username.lowercase(Locale.ROOT)
-        else -> return null
-    }
-    return fetch("https://mc-heads.net/skin/$key")
-}
-
 private fun fetch(url: String): BufferedImage? = runCatching {
     val response = HTTP.send(
         HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(3)).build(),
@@ -147,12 +142,6 @@ private fun fetch(url: String): BufferedImage? = runCatching {
     )
     if (response.statusCode() != 200 || response.body().size > 65_536) null else decode(response.body())
 }.getOrNull()
-
-private fun defaultSkin(username: String): Identifier {
-    val uuid = runCatching { UUID.fromString(SharingPlayerIdentities.uuid(username)) }.getOrNull()
-        ?: UUID.nameUUIDFromBytes("OfflinePlayer:$username".toByteArray(StandardCharsets.UTF_8))
-    return DefaultPlayerSkin.get(uuid).body().texturePath()
-}
 
 private fun readResource(id: Identifier): BufferedImage? = runCatching {
     val resource = Minecraft.getInstance().resourceManager.getResource(id).orElse(null) ?: return null

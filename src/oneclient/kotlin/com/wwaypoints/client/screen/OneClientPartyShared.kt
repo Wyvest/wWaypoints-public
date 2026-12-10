@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -15,13 +17,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.WaypointsClient
 import com.wwaypoints.client.UiScale
 import com.wwaypoints.client.sharing.SharingAvailability
-import com.wwaypoints.client.sharing.SharingPlayerIdentities
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
@@ -32,7 +36,6 @@ import org.polyfrost.design.ui.components.TextButton
 import org.polyfrost.design.ui.components.TooltipBox
 import org.polyfrost.design.ui.theme.PolyTheme
 import org.polyfrost.oneconfig.api.ui.v1.components.PlayerHead
-import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -136,20 +139,22 @@ internal fun ColumnScope.PartySharingBlockedBody(window: OneClientPartyWindow, a
     }
 }
 
-/** UUID used for a player's face: the given id, the remembered sharing id, or the local account. */
-internal fun partyPlayerUuid(username: String?, uuid: String? = null): UUID? {
-    WaypointPlayerSkinUtil.parseUuidOrNull(uuid)?.let { return it }
-    if (username.isNullOrBlank()) return null
-    WaypointPlayerSkinUtil.parseUuidOrNull(SharingPlayerIdentities.uuid(username))?.let { return it }
-    val mc = Minecraft.getInstance()
-    return if (username.equals(mc.user.name, ignoreCase = true)) WaypointPlayerSkinUtil.resolveLocalUuid(mc) else null
-}
-
-/** The player's skin face (OneConfig's themed head, initial placeholder while loading). */
+/**
+ * The player's face as classic draws it (a server's default skin, such as a nick's, is replaced
+ * by the real one), in OneConfig's head frame; its initial placeholder shows while loading.
+ */
 @Composable
 internal fun PartyPlayerFace(username: String?, uuid: String?, size: Dp = 24.dp, modifier: Modifier = Modifier) {
-    val id = remember(username, uuid) { partyPlayerUuid(username, uuid) }
-    PlayerHead(id, size, modifier, name = username ?: "Player")
+    val name = username ?: "Player"
+    val face = if (username.isNullOrBlank()) null else rememberPlayerFace(username, uuid)
+    if (face == null) {
+        PlayerHead(null, size, modifier, name = name)
+        return
+    }
+    Image(
+        BitmapPainter(face, filterQuality = FilterQuality.None), name,
+        modifier.size(size).clip(PolyTheme.shapes.small),
+    )
 }
 
 /** One-line text that ends with an ellipsis, like the classic `fit` helpers. */

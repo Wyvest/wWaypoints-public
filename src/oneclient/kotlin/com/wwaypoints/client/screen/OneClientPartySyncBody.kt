@@ -259,7 +259,8 @@ private fun PeopleRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.m),
     ) {
-        TooltipBox({ PresenceTooltip(wwaypointsUser, connected, paid) }) { PartyPlayerFace(rawName, null) }
+        // Like classic, the face follows the shown (real) name, not a server nickname in the roster.
+        TooltipBox({ PresenceTooltip(wwaypointsUser, connected, paid) }) { PartyPlayerFace(name, null) }
         Column(Modifier.weight(1f)) {
             FitText(name)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {

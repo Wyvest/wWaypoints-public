@@ -63,17 +63,45 @@ final class SharePlayerFace {
 
 	static void render(GuiGraphics graphics, String username, String uuid, int x, int y, int size) {
 		try {
-			var skin = resolve(username, uuid, false);
-			if (username != null && !nativeCached(username, uuid)) {
-				UUID previewUuid = previewUuid(username, uuid);
-				if (PlayerSkinPreview.renderFace(graphics, username, previewUuid, x, y, size)) return;
-				if (PlayerSkinPreview.fallbackReady(username, previewUuid)) skin = resolve(username, uuid, true);
-			}
-			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
+			var skin = faceSkin(username, uuid, previewUuid -> PlayerSkinPreview.renderFace(graphics, username, previewUuid, x, y, size));
+			if (skin != null) PlayerFaceRenderer.draw(graphics, skin, x, y, size);
 		} catch (RuntimeException | LinkageError failure) {
 			reportFailure(failure);
 			graphics.fill(x, y, x + size, y + size, 0xFF344556);
 		}
+	}
+
+	//? if >=1.21.9 {
+	/**
+	 * The skin texture {@link #render} would draw, for the native windows that decode the PNG
+	 * themselves: the public preview, a resolved real skin, or the default skin. A server's
+	 * default (for example a nick) is replaced exactly as in classic. Null if lookup failed.
+	 */
+	static net.minecraft.core.ClientAsset.Texture faceTexture(String username, String uuid) {
+		try {
+			net.minecraft.core.ClientAsset.Texture[] preview = new net.minecraft.core.ClientAsset.Texture[1];
+			var skin = faceSkin(username, uuid, previewUuid -> (preview[0] = PlayerSkinPreview.readyTexture(username, previewUuid)) != null);
+			return skin != null ? skin.body() : preview[0];
+		} catch (RuntimeException | LinkageError failure) {
+			reportFailure(failure);
+			return null;
+		}
+	}
+	//?}
+
+	/** Classic's face choice. Returns null when {@code preview} accepted the public preview instead. */
+	//? if >=1.20.2 {
+	private static PlayerSkin faceSkin(String username, String uuid, java.util.function.Predicate<UUID> preview) {
+	//?} else {
+	/*private static net.minecraft.resources.Identifier faceSkin(String username, String uuid, java.util.function.Predicate<UUID> preview) {
+	*///?}
+		var skin = resolve(username, uuid, false);
+		if (username != null && !nativeCached(username, uuid)) {
+			UUID previewUuid = previewUuid(username, uuid);
+			if (preview.test(previewUuid)) return null;
+			if (PlayerSkinPreview.fallbackReady(username, previewUuid)) skin = resolve(username, uuid, true);
+		}
+		return skin;
 	}
 
 	//? if >=1.20.2 {

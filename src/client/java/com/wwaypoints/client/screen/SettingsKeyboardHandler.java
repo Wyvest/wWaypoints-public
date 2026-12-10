@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.compat.InputCompat;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -87,7 +88,7 @@ final class SettingsKeyboardHandler {
 	 * slider's in-place number edit gets Escape first and cancels only the edit.
 	 */
 	static boolean cancelFocusedInlineEdit(GuiEventListener focused, KeyEvent event) {
-		return focused instanceof NativeInlineEdit edit && edit.nativeInlineEditing() && focused.keyPressed(event);
+		return focused instanceof NativeInlineEdit edit && edit.nativeInlineEditing() && InputCompat.keyPressed(focused, event);
 	}
 
 	private static boolean handleStylistEditBoxEnterKey(SettingsScreen screen, KeyEvent event) {

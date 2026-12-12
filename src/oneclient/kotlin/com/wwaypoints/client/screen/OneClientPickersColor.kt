@@ -3,16 +3,18 @@ package com.wwaypoints.client.screen
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -26,17 +28,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.client.ColorUtil
 import com.wwaypoints.client.WaypointColors
+import net.minecraft.client.Minecraft
 import org.polyfrost.design.ui.components.ControlSize
 import org.polyfrost.design.ui.components.ControlStyle
+import org.polyfrost.design.ui.components.Icon
+import org.polyfrost.design.ui.components.IconButton
+import org.polyfrost.design.ui.components.IconButtonStyle
 import org.polyfrost.design.ui.components.MenuAction
 import org.polyfrost.design.ui.components.ModalDialog
 import org.polyfrost.design.ui.components.Text
@@ -74,8 +82,7 @@ internal fun OneClientColorPicker(
     var editSlot by remember { mutableIntStateOf(-1) }
     var swatchTick by remember { mutableIntStateOf(0) }
     var returnHsv by remember { mutableStateOf(floatArrayOf(start[0], start[1], start[2])) }
-    val hexSource = remember { MutableInteractionSource() }
-    val hexFocused by hexSource.collectIsFocusedAsState()
+    var original by remember { mutableIntStateOf(initialRgb) }
 
     val rgb = ColorUtil.hsvToRgb(hue, sat, value) and 0xFFFFFF
 
@@ -84,7 +91,7 @@ internal fun OneClientColorPicker(
         sat = s.coerceIn(0f, 1f)
         value = v.coerceIn(0f, 1f)
         val next = ColorUtil.hsvToRgb(hue, sat, value) and 0xFFFFFF
-        if (!hexFocused) hexText = HexColorText.format(next)
+        hexText = HexColorText.format(next)
         if (editSlot >= 0) {
             WaypointColors.setPresetRgb(folder, editSlot, next)
             swatchTick++
@@ -94,11 +101,11 @@ internal fun OneClientColorPicker(
     fun applyRgb(next: Int) {
         val hsv = ColorUtil.rgbToHsv(next and 0xFFFFFF)
         applyHsv(hsv[0], hsv[1], hsv[2])
-        hexText = if (hexFocused) hexText else HexColorText.format(next)
     }
 
     fun endEdit() {
         if (editSlot < 0) return
+        original = initialRgb
         editSlot = -1
         hue = returnHsv[0]
         sat = returnHsv[1]
@@ -108,19 +115,19 @@ internal fun OneClientColorPicker(
 
     fun beginEdit(slot: Int) {
         if (editSlot < 0) returnHsv = floatArrayOf(hue, sat, value)
+        original = WaypointColors.presetRgb(folder, slot)
         editSlot = slot
         val hsv = ColorUtil.rgbToHsv(WaypointColors.presetRgb(folder, slot))
         hue = hsv[0]; sat = hsv[1]; value = hsv[2]
         hexText = HexColorText.format(WaypointColors.presetRgb(folder, slot))
     }
 
-    val dialogWidth = classicDp(360)
-    val squareSize = classicDp(140)
+    val dialogWidth = classicDp(340).coerceIn(360.dp, 456.dp)
 
     ModalDialog(
         onDismiss = onDismiss,
-        width = dialogWidth.coerceAtLeast(300.dp),
-        title = { Text(title ?: if (folder) "Folder Color" else "Pick Color", style = PolyTheme.typography.titleLarge) },
+        width = dialogWidth,
+        title = { Text(if (editSlot >= 0) "Edit quick color ${editSlot + 1}" else title ?: if (folder) "Folder Color" else "Pick Color", style = PolyTheme.typography.titleLarge) },
         scrollBody = false,
         buttons = {
             TextButton("Cancel", { if (editSlot >= 0) endEdit(); onDismiss() }, style = ControlStyle.Secondary)
@@ -132,55 +139,50 @@ internal fun OneClientColorPicker(
         },
     ) {
         val spacing = theme.spacing
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.m), modifier = Modifier.fillMaxWidth()) {
-            SaturationValueSquare(hue, sat, value, squareSize.coerceAtLeast(140.dp)) { s, v -> applyHsv(hue, s, v) }
-            HueRail(hue, squareSize.coerceAtLeast(140.dp)) { h -> applyHsv(h, sat, value) }
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
-                Box(
-                    Modifier.size(56.dp).background(rgbColor(rgb), theme.shapes.medium)
-                        .border(1.dp, theme.borderColor, theme.shapes.medium),
-                )
-                if (quickColors) Text(
-                    if (editSlot >= 0) "Editing preset ${editSlot + 1}" else if (folder) "Folder" else "Waypoint",
-                    color = theme.textColorSecondary,
-                    style = PolyTheme.typography.caption,
-                )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val side = (maxWidth * 0.46f).coerceIn(130.dp, 194.dp)
+            Row(Modifier.fillMaxWidth().height(side), horizontalArrangement = Arrangement.spacedBy(spacing.l)) {
+                SaturationValueSquare(hue, sat, value, side) { s, v -> applyHsv(hue, s, v) }
+                HueRail(hue, side) { h -> applyHsv(h, sat, value) }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+                        PreviewTile("Original", original, Modifier.weight(1f)) { applyRgb(original) }
+                        PreviewTile("New", rgb, Modifier.weight(1f))
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                        Caption("Hex")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.s),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            TextField(
+                                hexText,
+                                { text ->
+                                    HexColorText.parseFlexible(text)?.let { applyRgb(it) }
+                                    hexText = text
+                                },
+                                Modifier.weight(1f),
+                                placeholder = "#RRGGBB",
+                                maxLength = 64,
+                                onSubmit = { if (editSlot < 0) { onPick(rgb); onDismiss() } },
+                            )
+                            IconButton("copy", "Copy hex color", {
+                                Minecraft.getInstance().keyboardHandler.setClipboard(HexColorText.format(rgb))
+                            }, style = IconButtonStyle.Framed)
+                        }
+                    }
+                }
             }
         }
-        TextField(
-            hexText,
-            { text ->
-                hexText = text
-                val parsed = HexColorText.parseFlexible(text)
-                if (parsed != null) {
-                    val hsv = ColorUtil.rgbToHsv(parsed)
-                    hue = hsv[0]; sat = hsv[1]; value = hsv[2]
-                    if (editSlot >= 0) {
-                        WaypointColors.setPresetRgb(folder, editSlot, parsed)
-                        swatchTick++
-                    }
-                } else if (text.isNotBlank() && !HexColorText.looksLikeIncompleteHex(text)) {
-                    hue = 0f; sat = 0f; value = 0f
-                }
-            },
-            Modifier.fillMaxWidth(),
-            placeholder = "#RRGGBB",
-            maxLength = 64,
-            interactionSource = hexSource,
-            onSubmit = { if (editSlot < 0) { onPick(rgb); onDismiss() } },
-            leading = { Box(Modifier.size(16.dp).background(rgbColor(rgb)).border(1.dp, theme.borderColor)) },
-        )
         if (!quickColors) return@ModalDialog
-        Text(
-            if (editSlot >= 0) "Editing a quick color. Changes save immediately; press Done editing to return."
-            else "Quick colors: click to use, double-click or right-click to edit a slot.",
-            color = theme.textColorSecondary,
-            style = PolyTheme.typography.caption,
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
+            Text("Quick colors", Modifier.weight(1f), style = PolyTheme.typography.bodyMedium)
+            Caption(if (editSlot >= 0) "Changes save automatically" else "Double-click or right-click to edit")
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.s), modifier = Modifier.fillMaxWidth()) {
             for (i in 0 until QUICK_SWATCHES) {
                 val swatch = remember(swatchTick, i, folder) { WaypointColors.presetRgb(folder, i) and 0xFFFFFF }
                 QuickSwatch(
+                    modifier = Modifier.weight(1f),
                     color = swatch,
                     selected = if (editSlot >= 0) editSlot == i else swatch == rgb,
                     editing = editSlot == i,
@@ -212,7 +214,26 @@ internal fun OneClientColorPicker(
 }
 
 @Composable
+private fun Caption(text: String) {
+    Text(text, color = PolyTheme.current.textColorSecondary, style = PolyTheme.typography.caption)
+}
+
+@Composable
+private fun PreviewTile(label: String, color: Int, modifier: Modifier, restore: (() -> Unit)? = null) {
+    val theme = PolyTheme.current
+    val shape = theme.buttonShape
+    Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(theme.spacing.xs)) {
+        Caption(label)
+        TooltipBox(if (restore == null) HexColorText.format(color) else "Restore ${HexColorText.format(color)}") {
+            Box(Modifier.fillMaxSize().clip(shape).background(rgbColor(color)).border(1.dp, theme.borderColor, shape)
+                .then(if (restore == null) Modifier else Modifier.clickable(onClick = restore)))
+        }
+    }
+}
+
+@Composable
 private fun QuickSwatch(
+    modifier: Modifier,
     color: Int,
     selected: Boolean,
     editing: Boolean,
@@ -222,20 +243,26 @@ private fun QuickSwatch(
     onReset: () -> Unit,
 ) {
     val theme = PolyTheme.current
-    val shape = theme.shapes.small
-    TooltipBox(HexColorText.format(color) + if (editing) " (editing)" else "") {
-        Box(
-            Modifier.size(26.dp)
-                .background(rgbColor(color), shape)
-                .border(if (selected) 2.dp else 1.dp, if (selected) theme.textColor else theme.borderColor, shape)
-                .pointerInput(color) { detectTapGestures(onTap = { onClick() }, onDoubleTap = { onEdit() }) }
-                .contextMenu {
-                    listOf(
-                        MenuAction("Edit this color", onEdit),
-                        MenuAction("Reset to default", onReset, enabled = canReset),
-                    )
-                },
-        )
+    val shape = theme.buttonShape
+    Box(modifier.height(32.dp)) {
+        TooltipBox(HexColorText.format(color) + if (editing) " (editing)" else "") {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(rgbColor(color), shape)
+                    .border(if (selected) 2.dp else 1.dp, if (selected) theme.textColor else theme.borderColor, shape)
+                    .pointerInput(color) { detectTapGestures(onTap = { onClick() }, onDoubleTap = { onEdit() }) }
+                    .contextMenu {
+                        listOf(
+                            MenuAction("Edit this color", onEdit),
+                            MenuAction("Reset to default", onReset, enabled = canReset),
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) Icon("check-circle", "Selected", Modifier.size(16.dp),
+                    tint = if (rgbColor(color).luminance() > 0.18f) Color.Black else Color.White)
+            }
+        }
     }
 }
 
@@ -264,7 +291,7 @@ private fun HueRail(hue: Float, height: Dp, onChange: (Float) -> Unit) {
             .dragSurface { pos, _, h -> onChange(((pos.y / h).coerceIn(0f, 1f) * 360f)) },
     ) {
         drawRect(Brush.verticalGradient(HUE_STOPS))
-        val y = ((hue % 360f) / 360f).coerceIn(0f, 1f) * (size.height - 1f)
+        val y = (hue / 360f).coerceIn(0f, 1f) * (size.height - 1f)
         drawRect(Color.Black, Offset(-2.dp.toPx(), y - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 4.dp.toPx(), 5.dp.toPx()))
         drawRect(Color.White, Offset(-1.dp.toPx(), y - 1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 2.dp.toPx(), 3.dp.toPx()))
     }

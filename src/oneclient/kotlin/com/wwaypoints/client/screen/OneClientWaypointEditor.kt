@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
@@ -126,7 +126,7 @@ private fun PropertySections(e: OneClientEditorEngine, pickers: EditorPickers, v
     val label = e.shown(e.labelHeaderWidget)
     val block = e.shown(e.blockHeaderWidget)
     val advanced = advancedCardShown(e)
-    FillLastColumn(if (advanced) viewport else 0, spacing.l, Modifier.fillMaxWidth()) {
+    FillLastColumn(viewport, spacing.l, Modifier.fillMaxWidth()) {
         if (label || block) {
             EqualHeightRow(listOf(1f, 1f), spacing.l, Modifier.fillMaxWidth()) {
                 if (label) LabelCard(e, pickers, Modifier.fillMaxSize())
@@ -146,8 +146,8 @@ private fun ModeHeader(e: OneClientEditorEngine) {
     val partyFolder = WaypointPartyFolderActions.isPartyFolder(e.selected, PartySyncService.get().snapshot())
     val state = WaypointListModeHeaderRenderer.state(e.multiSelectedIds.size, e.currentBulkEditCollection(), e.selected, partyFolder)
     if (!state.visible()) return
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
-        Column(Modifier.weight(1f)) {
+    Row(Modifier.fillMaxWidth().heightIn(min = waypointHeaderHeight), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
             Text(state.title(), style = PolyTheme.typography.titleMedium, maxLines = 1)
             Text(state.helperText(), color = PolyTheme.current.textColorSecondary, style = PolyTheme.typography.small, maxLines = 1)
         }

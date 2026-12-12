@@ -96,11 +96,11 @@ internal fun ColumnScope.StylistBody(ui: StylistUiState) {
     ui.accentArgb = PolyTheme.accent.toArgb()
     ui.textArgb = theme.textColor.toArgb()
     ui.surfaceArgb = theme.componentBackground.toArgb()
-    val rcX = c.panelLeft - 6
+    val rcX = c.composerLayersPanelX - 6
     val rcY = c.contentTop
-    val rcW = max(1, c.panelRight + 6 - rcX)
+    val rcW = max(1, c.composerPropsPanelX + c.composerPropsPanelW + 6 - rcX)
     val rcH = max(1, c.contentBottom - rcY)
-    val geom = StylistGeom(32f / max(10, c.composerRowH), rcX, rcY)
+    val geom = StylistGeom(28f / max(10, c.composerRowH), rcX, rcY)
     val density = LocalDensity.current.density
     val focusManager = LocalFocusManager.current
     ui.clearFocus = { focusManager.clearFocus(true) }
@@ -134,7 +134,7 @@ internal fun ColumnScope.StylistBody(ui: StylistUiState) {
                 placedScale = s
                 if (ui.contentScale.floatValue != s) ui.contentScale.floatValue = s
                 placedOffX = ((maxW - wPx * s) / 2f).roundToInt()
-                placedOffY = 0
+                placedOffY = ((maxH - hPx * s) / 2f).roundToInt()
                 layout(maxW, maxH) {
                     placeable.placeWithLayer(placedOffX, placedOffY) {
                         scaleX = s
@@ -159,10 +159,11 @@ internal fun ColumnScope.StylistBody(ui: StylistUiState) {
 }
 
 @Composable
-private fun StylistGeom.PanelFrame(x: Int, y: Int, w: Int, h: Int, title: String?) {
-    Place(x - 6, y - 6, w + 12, h + 6, Modifier.themedSurface(SurfaceKind.Card)) {}
+private fun StylistGeom.PanelFrame(x: Int, y: Int, w: Int, h: Int, title: String?, left: Int = 2, right: Int = 2) {
+    // Leave eight units of the twelve-unit column gap clear, matching the preset bar.
+    Place(x - left, y - 2, w + left + right, h + 2, Modifier.themedSurface(SurfaceKind.Card)) {}
     if (!title.isNullOrEmpty()) {
-        Place(x + 2, y - 6 + 3, w, 12) {
+        Place(x - left + 8, y + 3, w - 8, 14) {
             Text(title, style = PolyTheme.typography.smallMedium, color = PolyTheme.current.textColorSecondary, maxLines = 1)
         }
     }
@@ -170,9 +171,9 @@ private fun StylistGeom.PanelFrame(x: Int, y: Int, w: Int, h: Int, title: String
 
 @Composable
 private fun StylistGeom.Panels(c: LabelStylistController) {
-    PanelFrame(c.composerLayersPanelX, c.composerLayersPanelY, c.composerLayersPanelW, c.composerLayersPanelH, "Layers")
+    PanelFrame(c.composerLayersPanelX, c.composerLayersPanelY, c.composerLayersPanelW, c.composerLayersPanelH, "Layers", left = 6)
     PanelFrame(c.composerCanvasX, c.composerCanvasY, c.composerCanvasW, c.composerCanvasH, "Canvas")
-    PanelFrame(c.composerPropsPanelX, c.composerPropsPanelY, c.composerPropsPanelW, c.composerPropsPanelH, "Properties")
+    PanelFrame(c.composerPropsPanelX, c.composerPropsPanelY, c.composerPropsPanelW, c.composerPropsPanelH, "Properties", right = 6)
 }
 
 private fun layerIconName(kind: String): String = when (kind) {

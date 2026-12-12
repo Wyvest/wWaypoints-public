@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,12 +44,15 @@ import org.polyfrost.design.ui.theme.PolyTheme
 // Title, breadcrumb and control row above the OneClient waypoint list, mirroring the classic
 // header: back, fold-all, create, search, dimension and invitations.
 
+// The breadcrumb and compact toolbar share a baseline with the two-line mode header.
+internal val waypointHeaderHeight = 48.dp
+
 @Composable
 internal fun WaypointListHeader(backend: OneClientWaypointListBackend) {
     backend.observe()
     val screen = backend.screen
     val spacing = PolyTheme.current.spacing
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+    Column(Modifier.fillMaxWidth().heightIn(min = waypointHeaderHeight), verticalArrangement = Arrangement.SpaceBetween) {
         // Classic breadcrumb: "wWaypoints" followed by the current location on one line.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.s), verticalAlignment = Alignment.CenterVertically) {
             Text("wWaypoints", style = PolyTheme.typography.titleSmall, maxLines = 1, legacyFormatting = false)

@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -174,8 +173,7 @@ internal fun ColorRow(e: OneClientEditorEngine, pickers: EditorPickers, caption:
                 val squares = WaypointListScreen.QUICK_COLOR_SWATCH_COUNT + 1
                 val even = ((maxWidth - gap * squares) / (squares + INDICATOR_SHARE)).coerceAtLeast(8.dp)
                 val size = if (wide) minOf(even, maxSwatch) else even
-                val indicator = (maxWidth - (size + gap) * squares).coerceAtLeast(size * INDICATOR_SHARE)
-                ColorRowItems(e, pickers, enabled, e.isCurrentEditLocked(), folder, current, size, indicator, gap)
+                ColorRowItems(e, pickers, enabled, e.isCurrentEditLocked(), folder, current, size, gap)
             }
         }
     }
@@ -187,7 +185,7 @@ private const val INDICATOR_SHARE = 0.45f
 @Composable
 private fun ColorRowItems(
     e: OneClientEditorEngine, pickers: EditorPickers, enabled: Boolean, locked: Boolean, folder: Boolean, current: Int,
-    size: Dp, indicator: Dp, gap: Dp,
+    size: Dp, gap: Dp,
 ) {
     // A lock (or read-only shared access) greys the colors like classic, not only their clicks.
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -209,9 +207,9 @@ private fun ColorRowItems(
         }
         PickerButton(enabled, Modifier.size(size)) { pickers.colorSlot = EditorPickers.CURRENT }
         Box(
-            Modifier.size(indicator, size)
-                .background(Color(WaypointListColorPickerRenderer.swatchFillArgb(current, locked)), RoundedCornerShape(3.dp))
-                .border(1.dp, PolyTheme.current.borderColor, RoundedCornerShape(3.dp)),
+            Modifier.weight(1f).height(size)
+                .background(Color(WaypointListColorPickerRenderer.swatchFillArgb(current, locked)), PolyTheme.current.buttonShape)
+                .border(1.dp, PolyTheme.current.borderColor, PolyTheme.current.buttonShape),
         )
     }
 }
@@ -220,7 +218,7 @@ private fun ColorRowItems(
 @Composable
 private fun PickerButton(enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val theme = PolyTheme.current
-    val shape = RoundedCornerShape(5.dp)
+    val shape = theme.buttonShape
     // The weight sits on the outer box: TooltipBox would otherwise hide it from the Row.
     Box(modifier) {
         TooltipBox("More colors") {
@@ -238,7 +236,7 @@ private fun PickerButton(enabled: Boolean, modifier: Modifier, onClick: () -> Un
 
 @Composable
 private fun Swatch(rgb: Int, selected: Boolean, enabled: Boolean, locked: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(5.dp)
+    val shape = PolyTheme.current.buttonShape
     Box(
         modifier.aspectRatio(1f)
             .background(Color(WaypointListColorPickerRenderer.swatchFillArgb(rgb, locked)), shape)
@@ -343,7 +341,7 @@ private fun IconRows(e: OneClientEditorEngine, pickers: EditorPickers, tip: Stri
     val block = e.shown(e.blockIconDropdown)
     val custom = e.shown(e.customIconDropdown)
     val initial = e.shown(e.initialIconPreviewAnchor)
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
         Column {
             EditorCaption("Icon Type")
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {

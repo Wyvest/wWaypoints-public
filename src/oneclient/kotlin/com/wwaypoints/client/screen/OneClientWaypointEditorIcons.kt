@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +31,7 @@ private val PREVIEW_SIZE = 32.dp
 internal fun EditorIconPreview(e: OneClientEditorEngine, block: Boolean, custom: Boolean) {
     // Engine state is plain Java; re-read it whenever the editor reports a change.
     live { }
-    val shape = RoundedCornerShape(6.dp)
+    val shape = PolyTheme.current.buttonShape
     Box(
         Modifier.size(PREVIEW_SIZE + 8.dp).border(1.dp, PolyTheme.current.borderColor, shape),
         contentAlignment = Alignment.Center,

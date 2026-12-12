@@ -129,6 +129,11 @@ internal class OneClientLabelStylistScreen(
 
     override val retainsScene: Boolean get() = !closing
 
+    // Match the header and outer padding to the popup's scale, including when the
+    // main waypoint window has snapped to a different scale than the composer.
+    private var popupDensityRatio = 1f
+    override fun dpPerClassicUnit(classicWidth: Int, classicHeight: Int): Float = 1.3f * popupDensityRatio
+
     override fun classicSize(layoutWidth: Int, layoutHeight: Int): Pair<Int, Int> {
         val mc = Minecraft.getInstance()
         val popup = SettingsFrameLayout.scale(mc, true, true)
@@ -136,6 +141,7 @@ internal class OneClientLabelStylistScreen(
         val guiW = mc.window.guiScaledWidth
         val guiH = mc.window.guiScaledHeight
         val menuScale = UiMenuFrameLayout.scale(mc, WaypointsClient.getConfig(), guiW, guiH).coerceAtLeast(0.25f)
+        popupDensityRatio = menuScale / popup.screenScale()
         val w = (frame.frameRight() - frame.frameLeft() + 8) * popup.screenScale() / menuScale
         val h = (frame.frameBottom() - frame.frameTop() + 8) * popup.screenScale() / menuScale
         return w.toInt() to h.toInt()
@@ -200,7 +206,7 @@ internal class OneClientLabelStylistScreen(
         val text = "${Math.round(controller.composerCanvasZoom * 100f)}%"
         val badgeW = font.width(text) + 10
         controller.composerZoomBadgeRect[0] = controller.composerCanvasX + controller.composerCanvasW - badgeW - 6
-        controller.composerZoomBadgeRect[1] = controller.composerCanvasY - 4
+        controller.composerZoomBadgeRect[1] = controller.composerCanvasY + 3
         controller.composerZoomBadgeRect[2] = badgeW
         controller.composerZoomBadgeRect[3] = 14
     }

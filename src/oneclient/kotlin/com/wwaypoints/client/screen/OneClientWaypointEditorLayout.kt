@@ -24,6 +24,7 @@ internal fun EqualHeightRow(weights: List<Float>, gap: Dp, modifier: Modifier = 
         val total = weights.take(count).sum().coerceAtLeast(0.0001f)
         val available = max(0, constraints.maxWidth - gapPx * (count - 1).coerceAtLeast(0))
         val widths = IntArray(count) { (available * (weights.getOrElse(it) { 1f } / total)).toInt() }
+        if (count > 0) widths[count - 1] += available - widths.sum()
         val height = probe.mapIndexed { i, m -> m.measure(Constraints(maxWidth = widths[i])).height }.maxOrNull() ?: 0
         val fixed = height.coerceIn(constraints.minHeight, constraints.maxHeight)
         val placeables = subcompose(Pass.Final, content).mapIndexed { i, m -> m.measure(Constraints.fixed(widths.getOrElse(i) { 0 }, fixed)) }

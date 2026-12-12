@@ -32,7 +32,7 @@ internal fun OneClientWaypointsMenu(backend: OneClientWaypointListBackend, modif
     val spacing = PolyTheme.current.spacing
     Box(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(spacing.l)) {
-            Column(Modifier.weight(listWeight).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+            Column(Modifier.weight(listWeight).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(spacing.l)) {
                 WaypointListHeader(backend)
                 WaypointListViewport(backend, Modifier.weight(1f).fillMaxWidth())
                 DeleteUnlockedButton(backend, Modifier.fillMaxWidth())

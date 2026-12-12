@@ -36,7 +36,7 @@ internal fun OneClientEditorEngine.usable(widget: AbstractWidget?): Boolean =
 /** The muted caption above a control, like the classic CaptionWidget. */
 @Composable
 internal fun EditorCaption(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, color = PolyTheme.current.textColorSecondary, style = PolyTheme.typography.small, maxLines = 1)
+    Text(text, modifier.padding(bottom = PolyTheme.current.spacing.xs), color = PolyTheme.current.textColorSecondary, style = PolyTheme.typography.small, maxLines = 1)
 }
 
 /**
@@ -53,7 +53,7 @@ internal fun EditorCard(
     val spacing = PolyTheme.current.spacing
     Column(
         modifier.fillMaxWidth().cardSurface(hoverGlow = false, border = CardBorder.Solid).padding(spacing.l),
-        verticalArrangement = Arrangement.spacedBy(spacing.s),
+        verticalArrangement = Arrangement.spacedBy(spacing.m),
     ) {
         if (title != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

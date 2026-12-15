@@ -13,6 +13,13 @@ import java.util.UUID;
 public final class WorldCopyDimensionCodec {
     private WorldCopyDimensionCodec() {}
 
+    /** Copy supports the legacy array, detached projection and native items. Never coerce junk to an empty save. */
+    public static boolean hasWaypointData(JsonElement root) {
+        if (root == null || !root.isJsonObject()) return WaypointStorage.hasWaypointArray(root);
+        JsonObject object = root.getAsJsonObject();
+        return WaypointStorage.hasWaypointArray(object.get("waypoints")) || WaypointStorage.hasWaypointArray(object.get("items"));
+    }
+
     public static JsonObject encode(JsonObject projection) {
         JsonObject root = new JsonObject();
         root.addProperty("schema", "wwaypoints.dimension");

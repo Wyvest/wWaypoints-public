@@ -46,8 +46,9 @@ final class WaypointStorageSerializer {
 					order.add(waypoint.getId());
 					ClumpData clump = clumpsById != null ? clumpsById.get(waypoint.getId()) : null;
 					if (waypoint.getType() == Waypoint.Type.CLUMP && clump != null) {
-						if (item.equals(clump.savedComparison)) {
-							(clump.savedCompact ? compact : items).add(clump.savedItem.deepCopy());
+						SavedClump saved = clump.storageBaseline;
+						if (saved != null && item.equals(saved.comparison)) {
+							(saved.compact ? compact : items).add(saved.original.deepCopy());
 						} else {
 							try {
 								JsonObject encoded = ClumpCuboidCodec.encode(item.getAsJsonArray("blocks"));
@@ -87,10 +88,22 @@ final class WaypointStorageSerializer {
 		return root;
 	}
 
+	// No mutable JSON leaves this baseline. Comparing and serializing never change the stored trees.
+	static final class SavedClump {
+		private final JsonObject original;
+		private final JsonObject comparison;
+		private final boolean compact;
+
+		private SavedClump(JsonObject original, JsonObject comparison, boolean compact) {
+			this.original = original != null ? original.deepCopy() : comparison;
+			this.comparison = comparison;
+			this.compact = compact;
+		}
+	}
+
 	static void rememberLoaded(Waypoint waypoint, ClumpData clump, JsonObject original, boolean compact) {
-		clump.savedComparison = buildV10Item(waypoint, Map.of(waypoint.getId(), clump), Map.of(), Map.of());
-		clump.savedItem = original != null ? original.deepCopy() : clump.savedComparison.deepCopy();
-		clump.savedCompact = compact;
+		JsonObject comparison = buildV10Item(waypoint, Map.of(waypoint.getId(), clump), Map.of(), Map.of());
+		clump.storageBaseline = new SavedClump(original, comparison, compact);
 	}
 
 	private static JsonObject buildUiState(Set<String> foldedGroupIds, Set<String> foldedFolderIds, List<WaypointMenuNavigation.Entry> waypointMenuNavStack) {
@@ -261,18 +274,13 @@ final class WaypointStorageSerializer {
 			}
 		}
 		JsonObject customizations = new JsonObject();
-		if (sourcePresetId != null && !sourcePresetId.isBlank()) {
-			LabelComposition presetComp = LabelPresetStore.getCompositionForPresetId(sourcePresetId);
-			LabelGlobals presetGlobals = LabelPresetStore.getGlobalsForPresetId(sourcePresetId);
-			if (wpComp != null) {
-				customizations.add("composition", GSON.toJsonTree(wpComp));
-			}
-			if (wpGlobals != null && (presetGlobals == null || !LabelGlobals.equals(wpGlobals, presetGlobals))) {
+		if (wpComp != null) customizations.add("composition", GSON.toJsonTree(wpComp));
+		if (wpGlobals != null) {
+			LabelGlobals presetGlobals = sourcePresetId != null && !sourcePresetId.isBlank()
+				? LabelPresetStore.getGlobalsForPresetId(sourcePresetId) : null;
+			if (presetGlobals == null || !LabelGlobals.equals(wpGlobals, presetGlobals)) {
 				customizations.add("globals", GSON.toJsonTree(wpGlobals));
 			}
-		} else {
-			if (wpComp != null) customizations.add("composition", GSON.toJsonTree(wpComp));
-			if (wpGlobals != null) customizations.add("globals", GSON.toJsonTree(wpGlobals));
 		}
 		boolean customized = customizations.size() > 0;
 		label.addProperty("customized", customized);

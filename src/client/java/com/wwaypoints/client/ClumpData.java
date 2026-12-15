@@ -28,10 +28,8 @@ public final class ClumpData {
 	private transient long positionRevision;
 	private transient boolean boundsValid;
 	private transient int minX, minZ, maxX, maxZ, highestY;
-	// Loaded representation and normalized comparison snapshot belong to this clump, not a world-global cache.
-	transient com.google.gson.JsonObject savedItem;
-	transient com.google.gson.JsonObject savedComparison;
-	transient boolean savedCompact;
+	// Shared by undo snapshots. Only the serializer can access the private JSON trees.
+	transient WaypointStorageSerializer.SavedClump storageBaseline;
 
 	public ClumpData(String id) {
 		this.id = id;
@@ -43,9 +41,7 @@ public final class ClumpData {
 
 	/** Undo copies preserve which loaded clumps have not yet migrated. */
 	public void copyStorageBaselineFrom(ClumpData source) {
-		savedItem = source.savedItem != null ? source.savedItem.deepCopy() : null;
-		savedComparison = source.savedComparison != null ? source.savedComparison.deepCopy() : null;
-		savedCompact = source.savedCompact;
+		storageBaseline = source.storageBaseline;
 	}
 
 	public boolean isOpen() {

@@ -79,6 +79,11 @@ final class WaypointStoragePaths {
 		Path dir = ModPaths.worldsDir().resolve(worldId);
 		return dir.resolve(dimension != null ? dimension.fileName : DimensionKey.OVERWORLD.fileName);
 	}
+	static void prepareLegacyFiles(String worldId) {
+		migrateLegacyWorldFolderIfNeeded(worldId);
+		migrateLegacyToOverworldIfNeeded(worldId);
+	}
+
 	static void migrateLegacyWorldFolderIfNeeded(String worldId) {
 		if (worldId == null || worldId.isBlank()) {
 			return;

@@ -58,12 +58,7 @@ public final class WaypointStorageV10Reader {
 			}
 		}
 
-		JsonArray allItems = expandedItems(rootObj);
-		Set<String> compactIds = new HashSet<>();
-		for (JsonElement el : rootObj.getAsJsonArray("items")) if (el.isJsonObject() && el.getAsJsonObject().has("cuboids"))
-			compactIds.add(el.getAsJsonObject().get("id").getAsString());
-		if (rootObj.has("v11Clumps")) for (JsonElement el : rootObj.getAsJsonArray("v11Clumps"))
-			compactIds.add(el.getAsJsonObject().get("id").getAsString());
+		JsonArray allItems = expandedItems(rootObj, false);
 		Set<String> seenIds = new HashSet<>();
 		for (JsonElement el : allItems) {
 			if (!el.isJsonObject()) continue;
@@ -74,30 +69,56 @@ public final class WaypointStorageV10Reader {
 			WaypointStorage.readWaypointInto(id, legacy, waypoints, clumpsById, groupsById, foldersById, false);
 		}
 		WaypointStorage.repairBuiltInPresetReferences(waypoints);
-		Map<String, JsonObject> originals = new HashMap<>();
-		for (JsonElement element : rootObj.getAsJsonArray("items")) {
-			if (element.isJsonObject() && element.getAsJsonObject().has("id"))
-				originals.put(element.getAsJsonObject().get("id").getAsString(), element.getAsJsonObject());
-		}
-		if (rootObj.has("v11Clumps")) for (JsonElement element : rootObj.getAsJsonArray("v11Clumps"))
-			originals.put(element.getAsJsonObject().get("id").getAsString(), element.getAsJsonObject());
-		for (Waypoint waypoint : waypoints) {
-			ClumpData clump = clumpsById.get(waypoint.getId());
-			if (clump != null) WaypointStorageSerializer.rememberLoaded(waypoint, clump,
-				originals.get(waypoint.getId()), compactIds.contains(waypoint.getId()));
-		}
+		if (!clumpsById.isEmpty()) rememberLoadedClumps(rootObj, waypoints, clumpsById);
 		return new WaypointStorage.LoadResult(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
 	}
 
-	public static JsonArray expandedItems(JsonObject rootObj) {
-		JsonArray allItems = rootObj.getAsJsonArray("items").deepCopy();
-		for (JsonElement element : allItems) {
-			if (!element.isJsonObject() || !element.getAsJsonObject().has("cuboids")) continue;
+	private static void rememberLoadedClumps(JsonObject root, List<Waypoint> waypoints, Map<String, ClumpData> clumps) {
+		Map<String, JsonObject> originals = new HashMap<>();
+		Set<String> compactIds = new HashSet<>();
+		for (JsonElement element : root.getAsJsonArray("items")) {
+			if (!element.isJsonObject() || !element.getAsJsonObject().has("id")) continue;
 			JsonObject item = element.getAsJsonObject();
-			if (rootObj.get("format").getAsInt() != 11 || !"clump".equals(item.get("type").getAsString()))
+			String id = item.get("id").getAsString();
+			if (!clumps.containsKey(id)) continue;
+			originals.put(id, item);
+			if (item.has("cuboids")) compactIds.add(id);
+		}
+		if (root.has("v11Clumps")) {
+			for (JsonElement element : root.getAsJsonArray("v11Clumps")) {
+				JsonObject item = element.getAsJsonObject();
+				String id = item.get("id").getAsString();
+				originals.put(id, item);
+				compactIds.add(id);
+			}
+		}
+		for (Waypoint waypoint : waypoints) {
+			String id = waypoint.getId();
+			ClumpData clump = clumps.get(id);
+			if (clump != null) WaypointStorageSerializer.rememberLoaded(waypoint, clump, originals.get(id), compactIds.contains(id));
+		}
+	}
+
+	/** The public projection is detached so callers can edit any nested item. */
+	public static JsonArray expandedItems(JsonObject rootObj) {
+		return expandedItems(rootObj, true);
+	}
+
+	private static JsonArray expandedItems(JsonObject rootObj, boolean detached) {
+		JsonArray items = rootObj.getAsJsonArray("items");
+		JsonArray allItems = new JsonArray(items.size());
+		for (JsonElement element : items) {
+			if (!element.isJsonObject() || !element.getAsJsonObject().has("cuboids")) {
+				// The internal conversion only reads ordinary items. Retained clump baselines are copied separately.
+				allItems.add(detached ? element.deepCopy() : element);
+				continue;
+			}
+			JsonObject item = element.getAsJsonObject().deepCopy();
+			if (rootObj.get("format").getAsInt() != 11 || !"clump".equals(item.get("type").getAsString()) || (!detached && !item.has("id")))
 				throw new IllegalArgumentException("Invalid inline cuboid item");
 			item.add("blocks", ClumpCuboidCodec.decode(item));
 			item.remove("cuboids");
+			allItems.add(item);
 		}
 		Set<String> compactIds = new HashSet<>();
 		if (rootObj.has("v11Clumps")) {

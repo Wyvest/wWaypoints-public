@@ -23,11 +23,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.regex.Pattern;
 /**
  * Handles per-world waypoint persistence.
  */
 public class WaypointStorage {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static final Pattern LEGACY_NUMBERED_NAME = Pattern.compile("^\\s*WP\\s+\\d+\\s*$");
 	private static volatile WorldLocation activeLocation;
 	private static volatile Boolean legacyColorLabelsOverrideForTests;
 	public record LoadResult(
@@ -119,20 +123,26 @@ public class WaypointStorage {
 	}
 
 	public static LoadResult load(String worldId, DimensionKey dimension) {
+		LoadResult result = loadForUpdate(worldId, dimension);
+		return result != null ? result : emptyLoadResult();
+	}
+
+	/** Returns an empty dimension for a new world, or null if existing data could not be recovered. */
+	public static LoadResult loadForUpdate(String worldId, DimensionKey dimension) {
+		return loadForUpdate(worldId, dimension, getActiveLocation());
+	}
+
+	/** An asynchronous import reads and writes the same location captured on the client thread. */
+	public static LoadResult loadForUpdate(String worldId, DimensionKey dimension, WorldLocation location) {
 		WaypointSaveQueue.flush();
-		WaypointStoragePaths.migrateLegacyWorldFolderIfNeeded(worldId);
-		WaypointStoragePaths.migrateLegacyToOverworldIfNeeded(worldId);
+		WaypointStoragePaths.prepareLegacyFiles(worldId);
 
 		DimensionKey dim = dimension != null ? dimension : DimensionKey.OVERWORLD;
-		List<Path> candidates = new ArrayList<>(List.of(getPath(worldId, dim),
-			WaypointStoragePaths.getLegacyWorldsPath(worldId, dim),
-			WaypointStoragePaths.getLegacyWorldDirPath(worldId, dim)));
-		if (dim == DimensionKey.OVERWORLD) candidates.add(WaypointStoragePaths.getLegacyPath(worldId));
-		for (Path path : candidates) {
+		for (Path path : dimensionPaths(worldId, dim, location)) {
 			// Recovered LAN copies may contain only backups after an interrupted old save.
 			LoadResult loaded = tryLoadWithBackups(path);
 			if (loaded != null) return loaded;
-			if (Files.exists(path)) return emptyLoadResult();
+			if (!Files.notExists(path)) return null;
 		}
 		return emptyLoadResult();
 	}
@@ -149,57 +159,70 @@ public class WaypointStorage {
 		return loaded != null ? loaded : emptyLoadResult();
 	}
 
+	private static List<Path> dimensionPaths(String worldId, DimensionKey dim, WorldLocation location) {
+		List<Path> candidates = new ArrayList<>(List.of(WaypointStoragePaths.getPath(worldId, dim, location),
+			WaypointStoragePaths.getLegacyWorldsPath(worldId, dim),
+			WaypointStoragePaths.getLegacyWorldDirPath(worldId, dim)));
+		if (dim == DimensionKey.OVERWORLD) candidates.add(WaypointStoragePaths.getLegacyPath(worldId));
+		return candidates;
+	}
+
+	/** Merge from the same file as a normal load, keeping its native items and UI state intact.
+	 * An existing but unreadable primary must still stop the merge rather than be overwritten. */
+	public static Path dimensionSourceForMerge(String worldId, String dimensionId) {
+		DimensionKey dim = DimensionKey.fromId(dimensionId);
+		List<Path> candidates = dim.id.equals(dimensionId)
+			? dimensionPaths(worldId, dim, getActiveLocation())
+			: List.of(getPathForDimensionId(worldId, dimensionId));
+		for (Path path : candidates) {
+			if (!Files.notExists(path)) return path;
+			Path backup = readableBackup(path);
+			if (backup != null) return backup;
+		}
+		return null;
+	}
+
+	static Path readableBackup(Path path) {
+		return readBackup(path, file -> WaypointSaveValidation.isLoadable(file) ? file : null);
+	}
+
 	static LoadResult tryLoadWithBackups(Path path) {
 		LoadResult loaded = tryLoad(path);
-		if (loaded != null) {
-			return loaded;
-		}
-		Path bak = path.resolveSibling(path.getFileName().toString() + ".bak");
+		return loaded != null ? loaded : readBackup(path, WaypointStorage::tryLoad);
+	}
+
+	private static <T> T readBackup(Path path, Function<Path, T> read) {
+		Path bak = path.resolveSibling(path.getFileName() + ".bak");
 		if (Files.exists(bak)) {
-			loaded = tryLoad(bak);
-			if (loaded != null) {
-				return loaded;
+			T loaded = read.apply(bak);
+			if (loaded != null) return loaded;
+		}
+		if (Files.isDirectory(WaypointBackupStore.backupDir(path))) {
+			try {
+				for (Path backup : WaypointBackupStore.newestFirst(path)) {
+					T loaded = read.apply(backup);
+					if (loaded != null) return loaded;
+				}
+			} catch (IOException ignored) {
 			}
 		}
-		loaded = tryLoadLatestBackup(path);
-		return loaded != null ? loaded : tryLoad(path.resolveSibling(path.getFileName() + ".pre-v11.bak"));
+		return read.apply(path.resolveSibling(path.getFileName() + ".pre-v11.bak"));
 	}
 
 	private static LoadResult emptyLoadResult() {
 		return new LoadResult(new ArrayList<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashSet<>(), new HashSet<>(), new ArrayList<>());
 	}
 
-	private static LoadResult tryLoadLatestBackup(Path path) {
-		Path backupDir = WaypointBackupStore.backupDir(path);
-		if (!Files.isDirectory(backupDir)) {
-			return null;
-		}
-		try (java.util.stream.Stream<Path> stream = Files.list(backupDir)) {
-			List<Path> backups = stream
-				.filter(p -> {
-					return WaypointBackupStore.isBackupOf(path, p);
-				})
-				.sorted((a, b) -> {
-					try {
-						return Files.getLastModifiedTime(b).compareTo(Files.getLastModifiedTime(a));
-					} catch (IOException ignored) {
-						return b.getFileName().toString().compareTo(a.getFileName().toString());
-					}
-				})
-				.toList();
-			for (Path backup : backups) {
-				LoadResult loaded = tryLoad(backup);
-				if (loaded != null) {
-					return loaded;
-				}
-			}
-		} catch (IOException ignored) {
-		}
-		return null;
-	}
-
 	static LoadResult tryLoad(Path path) {
 		try (BufferedReader reader = Files.newBufferedReader(path)) {
+			return readDimension(reader);
+		} catch (IOException ignored) {
+			return null;
+		}
+	}
+
+	static LoadResult readDimension(BufferedReader reader) {
+		try {
 			JsonElement root = GSON.fromJson(reader, JsonElement.class);
 			List<Waypoint> waypoints = new ArrayList<>();
 			Map<String, ClumpData> clumpsById = new HashMap<>();
@@ -209,11 +232,9 @@ public class WaypointStorage {
 			Set<String> foldedFolderIds = new HashSet<>();
 			List<WaypointMenuNavigation.Entry> navStack = new ArrayList<>();
 
-			if (root == null) {
-				return new LoadResult(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
-			}
-
+			if (root == null) return null;
 			if (root.isJsonArray()) {
+				if (!hasWaypointArray(root)) return null;
 				// v1 legacy format: array of waypoint objects, no ids, no trap internals
 				JsonArray array = root.getAsJsonArray();
 				for (JsonElement element : array) {
@@ -227,14 +248,13 @@ public class WaypointStorage {
 				return new LoadResult(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
 			}
 
-			if (!root.isJsonObject()) {
-				return new LoadResult(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
-			}
+			if (!root.isJsonObject()) return null;
 
 			JsonObject rootObj = root.getAsJsonObject();
-			if (rootObj.has("format") && rootObj.get("format").getAsInt() >= 10 && rootObj.has("items") && rootObj.get("items").isJsonArray()) {
+			if (rootObj.has("format") && rootObj.get("format").getAsInt() >= 10 && hasWaypointArray(rootObj.get("items"))) {
 				return WaypointStorageV10Reader.loadV10(rootObj);
 			}
+			if (!hasWaypointArray(rootObj.get("waypoints"))) return null;
 			if (rootObj.has("foldedGroups") && rootObj.get("foldedGroups").isJsonArray()) {
 				for (JsonElement el : rootObj.getAsJsonArray("foldedGroups")) {
 					if (!el.isJsonPrimitive()) continue;
@@ -269,8 +289,7 @@ public class WaypointStorage {
 					}
 				}
 			}
-			JsonArray array = rootObj.has("waypoints") && rootObj.get("waypoints").isJsonArray()
-				? rootObj.getAsJsonArray("waypoints") : new JsonArray();
+			JsonArray array = rootObj.getAsJsonArray("waypoints");
 			for (JsonElement element : array) {
 				if (!element.isJsonObject()) continue;
 				JsonObject obj = element.getAsJsonObject();
@@ -286,6 +305,18 @@ public class WaypointStorage {
 		}
 	}
 
+	// An explicit empty list means the player removed everything. A truncated file, scalar or
+	// unrelated object is not a dimension and must not hide a readable backup.
+	static boolean hasWaypointArray(JsonElement element) {
+		if (element == null || !element.isJsonArray()) return false;
+		JsonArray entries = element.getAsJsonArray();
+		if (entries.isEmpty()) return true;
+		for (JsonElement entry : entries) {
+			if (entry.isJsonObject()) return true;
+		}
+		return false;
+	}
+
 	private static void rememberLegacyClumps(List<Waypoint> waypoints, Map<String, ClumpData> clumps) {
 		for (Waypoint waypoint : waypoints) {
 			ClumpData clump = clumps.get(waypoint.getId());
@@ -298,6 +329,7 @@ public class WaypointStorage {
 			return false;
 		}
 		boolean changed = false;
+		Map<String, LabelComposition> builtIns = new HashMap<>();
 		for (Waypoint waypoint : waypoints) {
 			if (waypoint == null || !waypoint.hasLabelComposition()) {
 				continue;
@@ -306,7 +338,7 @@ public class WaypointStorage {
 			if (current != null && !current.isBuiltIn()) {
 				continue;
 			}
-			String builtInId = matchingBuiltInId(waypoint.getLabelComposition());
+			String builtInId = matchingBuiltInId(waypoint.getLabelComposition(), builtIns);
 			if (builtInId == null || builtInId.isBlank()) {
 				continue;
 			}
@@ -319,7 +351,7 @@ public class WaypointStorage {
 			}
 			waypoint.setSourcePresetId(presetId);
 			waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-			LabelComposition builtIn = BuiltInPresets.compositionFor(builtInId);
+			LabelComposition builtIn = builtIns.get(builtInId);
 			if (LabelCompositions.equals(waypoint.getLabelComposition(), builtIn)) {
 				waypoint.clearLabelComposition();
 			}
@@ -328,7 +360,7 @@ public class WaypointStorage {
 		return changed;
 	}
 
-	private static String matchingBuiltInId(LabelComposition composition) {
+	private static String matchingBuiltInId(LabelComposition composition, Map<String, LabelComposition> builtIns) {
 		if (composition == null) {
 			return null;
 		}
@@ -336,7 +368,7 @@ public class WaypointStorage {
 			if (def == null || def.builtInId() == null) {
 				continue;
 			}
-			LabelComposition builtIn = def.factory().get();
+			LabelComposition builtIn = builtIns.computeIfAbsent(def.builtInId(), id -> def.factory().get());
 			if (LabelCompositions.equals(composition, builtIn)
 				|| LabelCompositions.equalsIgnoringSourcedFields(composition, builtIn)) {
 				return def.builtInId();
@@ -355,7 +387,7 @@ public class WaypointStorage {
 		boolean legacyLabelMigration
 	) {
 		String name = obj.has("name") ? obj.get("name").getAsString() : "";
-		if (name != null && name.matches("^\\s*WP\\s+\\d+\\s*$")) {
+		if (name != null && LEGACY_NUMBERED_NAME.matcher(name).matches()) {
 			name = "";
 		}
 		int x = obj.has("x") ? obj.get("x").getAsInt() : 0;
@@ -766,7 +798,24 @@ public class WaypointStorage {
 		WaypointSaveQueue.flush();
 	}
 
-	private static void writeRoot(
+	/** Synchronous editor operations must confirm the replacement before navigating away. */
+	public static boolean trySaveDimension(String worldId, DimensionKey dimension, LoadResult data) {
+		return trySaveDimension(worldId, dimension, data, getActiveLocation());
+	}
+
+	public static boolean trySaveDimension(String worldId, DimensionKey dimension, LoadResult data, WorldLocation location) {
+		return trySaveDimension(worldId, dimension, data, location, () -> true);
+	}
+
+	/** A background caller supplies a nonblocking check of the original destination and save sequence. */
+	public static boolean trySaveDimension(String worldId, DimensionKey dimension, LoadResult data,
+		WorldLocation location, BooleanSupplier stillCurrent) {
+		DimensionKey key = dimension != null ? dimension : DimensionKey.OVERWORLD;
+		WaypointFileEdit edit = WaypointFileEdit.begin(worldId, key.id, location);
+		return edit != null && edit.save(data, stillCurrent);
+	}
+
+	private static boolean writeRoot(
 		Path path,
 		List<Waypoint> waypoints,
 		Map<String, ClumpData> clumpsById,
@@ -776,11 +825,8 @@ public class WaypointStorage {
 		Set<String> foldedFolderIds,
 		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
 	) {
-		writePrepared(new PreparedSave(
-			path,
-			WaypointStorageSerializer.buildRoot(waypoints, clumpsById, groupsById, foldersById,
-				foldedGroupIds, foldedFolderIds, waypointMenuNavStack)
-		));
+		return WaypointStorageWriter.write(path, WaypointStorageSerializer.buildRoot(
+			waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, waypointMenuNavStack));
 	}
 
 	static void writePrepared(PreparedSave save) {

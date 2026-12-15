@@ -87,7 +87,16 @@ Prepare the detached JSON snapshot on the client thread; do not enqueue mutable 
 or write an alternate dimension serializer from a screen.
 
 Recovery checks the primary, `.bak`, timestamped backups, and `.pre-v11.bak`, including when
-the primary is absent. `WaypointBackupStore` owns rotating dimension backup discovery/retention.
+the primary is absent. An explicit empty array is valid. Blank files, scalars and objects
+without a readable waypoint array must fall through to recovery. If an existing dimension
+and all its backups are unreadable, the writer refuses to replace it with the empty fallback.
+`WaypointBackupStore` owns rotating dimension backup discovery and retention.
+The writer fully decodes each staged save. `WaypointSaveValidation` can reuse a successful
+validation for matching SHA-256 contents during rotation. It retains no models or paths.
+Recovery and normal loads always read from disk. `loadForUpdate` distinguishes new destinations
+from unreadable ones. `WaypointFileEdit` compares the destination's original content digest
+under the writer lock before a copy or import can replace it. Selection, history and
+navigation change only after a confirmed write.
 `AtomicJsonFile` provides shared atomic replacement for other owned JSON stores.
 `SaveMigration` preserves a safety copy in `wwaypoints_old` before large legacy migrations.
 
@@ -97,11 +106,13 @@ The current dimension schema is `wwaypoints.dimension`:
 - Format 11 places compact clumps in `v11Clumps`, leaves other/untouched explicit items in
   `items`, and uses `itemOrder` to restore combined order.
 - Loaded clumps retain original JSON plus a normalized comparison snapshot. Unrelated saves
-  reuse that JSON; new/changed eligible clumps compact. Undo copies preserve this baseline.
+  reuse that JSON. New or changed eligible clumps compact. Undo snapshots may share the
+  read-only baseline. Only the serializer sees its trees and each save gets an independent copy.
 - `ClumpCuboidCodec` merges identical member properties into inclusive cuboids; runtime
   members remain expanded. Decoder bounds/overlap checks are mandatory.
 - Existing explicit clumps outside compact limits remain explicit. A first compact save
-  preserves `.pre-v11.bak`; old-mod downgrade is unsupported.
+  preserves `.pre-v11.bak`. After recovery the writer copies the damaged primary's bytes
+  before replacement if that backup is absent. Old-mod downgrade is unsupported.
 
 The [format-11 specification](../waypoint-format-v11.md) is the detailed authority for
 encoding, migration, safety limits, and local versus wire layouts. Do not duplicate its full schema here.

@@ -9,9 +9,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 final class WaypointBackupStore {
 	private static final int MAX_BACKUPS_PER_DIMENSION = 3;
+	private static final Pattern BACKUP_SUFFIX = Pattern.compile("\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}(?:-\\d+)?\\.json");
 	private static final DateTimeFormatter BACKUP_TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
 
 	private WaypointBackupStore() {
@@ -33,21 +35,14 @@ final class WaypointBackupStore {
 	static boolean isBackupOf(Path primary, Path candidate) {
 		String name = candidate.getFileName().toString();
 		String prefix = backupPrefix(primary);
-		return name.startsWith(prefix) && name.substring(prefix.length()).matches(
-			"\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}(?:-\\d+)?\\.json");
+		return name.startsWith(prefix) && BACKUP_SUFFIX.matcher(name).region(prefix.length(), name.length()).matches();
 	}
 
-	static void writeBackup(Path path, Predicate<Path> isLoadable) throws IOException {
+	// Preserve the previous primary before replacement. The writer prunes once after the move.
+	static void backupReadablePrimary(Path path) throws IOException {
 		Path dir = backupDir(path);
 		Files.createDirectories(dir);
-		if (!isLoadable.test(path)) {
-			pruneBackups(path, isLoadable);
-			return;
-		}
-		if (hasMatchingBackup(path)) {
-			pruneBackups(path, isLoadable);
-			return;
-		}
+		if (hasMatchingBackup(path)) return;
 		String stamp = LocalDateTime.now().format(BACKUP_TIMESTAMP);
 		Path backup = dir.resolve(backupPrefix(path) + stamp + ".json");
 		int suffix = 1;
@@ -55,7 +50,6 @@ final class WaypointBackupStore {
 			backup = dir.resolve(backupPrefix(path) + stamp + "-" + suffix++ + ".json");
 		}
 		Files.copy(path, backup, StandardCopyOption.COPY_ATTRIBUTES);
-		pruneBackups(path, isLoadable);
 	}
 
 	static void pruneBackups(Path path, Predicate<Path> isLoadable) {
@@ -63,24 +57,16 @@ final class WaypointBackupStore {
 		if (!Files.isDirectory(dir)) {
 			return;
 		}
-		String prefix = backupPrefix(path);
-		try (java.util.stream.Stream<Path> stream = Files.list(dir)) {
-			List<Path> backups = stream
-				.filter(p -> {
-					String name = p.getFileName().toString();
-					return isBackupOf(path, p);
-				})
-				.sorted((a, b) -> {
-					try {
-						return Files.getLastModifiedTime(b).compareTo(Files.getLastModifiedTime(a));
-					} catch (IOException ignored) {
-						return b.getFileName().toString().compareTo(a.getFileName().toString());
-					}
-				})
-				.toList();
-			List<Path> uniqueBackups = new ArrayList<>();
+		try {
+			List<Path> backups = newestFirst(path);
+			List<Path> uniqueBackups = new ArrayList<>(MAX_BACKUPS_PER_DIMENSION);
 			List<Path> invalidBackups = new ArrayList<>();
 			for (Path backup : backups) {
+				// Once three distinct readable copies are safe, older files cannot affect retention.
+				if (uniqueBackups.size() == MAX_BACKUPS_PER_DIMENSION) {
+					deleteQuietly(backup);
+					continue;
+				}
 				if (!isLoadable.test(backup)) {
 					invalidBackups.add(backup);
 					continue;
@@ -104,10 +90,21 @@ final class WaypointBackupStore {
 			if (!uniqueBackups.isEmpty()) {
 				invalidBackups.forEach(WaypointBackupStore::deleteQuietly);
 			}
-			for (int i = MAX_BACKUPS_PER_DIMENSION; i < uniqueBackups.size(); i++) {
-				deleteQuietly(uniqueBackups.get(i));
-			}
 		} catch (IOException ignored) {
+		}
+	}
+
+	static List<Path> newestFirst(Path path) throws IOException {
+		try (var files = Files.list(backupDir(path))) {
+			return files.filter(file -> isBackupOf(path, file))
+				.sorted((a, b) -> {
+					try {
+						return Files.getLastModifiedTime(b).compareTo(Files.getLastModifiedTime(a));
+					} catch (IOException ignored) {
+						return b.getFileName().toString().compareTo(a.getFileName().toString());
+					}
+				})
+				.toList();
 		}
 	}
 
@@ -126,12 +123,8 @@ final class WaypointBackupStore {
 		if (!Files.isDirectory(dir)) {
 			return false;
 		}
-		String prefix = backupPrefix(path);
-		try (java.util.stream.Stream<Path> stream = Files.list(dir)) {
-			for (Path backup : stream.filter(p -> {
-				String name = p.getFileName().toString();
-				return isBackupOf(path, p);
-			}).toList()) {
+		try (var stream = Files.list(dir)) {
+			for (Path backup : stream.filter(file -> isBackupOf(path, file)).toList()) {
 				try {
 					if (sameFileContent(path, backup)) {
 						return true;

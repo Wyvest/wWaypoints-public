@@ -33,6 +33,53 @@ class WaypointStorageV11Test {
         assertEquals(2, WaypointStorageV10Reader.loadV10(persisted).clumpsById().get(received.getId()).size());
     }
 
+    @Test void loadingDoesNotMutateItsInputOrRetainMutableJsonFromTheCaller() {
+        JsonObject source = legacy();
+        JsonObject original = source.deepCopy();
+        var loaded = WaypointStorageV10Reader.loadV10(source);
+        JsonArray projected = WaypointStorageV10Reader.expandedItems(source);
+        projected.get(0).getAsJsonObject().getAsJsonArray("blocks").remove(0);
+        projected.get(2).getAsJsonObject().getAsJsonArray("pos").remove(0);
+        assertEquals(original, source);
+        source.getAsJsonArray("items").get(0).getAsJsonObject().getAsJsonArray("blocks").remove(0);
+        assertEquals(original.get("items"), save(loaded).get("items"));
+
+        loaded.waypoints().get(0).setName("Changed");
+        JsonObject compact = save(loaded);
+        JsonObject before = compact.deepCopy();
+        var reopened = WaypointStorageV10Reader.loadV10(compact);
+        assertEquals(before, compact);
+        compact.getAsJsonArray("v11Clumps").get(0).getAsJsonObject().addProperty("name", "Other");
+        assertEquals(before, save(reopened));
+    }
+
+    @Test void undoCanReuseLoadedClumpDataWithoutSharingMutableSaveOutput() {
+        var source = WaypointStorageV10Reader.loadV10(legacy());
+        source.waypoints().get(0).setName("Changed");
+        // Start each case from freshly read data, including the compact form of the edited clump.
+        for (JsonObject fixture : List.of(legacy(), save(source))) {
+            var live = WaypointStorageV10Reader.loadV10(fixture);
+            var copy = WaypointStorageV10Reader.loadV10(fixture);
+            ClumpData original = live.clumpsById().get("a");
+            ClumpData snapshot = copy.clumpsById().get("a");
+            snapshot.copyStorageBaselineFrom(original);
+            assertNotNull(original.storageBaseline);
+            assertSame(original.storageBaseline, snapshot.storageBaseline);
+            JsonObject expected = save(live);
+            JsonObject exposed = save(copy);
+            String items = exposed.has("v11Clumps") ? "v11Clumps" : "items";
+            exposed.getAsJsonArray(items).get(0).getAsJsonObject().addProperty("name", "Mutated");
+            assertEquals(expected, save(live));
+            assertEquals(expected, save(copy));
+            original.clear();
+            assertNotEquals(expected, save(live));
+            assertEquals(expected, save(copy));
+            WaypointStorageSerializer.rememberLoaded(live.waypoints().get(0), original, null, false);
+            assertNotSame(original.storageBaseline, snapshot.storageBaseline);
+            assertEquals(expected, save(copy));
+        }
+    }
+
     @Test void unchangedLegacyClumpsSurviveUnrelatedEditsAndSelectiveMigration() {
         JsonObject legacy = legacy();
         var loaded = WaypointStorageV10Reader.loadV10(legacy);
@@ -106,6 +153,43 @@ class WaypointStorageV11Test {
         oldReaderView.remove("v11Clumps");
         oldReaderView.remove("itemOrder");
         assertFalse(WaypointStorageV10Reader.loadV10(oldReaderView).clumpsById().containsKey("a"));
+    }
+
+    @Test void savingAfterRecoveryKeepsTheDamagedSourceAndTheReadableBackup() throws Exception {
+        Path file = directory.resolve("overworld.json");
+        Path backup = directory.resolve("overworld.json.bak");
+        Path original = directory.resolve("overworld.json.pre-v11.bak");
+        String contents = legacy().toString();
+        Files.writeString(backup, contents);
+        String damaged = "{\"items\":[";
+        Files.writeString(file, damaged);
+
+        var loaded = WaypointStorage.tryLoadWithBackups(file);
+        assertNotNull(loaded);
+        loaded.waypoints().get(0).setName("Repaired");
+        JsonObject recovered = save(loaded);
+        assertTrue(recovered.has("v11Clumps"));
+        assertTrue(WaypointStorageWriter.write(file, recovered));
+
+        var reopened = WaypointStorage.tryLoad(file);
+        assertNotNull(reopened);
+        assertEquals("Repaired", reopened.waypoints().get(0).getName());
+        assertEquals(2, reopened.clumpsById().get("a").size());
+        assertEquals(contents, Files.readString(backup));
+        assertEquals(damaged, Files.readString(original));
+    }
+
+    @Test void writingCompactDataStillRefusesAnUnreadableSourceWithoutAUsableBackup() throws Exception {
+        Path file = directory.resolve("overworld.json");
+        String damaged = "{\"items\":[";
+        Files.writeString(file, damaged);
+        Files.writeString(directory.resolve("overworld.json.bak"), "not a dimension");
+        var loaded = WaypointStorageV10Reader.loadV10(legacy());
+        loaded.waypoints().get(0).setName("Replacement");
+
+        assertFalse(WaypointStorageWriter.write(file, save(loaded)));
+        assertEquals(damaged, Files.readString(file));
+        assertFalse(Files.exists(directory.resolve("overworld.json.pre-v11.bak")));
     }
 
     private static JsonObject legacy() {

@@ -85,6 +85,23 @@ class WaypointWorldCopySafetyTest {
 	}
 
 	@Test
+	void replacementRejectsCollidingDestinationsBeforeWritingAnyDimension() throws Exception {
+		String original = "{\"waypoints\":[{\"id\":\"mine\",\"x\":4,\"y\":64,\"z\":2}]}";
+		Files.writeString(destination, original);
+		for (String alias : List.of("minecraft:nether", "my:mod_moon_base")) {
+			JsonObject world = source("{\"waypoints\":[]}");
+			JsonObject dims = world.getAsJsonObject("dimensions");
+			if (alias.startsWith("my:")) dims.add("my_mod:moon/base", JsonParser.parseString(original));
+			dims.add(alias, JsonParser.parseString(original));
+			assertEquals(-1, ImportExportDataService.applyImportSingleWorldOverrideCurrent(world), alias);
+			assertEquals(original, Files.readString(destination));
+			assertFalse(Files.exists(destination.resolveSibling(destination.getFileName() + ".bak")));
+		}
+		dimension.set(null, TARGET);
+		assertSame(before, WaypointUndoHistoryStore.current());
+	}
+
+	@Test
 	void explicitEmptyReplacementStillClearsTheDestination() throws Exception {
 		Files.writeString(destination, "{\"waypoints\":[{\"id\":\"a\",\"x\":4,\"y\":5,\"z\":6}]}");
 		assertEquals(0, ImportExportDataService.applyImportSingleWorldOverrideCurrent(source("{\"waypoints\":[]}")));

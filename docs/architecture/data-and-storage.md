@@ -181,6 +181,7 @@ now owns only saved-world copy/merge operations, using `WorldCopyDimensionCodec`
 to preserve native snapshots and avoid repeating legacy label migrations. Copies drain
 pending saves and retire undo history for each file written. Reload and undo checks compare
 dimension filenames because catalog IDs can lose underscores or slashes. Merges skip unchanged destinations.
+Replacement rejects duplicate destination paths before writing any dimension.
 Missing files use the normal recovery order in that dimension. An unreadable primary stops the merge.
 Only explicit replacement can proceed without a readable original or recovery file, after verifying
 a separate byte-for-byte backup of the damaged file.

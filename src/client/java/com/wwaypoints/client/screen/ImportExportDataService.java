@@ -55,6 +55,12 @@ final class ImportExportDataService {
 		WaypointStorage.flushPendingSaves();
 		JsonObject dims = world.getAsJsonObject("dimensions");
 		if (!validDimensions(dims)) return -1;
+		// Aliases and sanitized modded IDs can resolve to the same file. A second replacement
+		// would silently erase the first, so check the whole selection before writing.
+		Set<Path> destinations = new HashSet<>();
+		for (String id : dimensionIds(dims)) {
+			if (!destinations.add(WaypointStorage.getPathForDimensionId(currentWorldId, canonicalizeDimensionId(id)))) return -1;
+		}
 		int imported = 0;
 		for (String rawDimId : dimensionIds(dims)) {
 			String dimId = canonicalizeDimensionId(rawDimId);

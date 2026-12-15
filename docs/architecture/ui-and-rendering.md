@@ -190,12 +190,12 @@ Texture source regions and output dimensions remain distinct in the GUI compatib
 
 [`WaypointWorldRenderer`](../../src/client/java/com/wwaypoints/client/WaypointWorldRenderer.java)
 renders block fills, outlines, and connections through loader/version world callbacks.
-Only split passes query transparent hosts, after distance and group culling.
-`GameRendererPostCompositeFillMixin` supplies the post-Iris composite fill path.
+Only split passes inspect transparent hosts after distance and group culling. `GameRendererPostCompositeFillMixin` supplies post-Iris fills.
 `WaypointSettingsResolver` combines defaults and overrides. World and HUD passes share
 projected navigation but compute group distances separately. Check both for visibility changes.
 
 `BlockModelRenderPass` indexes owners in `getWaypointAt` order and reuses models for one draw.
+`BlockModelHighlightShapeCache` releases live shapes on world changes and disconnect. Saved models stay on their waypoints.
 `BlockModelHighlightGeometry` draws single boxes directly. `BlockModelSurface` shares local faces and
 edges of standalone models. Clump joins use `BlockModelClumpBoundary` and `ClumpModelOutline`.
 `ClumpInteriorSupports` removes enclosed legs. `ClumpCubeHighlightGeometry` handles cube clumps.

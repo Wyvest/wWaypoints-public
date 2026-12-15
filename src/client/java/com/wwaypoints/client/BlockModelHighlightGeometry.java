@@ -96,6 +96,11 @@ public final class BlockModelHighlightGeometry {
 		return BlockModelHighlightFaceCoverage.neighborCoversFace(pos, clumpPositions, direction, 0.0, 0.0, 1.0, 1.0);
 	}
 
+	/** Drop the previous world's live shapes without touching models stored on waypoints. */
+	public static void releaseWorldShapes() {
+		BlockModelHighlightShapeCache.releaseWorld();
+	}
+
 	public static void clearLastAirShapeCache() {
 		BlockModelHighlightShapeCache.clear();
 	}

@@ -24,8 +24,13 @@ final class BlockModelHighlightShapeCache {
 	private BlockModelHighlightShapeCache() {
 	}
 
-	static void clear() {
+	static void releaseWorld() {
+		cachedLevel = null;
 		LAST_NON_AIR_SHAPES.clear();
+	}
+
+	static void clear() {
+		releaseWorld();
 		clearStoredShapeData();
 	}
 
@@ -128,12 +133,11 @@ final class BlockModelHighlightShapeCache {
 	private static boolean ensureCurrentLevel() {
 		Minecraft minecraft = Minecraft.getInstance();
 		Level level = minecraft != null ? minecraft.level : null;
-		if (level == null) return false;
 		if (cachedLevel != level) {
 			cachedLevel = level;
 			LAST_NON_AIR_SHAPES.clear();
 		}
-		return true;
+		return level != null;
 	}
 
 	private static VoxelShape currentNonAirShape(BlockPos pos) {

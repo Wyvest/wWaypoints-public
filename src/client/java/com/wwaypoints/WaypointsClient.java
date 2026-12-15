@@ -1,5 +1,6 @@
 package com.wwaypoints;
 
+import com.wwaypoints.client.BlockModelHighlightGeometry;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.screen.WaypointListScreen;
 import com.wwaypoints.client.screen.WaypointCreatePreset;
@@ -326,6 +327,7 @@ public class WaypointsClient
 	private static void tickWorldContext(Minecraft client) {
 		String dimNow = resolveDimensionId(client);
 		if (dimNow != null && !dimNow.equals(currentDimensionId)) {
+			BlockModelHighlightGeometry.releaseWorldShapes();
 			clearProjectedRenderWaypoints();
 			currentDimensionId = dimNow;
 			if (!menuDimensionOverrideActive) {
@@ -421,8 +423,7 @@ public class WaypointsClient
 		LabelPresetStore.ensureLoaded();
 		menuDimensionOverrideActive = false;
 		clearProjectedRenderWaypoints();
-		resetDeathTracking();
-		resetKeybindModifierState();
+		resetWorldState();
 
 		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, currentDimensionId);
 		applyFoldedStateFromLoad(currentWorldId, currentDimensionId, loaded);
@@ -445,8 +446,7 @@ public class WaypointsClient
 		WaypointStorage.flushPendingSaves();
 		WaypointSharingService.get().onWorldDisconnect();
 		serverTransferService.onWorldDisconnect();
-		resetDeathTracking();
-		resetKeybindModifierState();
+		resetWorldState();
 		clearProjectedRenderWaypoints();
 		WaypointStorage.clearActiveLocation();
 		RealmConnectionContext.clear();
@@ -454,12 +454,10 @@ public class WaypointsClient
 		ServerFeaturePolicy.reset();
 	}
 
-	private static void resetDeathTracking() {
+	private static void resetWorldState() {
 		deathWaypointRuntime.reset();
-	}
-
-	private static void resetKeybindModifierState() {
 		KeybindModifierGuard.reset();
+		BlockModelHighlightGeometry.releaseWorldShapes();
 	}
 
 	private static void tickDeathWaypoints(Minecraft client) {
@@ -507,6 +505,8 @@ public class WaypointsClient
 		PartySyncService.get().beginDimensionChange();
 		saveWaypoints();
 		WaypointStorage.flushPendingSaves();
+		// A server transfer can reuse the same client level for a different save.
+		BlockModelHighlightGeometry.releaseWorldShapes();
 		currentWorldId = nextWorldId;
 		currentDimensionId = resolveDimensionId(client);
 		activeDimensionId = currentDimensionId;
@@ -568,8 +568,7 @@ public class WaypointsClient
 		com.wwaypoints.client.NotificationPreferences.bind(config);
 		keybindHandler.resetHideCycle();
 		com.wwaypoints.client.LiveBackupRestore.reloadNativeState(keybindings);
-		resetDeathTracking();
-		resetKeybindModifierState();
+		resetWorldState();
 		if (Minecraft.getInstance().level != null) {
 			com.wwaypoints.client.LanWorldSession.begin(Minecraft.getInstance());
 			currentWorldId = WorldContextResolver.worldId(Minecraft.getInstance());

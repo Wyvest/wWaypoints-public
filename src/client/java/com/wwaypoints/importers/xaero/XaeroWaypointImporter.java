@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -476,6 +477,10 @@ public final class XaeroWaypointImporter {
 		Profile sourceProfile,
 		ImportOptions rawOptions
 	) {
+		return importIntoWorld(scan, sourceProfile, rawOptions, XaeroImportTarget.capture());
+	}
+
+	static ImportResult importIntoWorld(ScanResult scan, Profile sourceProfile, ImportOptions rawOptions, XaeroImportTarget target) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null) {
 			return new ImportResult(0, 0, 0, 0);
@@ -488,7 +493,7 @@ public final class XaeroWaypointImporter {
 		}
 		ImportOptions options = (rawOptions != null ? rawOptions : new ImportOptions(null, true, "Xaero Import", false, null, null, null, null, null, null)).normalized();
 
-		String worldId = getWorldId();
+		String worldId = target.worldId();
 		if (worldId == null || worldId.isBlank()) {
 			return new ImportResult(0, 0, 0, 0);
 		}
@@ -511,82 +516,19 @@ public final class XaeroWaypointImporter {
 		int overwritten = 0;
 		int failed = psSource.failedLines();
 
-		boolean reloadActiveAfter = false;
-		for (WaypointStorage.DimensionKey dim : WaypointStorage.DimensionKey.values()) {
-			List<XaeroWaypointParser.Parsed> sourceList = psSource.byDimension.get(dim);
-			if (sourceList == null || sourceList.isEmpty()) continue;
-
-			boolean active = dim.id.equals(WaypointsClient.getActiveDimensionId());
-			WaypointStorage.LoadResult loaded = WaypointStorage.load(worldId, dim);
-			WaypointManager mgr = new WaypointManager();
-			mgr.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
-			Waypoint importedFolder = null;
-			String safeFolderName = options.importedFolderName();
-			if (safeFolderName.isEmpty()) {
-				safeFolderName = "Xaero Import";
+		var written = EnumSet.noneOf(WaypointStorage.DimensionKey.class);
+		try {
+			for (WaypointStorage.DimensionKey dim : WaypointStorage.DimensionKey.values()) {
+				List<XaeroWaypointParser.Parsed> rows = psSource.byDimension.get(dim);
+				if (rows == null || rows.isEmpty()) continue;
+				ImportResult result = importDimension(rows, options, target, dim);
+				if (result.imported() > 0 || result.overwritten() > 0) written.add(dim);
+				imported += result.imported();
+				skipped += result.skippedDuplicates();
+				overwritten += result.overwritten();
 			}
-
-			for (XaeroWaypointParser.Parsed wp : sourceList) {
-				if (wp == null) continue;
-
-				BlockPos pos = new BlockPos(wp.x(), wp.y() - 1, wp.z());
-				DeathKind deathKind = deathKindForXaeroName(wp.name());
-				if (deathKind != null) {
-					// User requested to ignore Xaero death waypoints entirely.
-					continue;
-				}
-
-				Waypoint existingAt = mgr.getWaypointAt(pos);
-				if (existingAt != null) {
-					if (options.duplicateMode() == DuplicateMode.OVERWRITE_EXISTING && existingAt.getType() == Waypoint.Type.NORMAL) {
-						applyParsedWaypoint(existingAt, wp, options, active);
-						if (options.createImportedFolder()) {
-							if (importedFolder == null) {
-								importedFolder = findOrCreateImportedFolder(mgr, safeFolderName);
-							}
-							if (importedFolder != null) {
-								mgr.addMemberToFolder(importedFolder, existingAt);
-							}
-						}
-						overwritten++;
-					} else {
-						skipped++;
-					}
-					continue;
-				}
-
-				int rgb = wp.rgb() != null ? (wp.rgb() & 0xFFFFFF) : 0xFFFFFF;
-				Waypoint created = mgr.createWaypoint(pos, wp.name(), rgb, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
-				applyParsedWaypoint(created, wp, options, active);
-				if (options.createImportedFolder()) {
-					if (importedFolder == null) {
-						importedFolder = findOrCreateImportedFolder(mgr, safeFolderName);
-					}
-					if (importedFolder != null) {
-						mgr.addMemberToFolder(importedFolder, created);
-					}
-				}
-				imported++;
-			}
-
-			WaypointStorage.save(
-				worldId,
-				dim,
-				mgr.getInternal(),
-				mgr.getClumpsByIdInternal(),
-				mgr.getGroupsByIdInternal(),
-				mgr.getFoldersByIdInternal(),
-				loaded.foldedGroupIds(),
-				loaded.foldedFolderIds()
-			);
-			if (active) {
-				reloadActiveAfter = true;
-			}
-		}
-
-		if (reloadActiveAfter) {
-			// Import runs off-thread; apply the saved result back into the live manager on the client thread.
-			Minecraft.getInstance().execute(WaypointsClient::reloadActiveDimensionWaypoints);
+		} finally {
+			if (!written.isEmpty()) mc.execute(() -> target.publish(written));
 		}
 
 		LOGGER.info(
@@ -597,6 +539,52 @@ public final class XaeroWaypointImporter {
 			failed
 		);
 		return new ImportResult(imported, skipped, overwritten, failed);
+	}
+
+	static ImportResult importDimension(List<XaeroWaypointParser.Parsed> sourceList, ImportOptions options,
+		XaeroImportTarget target, WaypointStorage.DimensionKey dim) {
+		boolean active = dim.id.equals(WaypointsClient.getActiveDimensionId());
+		var input = target.load(dim);
+		var loaded = input.data();
+		WaypointManager manager = new WaypointManager();
+		manager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+		ImportResult result = manager.batchCreation(() -> importRows(manager, sourceList, options, active));
+		if (result.imported() > 0 || result.overwritten() > 0) target.save(dim, manager, input);
+		return result;
+	}
+
+	private static ImportResult importRows(WaypointManager manager, List<XaeroWaypointParser.Parsed> rows,
+		ImportOptions options, boolean active) {
+		int imported = 0;
+		int skipped = 0;
+		int overwritten = 0;
+		Waypoint importedFolder = null;
+		LabelPreset preset = LabelPresetStore.findById(options.labelPresetId());
+		if (preset == null) preset = LabelPresetStore.defaultPreset();
+		XaeroImportPositions positions = new XaeroImportPositions(manager, rows);
+		for (XaeroWaypointParser.Parsed row : rows) {
+			if (row == null || deathKindForXaeroName(row.name()) != null) continue;
+
+			BlockPos pos = XaeroImportPositions.position(row);
+			Waypoint point = positions.at(pos);
+			if (point == null) {
+				int rgb = row.rgb() != null ? (row.rgb() & 0xFFFFFF) : 0xFFFFFF;
+				point = manager.createWaypoint(pos, row.name(), rgb, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
+				positions.added(point);
+				imported++;
+			} else if (options.duplicateMode() == DuplicateMode.OVERWRITE_EXISTING && point.getType() == Waypoint.Type.NORMAL) {
+				overwritten++;
+			} else {
+				skipped++;
+				continue;
+			}
+			applyParsedWaypoint(point, row, options, preset, active);
+			if (options.createImportedFolder()) {
+				if (importedFolder == null) importedFolder = findOrCreateImportedFolder(manager, options.importedFolderName());
+				if (importedFolder != null) manager.addMemberToFolder(importedFolder, point);
+			}
+		}
+		return new ImportResult(imported, skipped, overwritten, 0);
 	}
 
 	private static Waypoint findOrCreateImportedFolder(WaypointManager mgr, String name) {
@@ -627,24 +615,20 @@ public final class XaeroWaypointImporter {
 		return null;
 	}
 
-	private static void applyParsedWaypoint(Waypoint waypoint, XaeroWaypointParser.Parsed wp, ImportOptions options, boolean activeDimensionLoaded) {
+	private static void applyParsedWaypoint(Waypoint waypoint, XaeroWaypointParser.Parsed wp, ImportOptions options,
+		LabelPreset preset, boolean activeDimensionLoaded) {
 		if (waypoint == null || wp == null) return;
 		waypoint.setName(wp.name());
 		if (wp.rgb() != null) {
 			waypoint.setColor(wp.rgb());
 		}
-		applyImportStyle(waypoint, options, activeDimensionLoaded);
+		applyImportStyle(waypoint, options, preset, activeDimensionLoaded);
 		if (wp.disabled()) {
 			waypoint.setHidden(true);
 		}
 	}
 
-	private static void applyImportStyle(Waypoint waypoint, ImportOptions options, boolean activeDimensionLoaded) {
-		if (waypoint == null) return;
-		ImportOptions o = options != null ? options.normalized() : null;
-		if (o == null) return;
-		LabelPreset preset = LabelPresetStore.findById(o.labelPresetId());
-		if (preset == null) preset = LabelPresetStore.defaultPreset();
+	private static void applyImportStyle(Waypoint waypoint, ImportOptions o, LabelPreset preset, boolean activeDimensionLoaded) {
 		boolean blockRender = preset == null || preset.blockRender;
 		waypoint.setDisplayMode(o.addBlockDisplays() && blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
 		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
@@ -747,7 +731,4 @@ public final class XaeroWaypointImporter {
 		}
 	}
 
-	private static String getWorldId() {
-		return WaypointsClient.getCurrentWorldId();
-	}
 }

@@ -78,6 +78,10 @@ class XaeroImportSessionTest {
 		assertFalse(state.busy());
 		assertTrue(state.hasSource());
 		assertEquals(XaeroImportSession.Phase.IMPORT_FAILED, state.phase);
+		assertFalse(state.notice.contains("fixture"));
+		state.finishImport(state.beginImport(), null, new java.util.concurrent.CompletionException(
+			new XaeroImportTarget.Failure("Could not save Nether waypoints.")));
+		assertEquals("Could not save Nether waypoints. Check the destination before retrying.", state.notice);
 		state.finishImport(state.beginImport(), new XaeroWaypointImporter.ImportResult(1, 2, 3, 0), null);
 		assertEquals(XaeroImportSession.Phase.COMPLETE, state.phase);
 		assertEquals("1 imported, 2 skipped, 3 replaced.", state.notice);

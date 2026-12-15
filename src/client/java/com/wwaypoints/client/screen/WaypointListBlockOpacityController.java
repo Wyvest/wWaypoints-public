@@ -5,6 +5,7 @@ import com.wwaypoints.client.WaypointCreationStyle;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointFileEdit;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.util.Mth;
 
@@ -250,6 +251,7 @@ final class WaypointListBlockOpacityController {
 
 	private static long saveIfDue(long previous, long now, boolean force) {
 		if (!force && now - previous <= 250L) {
+			WaypointFileEdit.notePendingEdit();
 			return previous;
 		}
 		WaypointsClient.saveWaypoints();

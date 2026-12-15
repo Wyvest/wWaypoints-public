@@ -190,15 +190,16 @@ public final class XaeroImportScreen extends com.wwaypoints.client.compat.Compat
             appearance.selectedLabelPresetId, appearance.iconMode, appearance.blockIconMode, appearance.fixedBlockIconId,
             appearance.customIconFile, appearance.labelHeightSource);
         WaypointsClient.saveWaypoints();
+        XaeroImportTarget target = XaeroImportTarget.capture();
         long request = session.beginImport();
         init();
-        CompletableFuture.supplyAsync(() -> XaeroWaypointImporter.importIntoCurrentWorld(scan, source, options))
+        CompletableFuture.supplyAsync(() -> XaeroWaypointImporter.importIntoWorld(scan, source, options, target))
             .whenComplete((result, failure) -> Minecraft.getInstance().execute(() -> {
                 session.finishImport(request, result, failure);
                 if (failure != null) org.slf4j.LoggerFactory.getLogger("wwaypoints").warn("Could not import Xaero waypoints", failure);
                 if (closed) return;
                 init();
-                if (failure == null && result != null) WaypointsClient.toast("Xaero import: " + result.imported() + " waypoints added");
+                if (failure == null && result != null) WaypointsClient.toast("Xaero import: " + session.notice);
             }));
     }
 

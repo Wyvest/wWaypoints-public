@@ -91,6 +91,7 @@ public final class PresetQuickWaypointService {
 			@Override public void saveWaypoints() { context.saveWaypoints(); }
 			@Override public void notifyWaypointsChanged() {
 				// A transfer may save the old world before the paint key is released.
+				WaypointFileEdit.notePendingEdit();
 				WaypointUndoHistoryStore.invalidateDimension(com.wwaypoints.WaypointsClient.getActiveDimensionId());
 				com.wwaypoints.client.sharing.WaypointSharingService.get().onLocalWaypointsChanged();
 			}

@@ -189,6 +189,13 @@ sharing; full backups include the complete library. Clipboard waypoint batches s
 use `WaypointClipboard` and `WaypointClipboardImportService` for in-game editing.
 `importers/xaero` owns Xaero parsing and import application; its session/form helpers
 keep source eligibility and asynchronous UI outcomes separate from data mutation.
+`XaeroImportTarget` pins the chosen save and keeps folds and navigation. The writer serializes
+staging with queued saves and rechecks the destination, queued saves and delayed edits
+before replacement. List edits, opacity drags and quick painting can precede a queued save.
+The import publishes confirmed changes on the client thread per written dimension.
+A later failure leaves already written dimensions in place. Each dimension builds a temporary
+lookup for incoming positions with the normal-before-clump priority of `getWaypointAt`.
+`WaypointManager.batchCreation` defers automatic creation sorting until the batch ends.
 
 `WaypointSaveCatalog` discovers recognized modern/legacy saves and backup-only saves independently
 of Minecraft's world/server lists. It backs Manage Saves and Import From Another World.

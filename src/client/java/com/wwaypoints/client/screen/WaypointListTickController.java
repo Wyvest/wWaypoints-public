@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointFileEdit;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.sharing.PartyPersonalFolderService;
 import com.wwaypoints.client.sharing.WaypointSharingService;
@@ -108,6 +109,7 @@ final class WaypointListTickController {
 	}
 
 	static void markDirty(WaypointListScreen screen) {
+		WaypointFileEdit.notePendingEdit();
 		screen.pendingEdit = new PendingEdit(WaypointUndoHistoryStore.currentContext(),
 			WaypointsClient.waypointSaveSequence(), System.currentTimeMillis());
 		List<Waypoint> edited = screen.isBulkEditActive() ? screen.currentBulkEditSelection()

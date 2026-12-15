@@ -32,6 +32,9 @@ public class WaypointManager {
 	);
 	private final Map<String, String> unnamedClumpFallbackNameById = new HashMap<>();
 	private boolean unnamedClumpFallbackDirty = true;
+	private boolean batchingCreation;
+	private boolean creationSortPending;
+
 	public Waypoint createWaypoint(BlockPos position, String name, int color, String iconId, boolean locked, Waypoint.Type type) {
 		String id = UUID.randomUUID().toString();
 		return createWaypointWithId(id, position, name, color, iconId, locked, type);
@@ -94,7 +97,26 @@ public class WaypointManager {
 		}
 		return applyWaypointMenuSortGroupMembers(order, playerPos);
 	}
+	/** Apply the normal creation sort once after a batch of additions and folder assignments. */
+	public <T> T batchCreation(java.util.function.Supplier<T> additions) {
+		if (batchingCreation) return additions.get();
+		batchingCreation = true;
+		try {
+			return additions.get();
+		} finally {
+			batchingCreation = false;
+			if (creationSortPending) {
+				creationSortPending = false;
+				maybeApplyWaypointMenuSortOnNewWaypoint();
+			}
+		}
+	}
+
 	private void maybeApplyWaypointMenuSortOnNewWaypoint() {
+		if (batchingCreation) {
+			creationSortPending = true;
+			return;
+		}
 		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg == null) {
 			return;

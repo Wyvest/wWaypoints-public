@@ -58,7 +58,9 @@ final class XaeroImportSession {
 		if (request != generation) return;
 		if (failure != null || result == null) {
 			phase = Phase.IMPORT_FAILED;
-			notice = "Import failed. Your source is unchanged; you can try again.";
+			Throwable cause = failure instanceof java.util.concurrent.CompletionException ? failure.getCause() : failure;
+			String reason = cause instanceof XaeroImportTarget.Failure ? cause.getMessage() : "Import failed.";
+			notice = reason + " Check the destination before retrying.";
 			return;
 		}
 		phase = Phase.COMPLETE;

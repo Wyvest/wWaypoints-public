@@ -178,7 +178,12 @@ archives can be restored normally. Archives do not change embedded persisted for
 
 `.wwaypoint` file/clipboard exchange is retired. `screen/ImportExportDataService`
 now owns only saved-world copy/merge operations, using `WorldCopyDimensionCodec`
-to preserve modern native item snapshots and avoid repeating legacy label migrations.
+to preserve native snapshots and avoid repeating legacy label migrations. Copies drain
+pending saves and retire undo history for each file written. Reload and undo checks compare
+dimension filenames because catalog IDs can lose underscores or slashes. Merges skip unchanged destinations.
+Missing files use the normal recovery order in that dimension. An unreadable primary stops the merge.
+Only explicit replacement can proceed without a readable original or recovery file, after verifying
+a separate byte-for-byte backup of the damaged file.
 Templates retain free `.wtemplate` import/export. Presets use consent-based account
 sharing; full backups include the complete library. Clipboard waypoint batches still
 use `WaypointClipboard` and `WaypointClipboardImportService` for in-game editing.

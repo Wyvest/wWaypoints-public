@@ -2,13 +2,13 @@ package com.wwaypoints.client.screen;
 
 import com.google.gson.*;
 import com.wwaypoints.WaypointsClient;
-import com.wwaypoints.client.ModPaths;
+import com.wwaypoints.client.WaypointFileEdit;
 import com.wwaypoints.client.WaypointStorage;
+import com.wwaypoints.client.WorldCopyDimensionCodec;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.*;
 
 /** Saved-world copying and its detached positional merge projection. */
@@ -52,7 +52,9 @@ final class ImportExportDataService {
 		if (!world.has("dimensions") || !world.get("dimensions").isJsonObject()) {
 			return -1;
 		}
+		WaypointStorage.flushPendingSaves();
 		JsonObject dims = world.getAsJsonObject("dimensions");
+		if (!validDimensions(dims)) return -1;
 		int imported = 0;
 		for (String rawDimId : dimensionIds(dims)) {
 			String dimId = canonicalizeDimensionId(rawDimId);
@@ -61,28 +63,24 @@ final class ImportExportDataService {
 			if (normalized.has("waypoints") && normalized.get("waypoints").isJsonArray()) {
 				imported += normalized.getAsJsonArray("waypoints").size();
 			}
-			Path path = WaypointStorage.getPathForDimensionId(currentWorldId, dimId);
-			try {
-				Files.createDirectories(path.getParent());
-				backupIfExists(path);
-				writeCopiedDimension(path, normalized);
-			} catch (Exception failure) {
-				org.slf4j.LoggerFactory.getLogger("wwaypoints").warn("Could not copy saved waypoints", failure);
-				return -1;
-			}
-		}
-		try {
-			WaypointsClient.reloadActiveDimensionWaypoints();
-			WaypointsClient.saveWaypoints();
-		} catch (Exception ignored) {
+			var edit = WaypointFileEdit.begin(currentWorldId, dimId, WaypointStorage.getActiveLocation());
+			if (edit == null || !writeCopiedDimension(dimId, normalized, edit, WaypointFileEdit.CopyMode.REPLACE)) return -1;
 		}
 		return imported;
+	}
+
+	private static boolean validDimensions(JsonObject dims) {
+		for (String id : dimensionIds(dims)) {
+			if (!WorldCopyDimensionCodec.hasWaypointData(dims.get(id))) return false;
+		}
+		return true;
 	}
 
 	static boolean hasAnyOverlapsWithCurrentWorld(JsonObject dims, String currentWorldId) {
 		if (dims == null || currentWorldId == null || currentWorldId.isBlank()) {
 			return false;
 		}
+		WaypointStorage.flushPendingSaves();
 		for (String rawDimId : dimensionIds(dims)) {
 			String dimId = canonicalizeDimensionId(rawDimId);
 			JsonElement dimEl = dims.get(rawDimId);
@@ -111,12 +109,16 @@ final class ImportExportDataService {
 		if (!world.has("dimensions") || !world.get("dimensions").isJsonObject()) {
 			return -1;
 		}
+		WaypointStorage.flushPendingSaves();
 		JsonObject dims = world.getAsJsonObject("dimensions");
+		if (!validDimensions(dims)) return -1;
 		int importedCount = 0;
 
 		for (String rawDimId : dimensionIds(dims)) {
 			String dimId = canonicalizeDimensionId(rawDimId);
 			JsonObject importedRoot = normalizeDimensionJson(dims.get(rawDimId));
+			var edit = WaypointFileEdit.begin(currentWorldId, dimId, WaypointStorage.getActiveLocation());
+			if (edit == null) return -1;
 			JsonObject existingRoot = readExistingDimensionJson(currentWorldId, dimId);
 			if (existingRoot.has("_readFailed")) return -1;
 
@@ -159,11 +161,12 @@ final class ImportExportDataService {
 				String newId = UUID.randomUUID().toString();
 				idRemap.put(oldId, newId);
 
-				JsonObject copy = GSON.fromJson(GSON.toJsonTree(obj), JsonObject.class);
+				JsonObject copy = obj.deepCopy();
 				copy.addProperty("id", newId);
 				importedKept.add(copy);
 			}
 
+			if (importedKept.isEmpty()) continue;
 			if (policy == MergeConflictPolicy.OVERRIDE_CONFLICTS && !conflictPositions.isEmpty()) {
 				JsonArray keptExisting = new JsonArray();
 				for (JsonElement el : existingArr) {
@@ -223,23 +226,8 @@ final class ImportExportDataService {
 
 			cleanupGroupMembers(existingRoot);
 
-			Path out = WaypointStorage.getPathForDimensionId(currentWorldId, dimId);
-			try {
-				Files.createDirectories(out.getParent());
-				backupIfExists(out);
-				writeCopiedDimension(out, existingRoot);
-			} catch (Exception failure) {
-				org.slf4j.LoggerFactory.getLogger("wwaypoints").warn("Could not copy saved waypoints", failure);
-				return -1;
-			}
+			if (!writeCopiedDimension(dimId, existingRoot, edit, WaypointFileEdit.CopyMode.MERGE)) return -1;
 		}
-
-		try {
-			WaypointsClient.reloadActiveDimensionWaypoints();
-			WaypointsClient.saveWaypoints();
-		} catch (Exception ignored) {
-		}
-
 		return importedCount;
 	}
 
@@ -290,28 +278,12 @@ final class ImportExportDataService {
 		}
 
 		String dimId = dimensionId == null || dimensionId.isBlank() ? WaypointStorage.DimensionKey.OVERWORLD.id : dimensionId;
-		WaypointStorage.DimensionKey vanilla = WaypointStorage.DimensionKey.fromId(dimId);
-		Path path = WaypointStorage.getPathForDimensionId(worldId, dimId);
-		Path legacyWorldDirPath = ModPaths.baseDir().resolve(worldId).resolve(vanilla.fileName);
-		Path legacyOverworldPath = ModPaths.baseDir().resolve(worldId + ".json");
-
-		Path chosen = null;
-		if (Files.exists(path)) {
-			chosen = path;
-		} else if (Files.exists(legacyWorldDirPath)) {
-			chosen = legacyWorldDirPath;
-		} else if (vanilla == WaypointStorage.DimensionKey.OVERWORLD && Files.exists(legacyOverworldPath)) {
-			chosen = legacyOverworldPath;
-		}
-		if (chosen == null) {
-			return empty;
-		}
+		Path chosen = WaypointStorage.dimensionSourceForMerge(worldId, dimId);
+		if (chosen == null) return empty;
 		try {
 			String raw = Files.readString(chosen);
 			JsonElement el = GSON.fromJson(raw, JsonElement.class);
-			if (el == null || (!el.isJsonArray() && !el.isJsonObject())
-                || (el.isJsonObject() && !el.getAsJsonObject().has("items") && !el.getAsJsonObject().has("waypoints")))
-                throw new IllegalArgumentException("Invalid dimension");
+			if (!WorldCopyDimensionCodec.hasWaypointData(el)) throw new IllegalArgumentException("Invalid dimension");
 			return normalizeDimensionJson(el);
 		} catch (Exception failure) {
 			empty.addProperty("_readFailed", true);
@@ -319,16 +291,27 @@ final class ImportExportDataService {
 		}
 	}
 
-	private static void writeCopiedDimension(Path path, JsonObject projection) throws java.io.IOException {
-        JsonObject nativeRoot = com.wwaypoints.client.WorldCopyDimensionCodec.encode(projection);
-        if (!com.wwaypoints.client.AtomicJsonFile.write(path, GSON, nativeRoot))
-            throw new java.io.IOException("Could not replace waypoint dimension");
-    }
+	private static boolean writeCopiedDimension(String dimensionId, JsonObject projection, WaypointFileEdit edit,
+		WaypointFileEdit.CopyMode mode) {
+		try {
+			if (!edit.saveCopy(projection, mode)) return false;
+			// Publish each successful dimension even if a later one cannot be written.
+			if (invalidateCopiedDimension(dimensionId)) {
+				WaypointsClient.reloadActiveDimensionWaypoints();
+				WaypointsClient.saveWaypoints();
+			}
+			return true;
+		} catch (Exception failure) {
+			org.slf4j.LoggerFactory.getLogger("wwaypoints").warn("Could not copy saved waypoints", failure);
+			return false;
+		}
+	}
 
-    static void backupIfExists(Path path) throws java.io.IOException {
-        if (Files.exists(path)) Files.copy(path, path.resolveSibling(path.getFileName() + ".bak"),
-            StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
-    }
+	static boolean invalidateCopiedDimension(String dimensionId) {
+		WaypointUndoHistoryStore.invalidateDimension(dimensionId);
+		return WaypointStorage.sameDimensionFile(WaypointStorage.getActiveLocation(), dimensionId,
+			WaypointsClient.getActiveDimensionId());
+	}
 
 	static JsonObject normalizeDimensionJson(JsonElement dimEl) {
 		JsonObject out = new JsonObject();

@@ -1,13 +1,9 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointFileEdit;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WaypointStorage;
-import com.wwaypoints.client.label.compose.LabelCompositions;
-import com.wwaypoints.client.label.preset.LabelGlobals;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -92,8 +88,13 @@ final class WaypointDimensionCopyService {
 		}
 
 		WaypointStorage.DimensionKey targetKey = WaypointStorage.DimensionKey.fromId(targetDimension.dimensionId);
-		WaypointStorage.LoadResult loaded = WaypointStorage.load(worldId, targetKey);
-		List<Waypoint> targetWaypoints = new ArrayList<>(loaded.waypoints());
+		var edit = WaypointFileEdit.begin(worldId, targetKey.id, WaypointStorage.getActiveLocation());
+		WaypointStorage.LoadResult loaded = edit == null ? null : WaypointStorage.loadForUpdate(worldId, targetKey);
+		if (loaded == null) {
+			status(statusSink, "Could not read " + targetDimension.label + " waypoints. Nothing was copied.");
+			return null;
+		}
+		List<Waypoint> targetWaypoints = loaded.waypoints();
 		if (hasWaypointAtPosition(targetWaypoints, targetPos)) {
 			status(statusSink, "That location already has a waypoint.");
 			return null;
@@ -118,18 +119,13 @@ final class WaypointDimensionCopyService {
 		}
 
 		targetWaypoints.add(converted);
-		WaypointStorage.save(
-			worldId,
-			targetKey,
-			targetWaypoints,
-			new HashMap<>(loaded.clumpsById()),
-			new HashMap<>(loaded.groupsById()),
-			new HashMap<>(loaded.foldersById()),
-			new HashSet<>(loaded.foldedGroupIds()),
-			new HashSet<>(loaded.foldedFolderIds()),
-			loaded.waypointMenuNavStack() != null ? new ArrayList<>(loaded.waypointMenuNavStack()) : null
-		);
+		if (!edit.save(loaded, () -> true)) {
+			status(statusSink, "Could not save the waypoint in " + targetDimension.label + ".");
+			return null;
+		}
 
+		// The destination changed outside its editor. An older snapshot would erase the copy.
+		WaypointUndoHistoryStore.invalidateDimension(targetDimension.dimensionId);
 		status(statusSink, "Copied to " + targetDimension.label + ".");
 		return newId;
 	}
@@ -144,33 +140,12 @@ final class WaypointDimensionCopyService {
 		if (src == null || newId == null || newId.isBlank()) {
 			return null;
 		}
-		BlockPos pos = new BlockPos(src.getX(), src.getY(), src.getZ());
-		Waypoint dst = new Waypoint(newId, pos, src.getName(), src.getColor(), src.getIconId(), src.isLocked(), src.getType());
-		dst.setColorHsv(src.getHueDeg(), src.getSaturation(), src.getValue());
-		dst.setDisplayMode(src.getDisplayMode());
-		dst.setLabelType(src.getLabelType());
-		dst.setIconLabelMode(src.getIconLabelMode());
-		dst.setHidden(src.isHidden());
-		dst.setDynamicY(src.isDynamicY());
-		dst.setDynamicYOffset(src.getDynamicYOffset());
-		dst.setSourcePresetId(src.getSourcePresetId());
-		dst.setLabelComposition(LabelCompositions.deepCopy(src.getLabelComposition()));
-		dst.setLabelGlobals(LabelGlobals.copy(src.getLabelGlobals()));
-		dst.setBlockModelShape(src.getBlockModelShape());
-
-		if (src.hasOutlineOpacityPercentOverride()) dst.setOutlineOpacityPercentOverride(src.getOutlineOpacityPercentOverride());
-		if (src.hasFillOpacityPercentOverride()) dst.setFillOpacityPercentOverride(src.getFillOpacityPercentOverride());
-		if (src.hasOutlineThicknessOverride()) dst.setOutlineThicknessOverride(src.getOutlineThicknessOverride());
-		if (src.hasIconScaleOverride()) dst.setIconScaleOverride(src.getIconScaleOverride());
-		if (src.hasShowDistanceOverride()) dst.setShowDistanceOverride(src.getShowDistanceOverride());
-		if (src.hasRenderThroughWallsOverride()) dst.setRenderThroughWallsOverride(src.getRenderThroughWallsOverride());
-		if (src.hasLabelFadeRangeOverride()) dst.setLabelFadeRangeOverride(src.getLabelFadeStartBlocksOverride(), src.getLabelFadeEndBlocksOverride());
-		if (src.getType() == Waypoint.Type.GROUP && src.hasGroupCollapseDistanceOverride()) dst.setGroupCollapseDistanceOverride(src.getGroupCollapseDistanceOverride());
-
-		dst.setAutoSupplyDrop(src.isAutoSupplyDrop());
-		dst.setAutoPickWaypoint(src.isAutoPickWaypoint());
-		dst.setDeathWaypoint(src.isDeathWaypoint());
-		return dst;
+		Waypoint copy = new Waypoint(newId, src);
+		// A new placement must not inherit a local shortcut, pending icon or arrival action.
+		copy.clearFolderNavigationKeybind();
+		copy.clearPendingBlockIconResolution();
+		copy.clearDeleteOnArrivalOverride();
+		return copy;
 	}
 
 	private static String convertedWaypointName(String name) {

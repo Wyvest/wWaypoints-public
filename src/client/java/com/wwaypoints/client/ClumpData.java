@@ -24,6 +24,10 @@ public final class ClumpData {
 	private final String id;
 	private boolean open;
 	private final Map<BlockPos, Member> membersByPos = new LinkedHashMap<>();
+	private final transient Map<BlockPos, Member> membersView = Collections.unmodifiableMap(membersByPos);
+	private transient long positionRevision;
+	private transient boolean boundsValid;
+	private transient int minX, minZ, maxX, maxZ, highestY;
 	// Loaded representation and normalized comparison snapshot belong to this clump, not a world-global cache.
 	transient com.google.gson.JsonObject savedItem;
 	transient com.google.gson.JsonObject savedComparison;
@@ -53,7 +57,7 @@ public final class ClumpData {
 	}
 
 	public Map<BlockPos, Member> getMembersByPos() {
-		return Collections.unmodifiableMap(membersByPos);
+		return membersView;
 	}
 
 	public boolean contains(BlockPos pos) {
@@ -65,15 +69,55 @@ public final class ClumpData {
 	}
 
 	public void putMember(Member member) {
-		membersByPos.put(member.pos(), member);
+		if (membersByPos.put(member.pos(), member) == null) {
+			positionRevision++;
+			if (boundsValid) include(member.pos());
+		}
 	}
 
 	public Member removeMember(BlockPos pos) {
-		return membersByPos.remove(pos);
+		Member removed = membersByPos.remove(pos);
+		if (removed != null) {
+			positionRevision++;
+			if (boundsValid && (pos.getX() == minX || pos.getX() == maxX || pos.getY() == highestY
+				|| pos.getZ() == minZ || pos.getZ() == maxZ)) boundsValid = false;
+		}
+		return removed;
 	}
 
 	public void clear() {
+		if (membersByPos.isEmpty()) return;
 		membersByPos.clear();
+		positionRevision++;
+		boundsValid = false;
+	}
+
+	/** Local to this clump instance. Replacing a member's appearance keeps its position. */
+	public long positionRevision() {
+		return positionRevision;
+	}
+
+	// Lazy so importing and copying clumps pay no geometry cost until the center is needed.
+	boolean centerInto(double[] out) {
+		if (membersByPos.isEmpty()) return false;
+		if (!boundsValid) {
+			minX = minZ = Integer.MAX_VALUE;
+			maxX = maxZ = highestY = Integer.MIN_VALUE;
+			for (BlockPos pos : membersByPos.keySet()) include(pos);
+			boundsValid = true;
+		}
+		out[0] = (minX + maxX) / 2.0;
+		out[1] = highestY;
+		out[2] = (minZ + maxZ) / 2.0;
+		return true;
+	}
+
+	private void include(BlockPos pos) {
+		minX = Math.min(minX, pos.getX());
+		minZ = Math.min(minZ, pos.getZ());
+		maxX = Math.max(maxX, pos.getX());
+		highestY = Math.max(highestY, pos.getY());
+		maxZ = Math.max(maxZ, pos.getZ());
 	}
 
 	public void setAllColor(int rgb) {

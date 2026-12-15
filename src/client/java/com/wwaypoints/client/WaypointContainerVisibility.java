@@ -3,9 +3,11 @@ package com.wwaypoints.client;
 /** Resolves effective visibility and locking through group/folder ancestry. */
 final class WaypointContainerVisibility {
 	private final WaypointManager manager;
+	private final WaypointFolderHierarchy folders;
 
-	WaypointContainerVisibility(WaypointManager manager) {
+	WaypointContainerVisibility(WaypointManager manager, WaypointFolderHierarchy folders) {
 		this.manager = manager;
+		this.folders = folders;
 	}
 
 	boolean isHidden(Waypoint waypoint, WaypointMenuNavigation.State navigation) {
@@ -26,8 +28,12 @@ final class WaypointContainerVisibility {
 				return true;
 			}
 		}
-		for (String folderId : manager.getFolderPathForWaypoint(waypoint.getId())) {
-			if (hiddenOutsideScope(manager.getById(folderId), navigation, WaypointMenuNavigation.ScopeType.FOLDER, folderId)) return true;
+		String itemId = groupId != null ? groupId : waypoint.getId();
+		for (int depth = 0; depth < WaypointFolderHierarchy.MAX_DEPTH; ++depth) {
+			Waypoint folder = folders.parentOf(itemId);
+			if (folder == null) return false;
+			itemId = folder.getId();
+			if (hiddenOutsideScope(folder, navigation, WaypointMenuNavigation.ScopeType.FOLDER, itemId)) return true;
 		}
 		return false;
 	}
@@ -50,10 +56,11 @@ final class WaypointContainerVisibility {
 				return group;
 			}
 		}
-		java.util.List<String> path = manager.getFolderPathForWaypoint(waypoint.getId());
-		for (int i = path.size() - 1; i >= 0; i--) {
-			Waypoint folder = manager.getById(path.get(i));
-			if (folder != null && folder.isLocked()) return folder;
+		String itemId = groupId != null ? groupId : waypoint.getId();
+		for (int depth = 0; depth < WaypointFolderHierarchy.MAX_DEPTH; ++depth) {
+			Waypoint folder = folders.parentOf(itemId);
+			if (folder == null || folder.isLocked()) return folder;
+			itemId = folder.getId();
 		}
 		return null;
 	}
@@ -71,7 +78,9 @@ final class WaypointContainerVisibility {
 		if (navigation == null || id == null) {
 			return false;
 		}
-		for (WaypointMenuNavigation.Entry entry : navigation.stack()) {
+		var stack = navigation.stack();
+		for (int i = 0; i < stack.size(); i++) {
+			WaypointMenuNavigation.Entry entry = stack.get(i);
 			if (entry != null && entry.type() == type && id.equals(entry.id())) {
 				return true;
 			}

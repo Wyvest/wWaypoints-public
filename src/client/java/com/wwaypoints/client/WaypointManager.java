@@ -14,6 +14,7 @@ import java.util.UUID;
 
 public class WaypointManager {
 	private final List<Waypoint> waypoints = new ArrayList<>();
+	private final List<Waypoint> waypointsView = Collections.unmodifiableList(waypoints);
 	private final Map<String, Waypoint> waypointsById = new HashMap<>();
 	private final Map<String, ClumpData> clumpsById = new HashMap<>();
 	private final Map<String, GroupData> groupsById = new HashMap<>();
@@ -24,7 +25,7 @@ public class WaypointManager {
 	private final WaypointContainerOperations containerOperations = new WaypointContainerOperations(
 		this, waypoints, waypointsById, groupsById, groupIdByWaypointId, foldersById, folderIdByWaypointId
 	);
-	private final WaypointContainerVisibility containerVisibility = new WaypointContainerVisibility(this);
+	private final WaypointContainerVisibility containerVisibility = new WaypointContainerVisibility(this, folderHierarchy);
 	private final WaypointClumpState clumpState = new WaypointClumpState(this, clumpsById, groupsById, groupIdByWaypointId);
 	private final WaypointManagerCleanup cleanup = new WaypointManagerCleanup(
 		this, waypoints, waypointsById, clumpsById, groupsById, groupIdByWaypointId, foldersById, folderIdByWaypointId
@@ -175,7 +176,7 @@ public class WaypointManager {
 	}
 
 	public List<Waypoint> getWaypoints() {
-		return Collections.unmodifiableList(waypoints);
+		return waypointsView;
 	}
 
 	public List<Waypoint> getInternal() {
@@ -212,6 +213,10 @@ public class WaypointManager {
 
 	public String getFolderIdForWaypoint(String waypointId) {
 		return folderIdByWaypointId.get(waypointId);
+	}
+
+	boolean folderContainsWaypoint(String folderId, String waypointId) {
+		return folderHierarchy.containsWaypoint(folderId, waypointId);
 	}
 
 	public List<String> getFolderPathForWaypoint(String waypointId) {
@@ -791,45 +796,33 @@ public class WaypointManager {
 			foldersById.putAll(newFoldersById);
 		}
 
-		pruneAndReindexFolders();
-		for (Map.Entry<String, GroupData> entry : groupsById.entrySet()) {
-			GroupData group = entry.getValue();
-			if (group == null) {
-				continue;
-			}
-			for (String memberId : group.getMemberIds()) {
-				if (getById(memberId) != null) {
-					removeWaypointFromFolder(memberId);
-					groupIdByWaypointId.put(memberId, entry.getKey());
-				}
-			}
-		}
-		pruneInvalidGroupMembers();
+		folderHierarchy.pruneAndReindex(waypoints);
+		pruneAndReindexGroups();
 		unnamedClumpFallbackDirty = true;
 	}
 
-	private void pruneAndReindexFolders() {
-		folderHierarchy.pruneAndReindex(waypoints);
-	}
-
-	private void pruneInvalidGroupMembers() {
-		List<String> groupIds = new ArrayList<>(groupsById.keySet());
-		for (String groupId : groupIds) {
-			GroupData data = groupsById.get(groupId);
-			if (data == null) {
-				groupsById.remove(groupId);
+	private void pruneAndReindexGroups() {
+		var groups = groupsById.entrySet().iterator();
+		while (groups.hasNext()) {
+			var entry = groups.next();
+			Waypoint owner = getById(entry.getKey());
+			GroupData group = entry.getValue();
+			if (group == null || owner == null || owner.getType() != Waypoint.Type.GROUP) {
+				groups.remove();
 				continue;
 			}
-			List<String> snapshot = new ArrayList<>(data.getMemberIds());
-			for (String memberId : snapshot) {
-				Waypoint member = getById(memberId);
+			// Empty groups retain their folder and position. Only valid leaves supersede a folder parent.
+			List<String> members = group.getMemberIds();
+			for (int i = members.size() - 1; i >= 0; --i) {
+				String id = members.get(i);
+				Waypoint member = getById(id);
 				if (member == null || member.getType() == Waypoint.Type.GROUP || member.getType() == Waypoint.Type.FOLDER) {
-					data.removeMember(memberId);
+					group.removeMember(id);
+					continue;
 				}
+				removeWaypointFromFolder(id);
+				groupIdByWaypointId.put(id, entry.getKey());
 			}
-			// Empty groups are valid UI-created containers; loading or sharing must
-			// preserve them, including their folder membership and stored position.
-			if (getById(groupId) == null) groupsById.remove(groupId);
 		}
 	}
 

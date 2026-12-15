@@ -15,7 +15,7 @@ do not normalize every such value into an explicit default.
 | Item | Backing data and behavior |
 | --- | --- |
 | `NORMAL` | One block position and its properties. |
-| `CLUMP` | `ClumpData` stores members with individual names/colors/icons/model shapes; open clumps expose members, closed clumps use an aggregate position. |
+| `CLUMP` | `ClumpData` stores member names, colors, icons and model shapes. Its position revision and lazy X/Z bounds and highest Y belong to that instance. Use its mutators so center and list refreshes observe edits. |
 | `GROUP` | `GroupData` stores ordered member IDs and distance-collapse behavior. |
 | `FOLDER` | `FolderData` stores ordered organizational membership and navigation keybindings; it has no world geometry. |
 
@@ -24,16 +24,21 @@ owns the item list, ID indexes, and backing maps. Use its operations for structu
 direct membership edits can leave parent indexes, averages, order, or cleanup inconsistent.
 The manager delegates container operations, visibility/locks, clump state, sorting, and cleanup
 to `WaypointContainerOperations`, `WaypointContainerVisibility`, `WaypointClumpState`,
-`WaypointSortService`, and `WaypointManagerCleanup`.
+`WaypointSortService`, and `WaypointManagerCleanup`. `WaypointProximityOrder` calculates a group’s
+nearest member once per sort. Saved order includes all members, while the list uses only
+visible matches for that query and player position.
 Mutating callers must arrange persistence through `WaypointsClient.saveWaypoints()`.
 
 `WaypointFolderHierarchy` enforces one folder parent, cycle rejection, and at most two
 folder levels. Top-level folders can contain subfolders; subfolders cannot contain folders.
 System, durable shared, Party, and shared-draft roots remain top-level.
 `SystemFolderService` owns special folder creation/reconciliation.
-Effective hidden/locked state includes group/folder ancestry; navigation scope can expose
+Visibility, locking and navigation consult the same bounded folder parent index without
+materializing a path per row. A focused navigation scope can expose
 an otherwise hidden container. Do not replace these queries with a single item's flag.
-`replaceAll(...)` is the load/import boundary; empty valid groups/clumps must survive reload.
+`replaceAll(...)` validates group owners and members before replacing folder parents.
+Valid empty groups and clumps survive reload. Removal requires the live object and drops
+its ID before ungrouping so deleting a member cannot reattach it to a folder.
 
 ## Location and dimension lifecycle
 

@@ -79,6 +79,45 @@ class WaypointFolderHierarchyTest {
 	}
 
 	@Test
+	void groupedMembersKeepScopeVisibilityAndNearestLockAfterMovingTheGroup() {
+		var outer = waypoint("outer", Waypoint.Type.FOLDER);
+		var inner = waypoint("inner", Waypoint.Type.FOLDER);
+		var group = waypoint("g", Waypoint.Type.GROUP);
+		var item = waypoint("item", Waypoint.Type.NORMAL);
+		var outerData = new FolderData("outer");
+		outerData.addMember("inner");
+		var innerData = new FolderData("inner");
+		innerData.addMember("g");
+		var groupData = new GroupData("g");
+		groupData.addMember("item");
+		var manager = new WaypointManager();
+		manager.replaceAll(List.of(outer, inner, group, item), Map.of(), Map.of("g", groupData),
+			orderedFolders(outerData, innerData));
+
+		outer.setHidden(true);
+		outer.setLocked(true);
+		inner.setLocked(true);
+		group.setHidden(true);
+		var nav = new WaypointMenuNavigation.State();
+		nav.enterFolder("inner", manager);
+		assertFalse(nav.allowsWaypoint(manager, "inner"));
+		assertTrue(nav.allowsWaypoint(manager, "item"));
+		assertTrue(manager.isHiddenIncludingGroup(item, nav));
+		assertSame(inner, manager.lockedContainerFor(item));
+		nav.enterGroup("g", manager);
+		assertFalse(manager.isHiddenIncludingGroup(item, nav));
+		group.setLocked(true);
+		assertSame(group, manager.lockedContainerFor(item));
+
+		nav.goBack();
+		manager.removeWaypointFromFolder("g");
+		assertFalse(nav.allowsWaypoint(manager, "item"));
+		group.setLocked(false);
+		assertFalse(manager.isLockedIncludingContainers(item));
+		assertTrue(manager.getFolderPathForWaypoint("item").isEmpty());
+	}
+
+	@Test
 	void outerFolderVisibilityAndLockReachDeepDescendant() {
 		Waypoint outer = waypoint("outer", Waypoint.Type.FOLDER);
 		Waypoint inner = waypoint("inner", Waypoint.Type.FOLDER);

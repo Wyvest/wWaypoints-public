@@ -106,28 +106,6 @@ final class WaypointClumpState {
 			return false;
 		}
 		ClumpData data = clumpsById.get(clumpId);
-		if (data == null || data.size() == 0) {
-			return false;
-		}
-		int minX = Integer.MAX_VALUE;
-		int minZ = Integer.MAX_VALUE;
-		int maxX = Integer.MIN_VALUE;
-		int maxY = Integer.MIN_VALUE;
-		int maxZ = Integer.MIN_VALUE;
-		for (ClumpData.Member member : data.getMembersByPos().values()) {
-			BlockPos pos = member.pos();
-			minX = Math.min(minX, pos.getX());
-			minZ = Math.min(minZ, pos.getZ());
-			maxX = Math.max(maxX, pos.getX());
-			maxY = Math.max(maxY, pos.getY());
-			maxZ = Math.max(maxZ, pos.getZ());
-		}
-		if (minX == Integer.MAX_VALUE) {
-			return false;
-		}
-		out[0] = (minX + maxX) / 2.0;
-		out[1] = maxY;
-		out[2] = (minZ + maxZ) / 2.0;
-		return true;
+		return data != null && data.centerInto(out);
 	}
 }

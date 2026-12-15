@@ -32,10 +32,11 @@ public final class WaypointMenuNavigation {
 
 	public static final class State {
 		private final ArrayList<Entry> stack = new ArrayList<>();
+		private final List<Entry> stackView = Collections.unmodifiableList(stack);
 		private final ArrayList<Entry> forwardStack = new ArrayList<>();
 
 		public List<Entry> stack() {
-			return Collections.unmodifiableList(stack);
+			return stackView;
 		}
 
 		public boolean canGoBack() {
@@ -239,7 +240,7 @@ public final class WaypointMenuNavigation {
 				if (waypointId.equals(id)) {
 					return false;
 				}
-				return mgr.getFolderPathForWaypoint(waypointId).contains(id);
+				return mgr.folderContainsWaypoint(id, waypointId);
 			}
 			return false;
 		}

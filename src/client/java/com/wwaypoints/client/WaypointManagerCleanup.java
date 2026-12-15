@@ -38,19 +38,21 @@ final class WaypointManagerCleanup {
 	}
 
 	void remove(Waypoint waypoint) {
-		if (waypoint == null) {
+		// A delayed action may still hold the object from before an import, undo or dimension change.
+		if (waypoint == null || waypointsById.get(waypoint.getId()) != waypoint) {
 			return;
 		}
+		// Remove it from the live index first. Ungrouping otherwise returns a live member to its parent folder.
+		waypoints.remove(waypoint);
+		waypointsById.remove(waypoint.getId());
+		manager.removeWaypointFromFolder(waypoint.getId());
 		if (waypoint.getType() == Waypoint.Type.FOLDER) {
-			manager.removeWaypointFromFolder(waypoint.getId());
 			FolderData folder = foldersById.remove(waypoint.getId());
 			if (folder != null) {
 				for (String memberId : folder.getMemberIds()) {
 					folderIdByWaypointId.remove(memberId);
 				}
 			}
-		} else {
-			manager.removeWaypointFromFolder(waypoint.getId());
 		}
 		if (waypoint.getType() == Waypoint.Type.GROUP) {
 			GroupData group = groupsById.remove(waypoint.getId());
@@ -61,9 +63,6 @@ final class WaypointManagerCleanup {
 			}
 		} else {
 			manager.removeWaypointFromGroup(waypoint.getId());
-		}
-		if (waypoints.remove(waypoint)) {
-			waypointsById.remove(waypoint.getId(), waypoint);
 		}
 		if (waypoint.getType() == Waypoint.Type.CLUMP) {
 			clumpsById.remove(waypoint.getId());

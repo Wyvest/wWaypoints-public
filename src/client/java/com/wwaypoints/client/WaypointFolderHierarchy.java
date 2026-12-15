@@ -26,10 +26,31 @@ final class WaypointFolderHierarchy {
 	}
 
 	List<String> pathForWaypoint(String waypointId) {
-		String containedId = waypointId;
+		return pathFromParent(parentByItemId.get(groupOrSelf(waypointId)));
+	}
+
+	private String groupOrSelf(String waypointId) {
 		String groupId = manager.getGroupIdForWaypoint(waypointId);
-		if (groupId != null) containedId = groupId;
-		return pathFromParent(parentByItemId.get(containedId));
+		return groupId != null ? groupId : waypointId;
+	}
+
+	// Visibility, locking and scope checks follow the validated single-parent index without building lists.
+	Waypoint parentOf(String itemId) {
+		String parentId = parentByItemId.get(itemId);
+		if (parentId == null || parentId.equals(itemId)) return null;
+		Waypoint parent = manager.getById(parentId);
+		return parent != null && parent.getType() == Waypoint.Type.FOLDER ? parent : null;
+	}
+
+	boolean containsWaypoint(String folderId, String waypointId) {
+		String itemId = groupOrSelf(waypointId);
+		for (int depth = 0; depth < MAX_DEPTH; ++depth) {
+			Waypoint folder = parentOf(itemId);
+			if (folder == null) return false;
+			itemId = folder.getId();
+			if (itemId.equals(folderId)) return true;
+		}
+		return false;
 	}
 
 	List<String> pathToFolder(String folderId) {

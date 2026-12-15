@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -329,31 +331,36 @@ private fun IconGridDialog(
                 Text(emptyText, color = theme.textColorSecondary)
             }
         } else {
-            CardGrid(
-                items = ordered,
-                key = { it.id },
-                modifier = Modifier.fillMaxWidth().height(picker.dp(panelH - 94f)).zoomWheel(true, { zoom }) { zoom = it },
-                // CardGrid puts spacing.l between cells; shrink each tile by it so tile plus gap is the
-                // classic cell, giving classic's column count and pitch.
-                minCellWidth = tileSize,
-                group = { if (it.id in topIds) pinnedLabel else allHeader },
-            ) { tile ->
-                val isPinned = tile.id in pinned
-                TooltipBox(tile.label + if (isPinned) " (Pinned)" else "") {
-                    Box(
-                        Modifier.size(tileSize)
-                            .selectableCard(tile.id == current, { pick(tile.id) }, tile.label)
-                            .contextMenu(enabled = canPin(tile.id)) {
-                                listOf(
-                                    MenuAction(if (isPinned) pinLabels.second else pinLabels.first, {
-                                        togglePin(tile.id)
-                                        pinRevision++
-                                    }),
-                                )
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        image(tile, Modifier.fillMaxSize().padding(((picker.dp(4f) - gap) / 2).coerceAtLeast(0.dp)))
+            // Keep the scroll position, but discard CardGrid's placement animations when zoom reflows the rows.
+            val gridState = rememberLazyGridState()
+            key(tileSize) {
+                CardGrid(
+                    items = ordered,
+                    key = { it.id },
+                    modifier = Modifier.fillMaxWidth().height(picker.dp(panelH - 94f)).zoomWheel(true, { zoom }) { zoom = it },
+                    // CardGrid puts spacing.l between cells; shrink each tile by it so tile plus gap is the
+                    // classic cell, giving classic's column count and pitch.
+                    minCellWidth = tileSize,
+                    state = gridState,
+                    group = { if (it.id in topIds) pinnedLabel else allHeader },
+                ) { tile ->
+                    val isPinned = tile.id in pinned
+                    TooltipBox(tile.label + if (isPinned) " (Pinned)" else "") {
+                        Box(
+                            Modifier.size(tileSize)
+                                .selectableCard(tile.id == current, { pick(tile.id) }, tile.label)
+                                .contextMenu(enabled = canPin(tile.id)) {
+                                    listOf(
+                                        MenuAction(if (isPinned) pinLabels.second else pinLabels.first, {
+                                            togglePin(tile.id)
+                                            pinRevision++
+                                        }),
+                                    )
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            image(tile, Modifier.fillMaxSize().padding(((picker.dp(4f) - gap) / 2).coerceAtLeast(0.dp)))
+                        }
                     }
                 }
             }

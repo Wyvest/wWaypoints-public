@@ -36,10 +36,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 //import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import com.wwaypoints.WaypointsClient;
 
+import it.unimi.dsi.fastutil.objects.Object2DoubleOpenHashMap;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -64,7 +63,7 @@ public final class WaypointWorldRenderer {
 	*///?}
 	private static volatile WaypointManager REGISTERED_MANAGER;
 	private static volatile Supplier<ModConfig> REGISTERED_CONFIG_SUPPLIER;
-	private static final Map<String, DoubleRef> TMP_GROUP_MIN_DIST_SQ = new HashMap<>();
+	private static final Object2DoubleOpenHashMap<String> TMP_GROUP_MIN_DIST_SQ = new Object2DoubleOpenHashMap<>();
 	private static final double[] TMP_CLUMP_AVG = new double[3];
 
 	private WaypointWorldRenderer() {
@@ -279,7 +278,7 @@ public final class WaypointWorldRenderer {
 		if (selectedPos == null) {
 			return true;
 		}
-		com.wwaypoints.client.WaypointMenuNavigation.State navState = WaypointsClient.getRenderWaypointMenuNavigation();
+		WaypointMenuNavigation.State navState = WaypointsClient.getRenderWaypointMenuNavigation();
 		for (Waypoint waypoint : waypointManager.getInternal()) {
 			if (waypoint == null) {
 				continue;
@@ -293,13 +292,9 @@ public final class WaypointWorldRenderer {
 			if (!waypoint.getDisplayMode().includesBlock()) {
 				continue;
 			}
-			if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) {
-				continue;
-			}
-			if (!WaypointsClient.allowsWaypointInRenderNavigationScope(waypointManager, waypoint.getId())) {
-				continue;
-			}
-			if (waypointOccupiesBlock(waypointManager, waypoint, selectedPos)) {
+			if (waypointOccupiesBlock(waypointManager, waypoint, selectedPos)
+				&& navState.allowsWaypoint(waypointManager, waypoint.getId())
+				&& !waypointManager.isHiddenIncludingGroup(waypoint, navState)) {
 				return false;
 			}
 		}
@@ -352,47 +347,26 @@ public final class WaypointWorldRenderer {
 		//?} else {
 		/*Vec3 cameraPos = cameraPosOverride != null ? cameraPosOverride : mc.gameRenderer.getMainCamera().getPosition();
 		*///?}
-		try {
+		try (var ignored = cfg.useBlockModel ? BlockModelRenderPass.begin() : null) {
 			matrices.pushPose();
 
 			double playerX = mc.player.getX();
 			double playerY = mc.player.getY();
-			double playerEyeY = mc.player.getEyeY();
 			double playerZ = mc.player.getZ();
-			double fadeOutRange = Math.max(0.0, cfg.waypointFadeOutRange);
 			int renderDistanceChunks = mc.options != null ? mc.options.renderDistance().get() : 0;
 			double renderDistanceBlocks = Math.max(2.0, renderDistanceChunks * 16.0);
 			double renderDistanceSq = renderDistanceBlocks * renderDistanceBlocks;
-			com.wwaypoints.client.WaypointMenuNavigation.State navState = WaypointsClient.getRenderWaypointMenuNavigation();
+			WaypointMenuNavigation.State navState = WaypointsClient.getRenderWaypointMenuNavigation();
+			boolean itemFocus = navState.activeType() == WaypointMenuNavigation.ScopeType.ITEM;
 			resetGroupMinDistSq();
-			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, navState);
-			boolean renderBlocks = true;
-			boolean itemFocus = WaypointsClient.isRenderWaypointMenuItemFocusActive();
+			if (!itemFocus) updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, navState);
 			ArrayList<BlockRenderEntry> blockRenderEntries = new ArrayList<>();
 
 			for (Waypoint waypoint : waypointManager.getInternal()) {
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
 					continue;
 				}
-				if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) continue;
-				if (!WaypointsClient.allowsWaypointInRenderNavigationScope(waypointManager, waypoint.getId())) continue;
-				if (waypoint.isDynamicY()) continue;
-				if (!waypoint.getDisplayMode().includesBlock()) {
-					continue;
-				}
-				boolean transparentHost = isTransparentWaypointHost(waypointManager, waypoint);
-				ResolvedWaypointSettings settings = waypointManager.resolveSettings(waypoint, cfg);
-				if (pass == BlockRenderPass.TRANSPARENT_HOSTS && !transparentHost) {
-					continue;
-				}
-				if (pass == BlockRenderPass.POST_TRANSLUCENT_FILL && transparentHost) {
-					continue;
-				}
-
-				int outlineAlpha = PercentAlpha.toAlpha(settings.outlineOpacityPercent, 255);
-				int fillAlpha = PercentAlpha.toAlpha(settings.fillOpacityPercent, 64);
-				float outlineThickness = Mth.clamp(settings.outlineThickness, 0.0f, 10.0f);
-
+				if (waypoint.isDynamicY() || !waypoint.getDisplayMode().includesBlock()) continue;
 				double wx;
 				double wy;
 				double wz;
@@ -411,9 +385,11 @@ public final class WaypointWorldRenderer {
 				double dz = wz - playerZ;
 				double distSq = dx * dx + dy * dy + dz * dz;
 				// Cull block visuals to the game's render distance so outlines/fills don't show in fog/void.
-				if (distSq > renderDistanceSq) {
+				if (distSq > renderDistanceSq || distSq > WAYPOINT_RENDER_DISTANCE_HARD_CAP * WAYPOINT_RENDER_DISTANCE_HARD_CAP) {
 					continue;
 				}
+				if (!navState.allowsWaypoint(waypointManager, waypoint.getId())) continue;
+				if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) continue;
 				double dist = Math.sqrt(distSq);
 				float hideFade = 1.0f;
 				if (hideActive) {
@@ -455,36 +431,38 @@ public final class WaypointWorldRenderer {
 					}
 				}
 
-				if (distSq > WAYPOINT_RENDER_DISTANCE_HARD_CAP * WAYPOINT_RENDER_DISTANCE_HARD_CAP) {
-					continue;
+				float alphaMul = groupFade * hideFade;
+				if (waypoint.isAutoSupplyDrop()) {
+					double horiz = Math.sqrt(dx * dx + dz * dz);
+					if (horiz <= HOPLITE_SUPPLY_FADE_END_BLOCKS) {
+						continue;
+					}
+					if (horiz < HOPLITE_SUPPLY_FADE_START_BLOCKS) {
+						double t = (horiz - HOPLITE_SUPPLY_FADE_END_BLOCKS) / Math.max(0.001, (HOPLITE_SUPPLY_FADE_START_BLOCKS - HOPLITE_SUPPLY_FADE_END_BLOCKS));
+						alphaMul *= Mth.clamp((float) t, 0.0f, 1.0f);
+					}
 				}
-
-					float alphaMul = groupFade * hideFade;
-					if (waypoint.isAutoSupplyDrop()) {
-						double horiz = Math.sqrt(dx * dx + dz * dz);
-						if (horiz <= HOPLITE_SUPPLY_FADE_END_BLOCKS) {
-							continue;
-						}
-						if (horiz < HOPLITE_SUPPLY_FADE_START_BLOCKS) {
-							double t = (horiz - HOPLITE_SUPPLY_FADE_END_BLOCKS) / Math.max(0.001, (HOPLITE_SUPPLY_FADE_START_BLOCKS - HOPLITE_SUPPLY_FADE_END_BLOCKS));
-							alphaMul *= Mth.clamp((float) t, 0.0f, 1.0f);
-						}
+				if (waypoint.isDeathWaypoint()) {
+					if (dist <= DEATH_WAYPOINT_FADE_END_BLOCKS) {
+						continue;
 					}
-					if (waypoint.isDeathWaypoint()) {
-						if (dist <= DEATH_WAYPOINT_FADE_END_BLOCKS) {
-							continue;
-						}
-						if (dist < DEATH_WAYPOINT_FADE_START_BLOCKS) {
-							double t = (dist - DEATH_WAYPOINT_FADE_END_BLOCKS) / Math.max(0.001, (DEATH_WAYPOINT_FADE_START_BLOCKS - DEATH_WAYPOINT_FADE_END_BLOCKS));
-							alphaMul *= Mth.clamp((float) t, 0.0f, 1.0f);
-						}
+					if (dist < DEATH_WAYPOINT_FADE_START_BLOCKS) {
+						double t = (dist - DEATH_WAYPOINT_FADE_END_BLOCKS) / Math.max(0.001, (DEATH_WAYPOINT_FADE_START_BLOCKS - DEATH_WAYPOINT_FADE_END_BLOCKS));
+						alphaMul *= Mth.clamp((float) t, 0.0f, 1.0f);
 					}
-					alphaMul *= WaypointsClient.autoPickArrivalAlphaMul(waypoint);
-					int outlineAlpha2 = (int) (outlineAlpha * alphaMul);
-					int fillAlpha2 = (int) (fillAlpha * alphaMul);
-					if (renderBlocks) {
-						blockRenderEntries.add(new BlockRenderEntry(waypoint, settings.renderThroughWalls, cfg.useBlockModel, outlineAlpha2, fillAlpha2, outlineThickness));
-					}
+				}
+				// Only the split passes need world lookups. Reject distant or collapsed entries first.
+				if (pass == BlockRenderPass.TRANSPARENT_HOSTS || pass == BlockRenderPass.POST_TRANSLUCENT_FILL) {
+					boolean transparent = isTransparentWaypointHost(waypointManager, waypoint);
+					if (transparent != (pass == BlockRenderPass.TRANSPARENT_HOSTS)) continue;
+				}
+				ResolvedWaypointSettings settings = waypointManager.resolveSettings(waypoint, cfg);
+				alphaMul *= WaypointsClient.autoPickArrivalAlphaMul(waypoint);
+				int outlineAlpha = (int) (PercentAlpha.toAlpha(settings.outlineOpacityPercent, 255) * alphaMul);
+				int fillAlpha = (int) (PercentAlpha.toAlpha(settings.fillOpacityPercent, 64) * alphaMul);
+				float outlineThickness = Mth.clamp(settings.outlineThickness, 0.0f, 10.0f);
+				blockRenderEntries.add(new BlockRenderEntry(waypoint, settings.renderThroughWalls,
+					cfg.useBlockModel, outlineAlpha, fillAlpha, outlineThickness));
 			}
 
 			if (renderFills) {
@@ -521,19 +499,17 @@ public final class WaypointWorldRenderer {
 		TMP_GROUP_MIN_DIST_SQ.clear();
 	}
 
-	private static void updateGroupMinDistSq(WaypointManager waypointManager, double playerX, double playerY, double playerZ, com.wwaypoints.client.WaypointMenuNavigation.State navState) {
-		if (waypointManager == null) {
-			return;
-		}
-		for (Waypoint waypoint : waypointManager.getInternal()) {
+	private static void updateGroupMinDistSq(WaypointManager waypointManager, double playerX, double playerY, double playerZ, WaypointMenuNavigation.State navState) {
+		if (waypointManager == null || waypointManager.getGroupsByIdInternal().isEmpty()) return;
+		var waypoints = waypointManager.getInternal();
+		for (int i = 0; i < waypoints.size(); i++) {
+			Waypoint waypoint = waypoints.get(i);
 			if (waypoint == null) continue;
 			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) continue;
-			if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) continue;
-			if (!WaypointsClient.allowsWaypointInRenderNavigationScope(waypointManager, waypoint.getId())) continue;
-			if (waypoint.isDynamicY()) continue;
-			if (!waypoint.getDisplayMode().includesBlock()) continue;
+			if (waypoint.isDynamicY() || !waypoint.getDisplayMode().includesBlock()) continue;
 			String groupId = waypointManager.getGroupIdForWaypoint(waypoint.getId());
-			if (groupId == null) continue;
+			if (groupId == null || !navState.allowsWaypoint(waypointManager, waypoint.getId())) continue;
+			if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) continue;
 
 			double wx;
 			double wy;
@@ -553,17 +529,12 @@ public final class WaypointWorldRenderer {
 			double dz = wz - playerZ;
 			double distSq = dx * dx + dy * dy + dz * dz;
 
-			DoubleRef ref = TMP_GROUP_MIN_DIST_SQ.computeIfAbsent(groupId, k -> new DoubleRef());
-			if (distSq < ref.value) {
-				ref.value = distSq;
-			}
+			if (distSq < groupMinDistSq(groupId)) TMP_GROUP_MIN_DIST_SQ.put(groupId, distSq);
 		}
 	}
 
 	private static double groupMinDistSq(String groupId) {
-		if (groupId == null) return Double.POSITIVE_INFINITY;
-		DoubleRef ref = TMP_GROUP_MIN_DIST_SQ.get(groupId);
-		return ref != null ? ref.value : Double.POSITIVE_INFINITY;
+		return TMP_GROUP_MIN_DIST_SQ.getOrDefault(groupId, Double.POSITIVE_INFINITY);
 	}
 
 	private static boolean isTransparentWaypointHost(WaypointManager waypointManager, Waypoint waypoint) {
@@ -802,10 +773,6 @@ public final class WaypointWorldRenderer {
 		int r, int g, int b, int a, float lineWidth
 	) {
 		WaypointBoxDrawing.line(pose, consumer, x1, y1, z1, x2, y2, z2, r, g, b, a, lineWidth);
-	}
-
-	private static final class DoubleRef {
-		double value = Double.POSITIVE_INFINITY;
 	}
 
 	private record BlockRenderEntry(

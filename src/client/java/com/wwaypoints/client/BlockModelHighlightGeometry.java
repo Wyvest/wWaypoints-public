@@ -2,11 +2,7 @@ package com.wwaypoints.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -15,7 +11,10 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class BlockModelHighlightGeometry {
-	private static final double EXPAND = 0.002;
+	private static final double EXPAND = BlockModelSurface.EXPAND;
+	private static final Direction[] BOX_FACES = {
+		Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN, Direction.UP
+	};
 
 	private BlockModelHighlightGeometry() {
 	}
@@ -47,29 +46,35 @@ public final class BlockModelHighlightGeometry {
 		if (shape == null || shape.isEmpty()) {
 			return false;
 		}
-		List<AABB> boxes = shape.toAabbs();
+		return renderFillBoxes(matrices, consumer, pos, cameraPos, rgb, fillAlpha, clumpPositions, BlockModelRenderPass.boxes(shape));
+	}
+
+	static boolean renderFillBoxes(PoseStack matrices, VertexConsumer consumer, BlockPos pos, Vec3 cameraPos,
+		int rgb, int fillAlpha, Set<BlockPos> clumpPositions, List<AABB> boxes) {
 		if (boxes.isEmpty()) {
 			return false;
 		}
-		List<Double> xs = shapeCoords(boxes, Axis.X);
-		List<Double> ys = shapeCoords(boxes, Axis.Y);
-		List<Double> zs = shapeCoords(boxes, Axis.Z);
-		BlockModelClumpBoundary boundary = BlockModelClumpBoundary.at(pos, boxes, clumpPositions);
-		boundary.subdivide(xs, ys, zs);
-		boolean[][][] occupied = occupancy(boxes, xs, ys, zs);
+		if (BlockModelSurface.isStandaloneBox(boxes, clumpPositions)) {
+			AABB box = boxes.get(0);
+			for (Direction face : BOX_FACES) {
+				quad(matrices.last(), consumer, face, pos, cameraPos, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ,
+					(rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, fillAlpha);
+			}
+			return true;
+		}
 		PoseStack.Pose pose = matrices.last();
 		int r = (rgb >> 16) & 0xFF;
 		int g = (rgb >> 8) & 0xFF;
 		int b = rgb & 0xFF;
-		for (int x = 0; x < xs.size() - 1; x++) {
-			for (int y = 0; y < ys.size() - 1; y++) {
-				for (int z = 0; z < zs.size() - 1; z++) {
-					if (!occupied[x][y][z]) {
-						continue;
-					}
-					drawExposedCellFaces(pose, consumer, pos, cameraPos, boundary, occupied, xs, ys, zs, x, y, z, r, g, b, fillAlpha);
-				}
+		if (clumpPositions == null) {
+			for (BlockModelSurface.Face face : BlockModelRenderPass.standaloneSurface(boxes).faces()) {
+				quad(pose, consumer, face.direction(), pos, cameraPos,
+					face.x0(), face.y0(), face.z0(), face.x1(), face.y1(), face.z1(), r, g, b, fillAlpha);
 			}
+		} else {
+			// Adjacent clump members change the exposed faces. Stream them directly.
+			BlockModelSurface.visitFaces(pos, boxes, clumpPositions, (direction, x0, y0, z0, x1, y1, z1) ->
+				quad(pose, consumer, direction, pos, cameraPos, x0, y0, z0, x1, y1, z1, r, g, b, fillAlpha));
 		}
 		return true;
 	}
@@ -116,255 +121,58 @@ public final class BlockModelHighlightGeometry {
 		if (shape == null || shape.isEmpty()) {
 			return false;
 		}
-		List<AABB> boxes = shape.toAabbs();
+		return renderOutlineBoxes(matrices, consumer, pos, cameraPos, rgb, alpha, lineWidth, clumpPositions, BlockModelRenderPass.boxes(shape));
+	}
+
+	static boolean renderOutlineBoxes(PoseStack matrices, VertexConsumer consumer, BlockPos pos, Vec3 cameraPos,
+		int rgb, int alpha, float lineWidth, Set<BlockPos> clumpPositions, List<AABB> boxes) {
 		if (boxes.isEmpty()) {
 			return false;
 		}
-		List<Double> xs = shapeCoords(boxes, Axis.X);
-		List<Double> ys = shapeCoords(boxes, Axis.Y);
-		List<Double> zs = shapeCoords(boxes, Axis.Z);
-		BlockModelClumpBoundary boundary = BlockModelClumpBoundary.at(pos, boxes, clumpPositions);
-		boundary.subdivide(xs, ys, zs);
-		boolean[][][] occupied = occupancy(boxes, xs, ys, zs);
+		if (BlockModelSurface.isStandaloneBox(boxes, clumpPositions)) {
+			outlineBox(matrices.last(), consumer, boxes.get(0), pos, cameraPos, rgb, alpha, lineWidth);
+			return true;
+		}
 		PoseStack.Pose pose = matrices.last();
 		int r = (rgb >> 16) & 0xFF;
 		int g = (rgb >> 8) & 0xFF;
 		int b = rgb & 0xFF;
-		Map<ModelEdgeKey, EnumSet<Direction>> edges = new HashMap<>();
-		for (int x = 0; x < xs.size() - 1; x++) {
-			for (int y = 0; y < ys.size() - 1; y++) {
-				for (int z = 0; z < zs.size() - 1; z++) {
-					if (!occupied[x][y][z]) {
-						continue;
-					}
-					addExposedCellEdges(boundary, occupied, xs, ys, zs, x, y, z, edges);
-				}
-			}
+		BlockModelSurface surface = clumpPositions == null ? BlockModelRenderPass.standaloneSurface(boxes)
+			: new BlockModelSurface(pos, boxes, clumpPositions);
+		var outline = surface.outline();
+		for (var edge : outline) {
+			WaypointWorldRenderer.line(pose, consumer,
+				coord(pos.getX(), edge.x0(), cameraPos.x), coord(pos.getY(), edge.y0(), cameraPos.y), coord(pos.getZ(), edge.z0(), cameraPos.z),
+				coord(pos.getX(), edge.x1(), cameraPos.x), coord(pos.getY(), edge.y1(), cameraPos.y), coord(pos.getZ(), edge.z1(), cameraPos.z),
+				r, g, b, alpha, lineWidth);
 		}
-		boolean drew = false;
-		for (Map.Entry<ModelEdgeKey, EnumSet<Direction>> entry : edges.entrySet()) {
-			ModelPoint a = entry.getKey().a();
-			ModelPoint c = entry.getKey().b();
-			EnumSet<Direction> normals = boundary.edgeNormals(a.x(), a.y(), a.z(), c.x(), c.y(), c.z());
-			if (normals.size() < 2) continue;
-			double offsetX = 0, offsetY = 0, offsetZ = 0;
-			for (Direction normal : normals) {
-				offsetX += normal.getStepX() * EXPAND;
-				offsetY += normal.getStepY() * EXPAND;
-				offsetZ += normal.getStepZ() * EXPAND;
-			}
-			float ax = coord(pos.getX(), a.x() + offsetX, cameraPos.x);
-			float ay = coord(pos.getY(), a.y() + offsetY, cameraPos.y);
-			float az = coord(pos.getZ(), a.z() + offsetZ, cameraPos.z);
-			float bx = coord(pos.getX(), c.x() + offsetX, cameraPos.x);
-			float by = coord(pos.getY(), c.y() + offsetY, cameraPos.y);
-			float bz = coord(pos.getZ(), c.z() + offsetZ, cameraPos.z);
-			WaypointWorldRenderer.line(pose, consumer, ax, ay, az, bx, by, bz, r, g, b, alpha, lineWidth);
-			drew = true;
-		}
-		return drew;
+		return outline.length != 0;
 	}
 
-	private enum Axis {
-		X,
-		Y,
-		Z
-	}
-
-	private static List<Double> shapeCoords(List<AABB> boxes, Axis axis) {
-		List<Double> coords = new ArrayList<>();
-		for (AABB box : boxes) {
-			if (box == null) {
-				continue;
-			}
-			switch (axis) {
-				case X -> {
-					addCoord(coords, box.minX);
-					addCoord(coords, box.maxX);
-				}
-				case Y -> {
-					addCoord(coords, box.minY);
-					addCoord(coords, box.maxY);
-				}
-				case Z -> {
-					addCoord(coords, box.minZ);
-					addCoord(coords, box.maxZ);
-				}
-			}
-		}
-		coords.sort(Double::compare);
-		return coords;
-	}
-
-	private static void addCoord(List<Double> coords, double coord) {
-		for (double existing : coords) {
-			if (nearly(existing, coord)) {
-				return;
-			}
-		}
-		coords.add(coord);
-	}
-
-	private static boolean[][][] occupancy(List<AABB> boxes, List<Double> xs, List<Double> ys, List<Double> zs) {
-		boolean[][][] occupied = new boolean[xs.size() - 1][ys.size() - 1][zs.size() - 1];
-		for (int x = 0; x < xs.size() - 1; x++) {
-			double cx = midpoint(xs.get(x), xs.get(x + 1));
-			for (int y = 0; y < ys.size() - 1; y++) {
-				double cy = midpoint(ys.get(y), ys.get(y + 1));
-				for (int z = 0; z < zs.size() - 1; z++) {
-					double cz = midpoint(zs.get(z), zs.get(z + 1));
-					occupied[x][y][z] = contains(boxes, cx, cy, cz);
-				}
-			}
-		}
-		return occupied;
-	}
-
-	private static double midpoint(double a, double b) {
-		return a + (b - a) * 0.5;
-	}
-
-	private static boolean contains(List<AABB> boxes, double x, double y, double z) {
-		for (AABB box : boxes) {
-			if (box != null
-				&& x > box.minX && x < box.maxX
-				&& y > box.minY && y < box.maxY
-				&& z > box.minZ && z < box.maxZ) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private static void drawExposedCellFaces(
-		PoseStack.Pose pose,
-		VertexConsumer consumer,
-		BlockPos pos,
-		Vec3 cameraPos,
-		BlockModelClumpBoundary boundary,
-		boolean[][][] occupied,
-		List<Double> xs,
-		List<Double> ys,
-		List<Double> zs,
-		int x,
-		int y,
-		int z,
-		int r,
-		int g,
-		int b,
-		int alpha
-	) {
-		double x0 = xs.get(x);
-		double x1 = xs.get(x + 1);
-		double y0 = ys.get(y);
-		double y1 = ys.get(y + 1);
-		double z0 = zs.get(z);
-		double z1 = zs.get(z + 1);
-		if (empty(occupied, x, y, z - 1) && !boundary.coversFace(Direction.NORTH, z0, x0, y0, x1, y1)) {
-			quad(pose, consumer, Direction.NORTH, pos, cameraPos, x0, y0, z0, x1, y1, z0, r, g, b, alpha);
-		}
-		if (empty(occupied, x, y, z + 1) && !boundary.coversFace(Direction.SOUTH, z1, x0, y0, x1, y1)) {
-			quad(pose, consumer, Direction.SOUTH, pos, cameraPos, x0, y0, z1, x1, y1, z1, r, g, b, alpha);
-		}
-		if (empty(occupied, x - 1, y, z) && !boundary.coversFace(Direction.WEST, x0, z0, y0, z1, y1)) {
-			quad(pose, consumer, Direction.WEST, pos, cameraPos, x0, y0, z0, x0, y1, z1, r, g, b, alpha);
-		}
-		if (empty(occupied, x + 1, y, z) && !boundary.coversFace(Direction.EAST, x1, z0, y0, z1, y1)) {
-			quad(pose, consumer, Direction.EAST, pos, cameraPos, x1, y0, z0, x1, y1, z1, r, g, b, alpha);
-		}
-		if (empty(occupied, x, y - 1, z) && !boundary.coversFace(Direction.DOWN, y0, x0, z0, x1, z1)) {
-			quad(pose, consumer, Direction.DOWN, pos, cameraPos, x0, y0, z0, x1, y0, z1, r, g, b, alpha);
-		}
-		if (empty(occupied, x, y + 1, z) && !boundary.coversFace(Direction.UP, y1, x0, z0, x1, z1)) {
-			quad(pose, consumer, Direction.UP, pos, cameraPos, x0, y1, z0, x1, y1, z1, r, g, b, alpha);
-		}
-	}
-
-	private static void addExposedCellEdges(
-		BlockModelClumpBoundary boundary,
-		boolean[][][] occupied,
-		List<Double> xs,
-		List<Double> ys,
-		List<Double> zs,
-		int x,
-		int y,
-		int z,
-		Map<ModelEdgeKey, EnumSet<Direction>> edges
-	) {
-		double x0 = xs.get(x);
-		double x1 = xs.get(x + 1);
-		double y0 = ys.get(y);
-		double y1 = ys.get(y + 1);
-		double z0 = zs.get(z);
-		double z1 = zs.get(z + 1);
-		if (empty(occupied, x, y, z - 1) && !boundary.coversFace(Direction.NORTH, z0, x0, y0, x1, y1)) {
-			addFaceEdges(edges, Direction.NORTH, x0, y0, z0, x1, y1, z0);
-		}
-		if (empty(occupied, x, y, z + 1) && !boundary.coversFace(Direction.SOUTH, z1, x0, y0, x1, y1)) {
-			addFaceEdges(edges, Direction.SOUTH, x0, y0, z1, x1, y1, z1);
-		}
-		if (empty(occupied, x - 1, y, z) && !boundary.coversFace(Direction.WEST, x0, z0, y0, z1, y1)) {
-			addFaceEdges(edges, Direction.WEST, x0, y0, z0, x0, y1, z1);
-		}
-		if (empty(occupied, x + 1, y, z) && !boundary.coversFace(Direction.EAST, x1, z0, y0, z1, y1)) {
-			addFaceEdges(edges, Direction.EAST, x1, y0, z0, x1, y1, z1);
-		}
-		if (empty(occupied, x, y - 1, z) && !boundary.coversFace(Direction.DOWN, y0, x0, z0, x1, z1)) {
-			addFaceEdges(edges, Direction.DOWN, x0, y0, z0, x1, y0, z1);
-		}
-		if (empty(occupied, x, y + 1, z) && !boundary.coversFace(Direction.UP, y1, x0, z0, x1, z1)) {
-			addFaceEdges(edges, Direction.UP, x0, y1, z0, x1, y1, z1);
-		}
-	}
-
-	private static void addFaceEdges(Map<ModelEdgeKey, EnumSet<Direction>> edges, Direction direction, double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
-		switch (direction) {
-			case NORTH, SOUTH -> {
-				addEdge(edges, new ModelPoint(minX, minY, minZ), new ModelPoint(maxX, minY, minZ), direction);
-				addEdge(edges, new ModelPoint(maxX, minY, minZ), new ModelPoint(maxX, maxY, minZ), direction);
-				addEdge(edges, new ModelPoint(maxX, maxY, minZ), new ModelPoint(minX, maxY, minZ), direction);
-				addEdge(edges, new ModelPoint(minX, maxY, minZ), new ModelPoint(minX, minY, minZ), direction);
-			}
-			case WEST, EAST -> {
-				addEdge(edges, new ModelPoint(minX, minY, minZ), new ModelPoint(minX, maxY, minZ), direction);
-				addEdge(edges, new ModelPoint(minX, maxY, minZ), new ModelPoint(minX, maxY, maxZ), direction);
-				addEdge(edges, new ModelPoint(minX, maxY, maxZ), new ModelPoint(minX, minY, maxZ), direction);
-				addEdge(edges, new ModelPoint(minX, minY, maxZ), new ModelPoint(minX, minY, minZ), direction);
-			}
-			case DOWN, UP -> {
-				addEdge(edges, new ModelPoint(minX, minY, minZ), new ModelPoint(maxX, minY, minZ), direction);
-				addEdge(edges, new ModelPoint(maxX, minY, minZ), new ModelPoint(maxX, minY, maxZ), direction);
-				addEdge(edges, new ModelPoint(maxX, minY, maxZ), new ModelPoint(minX, minY, maxZ), direction);
-				addEdge(edges, new ModelPoint(minX, minY, maxZ), new ModelPoint(minX, minY, minZ), direction);
+	private static void outlineBox(PoseStack.Pose pose, VertexConsumer consumer, AABB box, BlockPos pos, Vec3 camera,
+		int rgb, int alpha, float width) {
+		int r = (rgb >> 16) & 0xFF;
+		int g = (rgb >> 8) & 0xFF;
+		int b = rgb & 0xFF;
+		float x0 = coord(pos.getX(), box.minX, camera.x);
+		float y0 = coord(pos.getY(), box.minY, camera.y);
+		float z0 = coord(pos.getZ(), box.minZ, camera.z);
+		float x1 = coord(pos.getX(), box.maxX, camera.x);
+		float y1 = coord(pos.getY(), box.maxY, camera.y);
+		float z1 = coord(pos.getZ(), box.maxZ, camera.z);
+		// Each edge moves along its two face normals. Its endpoints stay at the model's exact extent.
+		for (int side = 0; side < 2; side++) {
+			float x = coord(pos.getX(), side == 0 ? box.minX - EXPAND : box.maxX + EXPAND, camera.x);
+			float y = coord(pos.getY(), side == 0 ? box.minY - EXPAND : box.maxY + EXPAND, camera.y);
+			for (int end = 0; end < 2; end++) {
+				float otherY = coord(pos.getY(), end == 0 ? box.minY - EXPAND : box.maxY + EXPAND, camera.y);
+				float z = coord(pos.getZ(), end == 0 ? box.minZ - EXPAND : box.maxZ + EXPAND, camera.z);
+				WaypointWorldRenderer.line(pose, consumer, x0, y, z, x1, y, z, r, g, b, alpha, width);
+				WaypointWorldRenderer.line(pose, consumer, x, y0, z, x, y1, z, r, g, b, alpha, width);
+				WaypointWorldRenderer.line(pose, consumer, x, otherY, z0, x, otherY, z1, r, g, b, alpha, width);
 			}
 		}
 	}
-
-	private static void addEdge(Map<ModelEdgeKey, EnumSet<Direction>> edges, ModelPoint a, ModelPoint b, Direction direction) {
-		ModelEdgeKey key = compare(a, b) <= 0 ? new ModelEdgeKey(a, b) : new ModelEdgeKey(b, a);
-		edges.computeIfAbsent(key, unused -> EnumSet.noneOf(Direction.class)).add(direction);
-	}
-
-	private static int compare(ModelPoint a, ModelPoint b) {
-		int x = Double.compare(a.x(), b.x());
-		if (x != 0) return x;
-		int y = Double.compare(a.y(), b.y());
-		if (y != 0) return y;
-		return Double.compare(a.z(), b.z());
-	}
-
-	private record ModelPoint(double x, double y, double z) {}
-
-	private record ModelEdgeKey(ModelPoint a, ModelPoint b) {}
-
-	private static boolean empty(boolean[][][] occupied, int x, int y, int z) {
-		return x < 0 || y < 0 || z < 0
-			|| x >= occupied.length
-			|| y >= occupied[x].length
-			|| z >= occupied[x][y].length
-			|| !occupied[x][y][z];
-	}
-
 
 	static boolean allFullCube(Set<BlockPos> positions) {
 		return BlockModelHighlightShapeCache.allFullCube(positions);
@@ -465,9 +273,5 @@ public final class BlockModelHighlightGeometry {
 
 	private static float planeCoord(int blockCoord, double localCoord, double cameraCoord, int normal) {
 		return (float) (blockCoord + localCoord - cameraCoord + normal * EXPAND);
-	}
-
-	private static boolean nearly(double a, double b) {
-		return Math.abs(a - b) <= 0.000001;
 	}
 }

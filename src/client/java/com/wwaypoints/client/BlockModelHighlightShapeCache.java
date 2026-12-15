@@ -57,7 +57,7 @@ final class BlockModelHighlightShapeCache {
 		if (state == null || state.isAir()) {
 			BlockModelShape stored = storedShapeData(pos);
 			if (stored != null) {
-				VoxelShape storedShape = stored.toVoxelShape();
+				VoxelShape storedShape = BlockModelRenderPass.restore(stored);
 				if (storedShape != null && !storedShape.isEmpty()) {
 					LAST_NON_AIR_SHAPES.put(pos.immutable(), storedShape);
 					return storedShape;
@@ -65,9 +65,9 @@ final class BlockModelHighlightShapeCache {
 			}
 			return LAST_NON_AIR_SHAPES.get(pos.immutable());
 		}
-		VoxelShape shape = currentNonAirShape(pos);
+		VoxelShape shape = nonAirShape(pos, state);
 		if (shape != null && !shape.isEmpty()) {
-			setStoredShapeData(pos, BlockModelShape.fromVoxelShape(shape));
+			setStoredShapeData(pos, BlockModelRenderPass.capture(shape));
 			LAST_NON_AIR_SHAPES.put(pos.immutable(), shape);
 		}
 		return shape;
@@ -76,7 +76,7 @@ final class BlockModelHighlightShapeCache {
 	static boolean isFullCube(BlockPos pos) {
 		VoxelShape shape = shape(pos);
 		if (shape == null || shape.isEmpty()) return false;
-		List<AABB> boxes = shape.toAabbs();
+		List<AABB> boxes = BlockModelRenderPass.boxes(shape);
 		if (boxes.size() != 1) return false;
 		AABB box = boxes.get(0);
 		return nearly(box.minX, 0.0) && nearly(box.minY, 0.0) && nearly(box.minZ, 0.0)
@@ -110,7 +110,7 @@ final class BlockModelHighlightShapeCache {
 		double localX = worldPoint.x - pos.getX();
 		double localY = worldPoint.y - pos.getY();
 		double localZ = worldPoint.z - pos.getZ();
-		for (AABB box : shape.toAabbs()) {
+		for (AABB box : BlockModelRenderPass.boxes(shape)) {
 			if (localX >= box.minX - expand && localX <= box.maxX + expand
 				&& localY >= box.minY - expand && localY <= box.maxY + expand
 				&& localZ >= box.minZ - expand && localZ <= box.maxZ + expand) return true;
@@ -137,20 +137,20 @@ final class BlockModelHighlightShapeCache {
 	}
 
 	private static VoxelShape currentNonAirShape(BlockPos pos) {
-		Minecraft minecraft = Minecraft.getInstance();
-		Level level = minecraft != null ? minecraft.level : null;
-		if (level == null || pos == null) return null;
-		BlockState state = level.getBlockState(pos);
-		if (state == null || state.isAir()) return null;
-		VoxelShape shape = state.getShape(level, pos, CollisionContext.empty());
-		if (shape == null || shape.isEmpty()) shape = state.getCollisionShape(level, pos, CollisionContext.empty());
+		BlockState state = blockState(pos);
+		return state == null || state.isAir() ? null : nonAirShape(pos, state);
+	}
+
+	private static VoxelShape nonAirShape(BlockPos pos, BlockState state) {
+		VoxelShape shape = state.getShape(cachedLevel, pos, CollisionContext.empty());
+		if (shape == null || shape.isEmpty()) shape = state.getCollisionShape(cachedLevel, pos, CollisionContext.empty());
 		return shape;
 	}
 
 	private static BlockModelShape storedShapeData(BlockPos pos) {
 		WaypointManager manager = waypointManager();
 		if (manager == null || pos == null) return null;
-		Waypoint waypoint = manager.getWaypointAt(pos);
+		Waypoint waypoint = BlockModelRenderPass.ownerAt(manager, pos);
 		if (waypoint == null) return null;
 		if (waypoint.getType() == Waypoint.Type.NORMAL) return waypoint.getBlockModelShape();
 		if (waypoint.getType() == Waypoint.Type.CLUMP) {
@@ -164,7 +164,7 @@ final class BlockModelHighlightShapeCache {
 	private static void setStoredShapeData(BlockPos pos, BlockModelShape shape) {
 		WaypointManager manager = waypointManager();
 		if (manager == null || pos == null) return;
-		Waypoint waypoint = manager.getWaypointAt(pos);
+		Waypoint waypoint = BlockModelRenderPass.ownerAt(manager, pos);
 		if (waypoint == null) return;
 		if (waypoint.getType() == Waypoint.Type.NORMAL) {
 			if (!sameShape(waypoint.getBlockModelShape(), shape)) waypoint.setBlockModelShape(shape);

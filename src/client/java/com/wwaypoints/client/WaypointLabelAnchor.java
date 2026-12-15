@@ -2,7 +2,6 @@ package com.wwaypoints.client;
 
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
-import java.util.List;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
@@ -10,6 +9,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** Aligns HUD labels with the same live/stored model geometry as world highlights. */
 public final class WaypointLabelAnchor {
+	private static final AABB UNIT_CUBE = new AABB(0, 0, 0, 1, 1, 1);
+
 	private WaypointLabelAnchor() {}
 
 	public static double heightOffset(ModConfig cfg, Waypoint wp) {
@@ -46,14 +47,20 @@ public final class WaypointLabelAnchor {
 
 	public static void modelBaseInto(WaypointManager manager, Waypoint waypoint, double[] out) {
 		ClumpData clump = waypoint.getType() == Waypoint.Type.CLUMP ? manager.getClumpData(waypoint.getId()) : null;
-		Iterable<BlockPos> positions = clump != null && clump.size() > 0
-			? clump.getMembersByPos().keySet() : List.of(waypoint.getPosition());
-		modelBaseInto(positions, WaypointLabelAnchor::localBounds, out);
+		if (clump != null && clump.size() > 0) {
+			modelBaseInto(clump.getMembersByPos().keySet(), WaypointLabelAnchor::localBounds, out);
+			return;
+		}
+		BlockPos pos = waypoint.getPosition();
+		AABB bounds = localBounds(pos);
+		if (bounds == null) bounds = UNIT_CUBE;
+		setAnchor(pos.getX() + bounds.minX, pos.getX() + bounds.maxX, pos.getY() + bounds.maxY,
+			pos.getZ() + bounds.minZ, pos.getZ() + bounds.maxZ, out);
 	}
 
 	private static AABB localBounds(BlockPos pos) {
 		VoxelShape shape = BlockModelHighlightShapeCache.shape(pos);
-		return shape != null && !shape.isEmpty() ? shape.bounds() : null;
+		return shape != null && !shape.isEmpty() ? BlockModelRenderPass.bounds(shape) : null;
 	}
 
 	static void modelBaseInto(Iterable<BlockPos> positions, Function<BlockPos, AABB> boundsFor, double[] out) {
@@ -71,6 +78,10 @@ public final class WaypointLabelAnchor {
 			maxY = Math.max(maxY, pos.getY() + (bounds != null ? bounds.maxY : 1.0));
 			maxZ = Math.max(maxZ, pos.getZ() + (bounds != null ? bounds.maxZ : 1.0));
 		}
+		setAnchor(minX, maxX, maxY, minZ, maxZ, out);
+	}
+
+	private static void setAnchor(double minX, double maxX, double maxY, double minZ, double maxZ, double[] out) {
 		if (!Double.isFinite(maxY)) return;
 		out[0] = (minX + maxX) * 0.5;
 		// Offsets historically start at a unit cube's bottom. Retain that clearance above its top.

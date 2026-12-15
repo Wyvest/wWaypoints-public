@@ -27,9 +27,9 @@ final class WaypointOverlayFocusState {
 	private final float[] facingDot;
 	final float[] aimTopAlpha;
 	final float[] overlapDimAlpha;
-	private final float[] screenX;
-	private final float[] screenY;
-	private final boolean[] screenVisible;
+	final float[] screenX;
+	final float[] screenY;
+	final boolean[] screenVisible;
 	private final boolean[] aimTopEligible;
 	final boolean[] overlayDrawn;
 	private final float[] projection = new float[2];
@@ -64,16 +64,21 @@ final class WaypointOverlayFocusState {
 		int count, double cameraX, double cameraY, double cameraZ, float cameraYaw, float cameraPitch,
 		double focalLength, double centerX, double centerY, int screenWidth, int screenHeight, float viewportMargin
 	) {
+		if (count == 0) return;
+		LabelProjection.Basis basis = LabelProjection.basis(cameraYaw, cameraPitch);
 		for (int i = 0; i < count; i++) {
 			screenVisible[i] = false;
 			aimTopEligible[i] = false;
 			overlapDimAlpha[i] = 0.0F;
-			if (LabelProjection.worldToScreen(cameraX, cameraY, cameraZ, cameraYaw, cameraPitch,
-				worldX[i], worldY[i], worldZ[i], focalLength, centerX, centerY, projection)) {
+			double dx = worldX[i] - cameraX;
+			double dy = worldY[i] - cameraY;
+			double dz = worldZ[i] - cameraZ;
+			facingDot[i] = LabelProjection.cameraFacingDot(basis.forward(), dx, dy, dz);
+			if (LabelProjection.project(basis, dx, dy, dz, focalLength, centerX, centerY, projection)) {
 				screenX[i] = projection[0];
 				screenY[i] = projection[1];
 				screenVisible[i] = LabelProjection.isWithinExpandedViewport(
-				screenX[i], screenY[i], screenWidth, screenHeight, viewportMargin);
+					screenX[i], screenY[i], screenWidth, screenHeight, viewportMargin);
 			}
 		}
 		for (int i = 0; i < count; i++) {
@@ -105,7 +110,6 @@ final class WaypointOverlayFocusState {
 				aimTopAlpha[i] = 0.0F;
 				continue;
 			}
-			seenIds.add(id);
 			if (!aimTopEligible[i]) {
 				aimTopAlphaById.remove(id);
 				aimTopAlpha[i] = 0.0F;
@@ -119,6 +123,7 @@ final class WaypointOverlayFocusState {
 				aimTopAlphaById.remove(id);
 				next = 0.0F;
 			} else {
+				seenIds.add(id);
 				aimTopAlphaById.put(id, next);
 			}
 			aimTopAlpha[i] = next;

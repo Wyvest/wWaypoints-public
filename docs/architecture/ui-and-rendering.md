@@ -190,17 +190,16 @@ Texture source regions and output dimensions remain distinct in the GUI compatib
 
 [`WaypointWorldRenderer`](../../src/client/java/com/wwaypoints/client/WaypointWorldRenderer.java)
 renders block fills, outlines, and connections through loader/version world callbacks.
-It separates ordinary depth-tested, transparent-host, and through-wall passes.
-`GameRendererPostCompositeFillMixin` supplies a post-Iris composite fill path.
-`WaypointSettingsResolver` supplies global/per-waypoint effective values.
-Labels render later in the HUD; changing visibility, fade, collapse, or dimension projection
-requires checking both pipelines.
+Only split passes query transparent hosts, after distance and group culling.
+`GameRendererPostCompositeFillMixin` supplies the post-Iris composite fill path.
+`WaypointSettingsResolver` combines defaults and overrides. World and HUD passes share
+projected navigation but compute group distances separately. Check both for visibility changes.
 
-`BlockModelHighlightGeometry`/`BlockModelShape` capture and cache voxel/model bounds.
-`BlockModelClumpBoundary` and `ClumpModelOutline` resolve actual model unions and contours;
-`ClumpInteriorSupports` removes only fully enclosed matching support legs.
-`ClumpCubeHighlightGeometry` handles cube-clump geometry.
-`WorldBlockIconService` and the screen icon helpers resolve block icons separately from geometry.
+`BlockModelRenderPass` indexes owners in `getWaypointAt` order and reuses models for one draw.
+`BlockModelHighlightGeometry` draws single boxes directly. `BlockModelSurface` shares local faces and
+edges of standalone models. Clump joins use `BlockModelClumpBoundary` and `ClumpModelOutline`.
+`ClumpInteriorSupports` removes enclosed legs. `ClumpCubeHighlightGeometry` handles cube clumps.
+`WorldBlockIconService` and screen helpers resolve block icons separately.
 
 Version glue belongs in `compat`, native loader adapters, and narrow mixins:
 

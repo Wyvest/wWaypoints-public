@@ -61,14 +61,24 @@ final class LabelProjection {
 		double centerY,
 		float[] out2
 	) {
-		if (out2 == null || out2.length < 2) return false;
-		double rx = worldX - camX;
-		double ry = worldY - camY;
-		double rz = worldZ - camZ;
+		return project(basis(yawDeg, pitchDeg), worldX - camX, worldY - camY, worldZ - camZ,
+			focalLength, centerX, centerY, out2);
+	}
 
+	record Basis(Vec3 forward, Vec3 right, Vec3 up) {}
+
+	static Basis basis(float yawDeg, float pitchDeg) {
 		Vec3 forward = forward(yawDeg, pitchDeg);
 		Vec3 right = right(yawDeg);
-		Vec3 up = up(forward, right);
+		return new Basis(forward, right, up(forward, right));
+	}
+
+	static boolean project(Basis basis, double rx, double ry, double rz,
+		double focalLength, double centerX, double centerY, float[] out2) {
+		if (out2 == null || out2.length < 2) return false;
+		Vec3 forward = basis.forward;
+		Vec3 right = basis.right;
+		Vec3 up = basis.up;
 		double depth = rx * forward.x + ry * forward.y + rz * forward.z;
 		if (!(depth > MIN_FORWARD_DEPTH)) {
 			return false;
@@ -87,11 +97,14 @@ final class LabelProjection {
 	}
 
 	static float cameraFacingDot(float yawDeg, float pitchDeg, double dx, double dy, double dz) {
+		return cameraFacingDot(forward(yawDeg, pitchDeg), dx, dy, dz);
+	}
+
+	static float cameraFacingDot(Vec3 forward, double dx, double dy, double dz) {
 		double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
 		if (!(len > 1.0E-6)) {
 			return 1.0F;
 		}
-		Vec3 forward = forward(yawDeg, pitchDeg);
 		double dot = dx * forward.x + dy * forward.y + dz * forward.z;
 		return Mth.clamp((float) (dot / len), -1.0F, 1.0F);
 	}

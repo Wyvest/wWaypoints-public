@@ -97,6 +97,7 @@ public final class BlockModelShape {
 	}
 
 	public boolean sameAs(BlockModelShape other) {
+		if (sameCoordinates(other)) return true;
 		List<Box> a = safeBoxes();
 		List<Box> b = other != null ? other.safeBoxes() : List.of();
 		if (a.size() != b.size()) {
@@ -106,6 +107,18 @@ public final class BlockModelShape {
 			if (!a.get(i).sameAs(b.get(i))) {
 				return false;
 			}
+		}
+		return true;
+	}
+
+	// Loaded models normally already have canonical box order. An exact match needs no normalization.
+	boolean sameCoordinates(BlockModelShape other) {
+		if (other == null || boxes == null || other.boxes == null || boxes.size() != other.boxes.size()) return false;
+		for (int i = 0; i < boxes.size(); i++) {
+			Box a = boxes.get(i);
+			Box b = other.boxes.get(i);
+			if (a == null || b == null || a.minX != b.minX || a.minY != b.minY || a.minZ != b.minZ
+				|| a.maxX != b.maxX || a.maxY != b.maxY || a.maxZ != b.maxZ) return false;
 		}
 		return true;
 	}

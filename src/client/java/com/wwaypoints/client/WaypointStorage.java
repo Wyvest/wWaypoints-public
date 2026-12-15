@@ -96,6 +96,12 @@ public class WaypointStorage {
 		return WaypointStoragePaths.getPathForDimensionId(worldId, dimensionId);
 	}
 
+	/** The save catalog cannot reconstruct underscores in namespaces or slashes in paths. */
+	public static boolean sameDimensionFile(WorldLocation location, String first, String second) {
+		return java.util.Objects.equals(first, second)
+			|| WaypointStoragePaths.dimensionFileName(location, first).equals(WaypointStoragePaths.dimensionFileName(location, second));
+	}
+
 	public static List<String> listDimensionIdsForActiveLocation() {
 		return WaypointStoragePaths.listDimensionIdsForActiveLocation();
 	}

@@ -5,112 +5,52 @@ import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WaypointMenuNavigation;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 
 final class WaypointListSearchListModel {
-	@FunctionalInterface
-	interface LabelFormatter {
-		String format(Waypoint waypoint);
-	}
-
 	private WaypointListSearchListModel() {
-	}
-
-	static String currentSearchQuery(String searchValue) {
-		return WaypointListRules.currentSearchQuery(searchValue);
 	}
 
 	static boolean isSearchActive(String searchValue) {
 		return WaypointListRules.searchActive(searchValue);
 	}
 
-	static void applySearchFilter(WaypointManager manager, String searchValue, Set<String> filteredIds, LabelFormatter labelFormatter) {
-		String query = currentSearchQuery(searchValue);
-		List<Waypoint> results;
-		if (query == null || query.isBlank()) {
-			results = manager.getWaypoints();
-		} else {
-			String queryLower = query.toLowerCase(Locale.ROOT).trim();
-			String queryNormalized = WaypointListRules.normalizeSearchText(queryLower);
-			results = manager.getWaypoints()
-				.stream()
-				.filter(wp -> WaypointListRules.waypointMatchesSearchQuery(wp, queryLower, queryNormalized, labelFormatter.format(wp)))
-				.toList();
-		}
+	static void onSearchChanged(WaypointListScreen screen) {
+		screen.searchEditIds.clear();
+		screen.applySearchFilter();
+		screen.rebuildList();
+		WaypointListSelectionController.reconcileVisibleSelection(screen);
+		screen.updateFolderToggleButtonState();
+	}
 
-		filteredIds.clear();
-		for (Waypoint wp : results) {
-			if (wp.getType() == Waypoint.Type.NORMAL || wp.getType() == Waypoint.Type.CLUMP || wp.getType() == Waypoint.Type.GROUP || wp.getType() == Waypoint.Type.FOLDER) {
-				filteredIds.add(wp.getId());
-			}
+	static void refreshEditedRows(WaypointListScreen screen) {
+		if (screen.isSearchActive()) {
+			screen.applySearchFilter();
+			if (screen.selected != null) screen.searchEditIds.add(screen.selected.getId());
+			screen.searchEditIds.addAll(screen.multiSelectedIds);
 		}
+		screen.rebuildList();
+	}
+
+	// Replacing the entire name briefly makes it empty. Keep editing the same row until the
+	// selection or query changes, without broadening Select All or keyboard search results.
+	static Set<String> displayedIds(Set<String> matches, Set<String> edits, String primary, Set<String> selected) {
+		if (edits.isEmpty()) return matches;
+		edits.removeIf(id -> !id.equals(primary) && !selected.contains(id));
+		if (matches.containsAll(edits)) return matches;
+		Set<String> displayed = new HashSet<>(matches);
+		displayed.addAll(edits);
+		return displayed;
 	}
 
 	static void applySearchFilter(WaypointListScreen screen) {
-		applySearchFilter(
-			WaypointsClient.waypointManager,
-			screen.searchBox != null ? screen.searchBox.getValue() : null,
-			screen.filteredIds,
-			waypoint -> WaypointListFormat.waypointLabel(waypoint, WaypointsClient.waypointManager)
-		);
-		if (screen.isSearchActive()) {
-			forceOpenSearchResultContainers(screen);
-		}
-	}
-
-	static void forceOpenSearchResultContainers(
-		WaypointManager manager,
-		Set<String> filteredIds,
-		Set<String> closingFolderIds,
-		Map<String, Boolean> folderAnimTargets,
-		Map<String, Float> folderAnimProgress,
-		Set<String> closingGroupIds,
-		Map<String, Boolean> groupAnimTargets,
-		Map<String, Float> groupAnimProgress
-	) {
-		for (Waypoint waypoint : manager.getWaypoints()) {
-			if (waypoint == null) {
-				continue;
-			}
-			String id = waypoint.getId();
-			if (id == null) {
-				continue;
-			}
-			if (waypoint.getType() == Waypoint.Type.FOLDER) {
-				if (!filteredIds.contains(id) && !anyFolderMemberVisible(manager, filteredIds, id, true)) {
-					continue;
-				}
-				closingFolderIds.remove(id);
-				folderAnimTargets.remove(id);
-				folderAnimProgress.put(id, 1.0f);
-				continue;
-			}
-			if (waypoint.getType() == Waypoint.Type.GROUP) {
-				if (!filteredIds.contains(id) && !anyGroupMemberVisible(manager, filteredIds, id, true)) {
-					continue;
-				}
-				closingGroupIds.remove(id);
-				groupAnimTargets.remove(id);
-				groupAnimProgress.put(id, 1.0f);
-			}
-		}
-	}
-
-	static void forceOpenSearchResultContainers(WaypointListScreen screen) {
-		forceOpenSearchResultContainers(
-			WaypointsClient.waypointManager,
-			screen.filteredIds,
-			screen.closingFolderIds,
-			screen.folderAnimTargets,
-			screen.folderAnimProgress,
-			screen.closingGroupIds,
-			screen.groupAnimTargets,
-			screen.groupAnimProgress
-		);
+		screen.searchIndex.filter(WaypointsClient.waypointManager,
+			screen.searchBox != null ? screen.searchBox.getValue() : null, screen.filteredIds);
+		// A search shows the matching branches without changing their saved fold state.
+		if (screen.isSearchActive()) screen.resetFoldAnimations();
 	}
 
 	static List<ListEntry> buildListEntries(
@@ -163,7 +103,8 @@ final class WaypointListSearchListModel {
 		String scopeId = navigation != null ? navigation.activeId() : null;
 		return buildListEntries(
 			WaypointsClient.waypointManager,
-			screen.filteredIds,
+			displayedIds(screen.filteredIds, screen.searchEditIds,
+				screen.selected == null ? null : screen.selected.getId(), screen.multiSelectedIds),
 			screen.foldedGroupIds,
 			screen.foldedFolderIds,
 			screen.closingGroupIds,
@@ -183,14 +124,6 @@ final class WaypointListSearchListModel {
 			return BlockPos.ZERO;
 		}
 		return screen.client().player.blockPosition();
-	}
-
-	static boolean anyGroupMemberVisible(WaypointManager manager, Set<String> filteredIds, String groupId, boolean filterActive) {
-		return WaypointListTreeModel.anyGroupMemberVisible(manager, filteredIds, groupId, filterActive);
-	}
-
-	static boolean anyFolderMemberVisible(WaypointManager manager, Set<String> filteredIds, String folderId, boolean filterActive) {
-		return WaypointListTreeModel.anyFolderMemberVisible(manager, filteredIds, folderId, filterActive);
 	}
 
 	static boolean shouldRefreshAfterNameEdit(ModConfig.WaypointMenuSortOrder sortOrder, String searchValue) {

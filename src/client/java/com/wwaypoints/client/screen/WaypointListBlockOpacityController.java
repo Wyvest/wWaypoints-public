@@ -188,10 +188,7 @@ final class WaypointListBlockOpacityController {
 					waypoint.setFillOpacityPercentOverride(pct);
 				}
 			}
-			if (forceSave || now - screen.lastFillOpacitySaveAtMs > 250L) {
-				screen.lastFillOpacitySaveAtMs = now;
-				WaypointsClient.saveWaypoints();
-			}
+			screen.lastFillOpacitySaveAtMs = saveIfDue(screen.lastFillOpacitySaveAtMs, now, forceSave);
 			return;
 		}
 		if (screen.selected != null) {
@@ -201,14 +198,12 @@ final class WaypointListBlockOpacityController {
 			} else {
 				screen.selected.setFillOpacityPercentOverride(pct);
 			}
-			if (forceSave || now - screen.lastFillOpacitySaveAtMs > 250L) {
-				screen.lastFillOpacitySaveAtMs = now;
-				WaypointsClient.saveWaypoints();
-			}
+			screen.lastFillOpacitySaveAtMs = saveIfDue(screen.lastFillOpacitySaveAtMs, now, forceSave);
 			return;
 		}
 		WaypointCreationStyle d = screen.createDraftStyle();
 		if (d != null) {
+			screen.createDraftStyleTouched = true;
 			d.fillOpacityPercent = pct == global ? -1 : pct;
 		}
 	}
@@ -233,10 +228,7 @@ final class WaypointListBlockOpacityController {
 					waypoint.setOutlineOpacityPercentOverride(pct);
 				}
 			}
-			if (forceSave || now - screen.lastOutlineOpacitySaveAtMs > 250L) {
-				screen.lastOutlineOpacitySaveAtMs = now;
-				WaypointsClient.saveWaypoints();
-			}
+			screen.lastOutlineOpacitySaveAtMs = saveIfDue(screen.lastOutlineOpacitySaveAtMs, now, forceSave);
 			return;
 		}
 		if (screen.selected != null) {
@@ -246,22 +238,21 @@ final class WaypointListBlockOpacityController {
 			} else {
 				screen.selected.setOutlineOpacityPercentOverride(pct);
 			}
-			if (forceSave || now - screen.lastOutlineOpacitySaveAtMs > 250L) {
-				screen.lastOutlineOpacitySaveAtMs = now;
-				WaypointsClient.saveWaypoints();
-			}
+			screen.lastOutlineOpacitySaveAtMs = saveIfDue(screen.lastOutlineOpacitySaveAtMs, now, forceSave);
 			return;
 		}
 		WaypointCreationStyle d = screen.createDraftStyle();
 		if (d != null) {
+			screen.createDraftStyleTouched = true;
 			d.outlineOpacityPercent = pct == global ? -1 : pct;
 		}
 	}
+
+	private static long saveIfDue(long previous, long now, boolean force) {
+		if (!force && now - previous <= 250L) {
+			return previous;
+		}
+		WaypointsClient.saveWaypoints();
+		return now;
+	}
 }
-
-
-
-
-
-
-

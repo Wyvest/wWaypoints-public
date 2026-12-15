@@ -81,7 +81,7 @@ final class WaypointListStylistPresetActions {
 			}
 			d.presetId = waypoint.getSourcePresetId();
 		}
-		screen.createDraftTouched = true;
+		screen.createDraftStyleTouched = true;
 	}
 
 	static void applyPresetToCurrentSelection(WaypointListScreen screen, LabelPreset preset) {
@@ -115,7 +115,7 @@ final class WaypointListStylistPresetActions {
 				screen.createDraftComposition = null;
 				screen.createDraftGlobals = null;
 				screen.createDraftLabelTouched = false;
-				screen.createDraftTouched = true;
+				screen.createDraftStyleTouched = true;
 			}
 			screen.updateActionButtons();
 			return;

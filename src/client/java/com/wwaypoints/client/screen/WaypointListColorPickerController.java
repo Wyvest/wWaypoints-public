@@ -37,7 +37,7 @@ final class WaypointListColorPickerController {
 				float[] hsv = ColorUtil.rgbToHsv(WaypointListColorPickerController.quickColorSwatchRgb(screen, i));
 				setCurrentHsv(screen, hsv[0], hsv[1], hsv[2], screen.selected != null || screen.isBulkEditActive());
 				if (screen.selected == null && !screen.isBulkEditActive()) {
-					screen.createDraftTouched = true;
+					screen.createDraftStyleTouched = true;
 				}
 				screen.updateActionButtons();
 				return true;
@@ -254,7 +254,7 @@ final class WaypointListColorPickerController {
 		float[] hsv = ColorUtil.rgbToHsv(rgb);
 		setCurrentHsv(screen, hsv[0], hsv[1], hsv[2], screen.selected != null || screen.isBulkEditActive());
 		if (screen.selected == null && !screen.isBulkEditActive()) {
-			screen.createDraftTouched = true;
+			screen.createDraftStyleTouched = true;
 		}
 		screen.updateActionButtons();
 	}
@@ -436,6 +436,7 @@ final class WaypointListColorPickerController {
 	}
 
 	static void updateHsvFromSquare(WaypointListScreen screen, double mouseX, double mouseY, boolean applyToSelected) {
+		if (!applyToSelected && screen.selected == null) screen.createDraftStyleTouched = true;
 		int pickerY = expandedColorPickerY(screen);
 		int size = expandedColorPickerSquareSize(screen);
 		HsvPickerMath.SaturationValue point = HsvPickerMath.saturationValue(
@@ -449,6 +450,7 @@ final class WaypointListColorPickerController {
 	}
 
 	static void updateHueFromSlider(WaypointListScreen screen, double mouseY, boolean applyToSelected) {
+		if (!applyToSelected && screen.selected == null) screen.createDraftStyleTouched = true;
 		int pickerY = expandedColorPickerY(screen);
 		setCurrentHsv(
 			screen,

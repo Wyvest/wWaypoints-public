@@ -11,20 +11,75 @@ final class WaypointListNavigationActions {
 	private WaypointListNavigationActions() {
 	}
 
-	static void onNavigationChanged(WaypointListScreen screen) {
-		screen.contextMenuOpen = false;
+	static void switchDimension(WaypointListScreen screen, DimensionOption target) {
+		WaypointListDeleteActions.flushPendingDeleteAnimation(screen);
+		WaypointsClient.setWaypointMenuDimensionOverride((target != null ? target : DimensionOption.OVERWORLD).dimensionId);
+		resetForCurrentContext(screen);
+	}
+
+	// A marquee selection can hold only IDs, with no primary object to check for replacement.
+	static boolean resetIfContextChanged(WaypointListScreen screen) {
+		if (screen.navigationContext == null || screen.navigationContext.isCurrent()) return false;
+		screen.refreshRequested = false;
+		WaypointListDeleteActions.cancelPendingDelete(screen);
+		UiDropdown.closeAnyMenu();
+		resetForCurrentContext(screen);
+		return true;
+	}
+
+	private static void resetForCurrentContext(WaypointListScreen screen) {
+		screen.menuDimension = DimensionOption.fromDimensionId(WaypointsClient.getActiveDimensionId());
+		screen.resumeSelectedId = null;
+		screen.resumeCreateMode = false;
+		// Switching saves the old manager before replacing it. Retire its pending edit without a second snapshot.
+		WaypointListTickController.flushPendingEdits(screen);
+		if (screen.dimensionButton != null) screen.dimensionButton.setValue(screen.menuDimension);
+		WaypointListClipboardDimensionActions.clearPendingCutClipboard(screen);
+		screen.lastDropRejectedIds.clear();
+		screen.lastDropSuccessIds.clear();
+		screen.lastDimConvertHighlightId = null;
+		screen.searchEditIds.clear();
+		screen.listScroll = 0.0;
+		screen.detailsScroll = 0.0;
+		reloadNavigation(screen);
+		screen.enterCreateMode(true);
+		screen.applySearchFilter();
+		screen.rebuildList();
+		screen.updateActionButtons();
+	}
+
+	static void reloadNavigation(WaypointListScreen screen) {
+		screen.closeContextMenu();
+		WaypointListScreenActions.cancelDetailsDrag(screen);
+		WaypointFolderKeybindCaptureController.cancel(screen);
+		screen.setDragging(false);
 		screen.draggingActive = false;
 		screen.draggingEntry = null;
+		screen.currentDropTarget = null;
+		screen.clearDragSelection();
+		screen.dragCollapsedFolderIds.clear();
+		screen.dragCollapsedGroupIds.clear();
+		screen.dragPriorFolderOpen.clear();
+		screen.dragPriorGroupOpen.clear();
 		screen.marqueeActive = false;
 		screen.marqueeDragging = false;
+		screen.marqueeBaseSelectedIds.clear();
 		screen.pendingListBlankClick = false;
-		screen.listScroll = 0.0;
-		screen.folderAnimProgress.clear();
-		screen.folderAnimTargets.clear();
-		screen.groupAnimProgress.clear();
-		screen.groupAnimTargets.clear();
-		screen.lastFoldAnimUpdateMs = 0L;
+		screen.pendingMultiSelectClick = false;
+		screen.pendingMultiSelectId = null;
+		screen.resetFoldAnimations();
+		screen.loadFoldedGroupsForCurrentContext();
+		screen.loadFoldedFoldersForCurrentContext();
+		screen.navState = WaypointsClient.getWaypointMenuNavigationForCurrentContext();
+		screen.navigationContext = WaypointUndoHistoryStore.currentContext();
+		screen.updateBackButtonState();
+		screen.updateFolderToggleButtonState();
+	}
 
+	static void onNavigationChanged(WaypointListScreen screen) {
+		screen.searchEditIds.clear();
+		reloadNavigation(screen);
+		screen.listScroll = 0.0;
 		WaypointMenuNavigation.State n = screen.nav();
 		Waypoint priorSelected = screen.selected;
 		boolean clearedSelection = false;
@@ -32,14 +87,11 @@ final class WaypointListNavigationActions {
 			screen.clearMultiSelection();
 			screen.selected = null;
 			screen.selectedSnapshot = null;
-			screen.dirty = false;
 			clearedSelection = true;
 		}
 		if (clearedSelection && priorSelected != null && (priorSelected.getType() == Waypoint.Type.FOLDER || priorSelected.getType() == Waypoint.Type.GROUP)) {
 			screen.enterCreateMode(true);
 		}
-		screen.updateBackButtonState();
-		screen.updateFolderToggleButtonState();
 		screen.applySearchFilter();
 		screen.rebuildList();
 		WaypointListSelectionController.reconcileVisibleSelection(screen);

@@ -39,6 +39,7 @@ final class SdlInputCompatibilityTest {
 
 	@Test
 	void defaultKeysAndSavedFolderNamesRetainTheirMeaning() {
+		assertEquals(InputConstants.getKey("key.keyboard.f").getValue(), GLFW26.GLFW_KEY_F);
 		assertEquals(InputConstants.getKey("key.keyboard.m").getValue(), GLFW26.GLFW_KEY_M);
 		assertEquals(InputConstants.getKey("key.keyboard.n").getValue(), GLFW26.GLFW_KEY_N);
 		assertEquals(InputConstants.getKey("key.keyboard.k").getValue(), GLFW26.GLFW_KEY_K);

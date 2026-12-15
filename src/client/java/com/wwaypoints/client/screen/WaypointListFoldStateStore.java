@@ -1,7 +1,6 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
-import java.util.HashSet;
 import java.util.Set;
 
 final class WaypointListFoldStateStore {
@@ -17,7 +16,7 @@ final class WaypointListFoldStateStore {
 	}
 
 	static void persistGroups(Set<String> foldedGroupIds) {
-		WaypointsClient.setFoldedGroupIdsForCurrentContext(new HashSet<>(foldedGroupIds));
+		WaypointsClient.setFoldedGroupIdsForCurrentContext(foldedGroupIds);
 	}
 
 	static void loadFolders(Set<String> foldedFolderIds) {
@@ -29,7 +28,7 @@ final class WaypointListFoldStateStore {
 	}
 
 	static void persistFolders(Set<String> foldedFolderIds) {
-		WaypointsClient.setFoldedFolderIdsForCurrentContext(new HashSet<>(foldedFolderIds));
+		WaypointsClient.setFoldedFolderIdsForCurrentContext(foldedFolderIds);
 	}
 }
 

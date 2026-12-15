@@ -86,6 +86,18 @@ final class WaypointListHitGeometry {
 		return mouseY > lastBottom;
 	}
 
+	static ListEntry uniformEntryAt(double mouseY, List<ListEntry> entries, double[] tops,
+		int listTop, int listHeight, int spacing, int rowHeight) {
+		if (mouseY < listTop || mouseY >= listTop + listHeight || entries.isEmpty() || spacing <= 0) return null;
+		int row = (int) Math.floor((mouseY - Math.round(tops[0])) / spacing);
+		// Fractional scrolling can round a later top to the neighboring pixel. Use the drawn bounds.
+		for (int i = Math.min(row + 1, entries.size() - 1); i >= Math.max(0, row - 1); --i) {
+			long top = Math.round(tops[i]);
+			if (mouseY >= top && mouseY < top + rowHeight) return entries.get(i);
+		}
+		return null;
+	}
+
 	static ListEntry entryAt(
 		double mouseY,
 		List<ListEntry> listEntries,

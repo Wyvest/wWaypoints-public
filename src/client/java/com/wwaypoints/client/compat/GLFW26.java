@@ -19,6 +19,7 @@ public final class GLFW26 {
 	public static final int GLFW_KEY_9 = InputConstants.KEY_9;
 	public static final int GLFW_KEY_A = InputConstants.KEY_A;
 	public static final int GLFW_KEY_C = InputConstants.KEY_C;
+	public static final int GLFW_KEY_F = InputConstants.KEY_F;
 	public static final int GLFW_KEY_J = InputConstants.KEY_J;
 	public static final int GLFW_KEY_K = InputConstants.KEY_K;
 	public static final int GLFW_KEY_M = InputConstants.KEY_M;

@@ -5,7 +5,6 @@ import com.wwaypoints.client.FolderData;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
-import net.minecraft.core.BlockPos;
 
 import java.util.function.LongSupplier;
 
@@ -44,13 +43,17 @@ final class WaypointListLiveHash {
 			if (waypoint == null) {
 				continue;
 			}
-			hash = mix(hash, waypoint.getId());
+			// List rows retain the live object. A reload can reuse the same ID and visible values.
+			hash = mix(hash, System.identityHashCode(waypoint));
+			// IDs are immutable and the row identity above already distinguishes replacements.
+			hash = mix(hash, java.util.Objects.hashCode(waypoint.getId()));
 			hash = mix(hash, waypoint.getType() != null ? waypoint.getType().ordinal() : -1);
 			hash = mix(hash, waypoint.getName());
 			hash = mix(hash, waypoint.getColor());
 			hash = mix(hash, waypoint.getX());
 			hash = mix(hash, waypoint.getY());
 			hash = mix(hash, waypoint.getZ());
+			if (waypoint.isDynamicY()) hash = mix(hash, Double.doubleToLongBits(waypoint.getDynamicYOffset()));
 			hash = mix(hash, waypoint.getIconId());
 			hash = mix(hash, waypoint.isHidden() ? 1 : 0);
 			hash = mix(hash, waypoint.isLocked() ? 1 : 0);
@@ -60,27 +63,25 @@ final class WaypointListLiveHash {
 			String id = waypoint.getId();
 			hash = mix(hash, manager.getGroupIdForWaypoint(id));
 			hash = mix(hash, manager.getFolderIdForWaypoint(id));
-			ClumpData clump = manager.getClumpData(id);
-			if (clump != null) {
-				hash = mix(hash, clump.size());
-				for (BlockPos pos : clump.getMembersByPos().keySet()) {
-					if (pos == null) {
-						continue;
+			if (waypoint.getType() == null) continue;
+			switch (waypoint.getType()) {
+				case CLUMP -> {
+					ClumpData clump = manager.getClumpData(id);
+					if (clump != null) {
+						hash = mix(hash, System.identityHashCode(clump));
+						hash = mix(hash, clump.positionRevision());
+						hash = mix(hash, clump.isOpen() ? 1 : 0);
 					}
-					hash = mix(hash, pos.getX());
-					hash = mix(hash, pos.getY());
-					hash = mix(hash, pos.getZ());
 				}
-			}
-			GroupData group = manager.getGroupData(id);
-			if (group != null) {
-				hash = mix(hash, "group-members");
-				hash = mixOrderedIds(hash, group.getMemberIds());
-			}
-			FolderData folder = manager.getFolderData(id);
-			if (folder != null) {
-				hash = mix(hash, "folder-members");
-				hash = mixOrderedIds(hash, folder.getMemberIds());
+				case GROUP -> {
+					GroupData group = manager.getGroupData(id);
+					if (group != null) hash = mixOrderedIds(hash, group.getMemberIds());
+				}
+				case FOLDER -> {
+					FolderData folder = manager.getFolderData(id);
+					if (folder != null) hash = mixOrderedIds(hash, folder.getMemberIds());
+				}
+				default -> { }
 			}
 		}
 		return hash;
@@ -89,7 +90,7 @@ final class WaypointListLiveHash {
 	private static long mixOrderedIds(long hash, java.util.List<String> ids) {
 		long out = mix(hash, ids != null ? ids.size() : 0);
 		if (ids == null) return out;
-		for (String id : ids) out = mix(out, id);
+		for (int i = 0; i < ids.size(); i++) out = mix(out, ids.get(i));
 		return out;
 	}
 

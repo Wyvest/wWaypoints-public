@@ -3,6 +3,7 @@ package com.wwaypoints;
 import com.wwaypoints.client.BlockModelHighlightGeometry;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.screen.WaypointListScreen;
+import com.wwaypoints.client.screen.WaypointUndoHistoryStore;
 import com.wwaypoints.client.screen.WaypointCreatePreset;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.sharing.WaypointSharingService;
@@ -71,6 +72,7 @@ public class WaypointsClient
 	private static String currentWorldId = "default";
 	private static String currentDimensionId = "minecraft:overworld";
 	private static String activeDimensionId = "minecraft:overworld";
+	private static volatile long waypointSaveSequence;
 	private static boolean menuDimensionOverrideActive;
 	private static ModConfig config;
 	private static final ModKeybindings keybindings = new ModKeybindings();
@@ -94,7 +96,7 @@ public class WaypointsClient
 		@Override public String defaultIconId() { return DEFAULT_ICON_ID; }
 		@Override public boolean allowsWaypoint(String waypointId) { return allowsWaypointInWaypointMenuNavigationScope(waypointId); }
 		@Override public int fallbackColor(Waypoint.Type type) { return pickNewWaypointColor(type); }
-		@Override public void saveWaypoints() { WaypointsClient.saveWaypoints(); }
+		@Override public void saveWaypoints() { saveGameplayWaypoints(); }
 		@Override public void notifyNavigationChanged() { notifyWaypointMenuNavigationChangedIfOpen(); }
 		@Override public Logger logger() { return LOGGER; }
 	});
@@ -108,7 +110,7 @@ public class WaypointsClient
 		@Override public String resolveDimensionId(Minecraft client) { return WaypointsClient.resolveDimensionId(client); }
 		@Override public String canonicalizeDimensionId(String raw) { return WaypointsClient.canonicalizeDimensionId(raw); }
 		@Override public boolean syncDeathsFolder(WaypointManager manager, boolean enabled) { return syncDeathsFolderInManager(manager, enabled); }
-		@Override public void saveWaypoints() { WaypointsClient.saveWaypoints(); }
+		@Override public void saveWaypoints() { saveGameplayWaypoints(); }
 		@Override public void saveConfig() { WaypointsClient.saveConfig(); }
 	});
 	private static final HopliteWaypointRuntime hopliteWaypointRuntime = new HopliteWaypointRuntime(new HopliteWaypointRuntime.Context() {
@@ -117,7 +119,7 @@ public class WaypointsClient
 		@Override public String currentWorldId() { return currentWorldId; }
 		@Override public String defaultIconId() { return DEFAULT_ICON_ID; }
 		@Override public boolean isDeathWaypoint(Waypoint waypoint) { return isDeathWaypointLike(waypoint); }
-		@Override public void saveWaypoints() { WaypointsClient.saveWaypoints(); }
+		@Override public void saveWaypoints() { saveGameplayWaypoints(); }
 	});
 
 	public static boolean isSystemDeathsFolder(Waypoint waypoint) {
@@ -530,6 +532,17 @@ public class WaypointsClient
 		LOGGER.info("Detected server transfer; switched waypoint world id to {}", currentWorldId);
 	}
 
+	/** Client-thread snapshots queued for the active manager, independent of disk completion. */
+	public static long waypointSaveSequence() {
+		return waypointSaveSequence;
+	}
+
+	// These writes come from gameplay, outside the menu's undo/redo transaction.
+	private static void saveGameplayWaypoints() {
+		WaypointUndoHistoryStore.invalidateDimension(getActiveDimensionId());
+		saveWaypoints();
+	}
+
 	public static void saveWaypoints() {
 		if (currentWorldId == null) {
 			return;
@@ -557,6 +570,7 @@ public class WaypointsClient
 			getWaypointMenuNavigationForCurrentContext().stack().stream().filter(entry -> !transientIds.contains(entry.id())).toList(),
 			WaypointSharingService.get()::onLocalWaypointsSaved
 		);
+		waypointSaveSequence++;
 	}
 
 	/**
@@ -647,7 +661,7 @@ public class WaypointsClient
 			WaypointTemplates.Facing.fromPlayer(client)
 		);
 		if (applied) {
-			saveWaypoints();
+			saveGameplayWaypoints();
 		}
 		return applied;
 	}

@@ -1,8 +1,6 @@
 package com.wwaypoints.client.screen;
 
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
@@ -35,7 +33,6 @@ final class WaypointListFoldAnimationModel {
 
 	static float entryProgress(
 		ListEntry entry,
-		boolean animationsEnabled,
 		Map<String, Float> folderAnimProgress,
 		Map<String, Boolean> folderAnimTargets,
 		Set<String> foldedFolderIds,
@@ -43,7 +40,7 @@ final class WaypointListFoldAnimationModel {
 		Map<String, Boolean> groupAnimTargets,
 		Set<String> foldedGroupIds
 	) {
-		if (!animationsEnabled || entry == null) {
+		if (entry == null) {
 			return 1.0f;
 		}
 		float progress = 1.0f;
@@ -60,153 +57,64 @@ final class WaypointListFoldAnimationModel {
 		if (id == null) {
 			return;
 		}
-		animTargets.put(id, open);
-		if (!animProgress.containsKey(id)) {
+		Boolean previous = animTargets.put(id, open);
+		Float raw = animProgress.get(id);
+		if (raw == null) {
 			animProgress.put(id, open ? 0.0f : 1.0f);
+		} else if (previous != null && previous != open) {
+			// Reverse from the same visible height when switching between the two cubic curves.
+			float height = previous ? UiAnimations.easeOutCubic(raw) : UiAnimations.easeInCubic(raw);
+			animProgress.put(id, open ? 1.0f - (float) Math.cbrt(1.0f - height) : (float) Math.cbrt(height));
 		}
 	}
 
-	static UpdateResult updateAnimations(
-		boolean animationsEnabled,
-		Map<String, Float> folderAnimProgress,
-		Map<String, Boolean> folderAnimTargets,
-		Set<String> foldedFolderIds,
-		Set<String> closingFolderIds,
-		Map<String, Float> groupAnimProgress,
-		Map<String, Boolean> groupAnimTargets,
-		Set<String> foldedGroupIds,
-		Set<String> closingGroupIds,
-		boolean rebuildPending,
-		long lastUpdateMs,
-		Runnable persistFoldedFolders,
-		Runnable persistFoldedGroups,
-		Runnable clearToggleAnimationTracking
-	) {
-		if (!animationsEnabled) {
-			for (String id : new ArrayList<>(folderAnimTargets.keySet())) {
-				Boolean open = folderAnimTargets.get(id);
-				if (Boolean.FALSE.equals(open)) {
-					foldedFolderIds.add(id);
-					closingFolderIds.remove(id);
-					persistFoldedFolders.run();
-				}
-				folderAnimProgress.remove(id);
-			}
-			for (String id : new ArrayList<>(groupAnimTargets.keySet())) {
-				Boolean open = groupAnimTargets.get(id);
-				if (Boolean.FALSE.equals(open)) {
-					foldedGroupIds.add(id);
-					closingGroupIds.remove(id);
-				}
-				groupAnimProgress.remove(id);
-			}
-			if (!folderAnimTargets.isEmpty() || !groupAnimTargets.isEmpty()) {
-				rebuildPending = true;
-			}
-			folderAnimTargets.clear();
-			groupAnimTargets.clear();
-			clearToggleAnimationTracking.run();
-			return new UpdateResult(System.currentTimeMillis(), rebuildPending);
-		}
-		long now = System.currentTimeMillis();
-		if (lastUpdateMs == 0L) {
-			return new UpdateResult(now, rebuildPending);
-		}
-		long elapsed = now - lastUpdateMs;
-		if (elapsed <= 0L) {
-			return new UpdateResult(lastUpdateMs, rebuildPending);
-		}
-		float step = Math.min(1.0f, elapsed / 140.0f);
-		rebuildPending = updateTargets(
-			folderAnimTargets,
-			folderAnimProgress,
-			closingFolderIds,
-			foldedFolderIds,
-			step,
-			rebuildPending,
-			persistFoldedFolders
-		);
-		rebuildPending = updateTargets(
-			groupAnimTargets,
-			groupAnimProgress,
-			closingGroupIds,
-			foldedGroupIds,
-			step,
-			rebuildPending,
-			persistFoldedGroups
-		);
-		return new UpdateResult(now, rebuildPending);
-	}
-
-	private static boolean updateTargets(
-		Map<String, Boolean> animTargets,
-		Map<String, Float> animProgress,
-		Set<String> closingIds,
-		Set<String> foldedIds,
-		float step,
-		boolean rebuildPending,
-		Runnable persistFolded
-	) {
-		if (animTargets.isEmpty()) {
-			return rebuildPending;
-		}
-		List<String> ids = new ArrayList<>(animTargets.keySet());
-		for (String id : ids) {
-			Boolean open = animTargets.get(id);
-			if (open == null) {
-				animTargets.remove(id);
-				continue;
-			}
-			float p = animProgress.getOrDefault(id, open ? 0.0f : 1.0f);
-			p += (open ? 1.0f : -1.0f) * step;
-			p = net.minecraft.util.Mth.clamp(p, 0.0f, 1.0f);
-			animProgress.put(id, p);
-			if ((open && p >= 1.0f) || (!open && p <= 0.0f)) {
-				animTargets.remove(id);
-				if (!open) {
-					if (closingIds.remove(id)) {
-						foldedIds.add(id);
-						persistFolded.run();
-						rebuildPending = true;
-					}
-					animProgress.remove(id);
-				}
-			}
-		}
-		return rebuildPending;
-	}
-
-	static Set<String> startClosing(
-		Set<String> ids,
-		Set<String> foldedIds,
-		Set<String> closingIds,
+	/** Folded IDs are the saved choice. Closing IDs only keep the children drawn during the transition. */
+	static Set<String> setOpen(
+		Set<String> ids, boolean open, Set<String> foldedIds, Set<String> closingIds,
 		BiConsumer<String, Boolean> targetSetter
 	) {
-		Set<String> animatedIds = new HashSet<>();
+		Set<String> changed = new HashSet<>();
 		for (String id : ids) {
-			if (!foldedIds.contains(id) || closingIds.contains(id)) {
-				closingIds.add(id);
-				targetSetter.accept(id, false);
-				animatedIds.add(id);
+			if (open ? foldedIds.remove(id) : foldedIds.add(id)) {
+				if (open) closingIds.remove(id);
+				else closingIds.add(id);
+				targetSetter.accept(id, open);
+				changed.add(id);
 			}
 		}
-		return animatedIds;
+		return changed;
 	}
 
-	static Set<String> startOpening(
-		Set<String> ids,
-		Set<String> foldedIds,
-		Set<String> closingIds,
-		BiConsumer<String, Boolean> targetSetter
+	/** A closing container still has child rows until its last animation frame. */
+	static boolean collapseForDrag(String id, Set<String> folded, Set<String> closing,
+		Map<String, Boolean> targets, Map<String, Float> progress) {
+		boolean hadChildren = folded.add(id);
+		hadChildren |= closing.remove(id);
+		targets.remove(id);
+		progress.remove(id);
+		return hadChildren;
+	}
+
+	static boolean advance(
+		Map<String, Boolean> targets, Map<String, Float> progress, Set<String> closingIds, float step
 	) {
-		Set<String> animatedIds = new HashSet<>();
-		foldedIds.removeAll(ids);
-		closingIds.removeAll(ids);
-		for (String id : ids) {
-			targetSetter.accept(id, true);
-			animatedIds.add(id);
+		if (targets.isEmpty()) return false;
+		boolean closed = false;
+		var entries = targets.entrySet().iterator();
+		while (entries.hasNext()) {
+			var target = entries.next();
+			String id = target.getKey();
+			boolean open = target.getValue();
+			float next = progress.getOrDefault(id, open ? 0.0f : 1.0f) + (open ? step : -step);
+			if (open ? next >= 1.0f : next <= 0.0f) {
+				entries.remove();
+				progress.remove(id);
+				closed |= closingIds.remove(id);
+			} else {
+				progress.put(id, next);
+			}
 		}
-		return animatedIds;
+		return closed;
 	}
 
 	static Identifier folderIconTexture(
@@ -289,9 +197,6 @@ final class WaypointListFoldAnimationModel {
 	static void clearToggleAnimationTracking(Set<String> folderIds, Set<String> groupIds) {
 		folderIds.clear();
 		groupIds.clear();
-	}
-
-	record UpdateResult(long lastUpdateMs, boolean rebuildPending) {
 	}
 }
 

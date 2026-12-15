@@ -56,7 +56,8 @@ class WaypointListRulesTest {
 		Waypoint point2b = waypoint("2", "Point 2");
 		Waypoint point2a = waypoint("1", "Point 2");
 
-		List<Waypoint> sorted = WaypointListRules.sortAlphabeticalItems(List.of(point10, point2b, empty, point2a));
+		List<Waypoint> sorted = List.of(point10, point2b, empty, point2a).stream()
+			.sorted(WaypointListRules.alphabeticalComparator()).toList();
 
 		assertEquals(List.of(empty, point2a, point2b, point10), sorted);
 	}

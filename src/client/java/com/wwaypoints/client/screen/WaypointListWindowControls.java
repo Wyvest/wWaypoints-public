@@ -28,7 +28,7 @@ final class WaypointListWindowControls {
             close.getX() - 24, close.getY(), 18, 18,
             Component.literal("Settings"), () -> SettingsNavigationModel.sidebarIconFor(SettingsScreen.Page.GENERAL),
             16, 0, () -> {
-                WaypointListTickController.flushPendingConfig(screen);
+                WaypointListTickController.flushPendingEdits(screen);
                 screen.client().setScreen(new SettingsScreen(screen));
             }
         ).withStrongChrome();

@@ -43,7 +43,8 @@ final class WaypointListRenderer {
 			long nowMs = feedback.nowMs();
 
 			if (screen.layoutRowTops != null) {
-				for (int i = 0; i < screen.listEntries.size(); i++) {
+				int end = screen.listLayout.endVisible();
+				for (int i = screen.listLayout.firstVisible(screen.listRowHeight); i < end; i++) {
 					ListEntry entry = screen.listEntries.get(i);
 					if (entry == null) {
 						continue;

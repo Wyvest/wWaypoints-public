@@ -38,13 +38,17 @@ final class WaypointListScreenActions {
 		screen.updateActionButtons();
 	}
 
+	static void cancelDetailsDrag(WaypointListScreen screen) {
+		screen.outlineOpacityHeaderDrag = false;
+		screen.fillOpacityHeaderDrag = false;
+		screen.hsvDragSv = false;
+		screen.hsvDragHue = false;
+	}
+
 	static boolean finishDetailsDrag(WaypointListScreen screen, MouseButtonEvent event) {
 		boolean editable = (screen.multiSelectedIds.size() <= 1 || screen.isBulkEditActive()) && !screen.isCurrentEditLocked();
 		if (!editable) {
-			screen.outlineOpacityHeaderDrag = false;
-			screen.fillOpacityHeaderDrag = false;
-			screen.hsvDragSv = false;
-			screen.hsvDragHue = false;
+			cancelDetailsDrag(screen);
 			return false;
 		}
 		if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {

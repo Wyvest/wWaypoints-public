@@ -10,7 +10,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -94,7 +93,7 @@ final class WaypointListRules {
 		}
 		// Provide a stable coordinate search key even when labels differ by punctuation/spacing.
 		if (waypoint.getType() == Waypoint.Type.NORMAL || waypoint.getType() == Waypoint.Type.CLUMP) {
-			String coordText = waypoint.getX() + "," + (waypoint.isDynamicY() ? waypoint.getDynamicYLabel() : Integer.toString(waypoint.getY())) + "," + waypoint.getZ();
+			String coordText = WaypointListFormat.coordinates(waypoint, ",");
 			return textMatchesSearchQuery(coordText, queryLower, queryNormalized);
 		}
 		return false;
@@ -188,15 +187,6 @@ final class WaypointListRules {
 			String idB = b != null ? b.getId() : "";
 			return idA.compareTo(idB);
 		};
-	}
-
-	static List<Waypoint> sortAlphabeticalItems(List<Waypoint> items) {
-		if (items == null || items.size() < 2) {
-			return items;
-		}
-		List<Waypoint> sorted = new ArrayList<>(items);
-		sorted.sort(alphabeticalComparator());
-		return sorted;
 	}
 
 	static String presetName(LabelPreset preset) {

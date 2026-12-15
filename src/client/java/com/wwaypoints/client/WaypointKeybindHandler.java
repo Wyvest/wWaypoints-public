@@ -1,7 +1,9 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.screen.ScreenPopupHost;
 import com.wwaypoints.client.screen.StyledConfirmPopupScreen;
+import com.wwaypoints.client.screen.WaypointUndoHistoryStore;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -137,10 +139,16 @@ public final class WaypointKeybindHandler {
 			Screen previous = com.wwaypoints.client.compat.ClientScreenCompat.screen(client);
 			Component title = Component.literal("Delete all unlocked waypoints?");
 			Component description = Component.literal("This cannot be undone.");
+			var originalSave = WaypointUndoHistoryStore.currentSaveGuard();
 			ScreenPopupHost.open(previous, new StyledConfirmPopupScreen(previous, title, description, confirmed -> {
 				Minecraft minecraft = Minecraft.getInstance();
-				if (confirmed) {
+				if (confirmed && originalSave.getAsBoolean() && minecraft != null && minecraft.level != null
+					&& minecraft.player != null && ServerFeaturePolicy.allowsMod()) {
+					int before = context.waypointManager().getWaypoints().size();
 					context.waypointManager().clearUnlocked();
+					if (context.waypointManager().getWaypoints().size() != before) {
+						WaypointUndoHistoryStore.invalidateDimension(WaypointsClient.getActiveDimensionId());
+					}
 					context.saveWaypoints();
 					if (minecraft.gui != null && minecraft.gui.getChat() != null) {
 						com.wwaypoints.client.compat.ClientMessageCompat.chat(minecraft, Component.literal("wWaypoints: Deleted all unlocked waypoints."));

@@ -47,13 +47,14 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 abstract class WaypointListScreenState extends com.wwaypoints.client.compat.CompatScreen implements PresetLibraryScreen.PresetLibraryParent {
 	final List<ListEntry> listEntries = new ArrayList<>();
+	final WaypointListSearchIndex searchIndex = new WaypointListSearchIndex();
 	final Set<String> filteredIds = new HashSet<>();
+	final Set<String> searchEditIds = new HashSet<>();
 	final Set<String> multiSelectedIds = new HashSet<>();
 	final Set<String> foldedGroupIds = new HashSet<>();
 	final Set<String> foldedFolderIds = new HashSet<>();
 	final Set<String> closingGroupIds = new HashSet<>();
 	final Set<String> closingFolderIds = new HashSet<>();
-	boolean foldAnimationRebuildPending;
 	final java.util.Map<String, Float> folderAnimProgress = new java.util.HashMap<>();
 	final java.util.Map<String, Boolean> folderAnimTargets = new java.util.HashMap<>();
 	final java.util.Map<String, Float> groupAnimProgress = new java.util.HashMap<>();
@@ -62,6 +63,12 @@ abstract class WaypointListScreenState extends com.wwaypoints.client.compat.Comp
 	final Set<String> folderToggleAnimGroupIds = new HashSet<>();
 	Boolean folderToggleAnimTargetOpen;
 	long lastFoldAnimUpdateMs;
+	final WaypointListLayoutCacheModel listLayout = new WaypointListLayoutCacheModel(
+		entry -> WaypointListFoldAnimationModel.entryProgress(entry,
+			folderAnimProgress, folderAnimTargets, foldedFolderIds, groupAnimProgress, groupAnimTargets, foldedGroupIds),
+		id -> WaypointListFoldAnimationModel.easedProgress(id, folderAnimProgress, folderAnimTargets, foldedFolderIds),
+		id -> WaypointListFoldAnimationModel.easedProgress(id, groupAnimProgress, groupAnimTargets, foldedGroupIds)
+	);
 	double[] layoutRowTops;
 	double[] layoutRowClipTops;
 	double[] layoutRowClipBottoms;
@@ -74,12 +81,12 @@ abstract class WaypointListScreenState extends com.wwaypoints.client.compat.Comp
 	final WaypointCreatePreset initialCreatePreset;
 	final boolean mapEditorOnly;
 	SelectedSnapshot selectedSnapshot;
-boolean dirty;
+	WaypointListTickController.PendingEdit pendingEdit;
 	boolean partyPersonalFolderColorDirty;
-boolean createDraftTouched;
+	boolean createDraftTextTouched;
+	boolean createDraftStyleTouched;
 boolean createDraftLabelTouched;
 LabelGlobals createDraftGlobals;
-	long lastDirtyAtMs;
 	int listLeft;
 	int listTop;
 	int listWidth;
@@ -158,6 +165,7 @@ LabelGlobals createDraftGlobals;
 	}
 	DimensionOption menuDimension;
 	WaypointMenuNavigation.State navState;
+	WaypointUndoHistoryStore.Context navigationContext;
 	AbstractWidget createButton;
 	AbstractWidget deleteButton;
 	AbstractWidget shareButton;
@@ -368,11 +376,8 @@ LabelGlobals createDraftGlobals;
 	double marqueeEndContentY;
 	final Set<String> marqueeBaseSelectedIds = new HashSet<>();
 	static final int UNDO_LIMIT = 50;
-	final java.util.ArrayDeque<UndoState> undoStack = new java.util.ArrayDeque<>();
-	final java.util.ArrayDeque<UndoState> redoStack = new java.util.ArrayDeque<>();
 	boolean editUndoCaptured;
 	String editUndoKey;
-	boolean undoHistoryLoaded;
 	final long screenOpenAnimStartMs = System.currentTimeMillis();
 
 	WaypointListScreenState(String initialSelectedId, BlockPos initialCreatePos, WaypointCreatePreset initialCreatePreset, boolean mapEditorOnly) {
@@ -476,62 +481,55 @@ LabelGlobals createDraftGlobals;
 	}
 
 	void setFolderAnimTarget(String folderId, boolean open) {
+		startFoldAnimations();
 		WaypointListFoldAnimationModel.setTarget(folderId, open, folderAnimTargets, folderAnimProgress);
 	}
 
 	void setGroupAnimTarget(String groupId, boolean open) {
+		startFoldAnimations();
 		WaypointListFoldAnimationModel.setTarget(groupId, open, groupAnimTargets, groupAnimProgress);
 	}
 
+	private void startFoldAnimations() {
+		listLayout.invalidate();
+		if (folderAnimTargets.isEmpty() && groupAnimTargets.isEmpty()) lastFoldAnimUpdateMs = System.currentTimeMillis();
+	}
+
+	void resetFoldAnimations() {
+		listLayout.invalidate();
+		folderAnimTargets.clear();
+		folderAnimProgress.clear();
+		groupAnimTargets.clear();
+		groupAnimProgress.clear();
+		closingFolderIds.clear();
+		closingGroupIds.clear();
+		WaypointListFoldAnimationModel.clearToggleAnimationTracking(folderToggleAnimFolderIds, folderToggleAnimGroupIds);
+		folderToggleAnimTargetOpen = null;
+		lastFoldAnimUpdateMs = 0L;
+	}
+
 	void updateFoldAnimations() {
-		WaypointListFoldAnimationModel.UpdateResult result = WaypointListFoldAnimationModel.updateAnimations(
-			UiAnimations.enabled(),
-			folderAnimProgress,
-			folderAnimTargets,
-			foldedFolderIds,
-			closingFolderIds,
-			groupAnimProgress,
-			groupAnimTargets,
-			foldedGroupIds,
-			closingGroupIds,
-			foldAnimationRebuildPending,
-			lastFoldAnimUpdateMs,
-			this::persistFoldedFoldersForCurrentContext,
-			this::persistFoldedGroupsForCurrentContext,
-			() -> {
-				WaypointListFoldAnimationModel.clearToggleAnimationTracking(folderToggleAnimFolderIds, folderToggleAnimGroupIds);
-				folderToggleAnimTargetOpen = null;
-			}
-		);
-		lastFoldAnimUpdateMs = result.lastUpdateMs();
-		foldAnimationRebuildPending = result.rebuildPending();
+		if (folderAnimTargets.isEmpty() && groupAnimTargets.isEmpty()) return;
+		long now = System.currentTimeMillis();
+		boolean enabled = UiAnimations.enabled();
+		if (enabled && now <= lastFoldAnimUpdateMs) return;
+		float step = enabled ? Math.min(1.0f, (now - lastFoldAnimUpdateMs) / 140.0f) : 1.0f;
+		lastFoldAnimUpdateMs = now;
+		listLayout.invalidate();
+		boolean closed = WaypointListFoldAnimationModel.advance(folderAnimTargets, folderAnimProgress, closingFolderIds, step);
+		closed |= WaypointListFoldAnimationModel.advance(groupAnimTargets, groupAnimProgress, closingGroupIds, step);
+		// Both the menu and the hosted map panel advance here, even when the host does not tick us.
+		if (closed) {
+			owner().rebuildList();
+			owner().updateActionButtons();
+		}
 	}
 
 	void ensureLayoutCache() {
-		WaypointListLayoutCacheModel.Result result = WaypointListLayoutCacheModel.compute(
-			listEntries,
-			layoutRowTops,
-			layoutRowClipTops,
-			layoutRowClipBottoms,
-			layoutRowReveal,
-			listTop,
-			listHeight,
-			listScroll,
-			listSpacing,
-			listRowGap,
-			entry -> WaypointListFoldAnimationModel.entryProgress(
-				entry,
-				UiAnimations.enabled(),
-				folderAnimProgress,
-				folderAnimTargets,
-				foldedFolderIds,
-				groupAnimProgress,
-				groupAnimTargets,
-				foldedGroupIds
-			),
-			folderId -> WaypointListFoldAnimationModel.easedProgress(folderId, folderAnimProgress, folderAnimTargets, foldedFolderIds),
-			groupId -> WaypointListFoldAnimationModel.easedProgress(groupId, groupAnimProgress, groupAnimTargets, foldedGroupIds)
-		);
+		boolean animate = (!folderAnimTargets.isEmpty() || !groupAnimTargets.isEmpty())
+			&& UiAnimations.enabled() && !isSearchActive();
+		WaypointListLayoutCacheModel.Result result = listLayout.layout(listEntries,
+			listTop, listHeight, listScroll, listSpacing, listRowGap, animate);
 		layoutRowTops = result.rowTops();
 		layoutRowClipTops = result.rowClipTops();
 		layoutRowClipBottoms = result.rowClipBottoms();
@@ -613,13 +611,20 @@ LabelGlobals createDraftGlobals;
 
 	boolean isFolderToggleOpen() {
 		return WaypointListNavigationModel.isFolderToggleOpen(
-			WaypointsClient.waypointManager,
-			nav(),
-			foldedFolderIds,
-			closingFolderIds,
-			foldedGroupIds,
-			closingGroupIds
-		);
+			WaypointsClient.waypointManager, nav(), foldedFolderIds, foldedGroupIds);
+	}
+
+	@Override
+	protected void rebuildWidgets() {
+		// Vanilla clears focus before init and chooses its own initial control afterwards.
+		boolean searching = searchBox != null && searchBox.isFocused()
+			&& (navigationContext == null || navigationContext.isCurrent());
+		super.rebuildWidgets();
+		if (searching && searchBox != null && searchBox.visible) {
+			owner().clearTextInputFocus();
+			setFocused(searchBox);
+			searchBox.setFocused(true);
+		}
 	}
 
 	boolean isSearchActive() {
@@ -642,6 +647,8 @@ LabelGlobals createDraftGlobals;
 	}
 
 	private void updateHeaderLayoutForFolderToggle() {
+		// The map has its own header, without the editor's dimension and create controls.
+		if (this instanceof WaypointMapListPanel) return;
 		boolean showFolderToggle = isRootScope() || isFolderScopeWithGroups();
 		WaypointListHeaderLayout.applyToggleLayout(
 			backButton,

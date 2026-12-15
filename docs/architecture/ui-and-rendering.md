@@ -1,27 +1,29 @@
 # UI, labels, rendering, and input
 
-Read this for screens, label appearance, block highlights, input, or wWorld Map integration.
-Start with the [root map](../../CODEBASE.md) and [working rules](../../CONTRIBUTING.md).
-Shared domain/persistence behavior belongs in [data and storage](data-and-storage.md).
+See the [root map](../../CODEBASE.md), [working rules](../../CONTRIBUTING.md) and [data and storage](data-and-storage.md).
 
 ## Screen ownership
 
-Root screens coordinate lifecycle, navigation, rendering/input dispatch, and transitions;
-extend the responsibility-specific helper for page content or mutation behavior.
-
 | Entry point | Responsibility boundaries |
 | --- | --- |
-| [`WaypointListScreen`](../../src/client/java/com/wwaypoints/client/screen/WaypointListScreen.java) | `WaypointList*` helpers own tree rows, selection, scroll/layout caches, drag/drop, fields/details, menus, rendering, and undo. |
+| [`WaypointListScreen`](../../src/client/java/com/wwaypoints/client/screen/WaypointListScreen.java) | `WaypointList*` helpers own the tree, selection, drag/drop, fields, menus, rendering and undo. `WaypointListLayoutCacheModel` shares geometry across render and input. Rebuilds and fold frames invalidate it even when row counts match. |
 | [`SettingsScreen`](../../src/client/java/com/wwaypoints/client/screen/SettingsScreen.java) | `Settings*Page`, lifecycle/navigation/render coordinators, search, row controls, and composer helpers own page behavior. |
 | `PresetLibraryScreen` | Preset management, account sending and requests. Tab reveals preset row actions as it traverses the library. The library and Label Stylist share hosted `PresetBlockPropertiesScreen` and `PresetBlockPropertiesActions`. `BlockPropertiesEditSession` saves live slider edits after a gesture. |
 | `TemplateEditorScreen` | Shared template library for structure editing, direct application, and integration placement callbacks. Both template lists preserve inline rename drafts through layout rebuilds. Clicking elsewhere while the field is scrolled out of view leaves the draft pending. |
 | `SettingsImportPage` | Data controls; `SettingsBackupActions` owns backup/restore, while `ImportFromWorldScreen` owns saved-world copying. |
 | `WaypointShareScreen` | One-time recipients and local/durable folder sharing flows with focused sharing helpers. |
 
-`WaypointListMutationPolicy` gates Party/durable-folder edits at both previews and mutation boundaries.
-Folder-drop validity uses the manager's non-mutating `canAddMemberToFolder`, also enforced on add.
+`WaypointListMutationPolicy` guards Party and durable-folder previews and edits. Folder drops and adds use `canAddMemberToFolder`.
 `WaypointListHoverDistance` is shared by list/map rows; folders and unrelated dimensions have no distance.
-Keep editor undo, selection, layout invalidation, and persistence in step with a mutation.
+`WaypointUndoHistoryStore` resolves history by world, storage location, active dimension and
+restore generation on each operation. The editor and map share these stacks. Gameplay edits and
+dimension copies retire the changed dimension’s snapshots. External revisions still guard shared edits.
+`WaypointListTickController` tracks pending edits across selection changes and queues them
+after 250 ms idle or on close/removal. An intervening manager save covers earlier edits.
+`WaypointListFoldActions` saves on click. Dragging a closing container removes temporary child rows.
+Navigation reloads folds. Before input, reloads cancel drags and key capture, then rebind selections within a save or clear them across contexts.
+`WaypointListSearchIndex` rechecks names and coordinates and releases cached labels on clear. Ctrl+F focuses list or map search.
+Resizing keeps search focus and selection within a save. Enter and Select All use direct matches. Enter and Down protect drafts.
 
 `ImportUiChrome` shares regular-weight frames and inherits the visible parent's scale.
 Backup restore applies the setup immediately through `LiveBackupRestore` with recovery/rollback; templates retain file exchange and presets use account sharing.
@@ -77,9 +79,8 @@ Settings use a centered, permanently windowed frame with sidebar search, a fixed
 one pane divider, and accent section titles close to their row cards. Option labels are bold
 with separately spaced, subdued descriptions; measurement and rendering share the same text gap. Sidebar icons reuse the
 established native 16-pixel gear, keyboard and import textures, with the existing paper airplane for Sharing and a monochrome Hoplite helmet
-(asset provenance under `dev/assets/settings-icons`). Templates skip search indexing and initialize
-row positions
-without replaying entry movement; the main waypoint window has its own title-bar close action.
+(asset provenance under `dev/assets/settings-icons`). Templates skip search indexing and initial
+row movement. The main waypoint window has its own title-bar close action.
 
 Settings search collection must be read-only: `SettingsComposerPanelBuilder` indexes static
 entries before mutable composition preparation. `FactoryResetService` and settings reset

@@ -25,38 +25,7 @@ final class WaypointListSelectionController {
 				if (WaypointListRules.isHiddenInList(entry.waypoint)) {
 					return false;
 				}
-				String id = entry.waypoint.getId();
-				if (entry.folderHeader) {
-					boolean wasFolded = screen.foldedFolderIds.contains(id);
-					if (wasFolded) {
-						screen.foldedFolderIds.remove(id);
-						screen.closingFolderIds.remove(id);
-						screen.persistFoldedFoldersForCurrentContext();
-						screen.setFolderAnimTarget(id, true);
-						screen.applySearchFilter();
-						screen.rebuildList();
-						screen.updateActionButtons();
-					} else {
-						screen.closingFolderIds.add(id);
-						screen.setFolderAnimTarget(id, false);
-					}
-					WaypointsClient.saveWaypoints();
-				} else {
-					boolean wasFolded = screen.foldedGroupIds.contains(id);
-					if (wasFolded) {
-						screen.foldedGroupIds.remove(id);
-						screen.closingGroupIds.remove(id);
-						screen.persistFoldedGroupsForCurrentContext();
-						screen.setGroupAnimTarget(id, true);
-						screen.applySearchFilter();
-						screen.rebuildList();
-						screen.updateActionButtons();
-					} else {
-						screen.closingGroupIds.add(id);
-						screen.setGroupAnimTarget(id, false);
-					}
-					WaypointsClient.saveWaypoints();
-				}
+				WaypointListFoldActions.toggleRow(screen, entry);
 				return false;
 			}
 		}
@@ -146,6 +115,7 @@ final class WaypointListSelectionController {
 		if (screen.listEntries.isEmpty()) {
 			return;
 		}
+		if (!screen.searchEditIds.isEmpty()) WaypointListSearchListModel.onSearchChanged(screen);
 		screen.multiSelectedIds.clear();
 		screen.multiSelectedIds.addAll(selectAllIds(
 			screen.listEntries, screen.isSearchActive(), screen.filteredIds));
@@ -185,8 +155,8 @@ final class WaypointListSelectionController {
 	}
 
 	static void reconcileVisibleSelection(WaypointListScreen screen) {
+		if (screen.selected == null && screen.multiSelectedIds.isEmpty()) return;
 		boolean searchActive = screen.isSearchActive();
-		List<String> visibleIds = selectableIdsInListOrder(screen.listEntries, searchActive, screen.filteredIds);
 		List<String> visibleMulti = visibleSelectedIdsInListOrder(
 			screen.multiSelectedIds, screen.listEntries, searchActive, screen.filteredIds);
 		boolean multiChanged = visibleMulti.size() != screen.multiSelectedIds.size();
@@ -196,14 +166,16 @@ final class WaypointListSelectionController {
 		}
 
 		String selectedId = screen.selected != null ? screen.selected.getId() : null;
-		boolean selectedVisible = selectedId == null || visibleIds.contains(selectedId);
-		if (!selectedVisible) {
+		if (selectedId != null && !isSelectable(screen, selectedId, searchActive)) {
 			if (visibleMulti.isEmpty()) {
 				screen.enterCreateMode(false);
 				return;
 			}
 			Waypoint replacement = WaypointsClient.waypointManager.getById(visibleMulti.get(0));
 			if (replacement != null) screen.selectWaypoint(replacement);
+		} else if (selectedId != null) {
+			Waypoint live = WaypointsClient.waypointManager.getById(selectedId);
+			if (live != screen.selected) screen.selectWaypoint(live);
 		}
 
 		if (screen.multiSelectedIds.size() == 1) {
@@ -217,6 +189,14 @@ final class WaypointListSelectionController {
 			multiChanged = true;
 		}
 		if (multiChanged) screen.updateActionButtons();
+	}
+
+	private static boolean isSelectable(WaypointListScreen screen, String id, boolean searchActive) {
+		if (searchActive && !screen.filteredIds.contains(id)) return false;
+		for (ListEntry entry : screen.listEntries) {
+			if (entry.waypoint != null && id.equals(entry.waypoint.getId())) return true;
+		}
+		return false;
 	}
 
 	static void setPassiveSelectedId(WaypointListScreen screen, String waypointId) {

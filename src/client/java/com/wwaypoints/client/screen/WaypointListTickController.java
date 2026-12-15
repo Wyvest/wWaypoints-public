@@ -1,25 +1,24 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointManager;
+import com.wwaypoints.client.sharing.PartyPersonalFolderService;
+import com.wwaypoints.client.sharing.WaypointSharingService;
+
+import java.util.List;
 
 final class WaypointListTickController {
 	private WaypointListTickController() {
 	}
 
 	static void tick(WaypointListScreen screen, long now) {
+		WaypointListNavigationActions.resetIfContextChanged(screen);
 		WaypointListDeleteActions.commitDue(screen, now);
-		if (screen.refreshRequested) {
-			screen.refreshRequested = false;
-			screen.applySearchFilter();
-			screen.rebuildList();
+		if (screen.pendingEdit != null && screen.pendingEdit.due(now)) {
+			flushPendingEdits(screen);
 			screen.updateActionButtons();
 		}
-		if (screen.foldAnimationRebuildPending) {
-			screen.foldAnimationRebuildPending = false;
-			screen.rebuildList();
-			screen.updateActionButtons();
-		}
-		maybeAutoSave(screen);
 		refreshCreateCoordHintsFromPlayer(screen);
 		maybeRefreshLiveList(screen, now);
 		refreshInvitationButton(screen);
@@ -39,29 +38,51 @@ final class WaypointListTickController {
 		screen.updateFolderToggleButtonState();
 	}
 
-	static void persistUndoHistoryForCurrentContext(WaypointListScreen screen) {
-		WaypointUndoHistoryStore.persistCurrent(screen.undoStack, screen.redoStack);
+	static boolean refreshIfSelectionReplaced(WaypointListScreen screen) {
+		if (WaypointListNavigationActions.resetIfContextChanged(screen)) return true;
+		if (!hasStaleRows(screen)) return false;
+		maybeRefreshLiveList(screen, System.currentTimeMillis());
+		return true;
+	}
+
+	private static boolean hasStaleRows(WaypointListScreen screen) {
+		return hasStaleRows(WaypointsClient.waypointManager, screen.selected, screen.draggingEntry);
+	}
+
+	static boolean hasStaleRows(WaypointManager manager, Waypoint selected, ListEntry drag) {
+		return replaced(manager, selected) || (drag != null && replaced(manager, drag.waypoint));
+	}
+
+	private static boolean replaced(WaypointManager manager, Waypoint waypoint) {
+		return waypoint != null && manager.getById(waypoint.getId()) != waypoint;
 	}
 
 	private static void maybeRefreshLiveList(WaypointListScreen screen, long now) {
-		if (!WaypointListLiveHash.isCheckDue(now, screen.nextLiveRefreshCheckAtMs)) {
-			return;
-		}
+		boolean stale = hasStaleRows(screen);
+		boolean due = WaypointListLiveHash.isCheckDue(now, screen.nextLiveRefreshCheckAtMs);
+		if (!stale && !screen.refreshRequested && !due) return;
+
 		screen.nextLiveRefreshCheckAtMs = WaypointListLiveHash.nextCheckAt(now);
-		WaypointListLiveHash.RefreshDecision decision = WaypointListLiveHash.evaluateChecked(
-			screen.liveRefreshHash,
-			() -> WaypointListLiveHash.compute(WaypointsClient.waypointManager)
-		);
-		screen.liveRefreshHash = decision.liveRefreshHash();
-		if (!decision.refreshNeeded()) {
-			return;
+		boolean navigationReloaded = screen.navState != null
+			&& screen.navState != WaypointsClient.getWaypointMenuNavigationForCurrentContext();
+		if (!stale && !navigationReloaded) {
+			if (screen.pendingEdit != null || screen.draggingActive || screen.contextMenuOpen) return;
+			if (!screen.refreshRequested) {
+				WaypointListLiveHash.RefreshDecision decision = WaypointListLiveHash.evaluateChecked(
+					screen.liveRefreshHash, () -> WaypointListLiveHash.compute(WaypointsClient.waypointManager));
+				screen.liveRefreshHash = decision.liveRefreshHash();
+				if (!decision.refreshNeeded()) return;
+			}
+		} else {
+			// A replaced manager invalidates row references even if the IDs and values are identical.
+			screen.searchEditIds.clear();
+			WaypointListNavigationActions.reloadNavigation(screen);
 		}
-		if (screen.dirty || screen.draggingActive || screen.contextMenuOpen) {
-			screen.refreshRequested = true;
-			return;
-		}
+
+		screen.refreshRequested = false;
 		screen.applySearchFilter();
 		screen.rebuildList();
+		if (stale || navigationReloaded) WaypointListSelectionController.reconcileVisibleSelection(screen);
 		screen.updateActionButtons();
 	}
 
@@ -75,29 +96,38 @@ final class WaypointListTickController {
 		screen.applyCreateCoordHints(WaypointsClient.standingWaypointPos(screen.client().player));
 	}
 
-	private static void maybeAutoSave(WaypointListScreen screen) {
-		if (System.currentTimeMillis() - screen.lastDirtyAtMs < 250) {
-			return;
+	// The edit belongs to the live manager, even after the user selects a different row.
+	record PendingEdit(WaypointUndoHistoryStore.Context context, long saveSequence, long editedAtMs) {
+		boolean due(long now) {
+			return now - editedAtMs >= 250L;
 		}
-		flushPendingConfig(screen);
-		if (!screen.dirty || screen.currentEditAnchor() == null) {
-			return;
+
+		boolean needsSave(WaypointUndoHistoryStore.Context current, long currentSequence) {
+			return saveSequence == currentSequence && context.equals(current);
 		}
-		WaypointsClient.saveWaypoints();
-		screen.dirty = false;
-		screen.updateActionButtons();
 	}
 
-	static void flushPendingConfig(WaypointListScreen screen) {
-		if (!screen.partyPersonalFolderColorDirty) return;
-		WaypointsClient.saveConfig();
-		screen.partyPersonalFolderColorDirty = false;
+	static void markDirty(WaypointListScreen screen) {
+		screen.pendingEdit = new PendingEdit(WaypointUndoHistoryStore.currentContext(),
+			WaypointsClient.waypointSaveSequence(), System.currentTimeMillis());
+		List<Waypoint> edited = screen.isBulkEditActive() ? screen.currentBulkEditSelection()
+			: screen.selected != null ? List.of(screen.selected) : List.of();
+		screen.partyPersonalFolderColorDirty |= PartyPersonalFolderService.rememberEditedColor(
+			WaypointsClient.waypointManager, WaypointsClient.getConfig(), edited
+		);
+		WaypointSharingService.get().onLocalWaypointsChanged();
+	}
+
+	static void flushPendingEdits(WaypointListScreen screen) {
+		PendingEdit pending = screen.pendingEdit;
+		if (pending == null) return;
+		if (screen.partyPersonalFolderColorDirty) {
+			WaypointsClient.saveConfig();
+			screen.partyPersonalFolderColorDirty = false;
+		}
+		if (pending.needsSave(WaypointUndoHistoryStore.currentContext(), WaypointsClient.waypointSaveSequence())) {
+			WaypointsClient.saveWaypoints();
+		}
+		screen.pendingEdit = null;
 	}
 }
-
-
-
-
-
-
-

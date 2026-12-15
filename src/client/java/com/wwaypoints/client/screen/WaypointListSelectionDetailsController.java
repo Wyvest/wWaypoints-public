@@ -16,7 +16,6 @@ final class WaypointListSelectionDetailsController {
 		WaypointListSelectionController.setPassiveSelectedId(screen, null);
 		screen.selected = waypoint;
 		screen.selectedSnapshot = SelectedSnapshot.from(waypoint);
-		screen.dirty = false;
 		screen.editUndoCaptured = false;
 
 		screen.clearCreateCoordHints();

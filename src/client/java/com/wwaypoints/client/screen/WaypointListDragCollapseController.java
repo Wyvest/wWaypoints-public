@@ -55,20 +55,14 @@ final class WaypointListDragCollapseController {
 				boolean wasOpen = wasFolderOpenForDrag(screen, id);
 				screen.dragPriorFolderOpen.put(id, wasOpen);
 				screen.dragCollapsedFolderIds.add(id);
-				screen.foldedFolderIds.add(id);
-				screen.closingFolderIds.remove(id);
-				screen.folderAnimTargets.remove(id);
-				screen.folderAnimProgress.put(id, 0.0f);
-				needsRebuild |= wasOpen;
+				needsRebuild |= WaypointListFoldAnimationModel.collapseForDrag(id, screen.foldedFolderIds,
+					screen.closingFolderIds, screen.folderAnimTargets, screen.folderAnimProgress);
 			} else if (entry.waypoint.getType() == Waypoint.Type.GROUP) {
 				boolean wasOpen = wasGroupOpenForDrag(screen, id);
 				screen.dragPriorGroupOpen.put(id, wasOpen);
 				screen.dragCollapsedGroupIds.add(id);
-				screen.foldedGroupIds.add(id);
-				screen.closingGroupIds.remove(id);
-				screen.groupAnimTargets.remove(id);
-				screen.groupAnimProgress.put(id, 0.0f);
-				needsRebuild |= wasOpen;
+				needsRebuild |= WaypointListFoldAnimationModel.collapseForDrag(id, screen.foldedGroupIds,
+					screen.closingGroupIds, screen.groupAnimTargets, screen.groupAnimProgress);
 			}
 		}
 		if (needsRebuild) {

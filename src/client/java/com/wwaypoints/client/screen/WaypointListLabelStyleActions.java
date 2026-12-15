@@ -115,7 +115,7 @@ final class WaypointListLabelStyleActions {
 					d.labelType = Waypoint.LabelType.STYLIST;
 				}
 				screen.createDraftLabelTouched = true;
-				screen.createDraftTouched = true;
+				screen.createDraftStyleTouched = true;
 				screen.updateActionButtons();
 			}
 			return;
@@ -166,7 +166,7 @@ final class WaypointListLabelStyleActions {
 					d.labelType = Waypoint.LabelType.STYLIST;
 				}
 				screen.createDraftLabelTouched = true;
-				screen.createDraftTouched = true;
+				screen.createDraftStyleTouched = true;
 				screen.updateActionButtons();
 			}
 			return;
@@ -258,7 +258,7 @@ final class WaypointListLabelStyleActions {
 				d.iconId = draft.icon.iconId != null && !draft.icon.iconId.isBlank() ? draft.icon.iconId : WaypointListScreen.DEFAULT_ICON_ID;
 			}
 			screen.createDraftLabelTouched = true;
-			screen.createDraftTouched = true;
+			screen.createDraftStyleTouched = true;
 			screen.updateActionButtons();
 			return;
 		}
@@ -304,7 +304,7 @@ final class WaypointListLabelStyleActions {
 					nextDraft.icon.source = IconElement.Source.CUSTOM;
 					nextDraft.icon.customIconFile = name != null ? name : "";
 					screen.createDraftLabelTouched = true;
-					screen.createDraftTouched = true;
+					screen.createDraftStyleTouched = true;
 					screen.updateActionButtons();
 				}, current));
 			}

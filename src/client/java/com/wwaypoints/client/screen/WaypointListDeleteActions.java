@@ -18,14 +18,15 @@ final class WaypointListDeleteActions {
 
 	static void commitDue(WaypointListScreen screen, long now) {
 		if (screen.pendingDeleteCommitAtMs > 0L && now >= screen.pendingDeleteCommitAtMs) {
-			screen.pendingDeleteCommitAtMs = 0L;
-			screen.deleteAnimStartAtMs.clear();
-			List<Waypoint> toDelete = screen.pendingDeleteSelection;
-			screen.pendingDeleteSelection = null;
-			if (toDelete != null && !toDelete.isEmpty()) {
-				deleteSelectionInternal(screen, toDelete);
-			}
+			flushPendingDeleteAnimation(screen);
 		}
+	}
+
+	static void cancelPendingDelete(WaypointListScreen screen) {
+		screen.pendingDeleteCommitAtMs = 0L;
+		screen.deleteAnimStartAtMs.clear();
+		screen.pendingDeleteSelection = null;
+		if (screen.clearUnlockedButton instanceof HoldToConfirmTextureButton button) button.cancelHold();
 	}
 
 	static void beginDeleteAnimation(WaypointListScreen screen, List<Waypoint> selection) {
@@ -33,16 +34,11 @@ final class WaypointListDeleteActions {
 			return;
 		}
 		if (screen.pendingDeleteCommitAtMs > 0L && screen.pendingDeleteSelection != null && !screen.pendingDeleteSelection.isEmpty()) {
-			deleteSelectionInternal(screen, screen.pendingDeleteSelection);
-			screen.pendingDeleteSelection = null;
-			screen.pendingDeleteCommitAtMs = 0L;
-			screen.deleteAnimStartAtMs.clear();
+			flushPendingDeleteAnimation(screen);
 		}
 		if (!UiAnimations.enabled()) {
+			cancelPendingDelete(screen);
 			deleteSelectionInternal(screen, selection);
-			screen.pendingDeleteSelection = null;
-			screen.pendingDeleteCommitAtMs = 0L;
-			screen.deleteAnimStartAtMs.clear();
 			return;
 		}
 
@@ -93,22 +89,15 @@ final class WaypointListDeleteActions {
 		}
 		Component title = Component.literal("Delete all unlocked waypoints?");
 		Component desc = Component.literal("You can undo with Ctrl+Z.");
+		WaypointUndoHistoryStore.Context context = WaypointUndoHistoryStore.currentContext();
 		StyledConfirmPopupScreen confirm = new StyledConfirmPopupScreen(screen, title, desc, confirmed -> {
-			if (confirmed) {
-				screen.pushUndoState();
-				WaypointsClient.waypointManager.clearUnlocked();
-				WaypointsClient.saveWaypoints();
-				screen.enterCreateMode(true);
-				screen.applySearchFilter();
-				screen.rebuildList();
-				screen.updateActionButtons();
-			}
+			if (confirmed && context.isCurrent()) clearUnlockedNow(screen);
 		});
 		ScreenPopupHost.open(screen, confirm);
 	}
 
 	static void clearUnlockedNow(WaypointListScreen screen) {
-		if (screen == null) {
+		if (screen == null || WaypointListNavigationActions.resetIfContextChanged(screen)) {
 			return;
 		}
 		screen.pushUndoState();
@@ -171,16 +160,8 @@ final class WaypointListDeleteActions {
 	}
 
 	static void flushPendingDeleteAnimation(WaypointListScreen screen) {
-		if (screen.pendingDeleteSelection == null || screen.pendingDeleteSelection.isEmpty()) {
-			screen.pendingDeleteCommitAtMs = 0L;
-			screen.deleteAnimStartAtMs.clear();
-			screen.pendingDeleteSelection = null;
-			return;
-		}
 		List<Waypoint> toDelete = screen.pendingDeleteSelection;
-		screen.pendingDeleteSelection = null;
-		screen.pendingDeleteCommitAtMs = 0L;
-		screen.deleteAnimStartAtMs.clear();
+		cancelPendingDelete(screen);
 		deleteSelectionInternal(screen, toDelete);
 	}
 
@@ -188,19 +169,19 @@ final class WaypointListDeleteActions {
 		if (selection == null || selection.isEmpty()) {
 			return;
 		}
-		List<Waypoint> effective = selection;
-		if (effective.isEmpty()) {
-			return;
+		// Cancel the entire gesture if its rows were replaced while confirmation or animation was pending.
+		for (Waypoint waypoint : selection) {
+			if (waypoint == null || WaypointsClient.waypointManager.getById(waypoint.getId()) != waypoint) return;
 		}
 		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(
-			WaypointsClient.waypointManager, effective, true);
+			WaypointsClient.waypointManager, selection, true);
 		if (!permission.allowed()) {
 			screen.showStatusToast(permission.reason());
 			return;
 		}
 		screen.pushUndoState();
-		boolean removedSelected = screen.selected != null && effective.stream().anyMatch(w -> w.getId().equals(screen.selected.getId()));
-		for (Waypoint waypoint : effective) {
+		boolean removedSelected = screen.selected != null && selection.stream().anyMatch(w -> w.getId().equals(screen.selected.getId()));
+		for (Waypoint waypoint : selection) {
 			WaypointsClient.waypointManager.removeWaypoint(waypoint);
 		}
 		WaypointsClient.saveWaypoints();

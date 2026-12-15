@@ -27,9 +27,14 @@ final class WaypointListFormat {
 			return manager.getClumpDisplayName(waypoint);
 		}
 
-		String coords = waypoint.getX() + ", " + (waypoint.isDynamicY() ? waypoint.getDynamicYLabel() : Integer.toString(waypoint.getY())) + ", " + waypoint.getZ();
+		String coords = coordinates(waypoint, ", ");
 		String name = trimmedName(waypoint);
 		return name.isEmpty() ? "(" + coords + ")" : name + " (" + coords + ")";
+	}
+
+	static String coordinates(Waypoint waypoint, String separator) {
+		String y = waypoint.isDynamicY() ? waypoint.getDynamicYLabel() : Integer.toString(waypoint.getY());
+		return waypoint.getX() + separator + y + separator + waypoint.getZ();
 	}
 
 	static double[] groupAverage(String groupId, WaypointManager manager) {

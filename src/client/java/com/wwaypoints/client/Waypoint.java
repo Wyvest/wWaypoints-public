@@ -1,6 +1,7 @@
 package com.wwaypoints.client;
 
 import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import net.minecraft.core.BlockPos;
 
@@ -165,6 +166,45 @@ public class Waypoint {
 		this.iconId = iconId;
 		this.locked = locked;
 		this.type = type;
+	}
+
+	/** Independent editable state, preserving the exact HSV and RGB values and leaving render caches empty. */
+	public Waypoint(String id, Waypoint source) {
+		this.id = id;
+		position = source.position.immutable();
+		name = source.name;
+		color = source.color;
+		hueDeg = source.hueDeg;
+		saturation = source.saturation;
+		value = source.value;
+		iconId = source.iconId;
+		displayMode = source.displayMode;
+		labelType = source.labelType;
+		iconLabelMode = source.iconLabelMode;
+		hidden = source.hidden;
+		locked = source.locked;
+		type = source.type;
+		outlineOpacityPercentOverride = source.outlineOpacityPercentOverride;
+		fillOpacityPercentOverride = source.fillOpacityPercentOverride;
+		outlineThicknessOverride = source.outlineThicknessOverride;
+		iconScaleOverride = source.iconScaleOverride;
+		showDistanceOverride = source.showDistanceOverride;
+		renderThroughWallsOverride = source.renderThroughWallsOverride;
+		labelFadeStartBlocksOverride = source.labelFadeStartBlocksOverride;
+		labelFadeEndBlocksOverride = source.labelFadeEndBlocksOverride;
+		groupCollapseDistanceOverride = source.groupCollapseDistanceOverride;
+		autoSupplyDrop = source.autoSupplyDrop;
+		autoPickWaypoint = source.autoPickWaypoint;
+		deathWaypoint = source.deathWaypoint;
+		deleteOnArrival = source.deleteOnArrival;
+		sourcePresetId = source.sourcePresetId;
+		labelComposition = LabelCompositions.deepCopy(source.labelComposition);
+		labelGlobals = LabelGlobals.copy(source.labelGlobals);
+		pendingBlockIconResolution = source.pendingBlockIconResolution;
+		dynamicY = source.dynamicY;
+		dynamicYOffset = source.dynamicYOffset;
+		blockModelShape = BlockModelShape.copy(source.blockModelShape);
+		folderNavigationKeybind = source.folderNavigationKeybind;
 	}
 
 	public String getId() {

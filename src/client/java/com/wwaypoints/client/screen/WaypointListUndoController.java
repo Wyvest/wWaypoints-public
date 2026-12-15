@@ -9,18 +9,20 @@ final class WaypointListUndoController {
 	}
 
 	static void pushUndoState(WaypointListScreen screen) {
-		pushUndoState(screen, captureUndoState(screen));
+		pushUndoState(captureUndoState(screen));
 	}
 
-	static void pushUndoState(WaypointListScreen screen, UndoState state) {
-		WaypointUndoStackModel.push(screen.undoStack, screen.redoStack, state, WaypointListScreen.UNDO_LIMIT);
+	static void pushUndoState(UndoState state) {
+		if (!belongsToCurrentContext(state)) return;
+		UndoHistory history = WaypointUndoHistoryStore.current();
+		WaypointUndoStackModel.push(history.undoStack, history.redoStack, state, WaypointListScreen.UNDO_LIMIT);
 	}
 
 	static void pushUndoStateForEditIfNeeded(WaypointListScreen screen, String key) {
 		WaypointUndoStackModel.EditCaptureState capture = WaypointUndoStackModel.updateEditCapture(screen.editUndoKey, screen.editUndoCaptured, key);
 		screen.editUndoKey = capture.key();
 		screen.editUndoCaptured = capture.captured();
-		if (screen.editUndoCaptured) {
+		if (screen.editUndoCaptured && !WaypointUndoHistoryStore.current().undoStack.isEmpty()) {
 			return;
 		}
 		pushUndoState(screen);
@@ -28,33 +30,27 @@ final class WaypointListUndoController {
 	}
 
 	static void undo(WaypointListScreen screen) {
-		if (screen.undoStack.isEmpty()) {
-			return;
-		}
-		if (!hasCurrentExternalRevision(screen.undoStack.peek())) {
-			discardStaleHistory(screen);
-			return;
-		}
-		UndoState state = WaypointUndoStackModel.undoTarget(screen.undoStack, screen.redoStack, captureUndoState(screen));
-		if (state == null) {
-			return;
-		}
-		restoreUndoState(screen, state);
-		screen.editUndoCaptured = false;
+		moveThroughHistory(screen, false);
 	}
 
 	static void redo(WaypointListScreen screen) {
-		if (screen.redoStack.isEmpty()) {
+		moveThroughHistory(screen, true);
+	}
+
+	private static void moveThroughHistory(WaypointListScreen screen, boolean redo) {
+		UndoHistory history = WaypointUndoHistoryStore.current();
+		UndoState target = (redo ? history.redoStack : history.undoStack).peek();
+		if (target == null) return;
+		if (!hasCurrentExternalRevision(target)) {
+			history.undoStack.clear();
+			history.redoStack.clear();
+			screen.showStatusToast("Undo history cleared because shared waypoints changed.");
 			return;
 		}
-		if (!hasCurrentExternalRevision(screen.redoStack.peek())) {
-			discardStaleHistory(screen);
-			return;
-		}
-		UndoState state = WaypointUndoStackModel.redoTarget(screen.undoStack, screen.redoStack, captureUndoState(screen), WaypointListScreen.UNDO_LIMIT);
-		if (state == null) {
-			return;
-		}
+		UndoState current = captureUndoState(screen);
+		UndoState state = redo
+			? WaypointUndoStackModel.redoTarget(history.undoStack, history.redoStack, current, WaypointListScreen.UNDO_LIMIT)
+			: WaypointUndoStackModel.undoTarget(history.undoStack, history.redoStack, current);
 		restoreUndoState(screen, state);
 		screen.editUndoCaptured = false;
 	}
@@ -63,11 +59,9 @@ final class WaypointListUndoController {
 		return state != null && state.externalRevision == WaypointDataRevision.externalRevision();
 	}
 
-	private static void discardStaleHistory(WaypointListScreen screen) {
-		screen.undoStack.clear();
-		screen.redoStack.clear();
-		WaypointUndoHistoryStore.persistCurrent(screen.undoStack, screen.redoStack);
-		screen.showStatusToast("Undo history cleared because shared waypoints changed.");
+	static boolean belongsToCurrentContext(UndoState state) {
+		return state != null && state.context.equals(WaypointUndoHistoryStore.currentContext())
+			&& state.historyIdentity == WaypointUndoHistoryStore.current().identity;
 	}
 
 	static UndoState captureUndoState(WaypointListScreen screen) {
@@ -84,9 +78,7 @@ final class WaypointListUndoController {
 	}
 
 	static void restoreUndoState(WaypointListScreen screen, UndoState state) {
-		if (state == null) {
-			return;
-		}
+		if (!belongsToCurrentContext(state) || !hasCurrentExternalRevision(state)) return;
 		screen.closeContextMenu();
 		UiDropdown.closeAnyMenu();
 

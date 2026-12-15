@@ -15,6 +15,7 @@ final class WaypointListMouseClickHandler {
 		if (event == null) {
 			return false;
 		}
+		if (WaypointListTickController.refreshIfSelectionReplaced(screen)) return true;
 		if (screen.isUiInputBlockedNow()) {
 			// Prevent double-actions during short confirm/commit animations.
 			return true;

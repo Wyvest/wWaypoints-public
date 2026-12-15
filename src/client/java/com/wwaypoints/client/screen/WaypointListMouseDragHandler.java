@@ -27,6 +27,7 @@ final class WaypointListMouseDragHandler {
 		if (event == null) {
 			return false;
 		}
+		if (WaypointListTickController.refreshIfSelectionReplaced(screen)) return true;
 		float renderScaleX = WaypointListScaleAnimation.renderScaleX(screen);
 		float renderScaleY = WaypointListScaleAnimation.renderScaleY(screen);
 		event = WaypointListScaleAnimation.scaleMouseEvent(screen, event);
@@ -68,10 +69,7 @@ final class WaypointListMouseDragHandler {
 					return true;
 				}
 			} else {
-				screen.outlineOpacityHeaderDrag = false;
-				screen.fillOpacityHeaderDrag = false;
-				screen.hsvDragSv = false;
-				screen.hsvDragHue = false;
+				WaypointListScreenActions.cancelDetailsDrag(screen);
 			}
 			if (screen.pendingListBlankClick) {
 				if (WaypointListRules.shouldStartBlankListMarquee(
@@ -120,6 +118,7 @@ final class WaypointListMouseDragHandler {
 		if (event == null) {
 			return false;
 		}
+		if (WaypointListTickController.refreshIfSelectionReplaced(screen)) return true;
 		if (UiDropdown.handleGlobalRelease(event)) {
             WaypointListScrollbarInput.mouseReleased(screen, event);
             if (screen.draggingActive) screen.restoreDragCollapsedContainers();
@@ -128,8 +127,7 @@ final class WaypointListMouseDragHandler {
             screen.marqueeActive = false; screen.marqueeDragging = false;
             screen.pendingListBlankClick = false; screen.pendingMultiSelectClick = false;
             screen.pendingMultiSelectId = null;
-            screen.outlineOpacityHeaderDrag = false; screen.fillOpacityHeaderDrag = false;
-            screen.hsvDragSv = false; screen.hsvDragHue = false;
+            WaypointListScreenActions.cancelDetailsDrag(screen);
             screen.setDragging(false);
             return true;
         }

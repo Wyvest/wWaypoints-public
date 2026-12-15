@@ -1,5 +1,6 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.client.screen.WaypointUndoHistoryStore;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -155,6 +156,7 @@ public final class DeathWaypointRuntime {
 			if (!changed) {
 				continue;
 			}
+			WaypointUndoHistoryStore.invalidateDimension(key.id);
 			WaypointStorage.save(
 				currentWorldId,
 				key,
@@ -446,6 +448,7 @@ public final class DeathWaypointRuntime {
 	}
 
 	private static void saveLoadedDimension(String currentWorldId, String dimId, WaypointManager manager, WaypointStorage.LoadResult loaded) {
+		WaypointUndoHistoryStore.invalidateDimension(dimId);
 		WaypointStorage.saveByDimensionId(
 			currentWorldId,
 			dimId,

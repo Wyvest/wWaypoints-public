@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.FolderData;
+import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WaypointMenuNavigation;
@@ -38,6 +39,40 @@ class WaypointListTreeModelTest {
 
 		entries = build(manager, Set.of("inner"));
 		assertEquals(List.of("outer", "inner", "loose"), entries.stream().map(e -> e.waypoint.getId()).toList());
+	}
+
+	@Test
+	void proximityUsesOnlyVisibleMatchingMembersForTheCurrentSearchAndOrigin() {
+		Waypoint folder = waypoint("folder", Waypoint.Type.FOLDER);
+		Waypoint group = waypoint("group", Waypoint.Type.GROUP);
+		Waypoint near = waypoint("near", Waypoint.Type.NORMAL);
+		Waypoint far = waypoint("far", Waypoint.Type.NORMAL);
+		Waypoint loose = waypoint("loose", Waypoint.Type.NORMAL);
+		far.setPosition(new BlockPos(60, 0, 0));
+		loose.setPosition(new BlockPos(10, 0, 0));
+		GroupData groupData = new GroupData("group");
+		groupData.addMember("near");
+		groupData.addMember("far");
+		FolderData folderData = new FolderData("folder");
+		folderData.addMember("loose");
+		folderData.addMember("group");
+		WaypointManager manager = new WaypointManager();
+		manager.replaceAll(List.of(folder, group, near, far, loose), Map.of(),
+			Map.of("group", groupData), Map.of("folder", folderData));
+
+		var hits = Set.of("far", "loose");
+		assertEquals(List.of("folder", "loose", "group", "far"), proximityHits(manager, hits, BlockPos.ZERO));
+		assertEquals(List.of("folder", "group", "far", "loose"), proximityHits(manager, hits, far.getPosition()));
+		hits = Set.of("near", "far", "loose");
+		assertEquals(List.of("folder", "group", "near", "far", "loose"), proximityHits(manager, hits, BlockPos.ZERO));
+		near.setHidden(true);
+		assertEquals(List.of("folder", "loose", "group", "near", "far"), proximityHits(manager, hits, BlockPos.ZERO));
+	}
+
+	private static List<String> proximityHits(WaypointManager manager, Set<String> hits, BlockPos origin) {
+		return entryIds(WaypointListTreeModel.buildEntries(manager, hits, Set.of("group"), Set.of("folder"),
+			Set.of(), Set.of(), WaypointMenuNavigation.ScopeType.ROOT, null,
+			true, true, false, origin, new double[3], null));
 	}
 
 	private static List<ListEntry> build(WaypointManager manager, Set<String> foldedFolders) {

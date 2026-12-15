@@ -1,14 +1,27 @@
 package com.wwaypoints.client.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.wwaypoints.client.Waypoint;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
 class WaypointListSelectionControllerTest {
+	@Test
+	void searchProtectsPrefilledCoordinatesAndStyleOnlyDraftsButAllowsAnEmptyEditor() {
+		assertTrue(WaypointListCreateActions.hasDraftInput(false, "", "14", "", "19"));
+		assertTrue(WaypointListCreateActions.hasDraftInput(false, "Base", "", "", ""));
+		assertTrue(WaypointListCreateActions.hasDraftInput(false, "", "", "-12", ""));
+		assertTrue(WaypointListCreateActions.hasDraftInput(false, "", "", "", "0"));
+		assertTrue(WaypointListCreateActions.hasDraftInput(true, "", "", "", ""));
+		assertFalse(WaypointListCreateActions.hasDraftInput(false, "", " ", "", ""));
+	}
+
 	@Test
 	void searchSelectAllExcludesContextOnlyAncestors() {
 		ListEntry ancestor = entry(waypoint("ancestor", Waypoint.Type.FOLDER), true, false, 0);
@@ -23,6 +36,35 @@ class WaypointListSelectionControllerTest {
 			List.of("ancestor", "match"),
 			WaypointListSelectionController.selectAllIds(entries, false, Set.of())
 		);
+	}
+
+	@Test
+	void keyboardSearchSelectsOnlyDirectHitsInDisplayedOrder() {
+		List<ListEntry> entries = List.of(
+			entry(waypoint("folder", Waypoint.Type.FOLDER), true, false, 0),
+			entry(waypoint("group", Waypoint.Type.GROUP), false, true, 1),
+			entry(waypoint("leaf", Waypoint.Type.NORMAL), false, false, 2),
+			entry(waypoint("loose", Waypoint.Type.CLUMP), false, false, 0));
+		assertEquals(2, WaypointListKeyHandler.firstSearchMatch(entries, Set.of("loose", "leaf")));
+		assertEquals(1, WaypointListKeyHandler.firstSearchMatch(entries, Set.of("group", "leaf")));
+		assertEquals(0, WaypointListKeyHandler.firstSearchMatch(entries, Set.of("folder")));
+		assertEquals(-1, WaypointListKeyHandler.firstSearchMatch(entries, Set.of("outside")));
+	}
+
+	@Test
+	void editingAnActiveResultKeepsItVisibleOnlyWhileSelectedAndDoesNotAddSearchHits() {
+		Set<String> hits = Set.of("match");
+		Set<String> edits = new HashSet<>(List.of("renamed", "moved", "deselected"));
+		Set<String> displayed = WaypointListSearchListModel.displayedIds(hits, edits, "renamed", Set.of("moved"));
+		assertEquals(Set.of("renamed", "match", "moved"), displayed);
+		assertEquals(Set.of("match"), hits);
+		List<ListEntry> entries = List.of(
+			entry(waypoint("renamed", Waypoint.Type.NORMAL), false, false, 0),
+			entry(waypoint("match", Waypoint.Type.NORMAL), false, false, 0),
+			entry(waypoint("moved", Waypoint.Type.NORMAL), false, false, 0));
+		assertEquals(List.of("match"), WaypointListSelectionController.selectAllIds(entries, true, hits));
+		assertEquals(hits, WaypointListSearchListModel.displayedIds(hits, edits, "match", Set.of()));
+		assertEquals(hits, WaypointListSearchListModel.displayedIds(hits, edits, "renamed", Set.of()));
 	}
 
 	@Test

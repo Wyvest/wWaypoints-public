@@ -6,8 +6,6 @@ import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.WaypointDataRevision;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
-import com.wwaypoints.client.label.compose.LabelCompositions;
-import com.wwaypoints.client.label.preset.LabelGlobals;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -28,12 +26,9 @@ final class WaypointUndoSnapshotService {
 		double detailsScroll,
 		String searchText
 	) {
-		List<Waypoint> waypoints = new ArrayList<>();
+		List<Waypoint> waypoints = new ArrayList<>(manager.getInternal().size());
 		for (Waypoint wp : manager.getInternal()) {
-			Waypoint copy = copyWaypoint(wp);
-			if (copy != null) {
-				waypoints.add(copy);
-			}
+			if (wp != null) waypoints.add(new Waypoint(wp.getId(), wp));
 		}
 
 		Map<String, ClumpData> clumps = new HashMap<>();
@@ -68,47 +63,16 @@ final class WaypointUndoSnapshotService {
 		);
 	}
 
-	private static Waypoint copyWaypoint(Waypoint src) {
-		if (src == null) {
-			return null;
-		}
-		BlockPos pos = new BlockPos(src.getX(), src.getY(), src.getZ());
-		Waypoint dst = new Waypoint(src.getId(), pos, src.getName(), src.getColor(), src.getIconId(), src.isLocked(), src.getType());
-		dst.setColorHsv(src.getHueDeg(), src.getSaturation(), src.getValue());
-		dst.setDisplayMode(src.getDisplayMode());
-		dst.setLabelType(src.getLabelType());
-		dst.setIconLabelMode(src.getIconLabelMode());
-		dst.setHidden(src.isHidden());
-		dst.setDynamicY(src.isDynamicY());
-		dst.setDynamicYOffset(src.getDynamicYOffset());
-		dst.setFolderNavigationKeybind(src.getFolderNavigationKeybind());
-		dst.setSourcePresetId(src.getSourcePresetId());
-		dst.setLabelComposition(LabelCompositions.deepCopy(src.getLabelComposition()));
-		dst.setLabelGlobals(LabelGlobals.copy(src.getLabelGlobals()));
-		dst.setBlockModelShape(src.getBlockModelShape());
-
-		if (src.hasOutlineOpacityPercentOverride()) dst.setOutlineOpacityPercentOverride(src.getOutlineOpacityPercentOverride());
-		if (src.hasFillOpacityPercentOverride()) dst.setFillOpacityPercentOverride(src.getFillOpacityPercentOverride());
-		if (src.hasOutlineThicknessOverride()) dst.setOutlineThicknessOverride(src.getOutlineThicknessOverride());
-		if (src.hasIconScaleOverride()) dst.setIconScaleOverride(src.getIconScaleOverride());
-		if (src.hasShowDistanceOverride()) dst.setShowDistanceOverride(src.getShowDistanceOverride());
-		if (src.hasRenderThroughWallsOverride()) dst.setRenderThroughWallsOverride(src.getRenderThroughWallsOverride());
-		if (src.hasLabelFadeRangeOverride()) dst.setLabelFadeRangeOverride(src.getLabelFadeStartBlocksOverride(), src.getLabelFadeEndBlocksOverride());
-
-		dst.setAutoSupplyDrop(src.isAutoSupplyDrop());
-		dst.setAutoPickWaypoint(src.isAutoPickWaypoint());
-		dst.setDeathWaypoint(src.isDeathWaypoint());
-		return dst;
-	}
-
 	private static ClumpData copyClumpData(ClumpData src) {
 		ClumpData dst = new ClumpData(src.getId());
 		dst.copyStorageBaselineFrom(src);
 		dst.setOpen(src.isOpen());
 		for (ClumpData.Member m : src.getMembersByPos().values()) {
 			if (m == null || m.pos() == null) continue;
-			BlockPos pos = new BlockPos(m.pos().getX(), m.pos().getY(), m.pos().getZ());
-			dst.putMember(new ClumpData.Member(pos, m.name(), m.color(), m.iconId(), m.blockModelShape()));
+			// Plain members are immutable. Mutable positions and model boxes still need independent copies.
+			BlockPos pos = m.pos().immutable();
+			dst.putMember(pos == m.pos() && m.blockModelShape() == null
+				? m : new ClumpData.Member(pos, m.name(), m.color(), m.iconId(), m.blockModelShape()));
 		}
 		return dst;
 	}

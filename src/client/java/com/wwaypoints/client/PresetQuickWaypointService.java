@@ -2,6 +2,7 @@ package com.wwaypoints.client;
 
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
+import com.wwaypoints.client.screen.WaypointUndoHistoryStore;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -88,7 +89,11 @@ public final class PresetQuickWaypointService {
 				com.wwaypoints.client.sharing.PartyNewWaypointPlacement.placeCurrent(context.waypointManager(), context.config(), waypoint);
 			}
 			@Override public void saveWaypoints() { context.saveWaypoints(); }
-			@Override public void notifyWaypointsChanged() { com.wwaypoints.client.sharing.WaypointSharingService.get().onLocalWaypointsChanged(); }
+			@Override public void notifyWaypointsChanged() {
+				// A transfer may save the old world before the paint key is released.
+				WaypointUndoHistoryStore.invalidateDimension(com.wwaypoints.WaypointsClient.getActiveDimensionId());
+				com.wwaypoints.client.sharing.WaypointSharingService.get().onLocalWaypointsChanged();
+			}
 			@Override public void notifyWaypointMenuNavigationChangedIfOpen() { context.notifyNavigationChanged(); }
 			@Override public Logger logger() { return context.logger(); }
 		}));

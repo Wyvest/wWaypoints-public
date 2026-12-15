@@ -18,8 +18,11 @@ final class WaypointStoragePaths {
 		return ModPaths.baseDir().resolve(worldId + ".json");
 	}
 	static Path getPath(String worldId, DimensionKey dimension) {
+		return getPath(worldId, dimension, WaypointStorage.getActiveLocation());
+	}
+
+	static Path getPath(String worldId, DimensionKey dimension, WaypointStorage.WorldLocation loc) {
 		DimensionKey dim = dimension != null ? dimension : DimensionKey.OVERWORLD;
-		WaypointStorage.WorldLocation loc = WaypointStorage.getActiveLocation();
 		if (loc != null) {
 			return ModPaths.worldDir(loc.kind(), loc.safeName()).resolve(ModPaths.dimensionFileName(dim.id));
 		}
@@ -27,16 +30,22 @@ final class WaypointStoragePaths {
 		return dir.resolve(dim.fileName);
 	}
 	static Path getPathForDimensionId(String worldId, String dimensionId) {
-		WaypointStorage.WorldLocation loc = WaypointStorage.getActiveLocation();
-		if (loc != null) {
-			return ModPaths.worldDir(loc.kind(), loc.safeName()).resolve(ModPaths.dimensionFileName(dimensionId));
-		}
-		DimensionKey dim = DimensionKey.fromId(dimensionId);
-		if (dim.id.equals(dimensionId)) {
-			return getPath(worldId, dim);
-		}
-		return ModPaths.worldsDir().resolve(worldId).resolve(ModPaths.dimensionFileName(dimensionId));
+		return getPathForDimensionId(worldId, dimensionId, WaypointStorage.getActiveLocation());
 	}
+
+	static Path getPathForDimensionId(String worldId, String dimensionId, WaypointStorage.WorldLocation loc) {
+		Path directory = loc != null ? ModPaths.worldDir(loc.kind(), loc.safeName()) : ModPaths.worldsDir().resolve(worldId);
+		return directory.resolve(dimensionFileName(loc, dimensionId));
+	}
+
+	static String dimensionFileName(WaypointStorage.WorldLocation loc, String dimensionId) {
+		if (loc == null) {
+			DimensionKey dim = DimensionKey.fromId(dimensionId);
+			if (dim.id.equals(dimensionId)) return dim.fileName;
+		}
+		return ModPaths.dimensionFileName(dimensionId);
+	}
+
 	static List<String> listDimensionIdsForActiveLocation() {
 		WaypointStorage.WorldLocation loc = WaypointStorage.getActiveLocation();
 		if (loc == null) return List.of();

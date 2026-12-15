@@ -1,6 +1,8 @@
 package com.wwaypoints.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.wwaypoints.client.screen.WaypointUndoHistoryStore;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -46,6 +48,8 @@ public final class QuickWaypointController {
 	};
 
 	private final Context context;
+	private BooleanSupplier pressOwner;
+	private boolean waitForRelease;
 	private final BlockPos.MutableBlockPos tmpQuickPos = new BlockPos.MutableBlockPos();
 	private final BlockPos.MutableBlockPos tmpQuickNeighbor = new BlockPos.MutableBlockPos();
 	private boolean down;
@@ -80,15 +84,15 @@ public final class QuickWaypointController {
 			return;
 		}
 		if (createWaypointKey.isUnbound()) {
-			if (down) {
+			if (!cancelStalePress(false) && down) {
 				finishPress(client);
 			}
 			return;
 		}
 		boolean clicked = drainClicks(createWaypointKey);
-		boolean keyDown = (createWaypointKey.isDown() || isBoundKeyPhysicallyDown(createWaypointKey, client))
-			&& !KeybindModifierGuard.blockingModifierDown(createWaypointKey);
-		if (keyDown) {
+		boolean pressed = createWaypointKey.isDown() || isBoundKeyPhysicallyDown(createWaypointKey, client);
+		if (cancelStalePress(pressed)) return;
+		if (pressed && !KeybindModifierGuard.blockingModifierDown(createWaypointKey)) {
 			if (!down) {
 				beginPress(client);
 			} else {
@@ -101,6 +105,15 @@ public final class QuickWaypointController {
 			beginPress(client);
 			finishPress(client);
 		}
+	}
+
+	// The transfer has already saved the old manager. Discard its tap/paint state and
+	// consume the rest of this press so a held key cannot edit the destination.
+	boolean cancelStalePress(boolean keyDown) {
+		if (!waitForRelease && (pressOwner == null || pressOwner.getAsBoolean())) return false;
+		resetHoldState();
+		waitForRelease = keyDown;
+		return true;
 	}
 
 	private static boolean drainClicks(KeyMapping keyMapping) {
@@ -130,6 +143,7 @@ public final class QuickWaypointController {
 	}
 
 	private void beginPress(Minecraft client) {
+		pressOwner = WaypointUndoHistoryStore.currentSaveGuard();
 		pressedAtMs = System.currentTimeMillis();
 		down = true;
 		pressSneaking = isSneaking(client);
@@ -248,6 +262,7 @@ public final class QuickWaypointController {
 	}
 
 	private void resetHoldState() {
+		pressOwner = null;
 		down = false;
 		pressedAtMs = 0L;
 		pressSneaking = false;

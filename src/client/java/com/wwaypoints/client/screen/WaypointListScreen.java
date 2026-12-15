@@ -150,16 +150,12 @@ public class WaypointListScreen extends WaypointListScreenState {
 
 	@Override
 	public void removed() {
+		WaypointListTickController.flushPendingEdits(this);
 		super.removed();
-		WaypointListTickController.persistUndoHistoryForCurrentContext(this);
 	}
 
 	public void onExternalNavigationChanged() {
 		onNavigationChanged();
-	}
-
-	void loadUndoHistoryForCurrentContextIfNeeded() {
-		undoHistoryLoaded = WaypointUndoHistoryStore.loadCurrentIfNeeded(undoHistoryLoaded, undoStack, redoStack);
 	}
 
 	public void requestRefresh() {
@@ -305,7 +301,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	void pushUndoState(UndoState state) {
-		WaypointListUndoController.pushUndoState(this, state);
+		WaypointListUndoController.pushUndoState(state);
 	}
 
 	void pushUndoStateForEditIfNeeded(String key) {
@@ -435,6 +431,10 @@ public class WaypointListScreen extends WaypointListScreenState {
 		if (layoutRowTops == null) {
 			return null;
 		}
+		if (listLayout.uniform()) {
+			return WaypointListHitGeometry.uniformEntryAt(mouseY, listEntries, layoutRowTops,
+				listTop, listHeight, listSpacing, listRowHeight);
+		}
 		return WaypointListHitGeometry.entryAt(mouseY, listEntries, layoutRowTops, layoutRowClipTops,
 			layoutRowClipBottoms, layoutRowReveal, listTop, listHeight, listRowHeight);
 	}
@@ -494,6 +494,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	void rebuildList() {
+		listLayout.invalidate();
 		listEntries.clear();
 		listEntries.addAll(WaypointListSearchListModel.buildListEntries(this));
 		int content = listEntries.isEmpty() ? 0 : (listEntries.size() * listSpacing - listRowGap);
@@ -657,16 +658,8 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	void markDirty() {
-		dirty = true;
-		lastDirtyAtMs = System.currentTimeMillis();
-		java.util.List<Waypoint> edited = isBulkEditActive() ? currentBulkEditSelection()
-			: selected != null ? java.util.List.of(selected) : java.util.List.of();
-		partyPersonalFolderColorDirty |= com.wwaypoints.client.sharing.PartyPersonalFolderService.rememberEditedColor(
-			WaypointsClient.waypointManager, WaypointsClient.getConfig(), edited
-		);
-		com.wwaypoints.client.sharing.WaypointSharingService.get().onLocalWaypointsChanged();
+		WaypointListTickController.markDirty(this);
 	}
-
 
 	String iconIdForWorldBlock(BlockPos pos) {
 		return WorldBlockIconService.iconIdForWorldBlock(pos);
@@ -701,7 +694,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	void closeScreen() {
-		WaypointListTickController.flushPendingConfig(this);
+		WaypointListTickController.flushPendingEdits(this);
 		if (mapEditorOnly) {
 			WaypointListDeleteActions.flushPendingDeleteAnimation(this);
 			if (client() != null) {
@@ -846,7 +839,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 		return WaypointListFoldAnimationModel.folderIconTexture(
 			folderId,
 			folded,
-			WaypointListFoldAnimationModel.easedProgress(folderId, folderAnimProgress, folderAnimTargets, foldedFolderIds),
+			isSearchActive() ? 1.0f : WaypointListFoldAnimationModel.easedProgress(folderId, folderAnimProgress, folderAnimTargets, foldedFolderIds),
 			FOLDER_CLOSED_ICON_TEX,
 			FOLDER_OPEN_ICON_TEX,
 			FOLDER_HALF_ICON_TEX

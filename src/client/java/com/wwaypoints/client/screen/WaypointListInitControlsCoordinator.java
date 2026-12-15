@@ -13,6 +13,7 @@ final class WaypointListInitControlsCoordinator {
 
 	static void initScreen(WaypointListScreen screen) {
 		boolean prevInitialized = screen.nameField != null;
+		if (prevInitialized) WaypointListNavigationActions.resetIfContextChanged(screen);
 		Minecraft mc = Minecraft.getInstance();
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
@@ -41,10 +42,6 @@ final class WaypointListInitControlsCoordinator {
 
 		screen.clearWaypointWidgets();
 		UiDropdown.closeAnyMenu();
-
-		if (!prevInitialized) {
-			screen.loadUndoHistoryForCurrentContextIfNeeded();
-		}
 
 		screen.screenScale = WaypointListScreen.computeMenuScreenScale(mc, WaypointsClient.getConfig(), actualW, actualH);
 		screen.width = Math.max(1, Math.round(actualW / screen.screenScale));
@@ -79,7 +76,7 @@ final class WaypointListInitControlsCoordinator {
 		WaypointListWindowControls.addCloseButton(screen);
 
 		initListHeaderControls(screen, compact, frameLayout.largeCompact(), screen.detailsTop + headerHeight + headerGap + screen.screenFont().lineHeight + 4);
-		refreshNavigationStateAfterHeaderInit(screen);
+		WaypointListNavigationActions.reloadNavigation(screen);
 		if (screen.mapEditorOnly && !(screen instanceof WaypointMapListPanel)) {
 			screen.backButton.visible = false;
 			screen.folderToggleButton.visible = false;
@@ -191,6 +188,15 @@ final class WaypointListInitControlsCoordinator {
 		screen.addWaypointWidget(screen.deleteOnArrivalToggleButton);
 	}
 
+	static void configureSearchField(WaypointListScreen screen, EditBox previous) {
+		EditBox search = screen.searchBox;
+		// Restore the query before binding the responder. The editor fields are still being created.
+		SearchEditBoxFactory.restore(search, previous);
+		search.setResponder(query -> {
+			if (!screen.searchIndex.filteredText(search.getValue())) WaypointListSearchListModel.onSearchChanged(screen);
+		});
+	}
+
 	static void initListHeaderControls(WaypointListScreen screen, boolean compact, boolean largeCompact, int searchY) {
 		WaypointListHeaderLayout.Initial layout = WaypointListHeaderLayout.initial(compact, largeCompact, screen.uiScale, screen.listWidth);
 		int dimBtnH = layout.buttonHeight();
@@ -219,14 +225,9 @@ final class WaypointListInitControlsCoordinator {
 		screen.addWaypointWidget(screen.addWaypointButton);
 
 		int searchX = addWaypointX + addWaypointW + addWaypointGap;
-		screen.searchBox = SearchEditBoxFactory.create(screen.waypointListFont(), searchX, searchY, searchW, dimBtnH, Component.literal("Search"));
-		screen.searchBox.setHint(Component.literal(largeCompact ? "Search" : "Search..."));
-		screen.searchBox.setResponder(query -> {
-			screen.applySearchFilter();
-			screen.rebuildList();
-			WaypointListSelectionController.reconcileVisibleSelection(screen);
-			screen.updateFolderToggleButtonState();
-		});
+		EditBox previousSearch = screen.searchBox;
+		screen.searchBox = SearchEditBoxFactory.forWaypointList(screen.waypointListFont(), searchX, searchY, searchW, dimBtnH, largeCompact);
+		configureSearchField(screen, previousSearch);
 		screen.addWaypointWidget(screen.searchBox);
 
 		screen.menuDimension = DimensionOption.fromDimensionId(WaypointsClient.getActiveDimensionId());
@@ -239,32 +240,7 @@ final class WaypointListInitControlsCoordinator {
 			screen.menuDimension,
 			v -> v != null ? v.label : "",
 			v -> v != null ? v.icon : null,
-			value -> {
-				screen.menuDimension = value != null ? value : DimensionOption.OVERWORLD;
-				WaypointsClient.setWaypointMenuDimensionOverride(screen.menuDimension.dimensionId);
-				screen.contextMenuOpen = false;
-				screen.draggingActive = false;
-				screen.draggingEntry = null;
-				screen.marqueeActive = false;
-				screen.marqueeDragging = false;
-				screen.loadFoldedGroupsForCurrentContext();
-				screen.loadFoldedFoldersForCurrentContext();
-				screen.navState = WaypointsClient.getWaypointMenuNavigationForCurrentContext();
-				if (screen.backButton != null) {
-					screen.backButton.active = screen.navState != null && screen.navState.canGoBack();
-				}
-				screen.updateFolderToggleButtonState();
-				screen.listScroll = 0.0;
-				screen.detailsScroll = 0.0;
-				screen.clearMultiSelection();
-				screen.selected = null;
-				screen.selectedSnapshot = null;
-				screen.dirty = false;
-				screen.enterCreateMode(true);
-				screen.applySearchFilter();
-				screen.rebuildList();
-				screen.updateActionButtons();
-			}
+			value -> WaypointListNavigationActions.switchDimension(screen, value)
 		);
 		screen.addWaypointWidget(screen.dimensionButton);
 		screen.invitationButton = new SharingInvitationButton(
@@ -279,16 +255,6 @@ final class WaypointListInitControlsCoordinator {
 		screen.invitationButton.visible = !screen.mapEditorOnly && screen.renderedInvitationCount > 0;
 		screen.addWaypointWidget(screen.invitationButton);
 		screen.updateBackButtonState();
-		screen.updateFolderToggleButtonState();
-	}
-
-	static void refreshNavigationStateAfterHeaderInit(WaypointListScreen screen) {
-		screen.loadFoldedGroupsForCurrentContext();
-		screen.loadFoldedFoldersForCurrentContext();
-		screen.navState = WaypointsClient.getWaypointMenuNavigationForCurrentContext();
-		if (screen.backButton != null) {
-			screen.backButton.active = screen.navState != null && screen.navState.canGoBack();
-		}
 		screen.updateFolderToggleButtonState();
 	}
 
@@ -671,7 +637,7 @@ final class WaypointListInitControlsCoordinator {
 			targetId = screen.resumeSelectedId;
 		} else if (screen.resumeCreateMode) {
 			restoreCreate = true;
-		} else if (screen.initialSelectedId != null) {
+		} else if (!prevInitialized && screen.initialSelectedId != null) {
 			targetId = screen.initialSelectedId;
 		} else if (prevSelectedId != null) {
 			targetId = prevSelectedId;
@@ -684,7 +650,8 @@ final class WaypointListInitControlsCoordinator {
 			if (initial != null) {
 				screen.selectWaypoint(initial);
 			} else {
-				restoreCreate = true;
+				// The selected waypoint was removed while another screen was open.
+				screen.enterCreateMode(true);
 			}
 		}
 
@@ -692,7 +659,6 @@ final class WaypointListInitControlsCoordinator {
 			screen.clearMultiSelection();
 			screen.selected = null;
 			screen.selectedSnapshot = null;
-			screen.dirty = false;
 			screen.suppressFieldUpdates = true;
 			screen.nameField.setValue(prevName != null ? prevName : "");
 			screen.xField.setValue(prevX != null ? prevX : "");
@@ -708,7 +674,7 @@ final class WaypointListInitControlsCoordinator {
 			) {
 				screen.applyCreateCoordHints(WaypointsClient.standingWaypointPos(screen.minecraftClient().player));
 			}
-		} else if (screen.selected == null && !prevInitialized) {
+		} else if (targetId == null && screen.selected == null && !prevInitialized) {
 			if (screen.initialCreatePreset != null) {
 				screen.enterCreateModeFromPreset(screen.initialCreatePreset);
 			} else if (screen.initialCreatePos != null) {

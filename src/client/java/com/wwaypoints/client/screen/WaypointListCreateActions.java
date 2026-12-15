@@ -18,6 +18,7 @@ import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.sharing.PartyNewWaypointPlacement;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.BlockPos;
 
 import java.util.function.Consumer;
@@ -208,8 +209,12 @@ final class WaypointListCreateActions {
 		WaypointListSelectionController.setPassiveSelectedId(screen, null);
 		screen.selected = null;
 		screen.selectedSnapshot = null;
-		screen.dirty = false;
-		screen.createDraftTouched = false;
+		if (!screen.searchEditIds.isEmpty()) {
+			screen.searchEditIds.clear();
+			screen.rebuildList();
+		}
+		screen.createDraftTextTouched = false;
+		screen.createDraftStyleTouched = false;
 		screen.editUndoCaptured = false;
 		screen.nameField.setValue("");
 
@@ -298,19 +303,25 @@ final class WaypointListCreateActions {
 	}
 
 	static boolean isCreateDraftInProgress(WaypointListScreen screen) {
-		if (screen.selected != null || !screen.createDraftTouched) {
-			return false;
-		}
-		if (screen.nameField != null && !screen.nameField.getValue().isBlank()) {
-			return true;
-		}
-		if (screen.xField != null && !screen.xField.getValue().isBlank()) {
-			return true;
-		}
-		if (screen.yField != null && !screen.yField.getValue().isBlank()) {
-			return true;
-		}
-		return screen.zField != null && !screen.zField.getValue().isBlank();
+		return screen.selected == null && (screen.createDraftTextTouched || screen.createDraftStyleTouched)
+			&& hasDraftInput(screen, false);
+	}
+
+	// A chat preset can fill fields without triggering a text edit. Style changes can stand alone.
+	static boolean searchWouldDiscardDraft(WaypointListScreen screen) {
+		return screen.selected == null && hasDraftInput(screen, screen.createDraftStyleTouched);
+	}
+
+	private static boolean hasDraftInput(WaypointListScreen screen, boolean styleEdited) {
+		return hasDraftInput(styleEdited, value(screen.nameField), value(screen.xField), value(screen.yField), value(screen.zField));
+	}
+
+	static boolean hasDraftInput(boolean styleEdited, String name, String x, String y, String z) {
+		return styleEdited || !name.isBlank() || !x.isBlank() || !y.isBlank() || !z.isBlank();
+	}
+
+	private static String value(EditBox field) {
+		return field == null ? "" : field.getValue();
 	}
 
 	static void primaryAction(WaypointListScreen screen) {

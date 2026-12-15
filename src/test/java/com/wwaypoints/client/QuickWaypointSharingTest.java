@@ -1,5 +1,6 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.client.screen.WaypointUndoHistoryStore;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
@@ -62,6 +63,40 @@ class QuickWaypointSharingTest {
 		controller.paintAt(pos.asLong());
 		assertSame(locked, manager.getById(locked.getId()));
 		assertEquals(0, changes.get());
+	}
+
+	@Test
+	void aHeldKeyCannotCarryAnEraseIntoTheNextSaveOrSaveOnRelease() throws Exception {
+		var manager = new WaypointManager();
+		BlockPos pos = new BlockPos(10, 70, 10);
+		manager.createWaypoint(pos, "", 0, "", false, Waypoint.Type.NORMAL);
+		var saves = new AtomicInteger();
+		var controller = controller(manager, new AtomicInteger(), saves, () -> {});
+		var previous = WaypointStorage.getActiveLocation();
+		try {
+			WaypointStorage.setActiveLocation(new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, "A"));
+			var original = WaypointUndoHistoryStore.currentSaveGuard();
+			set(controller, "pressOwner", original);
+			set(controller, "down", true);
+			set(controller, "held", true);
+			set(controller, "paintSubtractMode", true);
+			set(controller, "paintSubtractSinglesOnly", true);
+			controller.paintAt(pos.asLong());
+			assertTrue(manager.getWaypoints().isEmpty());
+			assertFalse(controller.cancelStalePress(true));
+
+			WaypointStorage.setActiveLocation(new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, "B"));
+			var fresh = manager.createWaypoint(pos, "", 0, "", false, Waypoint.Type.NORMAL);
+			assertFalse(original.getAsBoolean());
+			assertTrue(controller.cancelStalePress(true));
+			assertTrue(controller.cancelStalePress(true));
+			assertTrue(controller.cancelStalePress(false));
+			assertFalse(controller.cancelStalePress(true));
+			assertSame(fresh, manager.getWaypointAt(pos));
+			assertEquals(0, saves.get());
+		} finally {
+			WaypointStorage.setActiveLocation(previous);
+		}
 	}
 
 	private static QuickWaypointController controller(WaypointManager manager, AtomicInteger changes,

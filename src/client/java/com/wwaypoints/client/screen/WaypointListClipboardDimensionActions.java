@@ -153,25 +153,7 @@ final class WaypointListClipboardDimensionActions {
 	static void copyWaypointToConvertedDimensionAndNavigate(WaypointListScreen screen, Waypoint waypoint, DimensionOption targetDimension) {
 		String convertedId = copyWaypointToConvertedDimension(screen, waypoint, targetDimension);
 		if (convertedId == null) return;
-		screen.menuDimension = targetDimension;
-		WaypointsClient.setWaypointMenuDimensionOverride(targetDimension.dimensionId);
-		if (screen.dimensionButton != null) screen.dimensionButton.setValue(targetDimension);
-		screen.contextMenuOpen = false;
-		screen.loadFoldedGroupsForCurrentContext();
-		screen.loadFoldedFoldersForCurrentContext();
-		screen.navState = WaypointsClient.getWaypointMenuNavigationForCurrentContext();
-		if (screen.backButton != null) screen.backButton.active = screen.navState != null && screen.navState.canGoBack();
-		screen.updateFolderToggleButtonState();
-		screen.listScroll = 0.0;
-		screen.detailsScroll = 0.0;
-		screen.clearMultiSelection();
-		screen.selected = null;
-		screen.selectedSnapshot = null;
-		screen.dirty = false;
-		screen.enterCreateMode(true);
-		screen.applySearchFilter();
-		screen.rebuildList();
-		screen.updateActionButtons();
+		WaypointListNavigationActions.switchDimension(screen, targetDimension);
 		screen.lastDimConvertHighlightAtMs = System.currentTimeMillis();
 		screen.lastDimConvertHighlightId = convertedId;
 	}

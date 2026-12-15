@@ -56,7 +56,7 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		windowTop = panelTop;
 		windowWidth = panelWidth;
 		windowHeight = panelHeight;
-		layoutRowTops = null;
+		layoutHeaderControls();
 	}
 
 	private void layoutHeaderControls() {
@@ -112,6 +112,7 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 
 	public boolean panelMouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
+		if (WaypointListTickController.refreshIfSelectionReplaced(this)) return contains(event.x(), event.y());
 		if (contextMenuOpen) {
 			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleContextMenuClick(event.x(), event.y())) return true;
 			if (!isMouseOverContextMenu(event.x(), event.y())) closeContextMenu();
@@ -120,10 +121,12 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		if (!contains(event.x(), event.y())) return false;
 		layoutHeaderControls();
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && searchBox.isMouseOver(event.x(), event.y())) {
+			setFocused(searchBox);
 			searchBox.setFocused(true);
 			com.wwaypoints.client.compat.InputCompat.mouseClicked(searchBox, event, doubleClick);
 			return true;
 		}
+		if (getFocused() == searchBox) setFocused(null);
 		searchBox.setFocused(false);
 		if (backButton.mouseClicked(event, doubleClick)
 			|| (folderToggleButton.visible && folderToggleButton.mouseClicked(event, doubleClick))) return true;
@@ -169,11 +172,14 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 			draggingStartX = (int)event.x();
 			draggingStartY = (int)event.y();
 		}
-		if (!isOverFoldControl(entry, event.x()) && entry.waypoint.getType() != Waypoint.Type.FOLDER && actions != null) {
-			double[] position = mapPosition(entry.waypoint);
-			actions.focus(entry.waypoint.getId(), position[0], position[1], focusHalfWidth(entry.waypoint));
-		}
+		if (!isOverFoldControl(entry, event.x())) focusOnMap(entry.waypoint);
 		return true;
+	}
+
+	void focusOnMap(Waypoint waypoint) {
+		if (waypoint.getType() == Waypoint.Type.FOLDER || actions == null) return;
+		double[] position = mapPosition(waypoint);
+		actions.focus(waypoint.getId(), position[0], position[1], focusHalfWidth(waypoint));
 	}
 
 	public boolean panelMouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
@@ -204,10 +210,12 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 
 	public boolean panelKeyPressed(KeyEvent event) {
 		if (event == null) return false;
+		if (WaypointListTickController.refreshIfSelectionReplaced(this)) return true;
 		if (event.key() == GLFW.GLFW_KEY_ESCAPE && contextMenuOpen) {
 			closeContextMenu();
 			return true;
 		}
+		if (WaypointListKeyHandler.handleSearchKey(this, event)) return true;
 		return searchBox != null && searchBox.isFocused()
 			&& com.wwaypoints.client.compat.InputCompat.keyPressed(searchBox, event);
 	}
@@ -234,6 +242,7 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		closeContextMenu();
 		WaypointListSelectionController.clearMultiSelection(this);
 		if (nav() != null) nav().resetToRoot();
+		resetFoldAnimations();
 		String groupId = manager.getGroupIdForWaypoint(waypointId);
 		if (groupId != null) foldedGroupIds.remove(groupId);
 		for (String folderId : manager.getFolderPathForWaypoint(waypointId)) foldedFolderIds.remove(folderId);
@@ -245,11 +254,9 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		selectWaypoint(waypoint);
 		for (int index = 0; index < listEntries.size(); index++) {
 			if (!waypointId.equals(listEntries.get(index).waypoint.getId())) continue;
-			layoutRowTops = null;
 			ensureLayoutCache();
 			int desiredTop = listTop + Math.max(0, (listHeight - listRowHeight) / 2);
 			listScroll = clampListScroll(listScroll + rowTopForIndex(index) - desiredTop, (int)Math.ceil(layoutContentHeight));
-			layoutRowTops = null;
 			break;
 		}
 	}

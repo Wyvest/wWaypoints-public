@@ -50,6 +50,7 @@ final class WaypointListBlockLabelEditActions {
 		} else {
 			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null) {
+				screen.createDraftStyleTouched = true;
 				d.displayMode = next;
 				if (next.includesLabel() && (d.labelType == null || d.labelType == Waypoint.LabelType.NONE)) {
 					d.labelType = Waypoint.LabelType.INITIAL;
@@ -244,6 +245,7 @@ final class WaypointListBlockLabelEditActions {
 			if (d == null) {
 				return;
 			}
+			screen.createDraftStyleTouched = true;
 			if (matchesDefault) {
 				d.labelFadeStartBlocks = null;
 				d.labelFadeEndBlocks = null;
@@ -361,6 +363,7 @@ final class WaypointListBlockLabelEditActions {
 		if (screen.selected == null) {
 			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null) {
+				screen.createDraftStyleTouched = true;
 				d.showDistance = next;
 			}
 		}
@@ -415,6 +418,7 @@ final class WaypointListBlockLabelEditActions {
 		if (screen.selected == null) {
 			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null) {
+				screen.createDraftStyleTouched = true;
 				d.blockThroughWalls = next;
 			}
 		}
@@ -436,6 +440,7 @@ final class WaypointListBlockLabelEditActions {
 		if (screen.selected == null && !screen.isBulkEditActive()) {
 			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null) {
+				screen.createDraftStyleTouched = true;
 				d.outlineThickness = Math.abs(value - global) < 0.0001f ? null : value;
 			}
 			return;
@@ -487,6 +492,7 @@ final class WaypointListBlockLabelEditActions {
 		if (screen.selected == null && !screen.isBulkEditActive()) {
 			WaypointCreationStyle d = screen.createDraftStyle();
 			if (d != null) {
+				screen.createDraftStyleTouched = true;
 				d.iconScale = Math.abs(value - global) < 0.0001f ? null : value;
 			}
 			return;

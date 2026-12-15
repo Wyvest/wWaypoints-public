@@ -40,12 +40,16 @@ final class HoldToConfirmTextureButton extends com.wwaypoints.client.compat.Comp
 		return super.mouseClicked(event, doubleClick);
 	}
 
+	void cancelHold() {
+		holding = false;
+		confirmedDuringHold = false;
+		holdStartedAtMs = 0L;
+	}
+
 	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
 		if (event != null && event.button() == 0) {
-			holding = false;
-			confirmedDuringHold = false;
-			holdStartedAtMs = 0L;
+			cancelHold();
 		}
 		return super.mouseReleased(event);
 	}
@@ -58,9 +62,7 @@ final class HoldToConfirmTextureButton extends com.wwaypoints.client.compat.Comp
 		int h = getHeight();
 		boolean hovered = isHovered;
 		if (holding && (!active || !visible || !hovered)) {
-			holding = false;
-			confirmedDuringHold = false;
-			holdStartedAtMs = 0L;
+			cancelHold();
 		}
 
 		float progress = 0.0F;
@@ -128,6 +130,6 @@ final class HoldToConfirmTextureButton extends com.wwaypoints.client.compat.Comp
 	@Override
 	protected void updateWidgetNarration(NarrationElementOutput out) {
 		out.add(NarratedElementType.TITLE, getMessage());
-		out.add(NarratedElementType.USAGE, Component.literal("Hold for three seconds to confirm."));
+		out.add(NarratedElementType.USAGE, Component.literal("Hold to confirm."));
 	}
 }

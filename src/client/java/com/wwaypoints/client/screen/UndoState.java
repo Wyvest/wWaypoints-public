@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Set;
 
 final class UndoState {
+	final WaypointUndoHistoryStore.Context context = WaypointUndoHistoryStore.currentContext();
+	final Object historyIdentity = WaypointUndoHistoryStore.current().identity;
 	final List<Waypoint> waypoints;
 	final Map<String, ClumpData> clumpsById;
 	final Map<String, GroupData> groupsById;

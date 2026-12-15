@@ -11,16 +11,18 @@ final class WaypointListFieldChangeController {
 	}
 
 	static void onNameFieldChanged(WaypointListScreen screen, String value) {
-		if (screen.suppressFieldUpdates) {
+		if (screen.suppressFieldUpdates || WaypointListTickController.refreshIfSelectionReplaced(screen)) {
 			return;
 		}
+		// EditBox can notify twice for setValue, including the old text after a synchronous selection change.
+		if (screen.nameField != null && !java.util.Objects.equals(screen.nameField.getValue(), value)) return;
 		List<Waypoint> bulkSelection = screen.currentBulkEditSelection();
 		if (!bulkSelection.isEmpty() && screen.currentBulkEditCollection() != null) {
 			applyBulkNameFieldChange(screen, value, bulkSelection);
 			return;
 		}
 		if (screen.selected == null && value != null && !value.isBlank()) {
-			screen.createDraftTouched = true;
+			screen.createDraftTextTouched = true;
 		}
 		if (screen.selected != null) {
 			applySelectedNameFieldChange(screen, value);
@@ -79,10 +81,9 @@ final class WaypointListFieldChangeController {
 			screen.updateActionButtons();
 			return;
 		}
-		if (!nextName.equals(priorName)) {
-			screen.pushUndoStateForEditIfNeeded("name");
-			screen.selected.setName(nextName);
-		}
+		if (nextName.equals(priorName)) return;
+		screen.pushUndoStateForEditIfNeeded("name");
+		screen.selected.setName(nextName);
 		if (screen.selected.getType() == Waypoint.Type.CLUMP) {
 			WaypointsClient.waypointManager.markClumpDisplayNamesDirty();
 		}
@@ -92,14 +93,12 @@ final class WaypointListFieldChangeController {
 
 	static void refreshListAfterNameEditIfNeeded(WaypointListScreen screen) {
 		if (WaypointListSearchListModel.shouldRefreshAfterNameEdit(screen.currentSortOrder(), screen.searchBox != null ? screen.searchBox.getValue() : null)) {
-			screen.applySearchFilter();
-			screen.rebuildList();
-			WaypointListSelectionController.reconcileVisibleSelection(screen);
+			WaypointListSearchListModel.refreshEditedRows(screen);
 		}
 	}
 
 	static void onCoordsChanged(WaypointListScreen screen) {
-		if (screen.suppressFieldUpdates) {
+		if (screen.suppressFieldUpdates || WaypointListTickController.refreshIfSelectionReplaced(screen)) {
 			return;
 		}
 		if (screen.selected == null) {
@@ -107,7 +106,7 @@ final class WaypointListFieldChangeController {
 				|| (screen.yField != null && !screen.yField.getValue().isBlank())
 				|| (screen.zField != null && !screen.zField.getValue().isBlank());
 			if (anyCoords) {
-				screen.createDraftTouched = true;
+				screen.createDraftTextTouched = true;
 			}
 			screen.updateActionButtons();
 			return;
@@ -145,8 +144,9 @@ final class WaypointListFieldChangeController {
 			screen.selected.setPosition(newPos);
 			screen.selected.setDynamicY(dynamicY);
 			screen.selected.setDynamicYOffset(dynamicYOffset);
+			screen.markDirty();
+			if (screen.isSearchActive()) WaypointListSearchListModel.refreshEditedRows(screen);
 		}
-		screen.markDirty();
 		screen.updateActionButtons();
 	}
 }

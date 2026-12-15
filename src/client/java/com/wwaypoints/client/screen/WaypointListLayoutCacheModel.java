@@ -1,6 +1,6 @@
 package com.wwaypoints.client.screen;
 
-import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,7 +10,79 @@ import net.minecraft.util.Mth;
 final class WaypointListLayoutCacheModel {
 	private static final float MIN_REVEAL_SPAN = 0.001f;
 
-	private WaypointListLayoutCacheModel() {
+	private static final Result EMPTY = new Result(null, null, null, null, 0.0);
+
+	private final Function<ListEntry, Float> entryProgress;
+	private final Function<String, Float> folderProgress;
+	private final Function<String, Float> groupProgress;
+	private Result layout = EMPTY;
+	private int count = -1;
+	private int top;
+	private int height;
+	private double scroll;
+	private int spacing;
+	private int gap;
+	private boolean animated;
+
+	WaypointListLayoutCacheModel(Function<ListEntry, Float> entryProgress,
+		Function<String, Float> folderProgress, Function<String, Float> groupProgress) {
+		this.entryProgress = entryProgress;
+		this.folderProgress = folderProgress;
+		this.groupProgress = groupProgress;
+	}
+
+	// Content and animation can change without changing the number of rows.
+	void invalidate() {
+		count = -1;
+	}
+
+	Result layout(List<ListEntry> entries, int top, int height, double scroll, int spacing, int gap, boolean animated) {
+		boolean sameBounds = count == entries.size() && this.top == top && this.height == height
+			&& this.spacing == spacing && this.gap == gap && this.animated == animated;
+		if (sameBounds && this.scroll == scroll) return layout;
+
+		this.count = entries.size();
+		this.top = top;
+		this.height = height;
+		this.scroll = scroll;
+		this.spacing = spacing;
+		this.gap = gap;
+		this.animated = animated;
+		if (count == 0) {
+			layout = EMPTY;
+		} else if (!animated) {
+			// The tree has already omitted folded children. Only an active transition changes row heights.
+			if (!sameBounds) {
+				double contentHeight = Math.max(0, count * spacing - gap);
+				layout = layout.rowTops == null || layout.rowTops.length != count
+					? new Result(new double[count], new double[count], new double[count], new float[count], contentHeight)
+					: new Result(layout.rowTops, layout.rowClipTops, layout.rowClipBottoms, layout.rowReveal, contentHeight);
+				Arrays.fill(layout.rowClipTops, top);
+				Arrays.fill(layout.rowClipBottoms, top + height);
+				Arrays.fill(layout.rowReveal, 1.0f);
+			}
+			double y = top - scroll;
+			for (int i = 0; i < count; i++, y += spacing) layout.rowTops[i] = y;
+		} else {
+			layout = compute(entries, layout.rowTops, layout.rowClipTops, layout.rowClipBottoms, layout.rowReveal,
+				top, height, scroll, spacing, gap, entryProgress, folderProgress, groupProgress);
+		}
+		return layout;
+	}
+
+	// During a fold, rows can overlap and their tops need not increase. Preserve draw order in that case.
+	int firstVisible(int rowHeight) {
+		if (animated || spacing <= 0 || count == 0) return 0;
+		return Math.max(0, (int) Math.floor((scroll - rowHeight) / spacing));
+	}
+
+	int endVisible() {
+		if (animated || spacing <= 0) return count;
+		return Math.min(count, (int) Math.ceil((scroll + height) / spacing) + 1);
+	}
+
+	boolean uniform() {
+		return !animated && spacing > 0;
 	}
 
 	static Result compute(
@@ -39,110 +111,54 @@ final class WaypointListLayoutCacheModel {
 			rowReveal = new float[count];
 		}
 
-		int[] headerChildCounts = childCounts(entries, count);
 		Map<String, Integer> folderIndex = new HashMap<>();
 		Map<String, Integer> groupIndex = new HashMap<>();
-		int[] stackIndent = new int[count];
-		double[] stackCollapseOffset = new double[count];
-		double[] stackEffectiveTop = new double[count];
-		double[] stackEffectiveBottom = new double[count];
-		int[] stackRemainingChildren = new int[count];
-		int stackSize = 0;
 		double y = listTop - listScroll;
 		double offset = 0.0;
-		double listClipTop = listTop;
-		double listClipBottom = listTop + listHeight;
-		float staggerStep = 0.07f;
+		double clipTop = listTop;
+		double clipBottom = listTop + listHeight;
+		double collapseOffset = 0.0;
+		int remaining = 0;
 
-		for (int i = 0; i < count; i++) {
+		// Only the outermost closing or opening header clips a subtree. Count its children once,
+		// then skip nested headers until the end of that span. Sibling spans never overlap.
+		for (int i = 0; i < count; i++, y += listSpacing) {
 			ListEntry entry = entries.get(i);
-			if (entry == null) {
-				double clipTop = stackSize == 0 ? listClipTop : Math.max(listClipTop, stackEffectiveTop[stackSize - 1]);
-				double clipBottom = stackSize == 0 ? listClipBottom : Math.min(listClipBottom, stackEffectiveBottom[stackSize - 1]);
-				rowTops[i] = y - offset;
-				rowClipTops[i] = clipTop;
-				rowClipBottoms[i] = clipBottom;
-				rowReveal[i] = 1.0f;
-				y += listSpacing;
-				continue;
-			}
-
-			while (stackSize > 0 && entry.indent <= stackIndent[stackSize - 1]) {
-				stackSize--;
-				offset += stackCollapseOffset[stackSize];
-			}
-
-			double clipTop = stackSize == 0 ? listClipTop : Math.max(listClipTop, stackEffectiveTop[stackSize - 1]);
-			double clipBottom = stackSize == 0 ? listClipBottom : Math.min(listClipBottom, stackEffectiveBottom[stackSize - 1]);
-
 			rowTops[i] = y - offset;
 			rowClipTops[i] = clipTop;
 			rowClipBottoms[i] = clipBottom;
-			rowReveal[i] = revealFor(entry, entryAnimProgress, folderIndex, groupIndex, staggerStep);
-
-			for (int j = 0; j < stackSize; j++) {
-				stackRemainingChildren[j]--;
+			if (entry == null) {
+				rowReveal[i] = 1.0f;
+				continue;
 			}
-
-			if (entry.waypoint != null && (entry.folderHeader || entry.groupHeader)) {
-				int childCount = headerChildCounts[i];
-				if (childCount > 0) {
-					String id = entry.waypoint.getId();
-					float progress = entry.folderHeader ? value(folderProgress, id) : value(groupProgress, id);
-					progress = Mth.clamp(progress, 0.0f, 1.0f);
-					if (progress < 1.0f && stackSize == 0) {
-						double fullHeight = childCount * listSpacing;
-						double childTop = rowTops[i] + listSpacing;
-						double childBottom = childTop + (double)progress * fullHeight;
-						double effectiveTop = Math.max(clipTop, childTop);
-						double effectiveBottom = Math.min(clipBottom, childBottom);
-						double collapseOffset = (1.0 - progress) * fullHeight;
-						stackIndent[stackSize] = entry.indent;
-						stackCollapseOffset[stackSize] = collapseOffset;
-						stackEffectiveTop[stackSize] = effectiveTop;
-						stackEffectiveBottom[stackSize] = effectiveBottom;
-						stackRemainingChildren[stackSize] = childCount;
-						stackSize++;
-					}
+			rowReveal[i] = revealFor(entry, entryAnimProgress, folderIndex, groupIndex, 0.07f);
+			if (remaining > 0) {
+				if (--remaining == 0) {
+					offset += collapseOffset;
+					clipTop = listTop;
+					clipBottom = listTop + listHeight;
 				}
+				continue;
 			}
-
-			while (stackSize > 0 && stackRemainingChildren[stackSize - 1] <= 0) {
-				stackSize--;
-				offset += stackCollapseOffset[stackSize];
+			if (entry.waypoint == null || !(entry.folderHeader || entry.groupHeader)) continue;
+			String id = entry.waypoint.getId();
+			float progress = Mth.clamp(value(entry.folderHeader ? folderProgress : groupProgress, id), 0.0f, 1.0f);
+			if (!(progress < 1.0f)) continue;
+			for (int j = i + 1; j < count; j++) {
+				ListEntry child = entries.get(j);
+				if (child == null) continue;
+				if (child.indent <= entry.indent) break;
+				remaining++;
 			}
-
-			y += listSpacing;
+			if (remaining == 0) continue;
+			double fullHeight = remaining * listSpacing;
+			double childTop = rowTops[i] + listSpacing;
+			clipTop = Math.max(listTop, childTop);
+			clipBottom = Math.min(listTop + listHeight, childTop + progress * fullHeight);
+			collapseOffset = (1.0 - progress) * fullHeight;
 		}
 
 		return new Result(rowTops, rowClipTops, rowClipBottoms, rowReveal, Math.max(0.0, (count * listSpacing) - listRowGap - offset));
-	}
-
-	private static int[] childCounts(List<ListEntry> entries, int count) {
-		int[] headerChildCounts = new int[count];
-		ArrayDeque<Integer> countStack = new ArrayDeque<>();
-		for (int i = 0; i < count; i++) {
-			ListEntry entry = entries.get(i);
-			if (entry == null) {
-				continue;
-			}
-			while (!countStack.isEmpty()) {
-				int topIdx = countStack.peek();
-				ListEntry topEntry = entries.get(topIdx);
-				if (topEntry == null || entry.indent <= topEntry.indent) {
-					countStack.pop();
-					continue;
-				}
-				break;
-			}
-			for (int idx : countStack) {
-				headerChildCounts[idx]++;
-			}
-			if (entry.folderHeader || entry.groupHeader) {
-				countStack.push(i);
-			}
-		}
-		return headerChildCounts;
 	}
 
 	private static float revealFor(

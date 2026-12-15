@@ -22,7 +22,9 @@ Paths below are relative to `src/client/java/com/wwaypoints/client/` unless link
 
 Menu/keybind creation reuse position and preset rules. New items enter manager
 operations, receive configured appearance, resolve navigation/Party placement where
-applicable, and save through `WaypointsClient.saveWaypoints()`.
+applicable, and save through `WaypointsClient.saveWaypoints()`. Quick presses and delete-all
+confirmations retain the initiating save and dimension. After a switch, a held key must
+be released before it can edit the new save. Painting retires menu undo on mutation.
 
 Grounded, non-sneaking block-model creation uses collision support within the
 player's block column; unsupported positions/other modes retain their height fallback.

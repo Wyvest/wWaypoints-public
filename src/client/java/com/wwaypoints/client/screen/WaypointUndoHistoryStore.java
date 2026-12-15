@@ -1,71 +1,62 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.LiveBackupRestore;
+import com.wwaypoints.client.WaypointStorage;
 
-import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
-final class WaypointUndoHistoryStore {
-	private static long restoreGeneration = com.wwaypoints.client.LiveBackupRestore.generation();
-	private static final Map<String, UndoHistory> HISTORY_BY_CONTEXT = new HashMap<>();
+/** Whole-manager snapshots must stay with their original save, even when a popup closes in another dimension. */
+public final class WaypointUndoHistoryStore {
+	private static final Map<Context, UndoHistory> HISTORIES = new HashMap<>();
+	private static long restoreGeneration = LiveBackupRestore.generation();
 
 	private WaypointUndoHistoryStore() {
 	}
 
-	static UndoHistory loadCurrent() {
-		return HISTORY_BY_CONTEXT.get(contextKey());
+	record Context(String worldId, WaypointStorage.WorldLocation location, String dimensionId, long generation) {
+		boolean isCurrent() {
+			return generation == LiveBackupRestore.generation()
+				&& Objects.equals(worldId, WaypointsClient.getCurrentWorldId())
+				&& Objects.equals(location, WaypointStorage.getActiveLocation())
+				&& Objects.equals(dimensionId, WaypointsClient.getActiveDimensionId());
+		}
 	}
 
-	static boolean loadCurrentIfNeeded(boolean loaded, ArrayDeque<UndoState> undoStack, ArrayDeque<UndoState> redoStack) {
-		if (loaded) {
-			return true;
-		}
-		UndoHistory history = loadCurrent();
-		if (history == null) {
-			return true;
-		}
-		undoStack.clear();
-		redoStack.clear();
-		if (history.undoStack != null) {
-			undoStack.addAll(history.undoStack);
-		}
-		if (history.redoStack != null) {
-			redoStack.addAll(history.redoStack);
-		}
-		return true;
+	static Context currentContext() {
+		return contextFor(WaypointsClient.getActiveDimensionId());
 	}
 
-	static void persistCurrent(ArrayDeque<UndoState> undoStack, ArrayDeque<UndoState> redoStack) {
-		if ((undoStack == null || undoStack.isEmpty()) && (redoStack == null || redoStack.isEmpty())) {
-			HISTORY_BY_CONTEXT.remove(contextKey());
-			return;
-		}
-		HISTORY_BY_CONTEXT.put(
-			contextKey(),
-			new UndoHistory(
-				new ArrayDeque<>(undoStack != null ? undoStack : new ArrayDeque<>()),
-				new ArrayDeque<>(redoStack != null ? redoStack : new ArrayDeque<>())
-			)
-		);
+	/** Capture the owner of a confirmation or a key press before it spans another tick. */
+	public static BooleanSupplier currentSaveGuard() {
+		return currentContext()::isCurrent;
 	}
 
-	private static String contextKey() {
-		if (restoreGeneration != com.wwaypoints.client.LiveBackupRestore.generation()) {
-			HISTORY_BY_CONTEXT.clear();
-			restoreGeneration = com.wwaypoints.client.LiveBackupRestore.generation();
+	private static Context contextFor(String dimensionId) {
+		long generation = LiveBackupRestore.generation();
+		if (restoreGeneration != generation) {
+			HISTORIES.clear();
+			restoreGeneration = generation;
 		}
-		String worldId = WaypointsClient.getCurrentWorldId();
-		String dimId = WaypointsClient.getActiveDimensionId();
-		String world = (worldId == null || worldId.isBlank()) ? "unknown" : worldId;
-		String dimension = (dimId == null || dimId.isBlank()) ? "minecraft:overworld" : dimId;
-		return world + "|" + dimension;
+		return new Context(WaypointsClient.getCurrentWorldId(), WaypointStorage.getActiveLocation(), dimensionId, generation);
+	}
+
+	static UndoHistory current() {
+		return HISTORIES.computeIfAbsent(currentContext(), ignored -> new UndoHistory());
+	}
+
+	/** Client thread only. Retire unsafe full snapshots when an edit bypasses the menu and map. */
+	public static void invalidateDimension(String dimensionId) {
+		invalidateDimension(WaypointsClient.getCurrentWorldId(), WaypointStorage.getActiveLocation(), dimensionId);
+	}
+
+	/** An asynchronous import may finish after the player has left the destination. */
+	public static void invalidateDimension(String worldId, WaypointStorage.WorldLocation location, String dimensionId) {
+		HISTORIES.keySet().removeIf(context -> Objects.equals(context.worldId, worldId)
+			&& Objects.equals(context.location, location)
+			&& WaypointStorage.sameDimensionFile(location, dimensionId, context.dimensionId));
 	}
 }
-
-
-
-
-
-
-

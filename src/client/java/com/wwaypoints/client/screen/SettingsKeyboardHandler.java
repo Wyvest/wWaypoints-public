@@ -1,8 +1,10 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.compat.InputCompat;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.input.KeyEvent;
 import org.lwjgl.glfw.GLFW;
 
@@ -85,11 +87,20 @@ final class SettingsKeyboardHandler {
 			screen.composerClosePreviewColorPicker();
 			return true;
 		}
+		if (cancelFocusedInlineEdit(screen.getFocused(), event)) return true;
 		if (screen.isSearchActive()) {
 			SettingsSearchCoordinator.onQueryChanged(screen, "");
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * Screen.keyPressed closes the screen on Escape before the focused widget sees the key, so a
+	 * slider's in-place number edit gets Escape first and cancels only the edit.
+	 */
+	static boolean cancelFocusedInlineEdit(GuiEventListener focused, KeyEvent event) {
+		return focused instanceof NativeInlineEdit edit && edit.nativeInlineEditing() && InputCompat.keyPressed(focused, event);
 	}
 
 	private static boolean handleStylistEditBoxEnterKey(SettingsScreen screen, KeyEvent event) {

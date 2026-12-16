@@ -132,7 +132,7 @@ final class SettingsSharingMembershipCard extends CompatAbstractWidget {
         int scale = stacked ? 2 : 3;
         var pose = GuiCompat.pose(graphics);
         pose.pushMatrix(); pose.translate(priceX, priceY); pose.scale(scale, scale);
-        graphics.drawString(font, PartyMembershipBenefits.PRICE, 0, 0, UiTheme.TEXT, false);
+        graphics.drawString(font, PartyMembershipBenefits.PRICE, 0, 0, 0xFFEAEAEA, false);
         pose.popMatrix();
         graphics.drawString(font, "/ month", priceX + font.width(PartyMembershipBenefits.PRICE) * scale + 8,
             priceY + (stacked ? 6 : 15), MUTED, false);
@@ -166,7 +166,7 @@ final class SettingsSharingMembershipCard extends CompatAbstractWidget {
         int width = Math.max(80, innerW - 154);
         String heading = flow.checkoutOpened ? "Finished on Patreon?" : account != null && account.patreonConnected()
             ? "Already connected" : "Already a member?";
-        text(graphics, heading, x, y + PAD, width, UiTheme.TEXT, true);
+        text(graphics, heading, x, y + PAD, width, 0xFFEAEAEA, true);
         String status = connectionStatus();
         int rowY = y + ACCOUNT_ROW_OFFSET;
         int rowHeight = accountRowHeight();
@@ -187,7 +187,7 @@ final class SettingsSharingMembershipCard extends CompatAbstractWidget {
     private void headline(GuiGraphics graphics, String text, int x, int y) {
         var pose = GuiCompat.pose(graphics);
         pose.pushMatrix(); pose.translate(x, y); pose.scale(2, 2);
-        graphics.drawString(font, Component.literal(text).withStyle(ChatFormatting.BOLD), 0, 0, UiTheme.TEXT, false);
+        graphics.drawString(font, Component.literal(text).withStyle(ChatFormatting.BOLD), 0, 0, 0xFFEAEAEA, false);
         pose.popMatrix();
     }
 

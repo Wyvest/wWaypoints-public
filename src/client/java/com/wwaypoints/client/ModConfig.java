@@ -348,6 +348,7 @@ public class ModConfig {
 	 * 1 = Small, 2 = Medium, 3 = Large.
 	 */
 	public float waypointMenuGuiScale = 2.0f;
+	public boolean matchOneClientTheme = true;
 
 	/** Hoplite: auto-create a temporary waypoint from "supply drop" chat messages. */
 	public boolean hopliteAutoSupplyDropWaypoints = true;

@@ -906,4 +906,15 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 			actionLabel == null ? selectedLabel : actionLabel.copy().append(": ").append(selectedLabel));
 		if (describer != null) narrationElementOutput.add(NarratedElementType.HINT, Component.literal(descriptionFor(narrated)));
 	}
+
+	/** Native front ends: the options, labels and selection path the classic menu uses. */
+	public List<T> nativeOptions() { return values; }
+	public String nativeOptionLabel(T option) { return labelFor(option); }
+	public String nativeHeaderLabel() { return headerLabelOverride != null ? headerLabelOverride : labelFor(value); }
+	public void nativeChoose(T option) { closeMenu(); choose(option); }
+	public boolean nativeHeaderDoubleClick() {
+		if (!active || headerDoubleClickHandler == null) return false;
+		headerDoubleClickHandler.run();
+		return true;
+	}
 }

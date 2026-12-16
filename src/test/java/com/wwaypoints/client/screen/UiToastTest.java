@@ -11,7 +11,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UiToastTest {
 	@BeforeEach void startClean() { UiToast.clear(); }
-	@AfterEach void clear() { UiToast.clear(); }
+	@AfterEach void clear() { UiToast.installNativeSink(null); UiToast.clear(); }
+
+	@Test void classicNoticesIgnoreTheOneClientSinkWhileMatchOneClientIsOff() {
+		java.util.List<String> sent = new java.util.ArrayList<>();
+		UiToast.installNativeSink(new UiToast.NativeSink() {
+			@Override public void show(String topic, UiToast toast) { sent.add(toast.text()); }
+			@Override public void clear(String topic) {}
+			@Override public void clearAll() {}
+		});
+		UiToast.post("classic", UiToast.Level.GOOD, 1_000L);
+		// Without OneClient's native windows the classic card stack keeps every notice.
+		assertTrue(sent.isEmpty());
+		assertEquals("classic", UiToast.current(1_100L).text());
+	}
 
 	@Test void theNewestNoticeReplacesTheOldOne() {
 		UiToast.post("first", UiToast.Level.WARN, 1_000L);

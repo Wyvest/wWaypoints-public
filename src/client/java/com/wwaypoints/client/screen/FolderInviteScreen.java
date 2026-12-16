@@ -32,6 +32,9 @@ final class FolderInviteScreen extends ScaledModalScreen {
 	@Override protected int minimumLayoutWidth() { return 344; }
 	@Override protected int minimumLayoutHeight() { return SharingUnavailableUi.minimumHeight(minimumPanelHeight + 24); }
 
+	/** Read by the OneClient-native invite window. */
+	WaypointListScreen editor() { return editor; }
+	Waypoint folder() { return folder; }
 	@Override protected void initModal() {
         if (SharingUnavailableUi.buildIfBlocked(this, "Send Invite", "You cannot invite players to shared or Party Folders while sharing is disabled.")) return;
 		inviteAllowed = canInvite();

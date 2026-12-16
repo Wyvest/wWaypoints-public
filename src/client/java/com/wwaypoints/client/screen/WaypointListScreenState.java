@@ -135,6 +135,8 @@ LabelGlobals createDraftGlobals;
 	UiButton folderToggleButton;
 	UiButton addWaypointButton;
 	EditBox searchBox;
+	/** The search placeholder; the compact large layout shortens it. */
+	String searchHint = "Search...";
 	EditBox nameField;
 	EditBox xField;
 	EditBox yField;
@@ -321,6 +323,7 @@ LabelGlobals createDraftGlobals;
 	boolean refreshRequested;
 	long liveRefreshHash = Long.MIN_VALUE;
 	long nextLiveRefreshCheckAtMs = 0L;
+	long editAccessStamp = Long.MIN_VALUE;
 	boolean undoRedoHeld;
 	// Small in-menu status toast (for actions like templates).
 	String statusToastText;

@@ -1,9 +1,5 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.WaypointsClient;
-import com.wwaypoints.client.FactoryResetService;
-import com.wwaypoints.client.WaypointMenuContextService;
-import com.wwaypoints.client.WaypointTemplates;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.input.KeyEvent;
@@ -166,9 +162,9 @@ final class SettingsFactoryResetPopup {
 		int textX = panelX + 10;
 		int textW = panelW - 20;
 		int y = panelY + 34;
-		graphics.drawString(screen.screenFont(), Component.literal("This cannot be undone.").withStyle(ChatFormatting.RED), textX, y, 0xFFFF7A7A, false);
+		graphics.drawString(screen.screenFont(), Component.literal(SettingsResetActions.WARNING).withStyle(ChatFormatting.RED), textX, y, 0xFFFF7A7A, false);
 		y += 16;
-		y = drawWrapped(screen, graphics, settingsOnly ? SettingsResetDescription.SETTINGS + " " + SettingsResetDescription.PRESERVED : "All wWaypoints save data, settings, presets, templates, pinned icons, custom icons, backups, and legacy wWaypoints files will be deleted.", textX, y, textW, UiTheme.TEXT_MUTED);
+		y = drawWrapped(screen, graphics, SettingsResetActions.body(settingsOnly), textX, y, textW, UiTheme.TEXT_MUTED);
 		y += 8;
 		drawWrapped(screen, graphics, "Hold the red button for 3 seconds to confirm. With a keyboard, use Tab to focus it and hold Space or Enter.", textX, y, textW, UiTheme.TEXT_SUBTLE);
 		renderHoldProgress(graphics, holdProgress);
@@ -215,9 +211,7 @@ final class SettingsFactoryResetPopup {
 			graphics.fill(holdX + 1, holdY + 1, holdX + 1 + Math.round((holdW - 2) * progress), holdY + holdH - 1, HOLD_PROGRESS_FILL);
 		}
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, holdX, holdY, holdW, holdH, hold.isHolding() || hover ? 0xFFFF7A7A : 0x80FF6B6B);
-		String label = hold.isHolding()
-			? String.format(java.util.Locale.ROOT, "Keep holding %.1fs", Math.max(0.0F, hold.remainingMs(now()) / 1000.0F))
-			: settingsOnly ? "Hold 3s to Reset Settings" : "Hold 3s to Factory Reset";
+		String label = SettingsResetActions.holdLabel(settingsOnly, hold, now());
 		graphics.drawCenteredString(screen.screenFont(), Component.literal(label), holdX + holdW / 2, holdY + 6, 0xFFFFE0E0);
 	}
 
@@ -233,31 +227,14 @@ final class SettingsFactoryResetPopup {
 	}
 
 	private void confirm(SettingsScreen screen) {
-		if (settingsOnly) {
-			WaypointsClient.resetConfigToDefaults();
-			close();
-			screen.init();
-			screen.showStatus(Component.literal("Settings reset to defaults. Saved data kept."), ChatFormatting.GREEN);
-			return;
-		}
-		FactoryResetService.Result result = FactoryResetService.deleteAllPersistentData();
-		if (result.success()) {
-			WaypointsClient.waypointManager.clearAll();
-			WaypointMenuContextService.clearAll();
-			WaypointTemplates.clearNoSave();
-			WaypointsClient.resetConfigToDefaults();
-			FactoryResetService.restoreShippingLabelDefaults(WaypointsClient.getConfig());
-			close();
+		SettingsResetActions.Outcome outcome = settingsOnly ? SettingsResetActions.resetSettings() : SettingsResetActions.factoryReset();
+		close();
+		if (!settingsOnly && outcome.success()) {
 			screen.page = SettingsScreen.Page.IMPORT;
 			screen.importSubTab = 0;
-			screen.init();
-			screen.showStatus(Component.literal("Factory reset complete."), ChatFormatting.GREEN);
-			WaypointsClient.toast("Factory reset complete.");
-		} else {
-			close();
-			screen.showStatus(Component.literal("Factory reset incomplete: " + result.failedPaths().size() + " file(s) could not be deleted."), ChatFormatting.RED);
-			WaypointsClient.toast("Factory reset incomplete because file cleanup failed.");
 		}
+		if (settingsOnly || outcome.success()) screen.init();
+		screen.showStatus(outcome.message(), outcome.color());
 	}
 
 	private static boolean contains(int x, int y, int w, int h, double mouseX, double mouseY) {

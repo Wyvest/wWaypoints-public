@@ -171,7 +171,8 @@ final class SettingsScreenChromeRenderer {
 		renderContentPanels.run();
 		renderRowTexts.run();
 		for (GuiEventListener child : children) {
-			if (child instanceof AbstractWidget w && contentBaseY.containsKey(w) && child instanceof Renderable r) {
+			if (child instanceof AbstractWidget w && contentBaseY.containsKey(w) && !composerPropsWidgets.contains(w)
+				&& child instanceof Renderable r) {
 				com.wwaypoints.client.compat.GuiCompat.render(r, guiGraphics, mouseX, mouseY, delta);
 			}
 		}

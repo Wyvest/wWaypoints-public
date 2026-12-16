@@ -150,6 +150,11 @@ abstract class SettingsScreenComposerFacade extends com.wwaypoints.client.compat
       return SettingsComposerPropsCoordinator.endDisclosureGroup(s(), key, startY, fullY, expanded);
    }
 
+   // Native controls use the same rectangles for drawing, scrolling and click targets.
+   boolean nativeComposerLayout() {
+      return false;
+   }
+
    int composerAddControlRow(int y, int rowH, int rowGap, String label, String description, AbstractWidget control) {
       return SettingsComposerPropsLayout.addControlRow(
          y,
@@ -160,6 +165,7 @@ abstract class SettingsScreenComposerFacade extends com.wwaypoints.client.compat
          control,
          s().composerPropsPanelX,
          s().composerPropsPanelW,
+         nativeComposerLayout(),
          s().screenFont(),
          (rowY, labelText, rowDescription, rowX, rowW, rowHeight) -> SettingsComposerPropsCoordinator.addRowText(s(), rowY, labelText, rowDescription, rowX, rowW, rowHeight),
          widget -> {

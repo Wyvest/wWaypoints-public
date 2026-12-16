@@ -59,6 +59,7 @@ val testGameLibrary = files(metadataDirectory, mainSources.map { it.output.class
 val testDirectory = layout.buildDirectory.dir("neoforge-unit-test")
 val contractFixtures = rootProject.fileTree(rootProject.projectDir) {
     include("src/client/java/**")
+    include("src/oneclient/kotlin/**")
     include("src/main/resources/assets/wwaypoints/lang/*.json")
     include("src/client/resources/assets/wwaypoints/textures/gui/icons/*.png")
     include("build.mixin-resources.gradle.kts")

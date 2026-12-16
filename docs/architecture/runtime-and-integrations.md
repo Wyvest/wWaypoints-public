@@ -170,6 +170,32 @@ dispatcher/events. `/dev` is opt-in via launch-only `wwaypoints.devCommands`.
 `dev/DeveloperPreviewState` affects presentation only; `screen/SettingsDevPage`
 owns instance authorization. Previews must not grant auth, billing consent or access.
 
+### OneConfig and OneClient
+
+On Fabric, `OneConfigSettingsEntry` registers the wWaypoints mod tree through
+`oneconfig:config`. On `1.21.11-fabric`, Kotlin Compose sources in
+`src/oneclient/kotlin` (built by `gradle/oneclient-compose.gradle.kts`) are loaded
+reflectively only when OneConfig is present. `OneClientPages` lists one marker
+setting per settings section, and Mods > Waypoints shows them as tabs (General,
+Keybinds, Sharing, Presets, Hoplite, Data). A `SettingRowDecorator` replaces each
+marker with rows from OneConfig's UI kit (`OneClientRows`). OneClient draws each
+section's header and card, so these pages add nothing to the OneClient sidebar.
+Rows write through the classic helpers (`SettingsBackupActions`, `SettingsResetActions`,
+sharing and party services), offer Reset to default from the row context menu, and
+recompose only when `OneClientPageRefresh`'s snapshot of the displayed state changes.
+Without the Compose classes the tree falls back to plain page links.
+
+With Match OneClient selected in Interface, the Waypoints key and window controls
+open `OneClientWaypointScreen` instead of `WaypointListScreen`. That screen is a
+`OneConfigComposeScreen` that uses OneClient's 1391x700 dp window and fit scale,
+blur and active theme, including custom and Minecraft pixel themes. Like the
+classic menu, it is a single page without scrolling: a list on the left; then
+name and coordinates, the Label and Block Display panels side by side, and the
+editor footer. Creating at a targeted block, label styling, templates, presets
+and folder arrangement still open the classic screens over OneClient. In those
+screens, `UiTheme` follows the public OneConfig palette; choosing wWaypoints keeps
+the original palette.
+
 wWorld Map consumes `SettingsExtensions`, `ScreenPopupHost`, `WaypointMapListPanel`,
 common public controls and the world-render surface. Keep
 `WaypointWorldRenderer.renderDefault(...)` unambiguous for its mixin target.

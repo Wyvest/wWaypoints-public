@@ -33,7 +33,7 @@ public final class MessageMarkdown {
 	private MessageMarkdown() { }
 
 	/** Colour used for inline code, matching the muted text already in use. */
-	private static final int CODE_COLOR = UiTheme.TEXT_SUBTLE;
+	private static int codeColor() { return UiTheme.TEXT_SUBTLE; }
 
 	/**
 	 * Bounded so a malformed message cannot cost meaningful time on the render
@@ -107,7 +107,7 @@ public final class MessageMarkdown {
 			if (marker.code()) {
 				// Code spans are literal by definition; nothing inside is parsed.
 				out.append(Component.literal(text.substring(contentFrom, closing))
-					.withStyle(style.withColor(CODE_COLOR).withItalic(false)));
+					.withStyle(style.withColor(codeColor()).withItalic(false)));
 			} else {
 				parse(text, contentFrom, closing, marker.apply(style), out);
 			}

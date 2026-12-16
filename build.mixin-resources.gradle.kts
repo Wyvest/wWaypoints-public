@@ -179,6 +179,9 @@ tasks.named<ProcessResources>("processResources") {
 			&& (generatedMixinLoader == "fabric" || generatedMixinLoader == "quilt")) {
 			mixins += "LevelRendererWorldRenderMixin"
 		}
+		if (generatedMixinLoader == "fabric" && generatedMixinMinecraftVersion == "1.21.11") {
+			mixins += "MinecraftNativeScreenRouteMixin"
+		}
 		if (compareVersion(generatedMixinMinecraftVersion, "1.21.11") >= 0) {
 			mixins += listOf(
 				"RenderSetupAccessor",

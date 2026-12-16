@@ -71,7 +71,8 @@ final class SettingsComposerPanelBuilder {
          screen.composerPropsPanelY = layout.propsY();
          screen.composerPropsPanelW = layout.propsW();
          screen.composerPropsPanelH = layout.propsH();
-         screen.composerPropsScrollTop = layout.propsScrollTop();
+         int headerInset = screen.nativeComposerLayout() && screen.composerSelection.isEmpty() ? 14 : 0;
+         screen.composerPropsScrollTop = layout.propsScrollTop() - headerInset;
          screen.composerPropsScrollContentBottom = screen.composerPropsScrollTop;
          screen.composerSetRect(screen.composerPreviewColorSwatchRect, 0, 0, 0, 0);
          screen.composerSetRect(screen.composerPreviewColorHexRect, 0, 0, 0, 0);
@@ -85,7 +86,7 @@ final class SettingsComposerPanelBuilder {
             screen.composerPropsTitleX = screen.composerPropsPanelX + 8;
             screen.composerPropsTitleY = chkH;
             screen.composerPropsTitleW = screen.composerPropsPanelW - 16;
-            chkH += 42;
+            chkH += 42 - headerInset;
             if (screen.detachedStylistActive()) {
                chkH = screen.composerAddDetachedWaypointNameControl(chkH, rowH, rowGap);
             }

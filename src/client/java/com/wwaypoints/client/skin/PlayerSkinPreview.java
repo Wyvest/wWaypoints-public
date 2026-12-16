@@ -27,6 +27,7 @@ public final class PlayerSkinPreview {
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     private static final SkinPreviewCache<Texture> CACHE = new SkinPreviewCache<>(128, 8,
         PlayerSkinPreview::download, Texture::close, System::nanoTime);
+    private static final String SKIN_URL = "https://mc-heads.net/skin/";
     private static long nextId;
 
     private PlayerSkinPreview() { }
@@ -62,6 +63,15 @@ public final class PlayerSkinPreview {
         return true;
     }
 
+    //? if >=1.21.9 {
+    /** The loaded preview as a downloadable texture, for UIs that decode the PNG; null until ready. */
+    public static net.minecraft.core.ClientAsset.DownloadedTexture readyTexture(String username, UUID uuid) {
+        String key = key(username, uuid);
+        Texture texture = key == null ? null : CACHE.get(key);
+        return texture == null ? null : new net.minecraft.core.ClientAsset.DownloadedTexture(texture.id(), SKIN_URL + key);
+    }
+    //?}
+
     //? if >=1.20.2 {
     /** Retain vanilla model/cape/elytra metadata; a CDN body is cosmetic, not signed evidence. */
     public static PlayerSkin withBody(PlayerSkin original, String username, UUID uuid, com.mojang.authlib.GameProfile profile) {
@@ -79,10 +89,10 @@ public final class PlayerSkinPreview {
         if (texture == null || texture.height != 64 || modelName == null) return original;
         //? if >=1.21.9 {
         return new PlayerSkin(new net.minecraft.core.ClientAsset.DownloadedTexture(texture.id(),
-            "https://mc-heads.net/skin/" + key), original.cape(), original.elytra(),
+            SKIN_URL + key), original.cape(), original.elytra(),
             net.minecraft.world.entity.player.PlayerModelType.byLegacyServicesName(modelName), false);
         //?} else {
-        /*return new PlayerSkin(texture.id(), "https://mc-heads.net/skin/" + key,
+        /*return new PlayerSkin(texture.id(), SKIN_URL + key,
             original.capeTexture(), original.elytraTexture(), PlayerSkin.Model.byName(modelName), false);
         *///?}
     }
@@ -101,7 +111,7 @@ public final class PlayerSkinPreview {
     }
 
     private static CompletableFuture<Texture> download(String key) {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("https://mc-heads.net/skin/" + key))
+        HttpRequest request = HttpRequest.newBuilder(URI.create(SKIN_URL + key))
             .timeout(Duration.ofSeconds(2)).build();
         return HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray())
             .orTimeout(3, java.util.concurrent.TimeUnit.SECONDS).thenApplyAsync(response -> {

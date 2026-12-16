@@ -105,6 +105,15 @@ final class SharingAccountStream {
 	 */
 	int tickMenu(Minecraft client) {
 		if (client == null || client.level != null) return 0;
+		return tickAccount();
+	}
+
+	/**
+	 * Keep the account socket alive where no sharing world context exists, in menus and in
+	 * worlds sharing does not cover (singleplayer). Preset invitations and messages belong to
+	 * the account, so they must still arrive there; world-resource bits wait for a valid context.
+	 */
+	int tickAccount() {
 		String token = auth.sessionToken();
 		if (token.isBlank()) {
 			PresetInvitations.get().tick(token);

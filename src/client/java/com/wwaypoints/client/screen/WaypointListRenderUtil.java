@@ -102,10 +102,7 @@ final class WaypointListRenderUtil {
 			drawH / (float)FOLDER_ICON_TEX_SIZE
 		);
 		for (int column = 0; column < FOLDER_ICON_TEX_SIZE; column++) {
-			int tint = SharedFolderVisuals.ultraGradientArgb(
-				baseTintArgb,
-				column / (float)(FOLDER_ICON_TEX_SIZE - 1)
-			);
+			int tint = SharedFolderVisuals.iconColumnArgb(baseTintArgb, column, FOLDER_ICON_TEX_SIZE);
 			com.wwaypoints.client.compat.GuiCompat.blit(
 				guiGraphics,
 				texture,

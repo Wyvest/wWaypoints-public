@@ -59,4 +59,9 @@ public class UiFillBox extends com.wwaypoints.client.compat.CompatAbstractWidget
 	@Override
 	protected void updateWidgetNarration(NarrationElementOutput output) {
 	}
+
+	/** Native front ends: the current checked state. */
+	public boolean nativeChecked() {
+		return value();
+	}
 }

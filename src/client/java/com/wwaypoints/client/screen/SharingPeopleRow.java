@@ -11,6 +11,8 @@ final class SharingPeopleRow {
 		"wwaypoints", "textures/gui/icons/eye_icon.png");
 	static final Identifier EDITOR_ICON = com.wwaypoints.client.compat.CompatId.of(
 		"wwaypoints", "textures/gui/icons/pencil2.png");
+	/** Faint amber outline of a pending invitation row; the native editor reuses it. */
+	static final int PENDING_OUTLINE = 0x807F6539;
 
 	private SharingPeopleRow() { }
 
@@ -56,7 +58,7 @@ final class SharingPeopleRow {
 		String username, String role, boolean controls, boolean owner, boolean pending, int reservedControlsWidth,
 		Boolean connected, boolean paid, String inlineStatus, boolean partyMember) {
 		graphics.fill(x, y, x + width, y + height, UiTheme.CONTROL_BG_STRONG);
-		GuiCompat.renderOutline(graphics, x, y, width, height, pending ? 0x807F6539 : UiTheme.CONTROL_BORDER);
+		GuiCompat.renderOutline(graphics, x, y, width, height, pending ? PENDING_OUTLINE : UiTheme.CONTROL_BORDER);
 		if (pending && !controls) {
 			graphics.fill(x, y + 1, x + 2, y + height - 1, 0xFFE4B76B);
 			int badgeY = y + (height - 20) / 2;

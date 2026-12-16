@@ -51,7 +51,7 @@ final class WaypointListModeHeaderRenderer {
 	}
 
 	static void render(GuiGraphics guiGraphics, Font font, int detailsLeft, int detailsWidth, int modeHintY, int modeHintHeight, boolean createMode, String title, String helperText, boolean titleOnly) {
-		int titleColor = createMode ? UiTheme.ACCENT : 0xFFC98A3D;
+		int titleColor = createMode ? 0xFF8CC4FF : 0xFFC98A3D;
 		int subtitleColor = UiTheme.TEXT_SUBTLE;
 		int separatorColor = 0x35FFFFFF;
 		int x = detailsLeft;

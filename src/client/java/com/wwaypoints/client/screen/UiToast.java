@@ -24,6 +24,16 @@ public record UiToast(String title, String text, Level level, Icon icon, long po
 	public static final long DEFAULT_LIFETIME_MS = NotificationPreferences.DEFAULT_POPUP_DURATION_SECONDS * 1_000L;
 	private static final int MAX_NOTICES = 4;
 	private static final Map<String, UiToast> NOTICES = new LinkedHashMap<>();
+	private static volatile NativeSink nativeSink;
+
+	/** Shows notices through OneClient's own themed notifications while Match OneClient is on. */
+	public interface NativeSink {
+		void show(String topic, UiToast toast);
+		void clear(String topic);
+		void clearAll();
+	}
+
+	public static void installNativeSink(NativeSink sink) { nativeSink = sink; }
 
 	public static void post(String text, Level level, long nowMs) {
 		post("status", "wWaypoints", text, level, Icon.INFO, nowMs);
@@ -49,8 +59,14 @@ public record UiToast(String title, String text, Level level, Icon icon, long po
 			return;
 		}
 		NOTICES.remove(topic);
-		NOTICES.put(topic, new UiToast(title == null ? "" : title, text,
-			level, icon == null ? Icon.INFO : icon, nowMs, NotificationPreferences.current().durationMillis()));
+		UiToast toast = new UiToast(title == null ? "" : title, text,
+			level, icon == null ? Icon.INFO : icon, nowMs, NotificationPreferences.current().durationMillis());
+		NativeSink sink = nativeSink;
+		if (sink != null && OneConfigSettingsEntry.nativeUi()) {
+			sink.show(topic, toast);
+			return;
+		}
+		NOTICES.put(topic, toast);
 		while (NOTICES.size() > MAX_NOTICES) NOTICES.remove(NOTICES.keySet().iterator().next());
 	}
 
@@ -67,8 +83,17 @@ public record UiToast(String title, String text, Level level, Icon icon, long po
 		return visible.isEmpty() ? null : visible.get(0);
 	}
 
-	public static synchronized void clear(String topic) { NOTICES.remove(topic); }
-	public static synchronized void clear() { NOTICES.clear(); }
+	public static synchronized void clear(String topic) {
+		NOTICES.remove(topic);
+		NativeSink sink = nativeSink;
+		if (sink != null) sink.clear(topic);
+	}
+
+	public static synchronized void clear() {
+		NOTICES.clear();
+		NativeSink sink = nativeSink;
+		if (sink != null) sink.clearAll();
+	}
 
 	private static void prune(long nowMs) {
 		NOTICES.entrySet().removeIf(entry -> entry.getValue().expired(nowMs)

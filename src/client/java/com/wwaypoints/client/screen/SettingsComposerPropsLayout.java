@@ -21,6 +21,7 @@ final class SettingsComposerPropsLayout {
 		AbstractWidget control,
 		int panelX,
 		int panelW,
+        boolean nativeLayout,
         Font font,
 		RowTextSink rowTextSink,
 		Consumer<AbstractWidget> addWidget,
@@ -54,12 +55,12 @@ final class SettingsComposerPropsLayout {
 		}
         if (SettingsRowReverts.supports(control)) labelW = Math.max(1, labelW - SettingsRowReverts.LABEL_SPACE);
 		rowTextSink.add(y, label, description, x, labelW, rowH);
-		int sliderH = Math.max(rowH, 20);
+		int sliderH = Math.max(rowH, nativeLayout ? 30 : 20);
 		if (wideControl) {
 			controlX = x;
 			controlW = w;
 		}
-		int controlY = wideControl ? y + rowH : numericSlider ? y + rowH - 3 : (squareToggle || squareButton ? y + Math.max(0, (rowH - controlW) / 2) : y);
+		int controlY = wideControl ? y + rowH : numericSlider ? y + rowH - (nativeLayout ? 0 : 3) : (squareToggle || squareButton ? y + Math.max(0, (rowH - controlW) / 2) : y);
 		control.setX(controlX);
 		control.setY(controlY);
 		control.setWidth(controlW);
@@ -76,7 +77,7 @@ final class SettingsComposerPropsLayout {
         }
 		if (wideControl) return y + rowH * 2 + rowGap;
 		if (numericSlider) {
-			return y + rowH + sliderH + rowGap + 1;
+			return y + rowH + sliderH + (nativeLayout ? 2 : rowGap + 1);
 		}
 		return y + rowH + (squareToggle ? Math.max(2, rowGap / 2) : rowGap);
 	}

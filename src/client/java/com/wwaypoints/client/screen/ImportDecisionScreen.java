@@ -14,10 +14,10 @@ final class ImportDecisionScreen extends ScaledModalScreen {
 	private static final int DESTINATION_MAX_LINES = 4;
 	private static final int GAP = 6;
 	private static final int DESCRIPTION_TOP = 36;
-	private final String description;
-	private final String destination;
-	private final Choice keep;
-	private final Choice replace;
+	final String description;
+	final String destination;
+	final Choice keep;
+	final Choice replace;
 	private List<FormattedCharSequence> descriptionLines = List.of();
 	private List<FormattedCharSequence> destinationLines = List.of();
 	private int destinationY;

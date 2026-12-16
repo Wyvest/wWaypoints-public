@@ -143,7 +143,8 @@ public final class WaypointSharingService {
 		if (context == null || !context.valid()) {
 			// The account socket does not depend on the world context. 0.9.1 reset it
 			// here, so a context that flickered reconnected on every valid tick.
-			acceptStreamRefresh(stream.tick(auth.sessionToken()));
+			if (!auth.sessionToken().isBlank()) auth.ensureValidated(null);
+			acceptStreamRefresh(stream.tickAccount());
 			return;
 		}
 		selectSharingContext(context);

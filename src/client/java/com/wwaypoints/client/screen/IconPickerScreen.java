@@ -754,4 +754,10 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 			ScreenPopupHost.closeTo(parent);
 		}
 	}
+
+	/** Native front ends: the selected icon and the selection callback, without classic navigation. */
+	public String nativeSelectedId() { return currentSelectedId; }
+	public void nativeAccept(String iconId) {
+		if (onSelect != null) onSelect.accept(iconId != null ? iconId : WaypointIcons.DEFAULT_BLOCK_ICON_ID);
+	}
 }

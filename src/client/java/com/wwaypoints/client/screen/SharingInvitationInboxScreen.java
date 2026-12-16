@@ -42,6 +42,8 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 
 	@Override protected int minimumLayoutWidth() { return 344; }
 	@Override protected int minimumLayoutHeight() { return SharingUnavailableUi.minimumHeight(minimumPanelHeight + 24); }
+	/** Read by the OneClient-native window that replaces this screen. */
+	String dimensionKey() { return dimensionKey; }
 
 	@Override
 	protected void initModal() {

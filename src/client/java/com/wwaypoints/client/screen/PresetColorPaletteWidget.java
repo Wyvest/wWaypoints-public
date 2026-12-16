@@ -171,4 +171,8 @@ final class PresetColorPaletteWidget extends com.wwaypoints.client.compat.Compat
 
 	record PaletteLayout(int startX, int startY, int size, int gap, int stripWidth) {
 	}
+
+	/** Native front ends: palette colors and the current selection, as the classic strip shows them. */
+	int nativePresetColor(int slot) { return presetColor.apply(slot) & 0xFFFFFF; }
+	int nativeSelectedColor() { return selectedColor.getAsInt() & 0xFFFFFF; }
 }

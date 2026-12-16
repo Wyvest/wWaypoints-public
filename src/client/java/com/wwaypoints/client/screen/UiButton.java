@@ -105,8 +105,7 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 			border = styleBorder();
 		}
 
-		guiGraphics.fill(x, y, x + w, y + h, bg);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, border);
+		UiRenderUtil.renderControl(guiGraphics, x, y, w, h, bg, border);
 		// Subtle highlight to avoid the "thin outlined box" look.
 		guiGraphics.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
 		if (pressedVisual && isHovered) {
@@ -157,7 +156,7 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 			case MEMBERSHIP -> 0xFFAD483D;
 			case PRIMARY -> strong ? 0x7A2F4A72 : 0x60304058;
 			case DANGER -> strong ? 0x7A3A2020 : 0x60382020;
-			default -> strong ? 0x70303030 : UiTheme.CONTROL_BG;
+			default -> strong ? UiTheme.CONTROL_BG_STRONG : UiTheme.CONTROL_BG;
 		};
 	}
 
@@ -166,7 +165,7 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 			case MEMBERSHIP -> 0xFFC45B4B;
 			case PRIMARY -> strong ? 0x8C3A5A86 : 0x703A4A72;
 			case DANGER -> strong ? 0x8C4A2424 : 0x70402020;
-			default -> strong ? 0x8A404040 : UiTheme.CONTROL_BG_HOVER;
+			default -> strong ? UiTheme.CONTROL_BG_STRONG_HOVER : UiTheme.CONTROL_BG_HOVER;
 		};
 	}
 
@@ -175,7 +174,7 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 			case MEMBERSHIP -> 0xFF963D34;
 			case PRIMARY -> strong ? 0x9A41648F : 0x80406078;
 			case DANGER -> strong ? 0x9A5A2A2A : 0x804A2424;
-			default -> strong ? 0xA03A3A3A : 0x60202020;
+			default -> strong ? UiTheme.CONTROL_BG_STRONG_PRESSED : 0x60202020;
 		};
 	}
 

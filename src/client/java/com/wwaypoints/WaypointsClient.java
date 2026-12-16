@@ -284,6 +284,7 @@ public class WaypointsClient
 	}
 
 	public static void tickClient(Minecraft client) {
+		com.wwaypoints.client.screen.OneConfigSettingsEntry.tick();
 		if (com.wwaypoints.client.BackupKeybindings.needsRestore())
 			com.wwaypoints.client.BackupKeybindings.restorePending(client, keybindings.allMappings());
 		com.wwaypoints.client.ExtraFeatures.tick(client, config, keybindings.toggleSneak(), keybindings.signGuiPopupToggle());
@@ -379,6 +380,8 @@ public class WaypointsClient
 		BlockPos pos = interaction.pos();
 		Waypoint target = pos != null ? waypointManager.getWaypointAt(pos) : null;
 
+		if ((target != null || !interaction.targeted() || pos == null)
+			&& com.wwaypoints.client.screen.OneConfigSettingsEntry.openNativeWaypoints(target != null ? target.getId() : null)) return;
 		WaypointListScreen screen;
 		if (target != null) {
 			screen = new WaypointListScreen(target.getId());

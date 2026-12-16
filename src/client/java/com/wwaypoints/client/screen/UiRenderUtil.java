@@ -39,6 +39,11 @@ final class UiRenderUtil {
 		return visible;
 	}
 
+	static void renderControl(GuiGraphics graphics, int x, int y, int width, int height, int background, int border) {
+		graphics.fill(x, y, x + width, y + height, background);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, border);
+	}
+
 	static void renderCleanOutline(GuiGraphics guiGraphics, int x, int y, int w, int h, int color) {
 		if (guiGraphics == null || w <= 0 || h <= 0) {
 			return;

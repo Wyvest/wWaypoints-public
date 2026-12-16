@@ -58,12 +58,12 @@ final class WaypointListChromeRenderer {
 		int sectionTitleY,
 		BiFunction<String, Integer, String> ellipsize
 	) {
-		guiGraphics.drawString(font, Component.literal(title), listLeft, sectionTitleY, 0xFFEAEAEA, false);
+		guiGraphics.drawString(font, Component.literal(title), listLeft, sectionTitleY, UiTheme.TEXT, false);
 		if (crumb != null && !crumb.isBlank()) {
 			int x = listLeft + font.width(title) + 10;
 			int maxW = Math.max(0, listWidth - (x - listLeft) - 4);
 			if (maxW > 30) {
-				guiGraphics.drawString(font, Component.literal(ellipsize.apply(crumb, maxW)), x, sectionTitleY, 0xFF8FA0B3, false);
+				guiGraphics.drawString(font, Component.literal(ellipsize.apply(crumb, maxW)), x, sectionTitleY, UiTheme.TEXT_SUBTLE, false);
 			}
 		}
 	}

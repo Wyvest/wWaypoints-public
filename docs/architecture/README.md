@@ -24,6 +24,7 @@ integrations. `wwaypoints` is the stable mod ID and saved-data root.
 | [`client/label/`](src/client/java/com/wwaypoints/client/label) | Compositions, presets, HUD projection and label rendering |
 | [`client/sharing/`](src/client/java/com/wwaypoints/client/sharing) and [`client/hoplite/`](src/client/java/com/wwaypoints/client/hoplite) | Backend transport/sync and native Hoplite party evidence |
 | [`client/compat/`](src/client/java/com/wwaypoints/client/compat), [`client/mixin/`](src/client/java/com/wwaypoints/client/mixin) | Narrow Minecraft-version and optional-mod adaptations |
+| [`src/oneclient/kotlin/`](src/oneclient/kotlin) | Optional OneClient (design-ui/Compose) windows that replace classic screens while Match OneClient is on |
 | [`src/test/java/`](src/test/java), [`src/nativeRenderTest/`](src/nativeRenderTest) | Unit/source-contract tests and opt-in native-client parity fixtures |
 | [`dev/`](dev), [`scripts/`](scripts), [`gradle/`](gradle) | Isolated diagnostics/launch tools and shared build configuration |
 

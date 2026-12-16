@@ -71,4 +71,10 @@ public abstract class CompatSliderButton extends AbstractSliderButton {
 		return keyPressed(new KeyEvent(key, scancode, modifiers));
 	}
 	*///?}
+
+	/** Native front ends: the knob position (0-1), refreshed from the slider's own model first. */
+	public double nativeSliderValue() {
+		updateMessage();
+		return value;
+	}
 }

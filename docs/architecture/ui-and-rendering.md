@@ -127,8 +127,7 @@ belongs only to an explicitly collapsed preview. Camera experiments use launch-o
 ## Label model and resolution
 
 `WaypointLabelAnchor` shares base positions, model bounds, configured height resolution and dynamic
-player-eye height between the HUD and the optional wWorld Map adapter. Label height must not change
-the stored waypoint position or ground-level actions.
+player-eye height between the HUD and the optional wWorld Map adapter. Label height must not change the stored waypoint position or ground-level actions.
 
 The modern label type is `Waypoint.LabelType.STYLIST`. Serialized `TEXT`, `ICON`, and
 `INITIAL` values remain compatibility inputs; removing them requires a deliberate migration.
@@ -139,11 +138,9 @@ group offset. Elements/`ElementStyle` own visibility, transforms, appearance, an
 [`LabelPresetStore`](../../src/client/java/com/wwaypoints/client/label/preset/LabelPresetStore.java)
 is the registry authority. `WaypointLabelPresetService` applies preset IDs, composition, and
 block properties; default application copies composition but clears waypoint globals.
-Detached edits can create per-waypoint snapshots. Do not assume every preset property is
-either always copied or always live.
+Detached edits can create per-waypoint snapshots. Do not assume every preset property is either always copied or always live.
 
-[`LabelPresetResolver`](../../src/client/java/com/wwaypoints/client/label/preset/LabelPresetResolver.java)
-centralizes the distinction:
+[`LabelPresetResolver`](../../src/client/java/com/wwaypoints/client/label/preset/LabelPresetResolver.java) centralizes the distinction:
 
 - Stored composition prefers the waypoint snapshot, then special-feature appearance,
   source preset, and global config fallback.
@@ -156,8 +153,7 @@ centralizes the distinction:
 
 Primary Label Stylist means `SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST` for global/default
 editing. Secondary Label Stylist means `SettingsScreen.waypointLabelStylist(...)` and
-`detachedStylistActive()` for a specific waypoint. Changes to preset application, colors,
-reset, block properties, preview, and undo must work in both modes.
+`detachedStylistActive()` for a specific waypoint. Changes to preset application, colors, reset, block properties, preview, and undo must work in both modes.
 
 ## HUD label pipeline
 
@@ -169,22 +165,16 @@ The renderer uses the render manager, including projected dimensions, rather tha
 coordinates into stored waypoints. Labels must update with the camera every frame.
 With `useBlockModel`, `WaypointLabelAnchor` uses the highlight shape cache's live/stored
 bounds: horizontal union center and highest model top, retaining the existing unit-cube
-height-offset clearance. Collapsed groups average those member anchors; dynamic Y
-and coordinate-based visibility/fade rules remain independent of model anchoring.
-`GnetumCompat` disables optional Gnetum caching for this HUD element through its own API;
-without that mod it is a no-op.
+height-offset clearance. Collapsed groups average those member anchors; dynamic Y and coordinate-based visibility/fade rules remain independent of model anchoring.
+`GnetumCompat` disables optional Gnetum caching for this HUD element through its own API; without that mod it is a no-op.
 
-`render/LabelCompositionRenderer` coordinates layout and draw helpers:
-`LabelCompositionLayoutEngine`, `LabelCompositionDrawEngine`, `LabelCompositionIconDraw`,
+`render/LabelCompositionRenderer` coordinates layout and draw helpers: `LabelCompositionLayoutEngine`, `LabelCompositionDrawEngine`, `LabelCompositionIconDraw`,
 and `LabelCompositionShapeDraw`. `TextInkMetrics`/`TextInkBounds` measure visible glyph bounds;
-font advance/line height are fallback spacing, not visible pixels.
-`FirstLetterIconMath` and `ShapeMaskRenderer` own first-letter/mask geometry.
+font advance/line height are fallback spacing, not visible pixels. `FirstLetterIconMath` and `ShapeMaskRenderer` own first-letter/mask geometry.
 
-`WaypointLabelGraphics` delegates item resolution/clipping to vanilla.
-Modern submitted-item alpha uses `GuiItemAlphaCaptureMixin`/`GuiRendererItemAlphaMixin`;
+`WaypointLabelGraphics` delegates item resolution/clipping to vanilla. Modern submitted-item alpha uses `GuiItemAlphaCaptureMixin`/`GuiRendererItemAlphaMixin`;
 older targets use `LegacyItemAlphaRenderer`/`LegacyItemAlphaComposite` with a reusable target.
-Do not increase Minecraft's global GUI item-atlas base size to improve one label: its
-native texel/output relationship is shared by all items and enchantment glint.
+Do not increase Minecraft's global GUI item-atlas base size to improve one label: its native texel/output relationship is shared by all items and enchantment glint.
 Texture source regions and output dimensions remain distinct in the GUI compatibility facades.
 
 ## World highlight pipeline
@@ -214,16 +204,26 @@ Version glue belongs in `compat`, native loader adapters, and narrow mixins:
 
 Check native adapters and focused compatibility tests before moving a render callback or
 changing matrices, pipelines, batching, or descriptors. Rendering bugs can be silent.
-The opt-in `dev/bug-reports/WWP-BR116` fixture documents one 26.2 comparison workflow;
-it is not production behavior or a mandatory step for every rendering change.
+The opt-in `dev/bug-reports/WWP-BR116` fixture documents one 26.2 comparison workflow; it is not production behavior or a mandatory step for every rendering change.
+
+## OneClient native windows
+
+With Match OneClient enabled, `MinecraftNativeScreenRouteMixin` asks `NativeScreenRoutes` to replace
+classic screens with design-ui windows from `src/oneclient/kotlin`. `OneClientRoutes` maps classes to
+factories. Returning null keeps the classic screen, including placement workflows with external callbacks.
+Native windows use classic sizing helpers and write through the shared models and services.
+`gradle/oneclient-compose.gradle.kts` builds the UI. Register Fabric mixins in `build.mixin-resources.gradle.kts`.
+
+`McPreviewOverlay` draws game previews in clipped Compose bounds after the Compose pass.
+`McPreviewLayer` hides lower slots behind dialogs. Item icons use PolyCompose `McItemIcon`.
+`UiToast` forwards notices through the OneConfig notification sink while native UI is active.
 
 ## Coordinates, tooltips, and native input
 
 `UiScale`, `CompatScreen`, `InputCompat`, and screen coordinators translate native input
 into logical menu coordinates. Keep logical hit tests separate from screen-space tooltip anchors.
 `GuiCompat.tooltip` receives actual screen mouse coordinates after restoring the menu pose;
-`LegacyGuiTooltip` preserves vanilla's final tooltip pass on older targets.
-Verify changed hover text at non-1.0 menu scale and near the right/bottom edges.
+`LegacyGuiTooltip` preserves vanilla's final tooltip pass on older targets. Verify changed hover text at non-1.0 menu scale and near the right/bottom edges.
 `UiDropdownPointer` retains logical menu coordinates while hiding the pointer from background
 rendering. `UiDropdown` captures input through its closing animation; screen controllers route
 clicks/scrolls before field commits or navigation, and cancel background drags on release.
@@ -237,8 +237,7 @@ SDL input/dialogs while retaining older native behavior and persisted key names.
 
 Keybinding guards, Toggle Sneak and server feature-policy ownership are covered in
 [runtime and integrations](runtime-and-integrations.md). UI controls display effective
-restriction state without rewriting player preferences; input/render boundaries also
-enforce policy, so disabled controls alone are insufficient.
+restriction state without rewriting player preferences; input/render boundaries also enforce policy, so disabled controls alone are insufficient.
 
 ## Public integration and verification pointers
 

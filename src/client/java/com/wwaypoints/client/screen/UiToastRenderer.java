@@ -33,6 +33,7 @@ public final class UiToastRenderer {
 	private UiToastRenderer() { }
 
 	public static void render(GuiGraphics graphics, int vanillaToastBottom) {
+		if (!OneConfigSettingsEntry.enabled()) return;
 		Minecraft client = Minecraft.getInstance();
 		if (client == null || graphics == null || client.font == null) return;
 		render(graphics, client, System.currentTimeMillis(), vanillaToastBottom);
@@ -89,7 +90,8 @@ public final class UiToastRenderer {
 	}
 
 	private static void drawPanel(GuiGraphics graphics, int x, int y, int width, int height, UiToast.Level level, int alpha) {
-		graphics.fill(x + 2, y + 2, x + width + 2, y + height + 2, withAlpha(UiTheme.POPUP_PANEL_SHADOW, alpha));
+		int shadow = UiTheme.POPUP_PANEL_SHADOW;
+		if (shadow != 0) graphics.fill(x + 2, y + 2, x + width + 2, y + height + 2, withAlpha(shadow, alpha));
 		graphics.fill(x, y, x + width, y + height, withAlpha(UiTheme.POPUP_PANEL_BG, alpha));
 		GuiCompat.renderOutline(graphics, x, y, width, height, withAlpha(UiTheme.PANEL_BORDER, alpha));
 		graphics.fill(x, y, x + STRIPE, y + height, withAlpha(stripeFor(level), alpha));

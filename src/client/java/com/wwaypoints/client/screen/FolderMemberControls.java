@@ -32,6 +32,14 @@ final class FolderMemberControls {
 		return capturedId != null && capturedId.equals(selectedId);
 	}
 
+	/** Removes an accepted member: Party Folders go through the party service, other folders through sharing. */
+	static void removeMember(Waypoint folder, String username,
+		java.util.function.Consumer<WaypointSharingService.Result<String>> callback) {
+		if (SharedFolderModeService.mode(folder) == SharedFolderModeService.Mode.PARTY)
+			PartySyncService.get().removeMember(username, callback);
+		else WaypointSharingService.get().removeMember(WaypointSharingService.get().sharedFolderFor(folder), username, callback);
+	}
+
 	static boolean transferVisible(boolean party, boolean owned, boolean ownerRow, boolean pending,
 		boolean managedLinkedParty) {
 		return party && owned && !ownerRow && !pending && managedLinkedParty;
@@ -161,9 +169,7 @@ final class FolderMemberControls {
 				busy = true;
 				if (person.pending() && person.invitation() != null)
 					WaypointSharingService.get().cancelInvitation(person.invitation(), this::done);
-				else if (SharedFolderModeService.mode(captured) == SharedFolderModeService.Mode.PARTY)
-					PartySyncService.get().removeMember(username, this::done);
-				else WaypointSharingService.get().removeMember(WaypointSharingService.get().sharedFolderFor(captured), username, this::done);
+				else removeMember(captured, username, this::done);
 				screen.updateActionButtons();
 			}, Component.literal(person.pending() ? "Cancel Invitation" : "Remove"), Component.literal("Back")));
 	}

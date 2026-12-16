@@ -21,6 +21,10 @@ public final class TemplateCreateScreen extends ScaledModalScreen {
 
 	@Override protected int minimumLayoutWidth() { return 384; }
 	@Override protected int minimumLayoutHeight() { return minimumPanelHeight + 24; }
+	/** Constructor arguments, read by the OneClient-native window. */
+	Screen nativeParent() { return parent; }
+	String nativeDefaultName() { return defaultName; }
+	Consumer<String> nativeOnSave() { return onSave; }
 
 	@Override
 	protected void initModal() {

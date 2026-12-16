@@ -85,6 +85,8 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	}
 
 	private boolean managingFolder() { return mode == Mode.MANAGE && sharedFolder != null; }
+	/** Read by the OneClient-native share window. */
+	List<Waypoint> selection() { return selection; }
 
 	@Override
 	protected void initModal() {
@@ -578,7 +580,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 				loading = true;
 				notice = "Removing " + username + "…";
 				refresh();
-				sharing.removeMember(sharedFolder, username, result -> {
+				FolderMemberControls.removeMember(waypoint, username, result -> {
 					loading = false;
 					notice = result.successful() ? result.value() : result.error();
 					if (result.successful()) {

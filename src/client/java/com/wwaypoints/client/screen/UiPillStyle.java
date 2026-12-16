@@ -21,6 +21,7 @@ final class UiPillStyle {
 	}
 
 	static int labelColor(float selectionOverlap) {
-		return UiRenderUtil.argbLerp(-4208688, -1381654, selectionOverlap);
+		return UiRenderUtil.argbLerp(-4208688,
+			-1381654, selectionOverlap);
 	}
 }

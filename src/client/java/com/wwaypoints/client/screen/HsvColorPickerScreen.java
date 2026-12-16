@@ -275,4 +275,9 @@ public final class HsvColorPickerScreen extends com.wwaypoints.client.compat.Com
 	private void updateFromHue(double mouseY) {
 		setHsv(HsvPickerMath.hueDegrees(mouseY, hueY, squareSize), saturation, value);
 	}
+	/** Native front ends: the starting color and the Done callback, without classic navigation. */
+	public int nativeInitialRgb() { return rgb & 0xFFFFFF; }
+	public void nativeAccept(int pickedRgb) {
+		if (onPicked != null) onPicked.accept(pickedRgb & 0xFFFFFF);
+	}
 }

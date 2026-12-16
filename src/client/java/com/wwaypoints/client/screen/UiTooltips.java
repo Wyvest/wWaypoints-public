@@ -74,4 +74,8 @@ final class UiTooltips {
          }
       }
    }
+
+   List<Component> nativeLines(AbstractWidget widget) {
+      return tooltips.get(widget);
+   }
 }

@@ -5,21 +5,43 @@ import com.wwaypoints.client.*;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import java.nio.file.Path;
 import java.time.LocalDate;
 
 final class SettingsBackupActions {
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(SettingsBackupActions.class);
+    /** Where an action reports progress: classic Settings' status line or the OneClient Data page. */
+    interface Status { void show(Component message, ChatFormatting color); }
 
     private SettingsBackupActions() {}
-    static void backup(SettingsScreen screen) { choose(screen, false); }
-    static void restore(SettingsScreen screen) {
-        ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen, Component.literal("Restore a backup?"),
+    static void backup(SettingsScreen screen) { backup(screen::showStatus); }
+    static void restore(SettingsScreen screen) { restore(screen, screen::showStatus, (message, color) -> reopenSettings(screen, message, color)); }
+
+    static void backup(Status status) { choose(status, null); }
+
+    /**
+     * Asks, then restores a chosen backup over [parent]. [restored] reports the result once the
+     * backup is applied; classic Settings reopens itself there to show the restored values.
+     */
+    static void restore(Screen parent, Status status, Status restored) {
+        ScreenPopupHost.open(parent, new StyledConfirmPopupScreen(parent, Component.literal("Restore a backup?"),
             Component.literal("Choose a backup from one of your own devices. It will immediately replace your waypoints, presets and settings. Your current setup will be saved as a recovery copy."),
-            yes -> { if (yes) choose(screen, true); }, Component.literal("Choose backup"), Component.literal("Cancel")));
+            yes -> { if (yes) choose(status, restored); }, Component.literal("Choose backup"), Component.literal("Cancel")));
     }
-    private static void choose(SettingsScreen screen, boolean restore) {
+
+    private static void reopenSettings(SettingsScreen screen, Component message, ChatFormatting color) {
+        SettingsScreen next = new SettingsScreen(screen.parent, false);
+        next.page = SettingsScreen.Page.IMPORT;
+        next.importSubTab = screen.importSubTab;
+        Minecraft.getInstance().setScreen(next);
+        next.showStatus(message, color);
+    }
+
+    /** Backs up, or restores when [restored] is set. */
+    private static void choose(Status status, Status restored) {
+        boolean restore = restored != null;
         Minecraft mc = Minecraft.getInstance();
         mc.options.save();
         WaypointsClient.saveConfig();
@@ -27,15 +49,15 @@ final class SettingsBackupActions {
         WaypointStorage.flushPendingSaves();
         LabelPresetStore.save();
         WaypointTemplates.save();
-        screen.showStatus(Component.literal("Opening backup dialog…"), ChatFormatting.GRAY);
+        status.show(Component.literal("Opening backup dialog…"), ChatFormatting.GRAY);
         new Thread(() -> {
             try {
                 BackupFileDialog.syncLastNativeDialogDirFromConfig();
                 Path chosen = BackupFileDialog.openSettingsFileDialog(restore ? "Restore complete wWaypoints backup" : "Back up all wWaypoints data",
                     restore ? 0 : 1, restore ? null : "wwaypoints-backup-" + LocalDate.now() + ".zip");
-                if (chosen == null) { mc.execute(() -> screen.showStatus(Component.literal("Canceled."), ChatFormatting.GRAY)); return; }
+                if (chosen == null) { mc.execute(() -> status.show(Component.literal("Canceled."), ChatFormatting.GRAY)); return; }
                 if (restore) {
-                    mc.execute(() -> restoreSelectedBackup(mc, screen, chosen));
+                    mc.execute(() -> restoreSelectedBackup(restored, chosen));
                 } else {
                     Path output = ExportFileUtil.ensureExtension(chosen, ".zip");
                     // Take a coherent explicit snapshot while client-thread mutations are paused.
@@ -47,21 +69,21 @@ final class SettingsBackupActions {
                             LabelPresetStore.save();
                             WaypointTemplates.save();
                             FullBackupArchive.create(ModPaths.baseDir(), output);
-                            screen.showStatus(Component.literal("Complete backup saved: " + output.getFileName()), ChatFormatting.GREEN);
+                            status.show(Component.literal("Complete backup saved: " + output.getFileName()), ChatFormatting.GREEN);
                         } catch (Exception error) {
                             LOGGER.warn("Could not save the waypoint backup", error);
-                            screen.showStatus(Component.literal("Backup failed. Check that the destination is writable and try again."), ChatFormatting.RED);
+                            status.show(Component.literal("Backup failed. Check that the destination is writable and try again."), ChatFormatting.RED);
                         }
                     });
                 }
             } catch (Exception e) {
                 LOGGER.warn("Could not open the waypoint backup dialog", e);
-                mc.execute(() -> screen.showStatus(Component.literal("Could not open the backup dialog."), ChatFormatting.RED));
+                mc.execute(() -> status.show(Component.literal("Could not open the backup dialog."), ChatFormatting.RED));
             }
         }, "wwaypoints-full-backup").start();
     }
 
-    private static void restoreSelectedBackup(Minecraft mc, SettingsScreen screen, Path chosen) {
+    private static void restoreSelectedBackup(Status restored, Path chosen) {
         Component message;
         ChatFormatting color;
         try {
@@ -73,11 +95,6 @@ final class SettingsBackupActions {
             message = Component.literal("Restore failed. Check that the backup ZIP is readable and try again.");
             color = ChatFormatting.RED;
         }
-        SettingsScreen next = new SettingsScreen(screen.parent, false);
-        next.page = SettingsScreen.Page.IMPORT;
-        next.importSubTab = screen.importSubTab;
-        mc.setScreen(next);
-        next.showStatus(message, color);
+        restored.show(message, color);
     }
-
 }

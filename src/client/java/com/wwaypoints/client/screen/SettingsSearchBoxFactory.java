@@ -18,7 +18,8 @@ final class SettingsSearchBoxFactory {
 		}
 		searchBox.setMaxLength(80);
 		searchBox.setValue(query != null ? query : "");
-		searchBox.setHint(Component.literal("Search..."));
+		var hint = Component.literal("Search...");
+		searchBox.setHint(hint);
 		searchBox.setTextColor(-1381654);
 		searchBox.setTextColorUneditable(-7364429);
 		searchBox.setResponder(responder);

@@ -127,7 +127,8 @@ final class SettingsNavigationRenderer {
 			int labelX = row.x + 12;
 			if (navIcon != null) {
 				int iconY = row.y + (row.h - 16) / 2;
-				int iconTint = UiRenderUtil.argbLerp(0xFF8A93A0, -11756801, tOverlap);
+				int iconTint = UiRenderUtil.argbLerp(0xFF8A93A0,
+					-11756801, tOverlap);
 				com.wwaypoints.client.compat.GuiCompat.blit(guiGraphics, navIcon, labelX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, iconTint);
 				labelX += 22;
 			}

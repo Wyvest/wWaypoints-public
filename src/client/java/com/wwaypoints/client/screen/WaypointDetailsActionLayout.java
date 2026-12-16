@@ -86,8 +86,15 @@ final class WaypointDetailsActionLayout {
 				controls.stopSharingButton().visible = false;
 				controls.stopSharingButton().active = false;
 			}
+			// Share the footer row with Cancel, like Delete/Done in edit mode.
+			ActionButtonLayout layout = actionButtonLayout(state.windowLeft() + state.windowWidth() - 16, false);
 			controls.createButton().setX(state.detailsLeft());
-			controls.createButton().setWidth(state.detailsWidth());
+			if (controls.closeButton() != null) {
+				controls.createButton().setY(controls.closeButton().getY());
+				controls.createButton().setWidth(Math.max(40, layout.closeX() - 6 - state.detailsLeft()));
+			} else {
+				controls.createButton().setWidth(state.detailsWidth());
+			}
 		}
 		if (controls.closeButton() != null) {
 			ActionButtonLayout layout = actionButtonLayout(
@@ -138,6 +145,23 @@ final class WaypointDetailsActionLayout {
 		);
 		controls.nameField().setX(layout.x());
 		controls.nameField().setWidth(layout.width());
+		alignCoordinatesToCopyButton(controls, showCoords && !groupOrFolderSelected);
+	}
+
+	/** Without Copy Coords, slide X/Y/Z to the row's right edge so the row stays filled. */
+	private static void alignCoordinatesToCopyButton(Controls controls, boolean showCoords) {
+		AbstractWidget copy = controls.copyCoordsButton();
+		EditBox x = controls.xField(), y = controls.yField(), z = controls.zField();
+		if (!showCoords || copy == null || x == null || y == null || z == null) return;
+		// Stacked compact layouts put coordinates on their own row; leave those alone.
+		if (x.getY() != controls.nameField().getY() || copy.getY() != x.getY()) return;
+		int gap = Math.max(0, y.getX() - x.getX() - x.getWidth());
+		int right = copy.visible ? copy.getX() - gap : copy.getX() + copy.getWidth();
+		int coordW = z.getWidth();
+		z.setX(right - coordW);
+		y.setX(z.getX() - gap - coordW);
+		x.setX(y.getX() - gap - coordW);
+		controls.nameField().setWidth(Math.max(40, x.getX() - gap - controls.nameField().getX()));
 	}
 
 	static NameFieldLayout nameFieldLayout(

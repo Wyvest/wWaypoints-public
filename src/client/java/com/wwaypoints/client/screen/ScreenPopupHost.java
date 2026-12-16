@@ -13,6 +13,7 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 	private static boolean renderingHostedPopup;
 	private static boolean renderingVisualParent;
 	private static Screen openingOver;
+	private static java.util.function.UnaryOperator<Screen> parentRedirect = java.util.function.UnaryOperator.identity();
 
 	private final Screen parent;
 	private final Screen popup;
@@ -25,11 +26,20 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 		this.popup = popup;
 	}
 
+	/**
+	 * Maps a hidden controller screen to the window that is actually shown, so popups it opens
+	 * draw over and return to that window (the OneClient list drives a hidden classic list).
+	 */
+	public static void setParentRedirect(java.util.function.UnaryOperator<Screen> redirect) {
+		parentRedirect = redirect != null ? redirect : java.util.function.UnaryOperator.identity();
+	}
+
 	public static void open(Screen parent, Screen popup) {
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft == null || popup == null) {
 			return;
 		}
+		parent = parentRedirect.apply(parent);
 		if (parent == null) {
 			minecraft.setScreen(popup);
 			return;
@@ -37,7 +47,9 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 		Screen visualParent = com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) instanceof ScreenPopupHost host && host.popup == parent ? host : parent;
 		openingOver = parent;
 		try {
-			minecraft.setScreen(new ScreenPopupHost(visualParent, popup));
+			// A OneClient-native replacement for the popup opens by itself, over the same parent.
+			Screen routed = NativeScreenRoutes.route(popup);
+			minecraft.setScreen(routed != popup ? routed : new ScreenPopupHost(visualParent, popup));
 		} finally {
 			openingOver = null;
 		}
@@ -48,6 +60,7 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 		if (minecraft == null) {
 			return;
 		}
+		target = parentRedirect.apply(target);
 		if (com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) instanceof ScreenPopupHost host
 			&& host.parent instanceof ScreenPopupHost parentHost
 			&& parentHost.popup == target) {

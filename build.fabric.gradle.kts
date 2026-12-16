@@ -43,9 +43,13 @@ val authenticatedDevClient = providers.gradleProperty("authenticatedDevClient")
     .map(String::toBoolean)
     .getOrElse(false)
 val requestedRunDirectory = providers.gradleProperty("wwaypointsRunDirectory").orNull
+val oneClientDev = sc.current.project == "1.21.11-fabric" &&
+    providers.gradleProperty("wwaypointsOneClientDev").orNull.toBoolean()
 val devAuthConfigDirectory = providers.gradleProperty("wwaypointsDevAuthConfigDirectory").orNull
 
 configurations.configureEach {
+    // The optional UI mods require a newer loader in their development profile.
+    if (oneClientDev) resolutionStrategy.force("net.fabricmc:fabric-loader:0.19.5")
     if (quiltTarget) {
         exclude(group = "net.fabricmc", module = "fabric-loader")
     }
@@ -123,9 +127,11 @@ tasks.register("prepareFastClient") {
 
         val portableJvmArgs = runTask.allJvmArgs.filterNot { it.startsWith("-Ddevauth.") }
         val payload = mapOf(
+            "oneClientDev" to oneClientDev,
             "java" to runTask.javaLauncher.get().executablePath.asFile.absolutePath,
             "mainClass" to runTask.mainClass.get(),
-            "classpath" to runTask.classpath.asPath,
+            // Empty source sets (such as Kotlin main) have no output directory to launch from.
+            "classpath" to runTask.classpath.filter { it.exists() }.asPath,
             "jvmArgs" to portableJvmArgs,
             "programArgs" to runTask.args.orEmpty()
         )
@@ -133,6 +139,8 @@ tasks.register("prepareFastClient") {
         logger.lifecycle("Fast client launch cache written to {}", cacheFile)
     }
 }
+
+if (sc.current.project == "1.21.11-fabric") apply(from = rootProject.file("gradle/oneclient-compose.gradle.kts"))
 
 dependencies {
     minecraft("com.mojang:minecraft:${sc.current.version}")

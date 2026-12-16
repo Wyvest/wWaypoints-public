@@ -69,6 +69,11 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 		this.selectionDetail = detail.isBlank() ? summary : detail;
 	}
 
+	/** Read by the OneClient-native membership window. */
+	MembershipOffer offer() { return offer; }
+	Boolean creditPreview() { return creditPreview; }
+	String selectionDetail() { return selectionDetail; }
+
 	static void openCreditPreview(Screen parent, boolean exhausted) {
 		if (!com.wwaypoints.client.dev.DeveloperPreviewState.enabled()) return;
 		ScreenPopupHost.open(parent, new MembershipOfferScreen(parent, MembershipOffer.ONE_TIME, "", "", exhausted));

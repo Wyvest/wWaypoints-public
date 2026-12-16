@@ -8,9 +8,13 @@ public final class DeveloperCommandRegistrar {
 	private DeveloperCommandRegistrar() { }
 
 	public static <S> void register(CommandDispatcher<S> dispatcher, Runnable openSettings) {
+		register(dispatcher, openSettings, source -> DeveloperPreviewState.enabled());
+	}
+
+	public static <S> void register(CommandDispatcher<S> dispatcher, Runnable openSettings, java.util.function.Predicate<S> enabled) {
 		if (!DeveloperPreviewState.enabled()) return;
 		dispatcher.register(LiteralArgumentBuilder.<S>literal("dev")
-			.requires(source -> DeveloperPreviewState.enabled())
+			.requires(enabled)
 			.then(TemplatePreviewDevCommands.<S>branch())
 			.executes(ctx -> {
 				openSettings.run();

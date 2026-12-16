@@ -1,5 +1,8 @@
 package com.wwaypoints.client;
 
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import java.util.concurrent.CompletableFuture;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.CommandDispatcher;
@@ -45,7 +48,10 @@ public final class ClientCommandRegistrar {
 		WUtilityCommandRegistrar.register(commands, line ->
 			com.wwaypoints.client.compat.ClientMessageCompat.chat(Minecraft.getInstance(), Component.literal(line)));
 		com.wwaypoints.client.dev.DeveloperCommandRegistrar.register(commands,
-			com.wwaypoints.client.screen.SettingsScreen::openDeveloperSettings);
+			com.wwaypoints.client.screen.SettingsScreen::openDeveloperSettings
+			//? if neoforge && >=26.4
+			//, new net.minecraft.server.permissions.PermissionProviderCheck<>(NeoForgeCommandCompat.DEV_ENABLED)
+		);
 			var addRoot = literal(ChatWaypointIntegration.ADD_COMMAND);
 
 			addRoot = addRoot.then(literal("autopick")
@@ -105,23 +111,7 @@ public final class ClientCommandRegistrar {
 					mc.player.connection.sendChat(pos.getX() + " " + pos.getY() + " " + pos.getZ());
 					return 1;
 				})
-				.then(argument("player", StringArgumentType.word())
-					.suggests((ctx, builder) -> {
-						Minecraft mc = Minecraft.getInstance();
-						if (mc != null && mc.getConnection() != null) {
-							java.util.ArrayList<String> names = new java.util.ArrayList<>();
-							for (var info : mc.getConnection().getOnlinePlayers()) {
-								if (info == null || info.getProfile() == null) continue;
-								String name = info.getProfile().name();
-								if (name != null && !name.isBlank()) {
-									names.add(name);
-								}
-							}
-							names.sort(String.CASE_INSENSITIVE_ORDER);
-							return SharedSuggestionProvider.suggest(names, builder);
-						}
-						return builder.buildFuture();
-					})
+				.then(playerArgument()
 					.executes(ctx -> {
 					if (ServerPolicyFeedback.rejectIfDisabled(Minecraft.getInstance())) return 0;
 						Minecraft mc = Minecraft.getInstance();
@@ -145,6 +135,30 @@ public final class ClientCommandRegistrar {
 				)
 			);
 
+	}
+
+	private static RequiredArgumentBuilder<SharedSuggestionProvider, String> playerArgument() {
+		//? if neoforge && >=26.4
+		//return argument("player", new NeoForgeCommandCompat.PlayerName());
+		//? if !neoforge || <26.4
+		return argument("player", StringArgumentType.word()).suggests((ctx, builder) -> suggestPlayers(builder));
+	}
+
+	static CompletableFuture<Suggestions> suggestPlayers(SuggestionsBuilder builder) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc != null && mc.getConnection() != null) {
+			java.util.ArrayList<String> names = new java.util.ArrayList<>();
+			for (var info : mc.getConnection().getOnlinePlayers()) {
+				if (info == null || info.getProfile() == null) continue;
+				String name = info.getProfile().name();
+				if (name != null && !name.isBlank()) {
+					names.add(name);
+				}
+			}
+			names.sort(String.CASE_INSENSITIVE_ORDER);
+			return SharedSuggestionProvider.suggest(names, builder);
+		}
+		return builder.buildFuture();
 	}
 
 	private static LiteralArgumentBuilder<SharedSuggestionProvider> literal(String name) {

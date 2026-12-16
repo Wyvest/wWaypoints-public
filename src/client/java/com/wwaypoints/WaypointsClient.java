@@ -146,6 +146,11 @@ public class WaypointsClient
 		return keybindings.presetCreateKey(presetId);
 	}
 
+	// PolyPlus 2.6.2 links directly to this method and expects a Collection return type.
+	public static java.util.Collection<java.util.Map.Entry<String, KeyMapping>> getPresetCreateWaypointKeys() {
+		return keybindings.presetCreateKeys();
+	}
+
 	public static java.util.Collection<KeyMapping> getAllKeyMappings() { return keybindings.allMappings(); }
 
 	public static void syncPresetCreateKeybindings() {

@@ -373,6 +373,29 @@ class SharingStreamChurnTest {
 		assertEquals(15_000L, h.connection.pace().presenceMillis());
 	}
 
+	@Test void openingTheListRepairsMissedChangesOnlyWhileDisconnected() {
+		Harness h = new Harness();
+		var stream = new SharingAccountStream(null, h.connection);
+		var reads = new PushRefreshSchedule();
+		h.tick();
+		stream.refreshOnListOpen(reads, false);
+		var first = reads.begin(0, 3_000);
+		assertEquals(SharingLiveConnection.INBOX | SharingLiveConnection.FOLDERS, first.scope());
+		reads.complete(first, false, 1, 0);
+		stream.refreshOnListOpen(reads, true);
+		assertNull(reads.begin(2_999));
+		var inbox = reads.begin(3_000);
+		assertEquals(SharingLiveConnection.INBOX, inbox.scope());
+		reads.complete(inbox, false, 3_001, 0);
+		assertNull(reads.begin(86_400_000), "no idle polling");
+		h.open(0).text(READY_WITH_PACE);
+		stream.refreshOnListOpen(reads, false);
+		assertFalse(reads.requested());
+		stream.block();
+		stream.refreshOnListOpen(reads, false);
+		assertFalse(reads.requested());
+	}
+
 	@Test void aPolicyBlockClosesTheSocketOnceAndResumesOnceWithAFullRead() {
 		Harness h = new Harness();
 		SharingAccountStream stream = new SharingAccountStream(null, h.connection);

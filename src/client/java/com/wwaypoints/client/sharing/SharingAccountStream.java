@@ -47,6 +47,13 @@ final class SharingAccountStream {
 
 	boolean connected() { return live.connected(); }
 
+	/** A missed invitation can expire before the next handshake. Use the normal paced
+	 * read path once on demand, leaving an outstanding retry or local edit alone. */
+	void refreshOnListOpen(PushRefreshSchedule reads, boolean pendingEdit) {
+		if (blocked || connected() || reads.requested()) return;
+		reads.request(SharingLiveConnection.INBOX | (pendingEdit ? 0 : SharingLiveConnection.FOLDERS));
+	}
+
 	/** Whether this account's current backend promises guarded withdrawals. */
 	boolean disconnectWithdraws(String token) { return live.disconnectWithdraws(token); }
 

@@ -47,9 +47,9 @@ a closed gate `suspend`s it, a forbidding server blocks it. LAN publication or a
 Ready frames establish revisions; later signals coalesce on the game thread. Already-held revisions
 cause no read. `presence` hashes compare equality, not order; network/world scopes distinguish
 discovery-only changes from roster invalidation.
-`PushRefreshSchedule` and Party recovery retain actual invalidations with bounded
-failure recovery. Successful reads add no poll; reconnect baselines repair missed
-changes, without a disconnected REST polling fallback.
+`PushRefreshSchedule` bounds retries without idle polling. Reconnect baselines repair missed changes.
+While disconnected, opening Waypoints requests one paced inbox and folder read, skipping folders
+with unsent edits. Screen reinitialization and the map-only editor do not trigger reads.
 Generation guards reject obsolete callbacks; one handshake is in flight at most. Failures, budget and backoff
 clear only after 60 s up (`STABLE_MS`) or an account reset, so post-ready drops escalate with jitter; refusals wait
 Retry-After. HTTP `X-WWaypoints-Pace` applies while no stream is ready. Java answers protocol Ping;

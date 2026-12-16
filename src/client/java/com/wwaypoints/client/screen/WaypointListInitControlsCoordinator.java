@@ -5,6 +5,7 @@ import com.wwaypoints.client.compat.WidgetVisibility;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.WaypointIcons;
+import com.wwaypoints.client.sharing.WaypointSharingService;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
@@ -15,6 +16,7 @@ final class WaypointListInitControlsCoordinator {
 
 	static void initScreen(WaypointListScreen screen) {
 		boolean prevInitialized = screen.nameField != null;
+		if (!prevInitialized && !screen.mapEditorOnly) WaypointSharingService.get().onWaypointListOpened();
 		if (prevInitialized) WaypointListNavigationActions.resetIfContextChanged(screen);
 		Minecraft mc = Minecraft.getInstance();
 		int actualW = mc.getWindow().getGuiScaledWidth();

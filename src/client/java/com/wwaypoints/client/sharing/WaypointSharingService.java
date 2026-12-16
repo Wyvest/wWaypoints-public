@@ -494,6 +494,10 @@ public final class WaypointSharingService {
 		return invitations.stream().filter(invitation -> !invitation.expired(now)).toList();
 	}
 
+	public void onWaypointListOpened() {
+		if (lastContext != null && !syncPending) stream.refreshOnListOpen(resourceRefresh, uploads.pending());
+	}
+
 	/** Refresh server-owned sharing state on the next client tick after a party invitation. */
 	public void requestSync() {
 		resourceRefresh.request(SharingLiveConnection.ALL);

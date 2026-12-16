@@ -1,5 +1,7 @@
 package com.wwaypoints.importers.xaero;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -20,7 +22,7 @@ final class XaeroFormViewport {
 		for (Entry entry : entries) {
 			var widget = entry.widget();
 			widget.setY(entry.originalY() - scroll);
-			widget.visible = containsRow(entry.rowY() - scroll, entry.rowHeight(), top, bottom);
+			WidgetVisibility.set(widget, containsRow(entry.rowY() - scroll, entry.rowHeight(), top, bottom));
 			widget.active = entry.enabled() && !busy;
 		}
 	}

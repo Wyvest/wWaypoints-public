@@ -253,8 +253,11 @@ public class MinecraftToggleSneakUseItemMixin {
 			return false;
 		}
 		return state.getBlock() instanceof LiquidBlockContainer container
-			//? if >=1.20.2
+			//? if >=26.4 {
+			/*&& container.canPlaceLiquid(player, level, pos, state, Fluids.WATER.defaultFluidState());
+			*///?} else if >=1.20.2 {
 			&& container.canPlaceLiquid(player, level, pos, state, Fluids.WATER);
+			//?}
 			//? if <1.20.2
 			//&& container.canPlaceLiquid(level, pos, state, Fluids.WATER);
 	}

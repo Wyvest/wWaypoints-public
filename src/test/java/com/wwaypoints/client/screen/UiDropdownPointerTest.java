@@ -15,7 +15,7 @@ class UiDropdownPointerTest {
     private UiDropdown<String> open() {
         var dropdown = new UiDropdown<>(0, 0, 120, 20, List.of("A", "B"), "A", v -> v, v -> fail("Selection changed"));
         dropdown.setFocused(true);
-        assertTrue(dropdown.keyPressed(new KeyEvent(GLFW.GLFW_KEY_SPACE, 0, 0)));
+        assertTrue(dropdown.keyPressed(TestKeyEvents.press(GLFW.GLFW_KEY_SPACE)));
         return dropdown;
     }
     private MouseButtonEvent click(int button) {
@@ -74,9 +74,9 @@ class UiDropdownPointerTest {
         var dropdown = new UiDropdown<>(0, 0, 120, 30, List.of("A", "B", "C", "D", "E", "F"),
             "A", v -> v, v -> fail("Selection changed")).withMaxVisibleRows(4);
         dropdown.setFocused(true);
-        assertTrue(dropdown.keyPressed(new KeyEvent(GLFW.GLFW_KEY_SPACE, 0, 0)));
+        assertTrue(dropdown.keyPressed(TestKeyEvents.press(GLFW.GLFW_KEY_SPACE)));
         for (int i = 0; i < 5; i++) {
-            assertTrue(dropdown.keyPressed(new KeyEvent(GLFW.GLFW_KEY_DOWN, 0, 0)));
+            assertTrue(dropdown.keyPressed(TestKeyEvents.press(GLFW.GLFW_KEY_DOWN)));
         }
         Object menu = field("openMenu").get(null);
         var visibleRows = UiDropdown.class.getDeclaredMethod("menuVisibleRows", menu.getClass());

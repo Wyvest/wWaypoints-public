@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.client.HsvPickerMath;
@@ -20,7 +22,7 @@ final class WaypointListColorPickerController {
 	}
 
 	static boolean handleColorSwatchClick(WaypointListScreen screen, double mouseX, double mouseY, boolean doubleClick) {
-		if (screen.hsvSquareSize <= 0 || screen.colorEyedropperButton == null || !screen.colorEyedropperButton.visible || screen.isCurrentEditLocked()) {
+		if (screen.hsvSquareSize <= 0 || screen.colorEyedropperButton == null || !WidgetVisibility.get(screen.colorEyedropperButton) || screen.isCurrentEditLocked()) {
 			return false;
 		}
 		int size = WaypointListColorPickerController.colorSwatchSize(screen);
@@ -182,7 +184,7 @@ final class WaypointListColorPickerController {
 	}
 
 	static void renderColorSwatches(WaypointListScreen screen, GuiGraphics guiGraphics) {
-		if (guiGraphics == null || screen.hsvSquareSize <= 0 || screen.colorEyedropperButton == null || !screen.colorEyedropperButton.visible) {
+		if (guiGraphics == null || screen.hsvSquareSize <= 0 || screen.colorEyedropperButton == null || !WidgetVisibility.get(screen.colorEyedropperButton)) {
 			return;
 		}
 		int size = WaypointListColorPickerController.colorSwatchSize(screen);
@@ -336,7 +338,7 @@ final class WaypointListColorPickerController {
 
 	static void hideColorHexFieldFromWidgetPass(WaypointListScreen screen) {
 		if (screen.colorHexField != null) {
-			screen.colorHexField.visible = false;
+			WidgetVisibility.set(screen.colorHexField, false);
 			screen.colorHexField.active = false;
 		}
 	}
@@ -345,7 +347,7 @@ final class WaypointListColorPickerController {
 		if (screen.colorHexField == null) {
 			return;
 		}
-		screen.colorHexField.visible = false;
+		WidgetVisibility.set(screen.colorHexField, false);
 		screen.colorHexField.active = false;
 		screen.colorHexField.setFocused(false);
 		if (screen.getFocused() == screen.colorHexField) {
@@ -354,10 +356,12 @@ final class WaypointListColorPickerController {
 	}
 
 	static boolean handleColorPickerOverlayClick(WaypointListScreen screen, MouseButtonEvent event) {
-		if (event == null || event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-			return false;
+		if (event == null) return false;
+		if (screen.colorPickerClosing) return true;
+		if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			return isMouseOverColorPickerOverlay(screen, event.x(), event.y());
 		}
-		if (screen.colorEyedropperButton != null && screen.colorEyedropperButton.visible && screen.colorEyedropperButton.isMouseOver(event.x(), event.y())) {
+		if (screen.colorEyedropperButton != null && WidgetVisibility.get(screen.colorEyedropperButton) && screen.colorEyedropperButton.isMouseOver(event.x(), event.y())) {
 			WaypointListColorPickerController.closeExpandedColorPicker(screen);
 			WaypointListColorPickerController.closeColorPresetEditor(screen);
 			return true;
@@ -373,7 +377,8 @@ final class WaypointListColorPickerController {
 		if (screen.colorHexField != null && WaypointListRules.isMouseOverRect(event.x(), event.y(), screen.colorHexField.getX(), screen.colorHexField.getY(), screen.colorHexField.getWidth(), screen.colorHexField.getHeight())) {
 			screen.setFocused(screen.colorHexField);
 			screen.colorHexField.setFocused(true);
-			return com.wwaypoints.client.compat.InputCompat.mouseClicked(screen.colorHexField, event, false);
+			com.wwaypoints.client.compat.InputCompat.mouseClicked(screen.colorHexField, event, false);
+			return true;
 		}
 		if (WaypointListColorPickerController.isMouseOverHsvSquare(screen, event.x(), event.y())) {
 			screen.hsvDragSv = true;

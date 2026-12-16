@@ -31,7 +31,12 @@ public class GuiWaypointOverlayMixin {
 		at = @At("TAIL")
 		//?}
 	)
+	//? if >=26.4 {
+	/^private void wwaypoints$extractWaypointOverlay(GuiGraphicsExtractor extractor, CallbackInfo ci) {
+		DeltaTracker tickDelta = extractor.deltaTracker();
+	^///?} else {
 	private void wwaypoints$extractWaypointOverlay(GuiGraphicsExtractor extractor, DeltaTracker tickDelta, CallbackInfo ci) {
+	//?}
 		GuiGraphics graphics = new GuiGraphics(extractor);
 		WaypointOverlayLabelRenderer.render(graphics, tickDelta, WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig());
 		WaypointsClient.renderToggleSneakIndicator(graphics);

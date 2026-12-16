@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -12,7 +14,7 @@ class DetailsScrollStateTest {
 	void addCapturesInitialWidgetStateAndColumn() {
 		DetailsScrollState state = new DetailsScrollState();
 		SpacerWidget widget = new SpacerWidget(1, 2, 3, 4);
-		widget.visible = true;
+		WidgetVisibility.set(widget, true);
 		widget.active = false;
 
 		state.add(widget, DetailsColumn.BLOCK, 42);
@@ -30,7 +32,7 @@ class DetailsScrollStateTest {
 	void defaultsMissingWidgetsToCurrentWidgetStateAndLabelColumn() {
 		DetailsScrollState state = new DetailsScrollState();
 		SpacerWidget widget = new SpacerWidget(1, 2, 3, 4);
-		widget.visible = false;
+		WidgetVisibility.set(widget, false);
 		widget.active = true;
 
 		assertEquals(DetailsColumn.LABEL, state.column(widget));
@@ -46,7 +48,7 @@ class DetailsScrollStateTest {
 		SpacerWidget widget = new SpacerWidget(1, 2, 3, 4);
 
 		state.add(widget, null, 42);
-		widget.visible = false;
+		WidgetVisibility.set(widget, false);
 		widget.active = true;
 		state.snapshotDesiredState();
 
@@ -73,14 +75,14 @@ class DetailsScrollStateTest {
 	void applyScrollPositionsMovesWidgetAndKeepsVisibleActiveInsideViewport() {
 		DetailsScrollState state = new DetailsScrollState();
 		SpacerWidget widget = new SpacerWidget(1, 0, 3, 10);
-		widget.visible = true;
+		WidgetVisibility.set(widget, true);
 		widget.active = true;
 
 		state.add(widget, DetailsColumn.LABEL, 42);
 		state.applyScrollPositions(2.4, 30, 60);
 
 		assertEquals(40, widget.getY());
-		assertTrue(widget.visible);
+		assertTrue(WidgetVisibility.get(widget));
 		assertTrue(widget.active);
 	}
 
@@ -98,10 +100,10 @@ class DetailsScrollStateTest {
 		state.add(below, null, 61);
 		state.applyScrollPositions(0.0, 30, 60);
 
-		assertTrue(topEdge.visible);
-		assertTrue(bottomEdge.visible);
-		assertFalse(above.visible);
-		assertFalse(below.visible);
+		assertTrue(WidgetVisibility.get(topEdge));
+		assertTrue(WidgetVisibility.get(bottomEdge));
+		assertFalse(WidgetVisibility.get(above));
+		assertFalse(WidgetVisibility.get(below));
 	}
 
 	@Test
@@ -109,18 +111,18 @@ class DetailsScrollStateTest {
 		DetailsScrollState state = new DetailsScrollState();
 		SpacerWidget hidden = new SpacerWidget(1, 0, 3, 10);
 		SpacerWidget inactive = new SpacerWidget(1, 0, 3, 10);
-		hidden.visible = false;
+		WidgetVisibility.set(hidden, false);
 		hidden.active = true;
-		inactive.visible = true;
+		WidgetVisibility.set(inactive, true);
 		inactive.active = false;
 
 		state.add(hidden, null, 40);
 		state.add(inactive, null, 40);
 		state.applyScrollPositions(0.0, 30, 60);
 
-		assertFalse(hidden.visible);
+		assertFalse(WidgetVisibility.get(hidden));
 		assertTrue(hidden.active);
-		assertTrue(inactive.visible);
+		assertTrue(WidgetVisibility.get(inactive));
 		assertFalse(inactive.active);
 	}
 
@@ -167,9 +169,9 @@ class DetailsScrollStateTest {
 		assertEquals(274, locked.getX());
 		assertEquals(232, locked.getWidth());
 		assertEquals(244, locked.getY());
-		assertTrue(openClump.visible);
+		assertTrue(WidgetVisibility.get(openClump));
 		assertTrue(openClump.active);
-		assertTrue(locked.visible);
+		assertTrue(WidgetVisibility.get(locked));
 		assertTrue(locked.active);
 	}
 
@@ -178,9 +180,9 @@ class DetailsScrollStateTest {
 		DetailsScrollState state = new DetailsScrollState();
 		SpacerWidget openClump = new SpacerWidget(1, 0, 3, 20);
 		SpacerWidget locked = new SpacerWidget(1, 0, 3, 20);
-		openClump.visible = false;
+		WidgetVisibility.set(openClump, false);
 		openClump.active = false;
-		locked.visible = false;
+		WidgetVisibility.set(locked, false);
 		locked.active = false;
 		state.add(openClump, DetailsColumn.FULL, 100);
 		state.add(locked, DetailsColumn.FULL, 100);
@@ -203,12 +205,12 @@ class DetailsScrollStateTest {
 		assertEquals(34, openClump.getX());
 		assertEquals(232, openClump.getWidth());
 		assertEquals(170, openClump.getY());
-		assertTrue(openClump.visible);
+		assertTrue(WidgetVisibility.get(openClump));
 		assertTrue(openClump.active);
 		assertEquals(274, locked.getX());
 		assertEquals(232, locked.getWidth());
 		assertEquals(170, locked.getY());
-		assertTrue(locked.visible);
+		assertTrue(WidgetVisibility.get(locked));
 		assertTrue(locked.active);
 	}
 
@@ -248,7 +250,7 @@ class DetailsScrollStateTest {
 		assertEquals(managePresets.getX(), labelEditor.getX());
 		assertEquals(managePresets.getWidth(), labelEditor.getWidth());
 		assertEquals(128, labelEditor.getY());
-		assertTrue(labelEditor.visible);
+		assertTrue(WidgetVisibility.get(labelEditor));
 		assertTrue(labelEditor.active);
 	}
 
@@ -285,14 +287,14 @@ class DetailsScrollStateTest {
 		assertEquals(184, collapseDistance.getX());
 		assertEquals(142, collapseDistance.getWidth());
 		assertEquals(214, collapseDistance.getY());
-		assertTrue(collapseDistance.visible);
+		assertTrue(WidgetVisibility.get(collapseDistance));
 		assertTrue(collapseDistance.active);
 		assertEquals(336, locked.getX());
 		assertEquals(170, locked.getWidth());
 		assertEquals(214, locked.getY());
 		assertTrue(collapseDistance.getX() - 34 <= 160);
 		assertTrue(locked.getWidth() >= 170);
-		assertTrue(locked.visible);
+		assertTrue(WidgetVisibility.get(locked));
 		assertTrue(locked.active);
 	}
 
@@ -329,7 +331,7 @@ class DetailsScrollStateTest {
 		assertEquals(1016, locked.getX());
 		assertEquals(190, locked.getWidth());
 		assertTrue(collapseDistance.getWidth() > 800);
-		assertTrue(locked.visible);
+		assertTrue(WidgetVisibility.get(locked));
 	}
 
 	@Test
@@ -366,8 +368,8 @@ class DetailsScrollStateTest {
 		assertEquals(104, result.compactAdvancedBounds().height());
 		assertEquals(266, openClump.getY());
 		assertEquals(266, locked.getY());
-		assertTrue(openClump.visible);
-		assertTrue(locked.visible);
+		assertTrue(WidgetVisibility.get(openClump));
+		assertTrue(WidgetVisibility.get(locked));
 	}
 
 	@Test
@@ -409,8 +411,8 @@ class DetailsScrollStateTest {
 		assertTrue(result.compactAdvancedBounds().y() >= labelCustomize.getY() + labelCustomize.getHeight() + 24);
 		assertTrue(locked.getY() >= result.compactAdvancedBounds().y());
 		assertTrue(locked.getY() + locked.getHeight() <= result.compactAdvancedBounds().bottom());
-		assertTrue(openClump.visible);
-		assertTrue(locked.visible);
+		assertTrue(WidgetVisibility.get(openClump));
+		assertTrue(WidgetVisibility.get(locked));
 	}
 
 	@Test
@@ -443,7 +445,7 @@ class DetailsScrollStateTest {
 		assertEquals(34, locked.getX());
 		assertEquals(472, locked.getWidth());
 		assertEquals(266, locked.getY());
-		assertTrue(locked.visible);
+		assertTrue(WidgetVisibility.get(locked));
 		assertTrue(locked.active);
 	}
 
@@ -481,7 +483,7 @@ class DetailsScrollStateTest {
 		assertTrue(result.compactAdvancedBounds().y() >= labelCustomize.getY() + labelCustomize.getHeight() + 24);
 		assertTrue(locked.getY() >= result.compactAdvancedBounds().y());
 		assertTrue(locked.getY() + locked.getHeight() <= result.compactAdvancedBounds().bottom());
-		assertTrue(locked.visible);
+		assertTrue(WidgetVisibility.get(locked));
 	}
 
 	@Test
@@ -513,7 +515,7 @@ class DetailsScrollStateTest {
 
 		int opacityRowsBottom = throughWalls.getY() + throughWalls.getHeight() + 34 + 54 + 36;
 		assertTrue(result.compactAdvancedBounds().y() >= opacityRowsBottom + 10);
-		assertTrue(locked.visible);
+		assertTrue(WidgetVisibility.get(locked));
 	}
 
 	@Test
@@ -615,7 +617,7 @@ class DetailsScrollStateTest {
 		assertTrue(result.compactAdvancedBounds().bottom() <= content.closeY() - 10);
 		assertTrue(locked.getY() >= result.compactAdvancedBounds().y());
 		assertTrue(locked.getY() + locked.getHeight() <= result.compactAdvancedBounds().bottom());
-		assertTrue(locked.visible);
+		assertTrue(WidgetVisibility.get(locked));
 	}
 
 	private static WaypointDetailsScrollLayout.Context compactLarge1080pContext(

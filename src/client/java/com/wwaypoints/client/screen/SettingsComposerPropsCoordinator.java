@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.components.AbstractWidget;
 
 final class SettingsComposerPropsCoordinator {
@@ -67,7 +69,7 @@ final class SettingsComposerPropsCoordinator {
 		}
 		screen.composerPropsScrollWidgets.add(widget);
 		screen.composerPropsScrollBaseYByWidget.put(widget, widget.getY());
-		screen.composerPropsScrollDesiredVisible.put(widget, widget.visible);
+		screen.composerPropsScrollDesiredVisible.put(widget, WidgetVisibility.get(widget));
 		screen.composerPropsScrollDesiredActive.put(widget, widget.active);
 		if (screen.composerPropsActiveDisclosureKey != null) {
 			screen.composerPropsDisclosureKeyByWidget.put(widget, screen.composerPropsActiveDisclosureKey);
@@ -89,7 +91,7 @@ final class SettingsComposerPropsCoordinator {
 			if (baseY != null) {
 				int yy = (int)Math.round(baseY - screen.composerPropsScroll);
 				boolean inViewport = controlFitsViewport(yy, widget.getHeight(), screen.composerPropsScrollTop, screen.composerPropsScrollBottom);
-				boolean desiredVisible = screen.composerPropsScrollDesiredVisible.getOrDefault(widget, widget.visible);
+				boolean desiredVisible = screen.composerPropsScrollDesiredVisible.getOrDefault(widget, WidgetVisibility.get(widget));
 				boolean desiredActive = screen.composerPropsScrollDesiredActive.getOrDefault(widget, widget.active);
 				String disclosureKey = screen.composerPropsDisclosureKeyByWidget.get(widget);
 				if (disclosureKey != null) {
@@ -104,7 +106,7 @@ final class SettingsComposerPropsCoordinator {
 					}
 				}
 				widget.setY(yy);
-				widget.visible = desiredVisible && inViewport;
+				WidgetVisibility.set(widget, desiredVisible && inViewport);
 				widget.active = desiredActive && inViewport;
 			}
 		}

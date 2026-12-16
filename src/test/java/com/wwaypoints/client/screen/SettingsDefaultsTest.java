@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -71,9 +73,9 @@ class SettingsDefaultsTest {
         assertFalse(revert.isMouseOver(60, 24));
         value.set(72);
         assertTrue(revert.isMouseOver(60, 24));
-        slider.visible = false;
+        WidgetVisibility.set(slider, false);
         assertFalse(revert.isMouseOver(60, 24));
-        slider.visible = true;
+        WidgetVisibility.set(slider, true);
         slider.revertToDefault();
         assertFalse(revert.isMouseOver(60, 24));
     }

@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.wwaypoints.WaypointsClient;
@@ -442,7 +444,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 			for (AbstractWidget widget : widgets) {
 				if (widget == null) continue;
 				widget.setY(rowY + (widget == renameBox ? layout.renameYOffset(MY_PRESET_ROW_H, widget.getHeight()) : layout.actionYOffset(MY_PRESET_ROW_H)));
-				widget.visible = intersectsViewport && widget.getY() < rowsBottom && widget.getY() + widget.getHeight() > rowsTop;
+				WidgetVisibility.set(widget, intersectsViewport && widget.getY() < rowsBottom && widget.getY() + widget.getHeight() > rowsTop);
 				if (widget instanceof PresetActionButton actionButton) {
 					actionButton.setVerticalClip(rowsTop, rowsBottom);
 				} else if (widget instanceof UiTextureButton textureButton) {

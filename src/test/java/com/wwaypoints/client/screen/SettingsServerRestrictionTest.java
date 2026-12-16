@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.ServerFeaturePolicy;
 import com.wwaypoints.protocol.WaypointsFeature;
 import com.wwaypoints.protocol.WaypointsPolicyPayload;
@@ -38,9 +40,9 @@ class SettingsServerRestrictionTest {
         assertTrue(lock.isMouseOver(109, 25));
         assertFalse(lock.isMouseOver(100, 25));
         assertFalse(lock.isMouseOver(117, 25));
-        owner.visible = false;
+        WidgetVisibility.set(owner, false);
         assertFalse(lock.isMouseOver(109, 25));
-        owner.visible = true;
+        WidgetVisibility.set(owner, true);
         ServerFeaturePolicy.reset();
         assertFalse(lock.isMouseOver(109, 25));
     }

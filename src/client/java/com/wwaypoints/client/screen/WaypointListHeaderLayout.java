@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.UiScale;
 import net.minecraft.client.gui.components.AbstractWidget;
 
@@ -69,7 +71,7 @@ final class WaypointListHeaderLayout {
 		int dimW = Math.max(UiScale.s(60, uiScale, 60), baseDimensionWidth - inboxExtra);
 		int backExtra = showBack ? backW + backGap : 0;
 		int folderExtra = showFolderToggle ? (folderToggleW + folderToggleGap) : 0;
-		backButton.visible = showBack;
+		WidgetVisibility.set(backButton, showBack);
 		folderToggleButton.setX(listLeft + backExtra);
 		int addWaypointX = listLeft + backExtra + folderExtra;
 		addWaypointButton.setX(addWaypointX);
@@ -88,7 +90,7 @@ final class WaypointListHeaderLayout {
 		dimensionButton.setX(searchX + searchW + dimGap);
 		dimensionButton.setWidth(dimW);
 		invitationButton.setX(listLeft + listWidth - invitationButton.getWidth());
-		invitationButton.visible = showInvitations;
+		WidgetVisibility.set(invitationButton, showInvitations);
 	}
 
 	record Initial(

@@ -67,9 +67,9 @@ the default Fabric client cannot verify a different loader or Minecraft version.
 
 ## Matrix and distribution artifacts
 
-The matrix currently declares 93 nodes: 24 Fabric, 24 Quilt, 23 NeoForge, and
-22 Forge. These are compile/runtime targets, not 93 public artifacts. The public
-collection tasks name 49 anchors: 14 combined Fabric/Quilt, 15 NeoForge, 20 Forge.
+The matrix currently declares 97 nodes: 25 Fabric, 25 Quilt, 24 NeoForge, and
+23 Forge. The public collection tasks name 52 anchors across 15 combined
+Fabric/Quilt, 16 NeoForge and 21 Forge artifacts.
 Recalculate these counts from the scripts when the matrix changes.
 
 Fabric/Quilt and NeoForge use compatibility cohorts. The anchor is the oldest
@@ -78,7 +78,9 @@ public artifact. Other members remain independent verification targets.
 Minecraft 1.21.4 uses a separate anchor because its native pose-aware scissor
 must not load the earlier clipping backport. NeoForge 1.20.3 and 1.20.4 also use
 separate anchors because their networking APIs differ.
-Quilt nodes do not emit an additional collected artifact. NeoForge 1.20 and
+Quilt nodes do not emit an additional collected artifact. Keep 26.4 Quilt for
+compilation and testing only while Quilt exposes Fabric Loader 0.19.5 and the
+26.4 Fabric API requires 0.20.0. Exclude Quilt from 26.4 release listings. NeoForge 1.20 and
 Forge 1.20.5 and 1.21.2 have no published matching loader coordinate. Do not infer a target
 exists from a version number or add a loader coordinate without checking settings.
 Forge normally has one artifact per Minecraft version, with a shared 26.1–26.1.2 cohort.
@@ -127,7 +129,7 @@ archives, initializer classes, and referenced resources during packaging.
 Keep Fabric `main`/`client` initializer keys; QSL `init`/`client_init` require
 different interfaces. Quilt development keeps dependency JARs intact and mirrors
 Loom's `fabric.*` launch properties into Quilt's `loader.*` properties.
-26.3 compile classpaths pin the shared scalar Mixin annotation ABI; the runtime
+26.3+ compile classpaths pin the shared scalar Mixin annotation ABI; the runtime
 loaders retain their own supplied Mixin. `SharedMixinAnnotationCompatibilityTest`
 inspects generated descriptor-selected bytecode rather than Java source alone.
 
@@ -156,12 +158,14 @@ Important generated gates include legacy font/scissor/render hooks, item-alpha
 and post-composite hooks from 1.21.6, Fabric/Quilt world rendering at 1.21.9,
 Forge world bridges at 1.21.3/1.21.5, frame/HUD bridges at 1.21.6/1.21.7,
 Forge submit rendering from 26.2, and the late world hook on every 26.2 loader.
-Read the generator for exact ranges rather than copying this summary as a list.
 From 26.1, Stonecutter routes GUI and player-face calls on every loader through
 `GuiGraphics26` and `PlayerFaceRenderer26` in the mod's own package. Shipping
 replacement classes under `net.minecraft` can collide with other mods at load time.
-26.3 preprocessing adapts RenderPearl names and SDL input; related shims are
+26.3+ preprocessing adapts RenderPearl names and SDL input. Related shims include
 `GLFW26`, `SdlInputCompat`, `NumericKeyInput`, and `NativeFileDialogCompat`.
+26.4 uses Blaze3D pipeline and vertex types again. GUI draws use `GuiPipeline`,
+`GuiCompat` scopes logical mouse coordinates to each extractor call, and
+`TextureCompat` registers reloadable image providers.
 
 Current source-template/generator discrepancies: `RealmsMainScreenMixin`
 appears only in the client template, and Forge scissor
@@ -210,10 +214,10 @@ It uses an isolated profile with B's full settings and DevAuth identity, verifie
 the loaded artifact, and records safe stage timings. It does not exercise Lunar
 screens, browser OAuth, or multiplayer delivery; see [dev/README.md](../../dev/README.md).
 
-CI currently builds eleven targets: the six native boundaries `1.20.1-forge`,
+CI currently builds fifteen targets: the six native boundaries `1.20.1-forge`,
 `1.20.1-neoforge`, `1.20.3-neoforge`, `1.20.4-neoforge`, `26.3-forge`, and
 `26.3-neoforge`, plus `1.20.5-quilt`, `1.21.11-fabric`, `26.2-forge`,
-`26.3-fabric`, and `26.3-quilt`. It runs target `build` tasks and captures JARs;
+`26.3-fabric`, `26.3-quilt`, and all four 26.4 targets. It runs target `build` tasks and captures JARs;
 it is neither a full-matrix build nor a real-client smoke test.
 
 ## Runtime launch workflow

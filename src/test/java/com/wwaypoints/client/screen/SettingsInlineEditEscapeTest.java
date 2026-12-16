@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.lwjgl.glfw.GLFW;
 
 final class SettingsInlineEditEscapeTest {
-	private static final KeyEvent ESCAPE = new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+	private static final KeyEvent ESCAPE = TestKeyEvents.press(GLFW.GLFW_KEY_ESCAPE);
 
 	@Test
 	void escapeCancelsOnlyTheInPlaceEditAndLeavesTheNextEscapeToTheScreen() throws Exception {

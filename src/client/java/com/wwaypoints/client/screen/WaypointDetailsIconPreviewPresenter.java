@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.label.compose.IconElement;
@@ -68,16 +70,16 @@ final class WaypointDetailsIconPreviewPresenter {
 		IconElement.Source source,
 		boolean multipleIconTypes
 	) {
-		if (multipleIconTypes && initialIconPreviewAnchor != null && initialIconPreviewAnchor.visible) {
+		if (multipleIconTypes && initialIconPreviewAnchor != null && WidgetVisibility.get(initialIconPreviewAnchor)) {
 			return initialIconPreviewAnchor;
 		}
-		if (source == IconElement.Source.BLOCK && blockIconDropdown != null && blockIconDropdown.visible) {
+		if (source == IconElement.Source.BLOCK && blockIconDropdown != null && WidgetVisibility.get(blockIconDropdown)) {
 			return blockIconDropdown;
 		}
-		if (source == IconElement.Source.CUSTOM && customIconDropdown != null && customIconDropdown.visible) {
+		if (source == IconElement.Source.CUSTOM && customIconDropdown != null && WidgetVisibility.get(customIconDropdown)) {
 			return customIconDropdown;
 		}
-		if (source == IconElement.Source.FIRST_LETTER && initialIconPreviewAnchor != null && initialIconPreviewAnchor.visible) {
+		if (source == IconElement.Source.FIRST_LETTER && initialIconPreviewAnchor != null && WidgetVisibility.get(initialIconPreviewAnchor)) {
 			return initialIconPreviewAnchor;
 		}
 		return null;

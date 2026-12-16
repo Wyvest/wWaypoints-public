@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -15,7 +17,7 @@ final class TemplateListUi {
 
 	static void placeRowWidget(AbstractWidget widget, int y, int top, int bottom, boolean dragging) {
 		widget.setY(y);
-		widget.visible = !dragging && y >= top && y + widget.getHeight() <= bottom;
+		WidgetVisibility.set(widget, !dragging && y >= top && y + widget.getHeight() <= bottom);
 	}
 
 	static int indexAt(double mouseY, int listY, int rowH, int visibleRows, int scrollRow, int size) {

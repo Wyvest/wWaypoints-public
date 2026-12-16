@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -19,7 +21,7 @@ final class SettingsRestrictionLock extends com.wwaypoints.client.compat.CompatA
         this.policy = policy;
     }
 
-    private boolean shown() { return visible && owner.visible && SettingsServerRestriction.restricted(policy); }
+    private boolean shown() { return visible && WidgetVisibility.get(owner) && SettingsServerRestriction.restricted(policy); }
 
     @Override public boolean isMouseOver(double x, double y) {
         return shown() && super.isMouseOver(x, y);

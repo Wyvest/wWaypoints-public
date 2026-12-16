@@ -6,7 +6,6 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.wwaypoints.client.label.compose.ShapeElement;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
@@ -102,9 +101,8 @@ final class ShapeMaskRenderer {
 			"wwaypoints",
 			"dynamic/shape_mask/" + key.type.name().toLowerCase(Locale.ROOT) + "_" + key.w + "x" + key.h + "_" + key.innerW + "x" + key.innerH
 		);
-		DynamicTexture texture = TextureCompat.dynamic(() -> "wwaypoints shape mask " + key, image);
-		mc.getTextureManager().register(id, texture);
-		return new ShapeMaskTexture(id, texture);
+		TextureCompat.register(mc.getTextureManager(), id, () -> "wwaypoints shape mask " + key, image);
+		return new ShapeMaskTexture(id);
 	}
 
 	private static float shapePixelCoverage(ShapeElement.Type type, int px, int py, float x, float y, float w, float h) {
@@ -203,11 +201,11 @@ final class ShapeMaskRenderer {
 	}
 
 	private static void closeShapeMask(ShapeMaskTexture tex) {
-		if (tex == null || tex.texture == null) {
+		if (tex == null) {
 			return;
 		}
 		try {
-			tex.texture.close();
+			Minecraft.getInstance().getTextureManager().release(tex.id);
 		} catch (Throwable ignored) {
 		}
 	}
@@ -215,6 +213,6 @@ final class ShapeMaskRenderer {
 	private record ShapeMaskKey(ShapeElement.Type type, int w, int h, int innerW, int innerH) {
 	}
 
-	private record ShapeMaskTexture(Identifier id, DynamicTexture texture) {
+	private record ShapeMaskTexture(Identifier id) {
 	}
 }

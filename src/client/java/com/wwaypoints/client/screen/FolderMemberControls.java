@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.sharing.PartySyncService;
 import com.wwaypoints.client.sharing.SharedFolderModeService;
@@ -56,7 +58,7 @@ final class FolderMemberControls {
 			UiButton transfer = new UiButton(0, 0, 62, 22, Component.literal("Transfer"), () -> transfer(index)).withSharingGate();
 			UiButton remove = new UiButton(0, 0, 55, 22, Component.literal("Remove"), () -> remove(index), false, UiButton.Style.DANGER).withSharingGate();
 			for (AbstractWidget widget : List.of(role, transfer, remove)) {
-				widget.visible = false;
+				WidgetVisibility.set(widget, false);
 				widget.active = false;
 				screen.addWaypointWidget(widget);
 				WaypointListDetailsStateController.registerDetailsScrollWidget(screen, widget, DetailsColumn.FULL);
@@ -70,13 +72,13 @@ final class FolderMemberControls {
 			var c = controls.get(index);
 			boolean show = visible && index < rows.size();
 			boolean editableRole = show && roleEditable(party, owned, rows.get(index).owner(), rows.get(index).pending());
-			c.role.visible = editableRole;
-			c.transfer.visible = show && transferVisible(party, owned, rows.get(index).owner(),
-				rows.get(index).pending(), HoplitePartyIntegration.managesLinkedParty());
-			c.remove.visible = show && owned && !rows.get(index).owner();
+			WidgetVisibility.set(c.role, editableRole);
+			WidgetVisibility.set(c.transfer, show && transferVisible(party, owned, rows.get(index).owner(),
+				rows.get(index).pending(), HoplitePartyIntegration.managesLinkedParty()));
+			WidgetVisibility.set(c.remove, show && owned && !rows.get(index).owner());
 			if (show) c.remove.setMessage(Component.literal(rows.get(index).pending() ? "Cancel" : "Remove"));
-			c.remove.active = c.remove.visible && !busy;
-			c.transfer.active = c.transfer.visible && !busy;
+			c.remove.active = WidgetVisibility.get(c.remove) && !busy;
+			c.transfer.active = WidgetVisibility.get(c.transfer) && !busy;
 			c.role.active = editableRole && !busy && !com.wwaypoints.client.sharing.SharingAvailability.blocked();
 			if (editableRole) {
 				String key = rows.get(index).username().toLowerCase(Locale.ROOT);
@@ -120,14 +122,14 @@ final class FolderMemberControls {
 
 	boolean hasVisibleControls(int index) {
 		return index >= 0 && index < controls.size()
-			&& (controls.get(index).role.visible || controls.get(index).transfer.visible || controls.get(index).remove.visible);
+			&& (WidgetVisibility.get(controls.get(index).role) || WidgetVisibility.get(controls.get(index).transfer) || WidgetVisibility.get(controls.get(index).remove));
 	}
 
 	int reservedWidth(int index) {
 		if (index < 0 || index >= controls.size()) return 0;
 		Controls value = controls.get(index);
-		if (value.transfer.visible) return 132;
-		return value.role.visible || value.remove.visible ? 189 : 0;
+		if (WidgetVisibility.get(value.transfer)) return 132;
+		return WidgetVisibility.get(value.role) || WidgetVisibility.get(value.remove) ? 189 : 0;
 	}
 
 	private void transfer(int index) {

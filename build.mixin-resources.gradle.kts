@@ -152,6 +152,7 @@ tasks.named<ProcessResources>("processResources") {
 		}
 		if (compareVersion(generatedMixinMinecraftVersion, "26.1") >= 0) {
 			mixins += "GuiWaypointOverlayMixin"
+			if (compareVersion(generatedMixinMinecraftVersion, "26.4") >= 0) mixins += "GuiMouseAccessor"
 			mixins += "GuiRendererItemAlphaMixin"
 		}
 		if (generatedMixinLoader == "forge" && generatedMixinMinecraftVersion in listOf("1.21.6", "1.21.7")) {

@@ -1,5 +1,7 @@
 package com.wwaypoints.importers.xaero;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.screen.UiButton;
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
@@ -15,10 +17,10 @@ class XaeroFormViewportTest {
 		viewport.add(last);
 		viewport.contentBottom = 246;
 		viewport.apply(false);
-		assertTrue(first.visible);
-		assertFalse(last.visible);
+		assertTrue(WidgetVisibility.get(first));
+		assertFalse(WidgetVisibility.get(last));
 		viewport.reveal(1, false);
-		assertTrue(last.visible);
+		assertTrue(WidgetVisibility.get(last));
 		assertTrue(last.getY() + last.getHeight() <= viewport.bottom);
 		assertEquals(20, last.getHeight());
 		assertEquals(180, viewport.bottom);
@@ -41,6 +43,6 @@ class XaeroFormViewportTest {
 		viewport.add(toggle, 40, 20);
 		viewport.contentBottom = 240;
 		viewport.apply(false);
-		assertFalse(toggle.visible);
+		assertFalse(WidgetVisibility.get(toggle));
 	}
 }

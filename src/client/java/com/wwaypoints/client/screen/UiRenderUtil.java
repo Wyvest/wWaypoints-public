@@ -32,7 +32,11 @@ final class UiRenderUtil {
 		int count = Math.min(lines.size(), maxLines);
 		List<FormattedCharSequence> visible = new ArrayList<>(count);
 		for (int i = 0; i < count; i++) {
+			//? if >=26.4 {
+			/*String line = lines.get(i).getString(Integer.MAX_VALUE);
+			*///?} else {
 			String line = lines.get(i).getString();
+			//?}
 			if (i == count - 1 && count < lines.size()) line = ellipsize(font, line + "\u2026", width);
 			visible.add(Component.literal(line).getVisualOrderText());
 		}

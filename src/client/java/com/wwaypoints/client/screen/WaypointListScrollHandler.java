@@ -21,6 +21,9 @@ final class WaypointListScrollHandler {
 		if (UiDropdown.handleGlobalScroll(mouseX, mouseY, deltaY)) {
 			return true;
 		}
+		if (screen.colorPickerExpanded && WaypointListColorPickerController.isMouseOverColorPickerOverlay(screen, mouseX, mouseY)) {
+			return true;
+		}
 		if (screen.contextMenuOpen) {
 			screen.closeContextMenu();
 			return true;

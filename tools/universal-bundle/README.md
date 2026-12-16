@@ -94,8 +94,8 @@ Modrinth listings: Fabric/Quilt together, Forge, and NeoForge. Fabric and Quilt
 cover the same versions, so their shared listing preserves the pairing. Fabric
 API is required only for that listing; the native bundles have no Fabric API dependency.
 
-The current matrix covers 24 Minecraft versions for Fabric/Quilt, 22 for Forge,
-and 23 for NeoForge. Forge excludes 1.20.5 and 1.21.2; NeoForge excludes 1.20.
+The current matrix covers 25 Minecraft versions for Fabric/Quilt, 23 for Forge,
+and 24 for NeoForge. Forge excludes 1.20.5 and 1.21.2; NeoForge excludes 1.20.
 No official matching loader builds exist for those combinations. Both native
-loaders include 26.3. NeoForge 1.20.1 uses Forge packages and manifest routing;
+loaders include 26.4. The 26.4 Quilt node is compile-only until Quilt supports Fabric Loader 0.20.0. NeoForge 1.20.1 uses Forge packages and manifest routing;
 its root upload descriptor still identifies the bundle solely as NeoForge.

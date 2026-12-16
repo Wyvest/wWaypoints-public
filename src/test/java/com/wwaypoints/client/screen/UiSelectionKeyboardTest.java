@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -13,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class UiSelectionKeyboardTest {
 	@AfterEach void closeMenus() { UiDropdown.closeAnyMenu(); }
 
-	private static KeyEvent key(int key) { return new KeyEvent(key, 0, 0); }
+	private static KeyEvent key(int key) { return TestKeyEvents.press(key); }
 
 	@Test void dropdownOpeningAndEscapeDoNotChangeTheSavedSelection() {
 		List<String> changes = new ArrayList<>();
@@ -91,7 +93,7 @@ class UiSelectionKeyboardTest {
 		dropdown.active = false;
 		assertFalse(dropdown.keyPressed(key(GLFW.GLFW_KEY_DOWN)));
 		dropdown.active = true;
-		dropdown.visible = false;
+		WidgetVisibility.set(dropdown, false);
 		assertFalse(dropdown.keyPressed(key(GLFW.GLFW_KEY_SPACE)));
 		assertFalse(UiDropdown.isAnyMenuOpen());
 		assertEquals(0, changes.get());
@@ -109,7 +111,7 @@ class UiSelectionKeyboardTest {
 		toggle.active = false;
 		assertFalse(toggle.keyPressed(key(GLFW.GLFW_KEY_ENTER)));
 		toggle.active = true;
-		toggle.visible = false;
+		WidgetVisibility.set(toggle, false);
 		assertFalse(toggle.keyPressed(key(GLFW.GLFW_KEY_SPACE)));
 		assertFalse(value.get());
 	}

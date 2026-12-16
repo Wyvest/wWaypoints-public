@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.components.AbstractWidget;
 
 import java.util.ArrayList;
@@ -37,13 +39,13 @@ final class DetailsScrollState {
 		widgets.add(widget);
 		columns.put(widget, column != null ? column : DetailsColumn.LABEL);
 		baseY.put(widget, initialBaseY);
-		desiredVisible.put(widget, widget.visible);
+		desiredVisible.put(widget, WidgetVisibility.get(widget));
 		desiredActive.put(widget, widget.active);
 	}
 
 	void snapshotDesiredState() {
 		for (AbstractWidget widget : widgets) {
-			desiredVisible.put(widget, widget.visible);
+			desiredVisible.put(widget, WidgetVisibility.get(widget));
 			desiredActive.put(widget, widget.active);
 		}
 	}
@@ -65,7 +67,7 @@ final class DetailsScrollState {
 	}
 
 	boolean desiredVisible(AbstractWidget widget) {
-		return desiredVisible.getOrDefault(widget, widget.visible);
+		return desiredVisible.getOrDefault(widget, WidgetVisibility.get(widget));
 	}
 
 	boolean desiredActive(AbstractWidget widget) {
@@ -84,7 +86,7 @@ final class DetailsScrollState {
 			int y = (int) Math.round(base - scroll);
 			widget.setY(y);
 			boolean inViewport = y + widget.getHeight() >= viewportTop && y <= viewportBottom;
-			widget.visible = desiredVisible(widget) && inViewport;
+			WidgetVisibility.set(widget, desiredVisible(widget) && inViewport);
 			widget.active = desiredActive(widget) && inViewport;
 		}
 	}

@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.ArrayList;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -34,7 +36,7 @@ class BlockPropertiesToggleTest {
 		toggle.active = false;
 		assertFalse(toggle.mouseClicked(click(25, 35, 0), false));
 		toggle.active = true;
-		toggle.visible = false;
+		WidgetVisibility.set(toggle, false);
 		assertFalse(toggle.mouseClicked(click(25, 35, 0), false));
 		assertEquals(0, changes.get());
 	}
@@ -68,9 +70,9 @@ class BlockPropertiesToggleTest {
 		assertFalse(toggle.isLockHovered(373, 42));
 		assertFalse(toggle.isLockHovered(390, 42));
 		assertFalse(toggle.isLockHovered(374, 58));
-		toggle.visible = false;
+		WidgetVisibility.set(toggle, false);
 		assertFalse(toggle.isLockHovered(380, 50));
-		toggle.visible = true;
+		WidgetVisibility.set(toggle, true);
 		toggle.setLocked(false);
 		assertFalse(toggle.isLockHovered(380, 50));
 	}

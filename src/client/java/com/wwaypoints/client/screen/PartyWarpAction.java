@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.compat.GuiCompat;
 import com.wwaypoints.client.sharing.PartyWarpService;
 import net.minecraft.client.gui.GuiGraphics;
@@ -42,7 +44,7 @@ final class PartyWarpAction {
 
 	boolean renderTooltip(GuiGraphics graphics, int mouseX, int mouseY, int tooltipX, int tooltipY) {
 		// Disabled widgets may exclude themselves from isMouseOver on older targets.
-		if (!button.visible || mouseX < button.getX() || mouseX >= button.getX() + button.getWidth()
+		if (!WidgetVisibility.get(button) || mouseX < button.getX() || mouseX >= button.getX() + button.getWidth()
 			|| mouseY < button.getY() || mouseY >= button.getY() + button.getHeight()) return false;
 		GuiCompat.tooltip(graphics, Component.literal(disabledReason.isEmpty()
 			? "Warp party to leader's lobby." : disabledReason), tooltipX, tooltipY);

@@ -43,8 +43,7 @@ final class PresetLibraryBlockPreviewRenderer {
 				}
 			}
 			texture = CompatId.of("wwaypoints", "dynamic/block_preview/" + nextId++);
-			Minecraft.getInstance().getTextureManager().register(texture,
-				TextureCompat.dynamic(() -> "Block preset preview", image));
+			TextureCompat.register(Minecraft.getInstance().getTextureManager(), texture, () -> "Block preset preview", image);
 			CACHE.put(key, texture);
 			if (CACHE.size() > 16) {
 				var oldest = CACHE.entrySet().iterator();

@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -111,7 +113,7 @@ final class WaypointListCoordinateFields {
 		if (guiGraphics == null || font == null || hasSelectedWaypoint || !createHintsActive) {
 			return;
 		}
-		if (xField == null || yField == null || zField == null || !xField.visible) {
+		if (xField == null || yField == null || zField == null || !WidgetVisibility.get(xField)) {
 			return;
 		}
 		renderCenteredHint(guiGraphics, font, xField, createHintX, color);
@@ -193,7 +195,7 @@ final class WaypointListCoordinateFields {
 
 	static boolean setFocusedYFieldDynamic(WaypointListScreen screen) {
 		EditBox focused = focusedCoordinateField(screen);
-		if (focused != screen.yField || !focused.visible || !focused.active) {
+		if (focused != screen.yField || !WidgetVisibility.get(focused) || !focused.active) {
 			return false;
 		}
 		focused.setValue("~");
@@ -205,7 +207,7 @@ final class WaypointListCoordinateFields {
 	static boolean focusNextCoordinateField(WaypointListScreen screen) {
 		EditBox focused = focusedCoordinateField(screen);
 		EditBox next = focused == screen.xField ? screen.yField : focused == screen.yField ? screen.zField : null;
-		if (focused == null || next == null || !next.visible || !next.active) {
+		if (focused == null || next == null || !WidgetVisibility.get(next) || !next.active) {
 			return false;
 		}
 		focused.setFocused(false);
@@ -262,13 +264,13 @@ final class WaypointListCoordinateFields {
 	}
 
 	private static EditBox focusedCoordinateField(WaypointListScreen screen) {
-		if (screen.xField != null && screen.xField.visible && screen.xField.isFocused()) {
+		if (screen.xField != null && WidgetVisibility.get(screen.xField) && screen.xField.isFocused()) {
 			return screen.xField;
 		}
-		if (screen.yField != null && screen.yField.visible && screen.yField.isFocused()) {
+		if (screen.yField != null && WidgetVisibility.get(screen.yField) && screen.yField.isFocused()) {
 			return screen.yField;
 		}
-		if (screen.zField != null && screen.zField.visible && screen.zField.isFocused()) {
+		if (screen.zField != null && WidgetVisibility.get(screen.zField) && screen.zField.isFocused()) {
 			return screen.zField;
 		}
 		return null;

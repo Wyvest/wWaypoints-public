@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.WaypointTemplates;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -94,7 +96,7 @@ final class SettingsTemplatesPage {
 			return false;
 		}
 		if (scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && screen.templatesRenameBox != null
-			&& screen.templatesRenameBox.visible && screen.templatesEditingName != null) {
+			&& WidgetVisibility.get(screen.templatesRenameBox) && screen.templatesEditingName != null) {
 			if (screen.templatesRenameBox.isMouseOver(scaled.x(), scaled.y())) {
 				return false;
 			}
@@ -176,7 +178,7 @@ final class SettingsTemplatesPage {
 			return false;
 		}
 		if ((event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)
-			&& screen.templatesRenameBox != null && screen.templatesRenameBox.visible && screen.templatesRenameBox.isFocused()) {
+			&& screen.templatesRenameBox != null && WidgetVisibility.get(screen.templatesRenameBox) && screen.templatesRenameBox.isFocused()) {
 			commitInlineRename(screen);
 			return true;
 		}
@@ -684,7 +686,7 @@ final class SettingsTemplatesPage {
 					? TemplateCardText.renameFieldTop(rowY + NAME_Y, NAME_FIELD_H)
 					: rowY + ACTION_Y;
 				TemplateListUi.placeRowWidget(widget, y, rowsTop, rowsBottom, dragging);
-				if (widget == screen.templatesRenameBox) widget.active = widget.visible;
+				if (widget == screen.templatesRenameBox) widget.active = WidgetVisibility.get(widget);
 			}
 		}
 	}
@@ -692,7 +694,7 @@ final class SettingsTemplatesPage {
 	private static boolean isOverVisibleRowAction(SettingsScreen screen, double mouseX, double mouseY) {
 		for (List<AbstractWidget> widgets : screen.templatesRowWidgets.values()) {
 			for (AbstractWidget widget : widgets) {
-				if (widget != null && widget.visible && widget.isMouseOver(mouseX, mouseY)) {
+				if (widget != null && WidgetVisibility.get(widget) && widget.isMouseOver(mouseX, mouseY)) {
 					return true;
 				}
 			}

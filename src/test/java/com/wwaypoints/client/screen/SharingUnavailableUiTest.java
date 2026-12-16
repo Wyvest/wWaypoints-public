@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.TestMouseEvents;
 import com.wwaypoints.client.sharing.SharingAvailability;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -19,13 +21,13 @@ class SharingUnavailableUiTest {
         var presses = new AtomicInteger();
         UiButton send = new UiButton(0, 0, 80, 20, Component.literal("Send"), presses::incrementAndGet).withSharingGate();
         send.setFocused(true);
-        assertTrue(send.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0)));
+        assertTrue(send.keyPressed(TestKeyEvents.press(GLFW.GLFW_KEY_ENTER)));
         assertEquals(1, presses.get());
 
         gate("latchDeprecated");
         for (int key : new int[]{GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_SPACE}) {
             send.active = true; // An old layout tick must not reopen a retired action.
-            assertFalse(send.keyPressed(new KeyEvent(key, 0, 0)));
+            assertFalse(send.keyPressed(TestKeyEvents.press(key)));
         }
         send.active = true;
         assertFalse(send.mouseClicked(TestMouseEvents.leftClick(5, 5), false));
@@ -35,7 +37,7 @@ class SharingUnavailableUiTest {
         assertTrue(SharingUnavailableUi.contains(send, 5, 5));
         assertFalse(SharingUnavailableUi.contains(send, 80, 5));
         assertFalse(SharingUnavailableUi.contains(send, 5, 20));
-        send.visible = false;
+        WidgetVisibility.set(send, false);
         assertFalse(SharingUnavailableUi.contains(send, 5, 5));
     }
 
@@ -47,7 +49,7 @@ class SharingUnavailableUiTest {
             presses::incrementAndGet, false).withSharingGate();
 
         gate("latchDeprecated");
-        assertTrue(local.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0)));
+        assertTrue(local.keyPressed(TestKeyEvents.press(GLFW.GLFW_KEY_ENTER)));
         assertFalse(SharingUnavailableUi.sharingBlocked(local));
         assertFalse(share.mouseClicked(TestMouseEvents.leftClick(5, 5), false));
         assertFalse(share.active);
@@ -86,11 +88,11 @@ class SharingUnavailableUiTest {
         UiButton contextualDelete = new UiButton(0, 0, 80, 20, Component.literal("Disband"), presses::incrementAndGet).withSharingGate();
         contextualDelete.setFocused(true);
         block("SERVICE_UNAVAILABLE");
-        assertFalse(contextualDelete.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0)));
+        assertFalse(contextualDelete.keyPressed(TestKeyEvents.press(GLFW.GLFW_KEY_ENTER)));
         contextualDelete.withSharingGate(false);
         contextualDelete.active = true;
         contextualDelete.setMessage(Component.literal("Delete"));
-        assertTrue(contextualDelete.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0)));
+        assertTrue(contextualDelete.keyPressed(TestKeyEvents.press(GLFW.GLFW_KEY_ENTER)));
         assertEquals(1, presses.get());
     }
 
@@ -110,7 +112,7 @@ class SharingUnavailableUiTest {
             invitations.tick();
             assertEquals(0, invitations.height());
             assertFalse(accept.active);
-            assertFalse(accept.visible);
+            assertFalse(WidgetVisibility.get(accept));
             var respond = PresetLibraryInvitations.class.getDeclaredMethod("respond", item.getClass(), boolean.class);
             respond.setAccessible(true);
             respond.invoke(invitations, item, true); // Must stop before touching a screen or service.

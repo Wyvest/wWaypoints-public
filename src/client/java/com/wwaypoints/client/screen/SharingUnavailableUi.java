@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.compat.GuiCompat;
 import com.wwaypoints.client.sharing.SharingAvailability;
 import java.net.URI;
@@ -112,7 +114,7 @@ final class SharingUnavailableUi {
 
     /** Vanilla hover testing excludes inactive widgets; retired actions still explain why they are disabled. */
     static boolean contains(net.minecraft.client.gui.components.AbstractWidget widget, double x, double y) {
-        return widget.visible && x >= widget.getX() && x < widget.getX() + widget.getWidth()
+        return WidgetVisibility.get(widget) && x >= widget.getX() && x < widget.getX() + widget.getWidth()
             && y >= widget.getY() && y < widget.getY() + widget.getHeight();
     }
 }

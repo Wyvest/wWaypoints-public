@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.google.gson.JsonObject;
 import com.wwaypoints.client.WaypointSaveCatalog;
 import com.wwaypoints.client.WaypointSaveManagement;
@@ -162,8 +164,8 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 	}
 
 	private void updateSelectionActions() {
-		for (UiButton action : selectionActions) { action.active = selected != null; action.visible = !rows.isEmpty(); }
-		if (importButton != null) importButton.visible = !rows.isEmpty();
+		for (UiButton action : selectionActions) { action.active = selected != null; WidgetVisibility.set(action, !rows.isEmpty()); }
+		if (importButton != null) WidgetVisibility.set(importButton, !rows.isEmpty());
 		if (importButton != null) importButton.active = selected != null && selected.waypointCount > 0
 			&& Minecraft.getInstance().level != null;
 	}

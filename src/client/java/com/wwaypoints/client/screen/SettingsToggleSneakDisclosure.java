@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,8 +71,8 @@ final class SettingsToggleSneakDisclosure {
         SettingsContentRows.applyContentScroll(screen);
         for (AbstractWidget widget : widgets) {
             // Reveal whole controls together so clipped switches cannot accept input or display tooltips.
-            widget.visible &= widget.getY() + widget.getHeight() <= bottom - screen.contentScroll;
-            widget.active &= widget.visible;
+            WidgetVisibility.set(widget, WidgetVisibility.get(widget) && widget.getY() + widget.getHeight() <= bottom - screen.contentScroll);
+            widget.active &= WidgetVisibility.get(widget);
             if (!widget.active && widget.isFocused()) screen.setFocused(null);
         }
     }

@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.hoplite.HoplitePartyIntegration;
 import com.wwaypoints.client.sharing.WaypointSharingService;
 import net.minecraft.client.gui.Font;
@@ -159,7 +161,7 @@ final class ShareRecipientPicker {
 		updateRows();
 		if (focusedRecipient != null) {
 			for (SharePlayerRowButton row : rows) {
-				if (row.visible && row.active && focusedRecipient.equals(row.getMessage().getString())) {
+				if (WidgetVisibility.get(row) && row.active && focusedRecipient.equals(row.getMessage().getString())) {
 					host.setFocused(row);
 					break;
 				}
@@ -232,8 +234,8 @@ final class ShareRecipientPicker {
 		List<String> shown = names.subList(scrollRow, end);
 		for (SharePlayerRowButton row : rows) {
 			int index = shown.indexOf(row.getMessage().getString());
-			row.visible = index >= 0;
-			if (row.visible) row.setY(listY + index * ROW_STRIDE);
+			WidgetVisibility.set(row, index >= 0);
+			if (WidgetVisibility.get(row)) row.setY(listY + index * ROW_STRIDE);
 		}
 	}
 

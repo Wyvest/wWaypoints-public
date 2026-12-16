@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.WaypointCreationStyle;
 	import com.wwaypoints.client.GroupData;
 	import com.wwaypoints.client.FolderData;
@@ -551,7 +553,7 @@ LabelGlobals createDraftGlobals;
 		if (backButton != null) {
 			WaypointMenuNavigation.State n = nav();
 			backButton.active = n != null && n.canGoBack();
-			backButton.visible = backButton.active;
+			WidgetVisibility.set(backButton, backButton.active);
 			updateHeaderLayoutForFolderToggle();
 		}
 	}
@@ -569,7 +571,7 @@ LabelGlobals createDraftGlobals;
 	}
 
 	boolean isBackDropTarget(double mouseX, double mouseY) {
-		if (backButton == null || !backButton.visible || !backButton.active) {
+		if (backButton == null || !WidgetVisibility.get(backButton) || !backButton.active) {
 			return false;
 		}
 		WaypointMenuNavigation.State n = nav();
@@ -623,7 +625,7 @@ LabelGlobals createDraftGlobals;
 		boolean searching = searchBox != null && searchBox.isFocused()
 			&& (navigationContext == null || navigationContext.isCurrent());
 		super.rebuildWidgets();
-		if (searching && searchBox != null && searchBox.visible) {
+		if (searching && searchBox != null && WidgetVisibility.get(searchBox)) {
 			owner().clearTextInputFocus();
 			setFocused(searchBox);
 			searchBox.setFocused(true);
@@ -640,7 +642,7 @@ LabelGlobals createDraftGlobals;
 		}
 		boolean show = !(mapEditorOnly && !(this instanceof WaypointMapListPanel)) && (isRootScope() || isFolderScopeWithGroups());
 		boolean active = show && !isSearchActive() && WaypointListNavigationModel.hasFolderToggleTargets(WaypointsClient.waypointManager, nav());
-		folderToggleButton.visible = show;
+		WidgetVisibility.set(folderToggleButton, show);
 		folderToggleButton.active = active;
 		updateHeaderLayoutForFolderToggle();
 	}
@@ -664,9 +666,9 @@ LabelGlobals createDraftGlobals;
 			listWidth,
 			uiScale,
 			headerBaseDimensionWidth,
-			backButton != null && backButton.visible,
+			backButton != null && WidgetVisibility.get(backButton),
 			showFolderToggle,
-			invitationButton != null && invitationButton.visible,
+			invitationButton != null && WidgetVisibility.get(invitationButton),
 			WaypointListColorPickerController.largeUiScale(owner()) && (windowWidth < 760 || windowHeight < 430)
 		);
 	}

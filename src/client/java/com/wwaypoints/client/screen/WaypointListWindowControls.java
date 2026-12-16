@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.compat.CompatId;
 import com.wwaypoints.client.compat.GuiCompat;
 import net.minecraft.client.gui.GuiGraphics;
@@ -39,7 +41,7 @@ final class WaypointListWindowControls {
     static void renderBadge(WaypointListScreen screen, GuiGraphics graphics) {
         var settings = screen.windowSettingsButton;
         int count = com.wwaypoints.client.sharing.PresetInvitations.get().count();
-        if (settings == null || !settings.visible || count == 0) return;
+        if (settings == null || !WidgetVisibility.get(settings) || count == 0) return;
         String label = Integer.toString(count);
         int w = Math.max(10, screen.screenFont().width(label) + 4);
         int x = settings.getX() - w + 3;
@@ -51,12 +53,12 @@ final class WaypointListWindowControls {
     static void renderTooltip(WaypointListScreen screen, GuiGraphics graphics,
         int logicalMouseX, int logicalMouseY, int screenMouseX, int screenMouseY) {
         UiTextureButton close = screen.windowCloseButton;
-        if (close != null && close.visible && close.isMouseOver(logicalMouseX, logicalMouseY)) {
+        if (close != null && WidgetVisibility.get(close) && close.isMouseOver(logicalMouseX, logicalMouseY)) {
             // Vanilla positions deferred hover text in screen coordinates after the menu pose is restored.
             GuiCompat.tooltip(graphics, Component.literal("Close wWaypoints"), screenMouseX, screenMouseY);
         }
         UiTextureButton settings = screen.windowSettingsButton;
-        if (settings != null && settings.visible && settings.isMouseOver(logicalMouseX, logicalMouseY)) {
+        if (settings != null && WidgetVisibility.get(settings) && settings.isMouseOver(logicalMouseX, logicalMouseY)) {
             GuiCompat.tooltip(graphics, Component.literal("Settings"), screenMouseX, screenMouseY);
         }
     }

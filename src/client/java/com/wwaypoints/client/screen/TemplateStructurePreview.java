@@ -69,8 +69,7 @@ final class TemplateStructurePreview {
                 for (int px = span.x0(); px < span.x1(); px++) TextureCompat.setPixelAbgr(image, px, span.y(), abgr);
             }
             texture = CompatId.of("wwaypoints", "dynamic/template_structure/" + nextId++);
-            Minecraft.getInstance().getTextureManager().register(texture,
-                TextureCompat.dynamic(() -> "Template structure preview", image));
+            TextureCompat.register(Minecraft.getInstance().getTextureManager(), texture, () -> "Template structure preview", image);
             if (entry.textures.size() >= 3) entry.release();
             entry.textures.put(rasterSize, texture);
         }

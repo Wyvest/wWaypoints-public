@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.ModConfig;
@@ -388,7 +390,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 					? TemplateCardText.renameFieldTop(rowY + TITLE_Y, NAME_FIELD_H)
 					: rowY + (ROW_H - 4 - widget.getHeight()) / 2;
 				TemplateListUi.placeRowWidget(widget, y, rowsTop, rowsBottom, dragging);
-				if (widget == renameBox) widget.active = widget.visible;
+				if (widget == renameBox) widget.active = WidgetVisibility.get(widget);
 			}
 		}
 	}
@@ -406,7 +408,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		}
 		if (event != null && editingTemplateName != null) {
 			if ((event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)
-				&& renameBox != null && renameBox.visible && renameBox.isFocused()) {
+				&& renameBox != null && WidgetVisibility.get(renameBox) && renameBox.isFocused()) {
 				commitInlineRename();
 				return true;
 			}
@@ -463,7 +465,7 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 		if (e.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleScrollbarClick(e.x(), e.y())) {
 			return true;
 		}
-		if (e.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && renameBox != null && renameBox.visible && editingTemplateName != null) {
+		if (e.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && renameBox != null && WidgetVisibility.get(renameBox) && editingTemplateName != null) {
 			if (renameBox.isMouseOver(e.x(), e.y())) {
 				return super.mouseClicked(e, doubleClick);
 			}

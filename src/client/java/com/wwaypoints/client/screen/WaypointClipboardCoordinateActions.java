@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointCoordinateClipboardParser;
 import com.wwaypoints.client.WaypointManager;
@@ -69,7 +71,7 @@ final class WaypointClipboardCoordinateActions {
 		if (nameField == null || xField == null || yField == null || zField == null) {
 			return false;
 		}
-		if (!nameField.visible || !xField.visible || !yField.visible || !zField.visible) {
+		if (!WidgetVisibility.get(nameField) || !WidgetVisibility.get(xField) || !WidgetVisibility.get(yField) || !WidgetVisibility.get(zField)) {
 			return false;
 		}
 

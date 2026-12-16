@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -43,7 +45,7 @@ final class WaypointDetailsPanelRenderer {
 		AbstractWidget groupCollapseDistanceSlider
 	) {
 		int cardPad = 10;
-		if (nameField != null && nameField.visible) {
+		if (nameField != null && WidgetVisibility.get(nameField)) {
 			int top = Math.max(detailsTop + 20, nameField.getY() - font.lineHeight - 10);
 			int bottom = topFieldsBottom(nameField, xField, yField, zField, copyCoordsButton) + 12;
 			if (folderEditor || commonBulkEditor) {
@@ -82,13 +84,13 @@ final class WaypointDetailsPanelRenderer {
 			int advH = compactAdvancedHeight;
 			if (!drawCompactAdvancedPanel) {
 				int advBottom = advancedPanelTop;
-				if (lockedToggleRow != null && lockedToggleRow.visible) {
+				if (lockedToggleRow != null && WidgetVisibility.get(lockedToggleRow)) {
 					advBottom = Math.max(advBottom, lockedToggleRow.getY() + lockedToggleRow.getHeight());
 				}
-				if (openClumpToggleButton != null && openClumpToggleButton.visible) {
+				if (openClumpToggleButton != null && WidgetVisibility.get(openClumpToggleButton)) {
 					advBottom = Math.max(advBottom, openClumpToggleButton.getY() + openClumpToggleButton.getHeight());
 				}
-				if (groupCollapseDistanceSlider != null && groupCollapseDistanceSlider.visible) {
+				if (groupCollapseDistanceSlider != null && WidgetVisibility.get(groupCollapseDistanceSlider)) {
 					advBottom = Math.max(advBottom, groupCollapseDistanceSlider.getY() + groupCollapseDistanceSlider.getHeight());
 				}
 				int minAdvH = (folderEditor || commonBulkEditor) ? 54 : 70;
@@ -108,7 +110,7 @@ final class WaypointDetailsPanelRenderer {
 	}
 
 	private static boolean advancedWidgetVisible(AbstractWidget widget) {
-		return widget != null && widget.visible;
+		return widget != null && WidgetVisibility.get(widget);
 	}
 
 	private static int topFieldsBottom(EditBox nameField, EditBox xField, EditBox yField, EditBox zField, AbstractWidget copyCoordsButton) {
@@ -121,7 +123,7 @@ final class WaypointDetailsPanelRenderer {
 	}
 
 	private static int visibleBottom(AbstractWidget widget) {
-		return widget != null && widget.visible ? widget.getY() + widget.getHeight() : Integer.MIN_VALUE;
+		return widget != null && WidgetVisibility.get(widget) ? widget.getY() + widget.getHeight() : Integer.MIN_VALUE;
 	}
 
 	static int editCardHeight(int cardTop, int detailsScrollBottom, int cardBottom, boolean compactAdvancedPanel) {
@@ -133,18 +135,18 @@ final class WaypointDetailsPanelRenderer {
 	}
 
 	static void renderTopFieldLabels(GuiGraphics guiGraphics, Font font, EditBox nameField, EditBox xField, EditBox yField, EditBox zField) {
-		if (nameField == null || !nameField.visible) {
+		if (nameField == null || !WidgetVisibility.get(nameField)) {
 			return;
 		}
 		int labelY = nameField.getY() - font.lineHeight - 3;
 		guiGraphics.drawString(font, Component.literal("Name"), nameField.getX(), labelY, UiTheme.TEXT_SUBTLE, false);
-		if (xField != null && xField.visible) {
+		if (xField != null && WidgetVisibility.get(xField)) {
 			guiGraphics.drawString(font, Component.literal("X"), xField.getX(), xField.getY() - font.lineHeight - 3, UiTheme.TEXT_SUBTLE, false);
 		}
-		if (yField != null && yField.visible) {
+		if (yField != null && WidgetVisibility.get(yField)) {
 			guiGraphics.drawString(font, Component.literal("Y"), yField.getX(), yField.getY() - font.lineHeight - 3, UiTheme.TEXT_SUBTLE, false);
 		}
-		if (zField != null && zField.visible) {
+		if (zField != null && WidgetVisibility.get(zField)) {
 			guiGraphics.drawString(font, Component.literal("Z"), zField.getX(), zField.getY() - font.lineHeight - 3, UiTheme.TEXT_SUBTLE, false);
 		}
 	}
@@ -154,7 +156,7 @@ final class WaypointDetailsPanelRenderer {
 		AbstractWidget folderToggleButton,
 		Identifier icon
 	) {
-		if (guiGraphics == null || folderToggleButton == null || !folderToggleButton.visible) {
+		if (guiGraphics == null || folderToggleButton == null || !WidgetVisibility.get(folderToggleButton)) {
 			return;
 		}
 		int x = folderToggleButton.getX();
@@ -179,7 +181,7 @@ final class WaypointDetailsPanelRenderer {
 		int mouseY,
 		Identifier icon
 	) {
-		if (guiGraphics == null || groupCollapseDistanceSlider == null || !groupCollapseDistanceSlider.visible) {
+		if (guiGraphics == null || groupCollapseDistanceSlider == null || !WidgetVisibility.get(groupCollapseDistanceSlider)) {
 			return;
 		}
 		if (groupCollapseDistanceSlider instanceof WaypointRangedFloatSlider slider && !slider.isEmbeddedRow()) {
@@ -213,7 +215,7 @@ final class WaypointDetailsPanelRenderer {
 	}
 
 	static void renderEyedropperButtonIcon(GuiGraphics guiGraphics, AbstractWidget colorEyedropperButton, Identifier icon) {
-		if (guiGraphics == null || colorEyedropperButton == null || !colorEyedropperButton.visible) {
+		if (guiGraphics == null || colorEyedropperButton == null || !WidgetVisibility.get(colorEyedropperButton)) {
 			return;
 		}
 		int size = Math.min(16, Math.max(10, Math.min(colorEyedropperButton.getWidth() - 4, colorEyedropperButton.getHeight() - 4)));
@@ -229,7 +231,7 @@ final class WaypointDetailsPanelRenderer {
 	}
 
 	static void renderOpenLabelEditorIcon(GuiGraphics guiGraphics, Font font, AbstractWidget labelCustomizeButton, Identifier icon, boolean largeLayout) {
-		if (guiGraphics == null || labelCustomizeButton == null || !labelCustomizeButton.visible) {
+		if (guiGraphics == null || labelCustomizeButton == null || !WidgetVisibility.get(labelCustomizeButton)) {
 			return;
 		}
 		String label = largeLayout ? "Edit Label" : "Open Label Editor";

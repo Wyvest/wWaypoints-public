@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.components.AbstractWidget;
 
 final class WaypointDetailsScrollLayout {
@@ -281,7 +283,7 @@ final class WaypointDetailsScrollLayout {
 		}
 		widget.setY(base);
 		boolean inAdvancedViewport = base + widget.getHeight() >= c.advancedPanelTop && base <= c.detailsScrollBottom;
-		widget.visible = c.detailsScrollState.desiredVisible(widget) && inAdvancedViewport;
+		WidgetVisibility.set(widget, c.detailsScrollState.desiredVisible(widget) && inAdvancedViewport);
 		widget.active = c.detailsScrollState.desiredActive(widget) && inAdvancedViewport;
 	}
 
@@ -504,19 +506,19 @@ final class WaypointDetailsScrollLayout {
 			return;
 		}
 		if (bounds.isEmpty()) {
-			widget.visible = false;
+			WidgetVisibility.set(widget, false);
 			widget.active = false;
 			return;
 		}
 		Integer base = c.detailsScrollState.baseY(widget);
 		if (base == null) {
-			widget.visible = false;
+			WidgetVisibility.set(widget, false);
 			widget.active = false;
 			return;
 		}
 		widget.setY(base);
 		boolean inViewport = base + widget.getHeight() >= bounds.y() && base <= bounds.bottom();
-		widget.visible = compactAdvancedWidgetVisible(c, widget) && inViewport;
+		WidgetVisibility.set(widget, compactAdvancedWidgetVisible(c, widget) && inViewport);
 		widget.active = compactAdvancedWidgetActive(c, widget) && inViewport;
 	}
 

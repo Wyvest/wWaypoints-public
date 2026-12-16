@@ -1,6 +1,9 @@
 package com.wwaypoints.client.compat;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.resources.Identifier;
+//? if <26.4
 import net.minecraft.client.renderer.texture.DynamicTexture;
 
 import java.util.function.Supplier;
@@ -10,12 +13,30 @@ public final class TextureCompat {
 	private TextureCompat() {
 	}
 
-	public static DynamicTexture dynamic(Supplier<String> description, NativeImage image) {
+	public static void register(TextureManager manager, Identifier id, Supplier<String> description, NativeImage image) {
+		//? if >=26.4 {
+		/*// The manager can request the image again after a resource reload.
+		int width = image.getWidth(), height = image.getHeight();
+		int[] pixels;
+		try (image) {
+			pixels = image.getPixelsABGR();
+		}
+		manager.registerProvider(id, new net.minecraft.client.renderer.texture.TextureProvider2d() {
+			@Override
+			public net.minecraft.client.renderer.texture.TextureContents prepareState(
+				net.minecraft.server.packs.resources.ResourceManager resources, Identifier location) {
+				NativeImage copy = new NativeImage(width, height, false);
+				copy.getPixelBytes().asIntBuffer().put(pixels);
+				return new net.minecraft.client.renderer.texture.TextureContents(copy, null);
+			}
+		});
+		*///?} else {
 		//? if >=1.21.5 {
-		return new DynamicTexture(description, image);
+		manager.register(id, new DynamicTexture(description, image));
 		//?} else {
-		/*return new DynamicTexture(image);
+		/*manager.register(id, new DynamicTexture(image));
 		*///?}
+		//?}
 	}
 
 	public static void setPixelAbgr(NativeImage image, int x, int y, int abgr) {

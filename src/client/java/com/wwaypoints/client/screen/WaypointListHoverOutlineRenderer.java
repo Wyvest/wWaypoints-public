@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -44,7 +46,7 @@ final class WaypointListHoverOutlineRenderer {
 			if (!(child instanceof AbstractWidget widget)) {
 				continue;
 			}
-			if (!widget.visible || !widget.active) {
+			if (!WidgetVisibility.get(widget) || !widget.active) {
 				continue;
 			}
 			if (!widget.isMouseOver(mouseX, mouseY)) {

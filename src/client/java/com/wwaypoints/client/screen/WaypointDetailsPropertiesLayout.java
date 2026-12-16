@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.components.AbstractWidget;
 
 final class WaypointDetailsPropertiesLayout {
@@ -18,9 +20,9 @@ final class WaypointDetailsPropertiesLayout {
 		int w = Math.max(0, width);
 		int currentY = y;
 		int rowGap = Math.max(0, gap);
-		boolean any = (propertiesHeaderWidget != null && propertiesHeaderWidget.visible)
-			|| (openClumpToggleButton != null && openClumpToggleButton.visible)
-			|| (deleteOnArrivalToggleButton != null && deleteOnArrivalToggleButton.visible);
+		boolean any = (propertiesHeaderWidget != null && WidgetVisibility.get(propertiesHeaderWidget))
+			|| (openClumpToggleButton != null && WidgetVisibility.get(openClumpToggleButton))
+			|| (deleteOnArrivalToggleButton != null && WidgetVisibility.get(deleteOnArrivalToggleButton));
 		if (!any || w <= 0) {
 			positionAtTop(propertiesHeaderWidget, x, y, w);
 			positionAtTop(openClumpToggleButton, x, y, w);
@@ -33,13 +35,13 @@ final class WaypointDetailsPropertiesLayout {
 			propertiesHeaderWidget.setWidth(w);
 			currentY += propertiesHeaderWidget.getHeight() + Math.max(4, rowGap);
 		}
-		if (openClumpToggleButton != null && openClumpToggleButton.visible) {
+		if (openClumpToggleButton != null && WidgetVisibility.get(openClumpToggleButton)) {
 			openClumpToggleButton.setX(x);
 			openClumpToggleButton.setY(currentY);
 			openClumpToggleButton.setWidth(w);
 			currentY += openClumpToggleButton.getHeight() + rowGap;
 		}
-		if (deleteOnArrivalToggleButton != null && deleteOnArrivalToggleButton.visible) {
+		if (deleteOnArrivalToggleButton != null && WidgetVisibility.get(deleteOnArrivalToggleButton)) {
 			deleteOnArrivalToggleButton.setX(x);
 			deleteOnArrivalToggleButton.setY(currentY);
 			deleteOnArrivalToggleButton.setWidth(w);

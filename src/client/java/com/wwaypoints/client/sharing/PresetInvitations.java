@@ -129,6 +129,10 @@ public final class PresetInvitations {
             : added.size() + " preset invitations arrived.";
         UiToast.post("preset-invitations", "Preset invitation", text + " Open Settings to review within 2 minutes.",
             UiToast.Level.GOOD, UiToast.Icon.INVITATION, System.currentTimeMillis());
+        //? if >=26.4 {
+        /*Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(SoundEvents.EXPERIENCE_ORB_PICKUP), 1.0f, 0.25f));
+        *///?} else {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0f));
+        //?}
     }
 }

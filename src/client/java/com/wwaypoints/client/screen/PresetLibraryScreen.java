@@ -171,6 +171,9 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 			boolean rowWidget = myPresetRowWidgets.values().stream().anyMatch(widgets -> widgets.contains(widget));
 			if (rowWidget) {
 				addWidget(widget);
+				//? if >=26.4
+				//addRenderableWidget(new RenderCallbackWidget(0, 0, 0, 0, (graphics, mouseX, mouseY, delta) ->
+				//? if <26.4
 				addRenderableOnly(new RenderCallbackWidget(0, 0, 0, 0, (graphics, mouseX, mouseY, delta) ->
 					PresetLibraryMyPresetRows.renderWidget(this, widget, graphics, mouseX, mouseY, delta)));
 			} else {

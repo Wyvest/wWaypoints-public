@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.preset.LabelPreset;
@@ -19,7 +21,7 @@ final class WaypointDetailsVisibilityApplier {
 			setWidgetVisibleAndActive(controls.createButton(), false, false);
 			setWidgetVisibleAndActive(controls.deleteButton(), true, true);
 		} else {
-			controls.createButton().visible = !state.hasSelection();
+			WidgetVisibility.set(controls.createButton(), !state.hasSelection());
 		}
 		setWidgetVisibleAndActive(controls.blockHeaderWidget(), state.showBlockSection(), state.showBlockSection());
 		setWidgetVisibleAndActive(controls.blockToggleRow(), state.showBlockSection(), state.showBlockSection());
@@ -35,7 +37,7 @@ final class WaypointDetailsVisibilityApplier {
 			controls.labelPresetDropdown().setValues(state.visibleLabelPresetChoices().get());
 			controls.labelPresetDropdown().setHeaderLabelOverride("Multiple presets".equals(bulkPresetStatus) ? "Multiple presets" : null);
 			controls.labelPresetDropdown().setValue(state.currentSourcePreset().get());
-			controls.labelPresetDropdown().visible = state.supportsLabels() && !folderStyleTarget;
+			WidgetVisibility.set(controls.labelPresetDropdown(), state.supportsLabels() && !folderStyleTarget);
 			controls.labelPresetDropdown().active = state.labelEnabled()
 				&& !state.selectionLocked()
 				&& !lockedSpecialPreset
@@ -43,12 +45,12 @@ final class WaypointDetailsVisibilityApplier {
 		}
 		setWidgetVisibleAndActive(
 			controls.presetCaptionWidget(),
-			controls.labelPresetDropdown() != null && controls.labelPresetDropdown().visible,
+			controls.labelPresetDropdown() != null && WidgetVisibility.get(controls.labelPresetDropdown()),
 			false
 		);
 		if (controls.managePresetsButton() != null) {
-			controls.managePresetsButton().visible = controls.labelPresetDropdown() != null && controls.labelPresetDropdown().visible;
-			controls.managePresetsButton().active = controls.managePresetsButton().visible && state.labelEnabled() && !state.selectionLocked();
+			WidgetVisibility.set(controls.managePresetsButton(), controls.labelPresetDropdown() != null && WidgetVisibility.get(controls.labelPresetDropdown()));
+			controls.managePresetsButton().active = WidgetVisibility.get(controls.managePresetsButton()) && state.labelEnabled() && !state.selectionLocked();
 		}
 	}
 
@@ -56,20 +58,20 @@ final class WaypointDetailsVisibilityApplier {
 		if (controls.labelIconTypeDropdown() != null) {
 			controls.labelIconTypeDropdown().setHeaderLabelOverride(state.multipleIconTypes() ? "Multiple" : null);
 			controls.labelIconTypeDropdown().setValue(state.source());
-			controls.labelIconTypeDropdown().visible = state.hasIconLayer() && !state.folderSelected();
-			controls.labelIconTypeDropdown().active = controls.labelIconTypeDropdown().visible
+			WidgetVisibility.set(controls.labelIconTypeDropdown(), state.hasIconLayer() && !state.folderSelected());
+			controls.labelIconTypeDropdown().active = WidgetVisibility.get(controls.labelIconTypeDropdown())
 				&& state.canCustomize()
 				&& state.labelControlsEnabled();
 		}
 		setWidgetVisibleAndActive(
 			controls.iconTypeCaptionWidget(),
-			controls.labelIconTypeDropdown() != null && controls.labelIconTypeDropdown().visible,
+			controls.labelIconTypeDropdown() != null && WidgetVisibility.get(controls.labelIconTypeDropdown()),
 			false
 		);
 		updateColorPickerControls(controls, state.colorState());
 		updateIconSourceControls(controls, state);
 		if (controls.labelCustomizeButton() != null) {
-			controls.labelCustomizeButton().visible = state.showCustomizeControls() && !state.folderSelected();
+			WidgetVisibility.set(controls.labelCustomizeButton(), state.showCustomizeControls() && !state.folderSelected());
 			controls.labelCustomizeButton().active = state.canCustomize() && state.labelControlsEnabled();
 			controls.labelCustomizeButton().setMessage(Component.empty());
 		}
@@ -169,18 +171,18 @@ final class WaypointDetailsVisibilityApplier {
 
 	private static void updateColorPickerControls(Controls controls, ColorState state) {
 		if (controls.colorEyedropperButton() != null) {
-			controls.colorEyedropperButton().visible = state.hasSelection() || state.bulkEditing() || !state.bulkEditing();
-			controls.colorEyedropperButton().active = controls.colorEyedropperButton().visible && !state.selectionLocked();
+			WidgetVisibility.set(controls.colorEyedropperButton(), state.hasSelection() || state.bulkEditing() || !state.bulkEditing());
+			controls.colorEyedropperButton().active = WidgetVisibility.get(controls.colorEyedropperButton()) && !state.selectionLocked();
 			if (state.selectionLocked()) {
 				state.closeForLockedSelection().run();
 			}
 		}
 		if (controls.colorCaptionWidget() != null) {
-			controls.colorCaptionWidget().visible = !state.commonBulkFieldsEditorActive().getAsBoolean()
+			WidgetVisibility.set(controls.colorCaptionWidget(), !state.commonBulkFieldsEditorActive().getAsBoolean()
 				&& !state.groupSelected()
 				&& !state.folderSelected()
 				&& controls.colorEyedropperButton() != null
-				&& controls.colorEyedropperButton().visible;
+				&& WidgetVisibility.get(controls.colorEyedropperButton()));
 			controls.colorCaptionWidget().active = false;
 		}
 	}
@@ -189,38 +191,38 @@ final class WaypointDetailsVisibilityApplier {
 		if (controls.blockIconDropdown() != null) {
 			controls.blockIconDropdown().setValues(state.pinnedBlockIconValues().get());
 			controls.blockIconDropdown().setValue(state.currentBlockIconDropdownValue().get());
-			controls.blockIconDropdown().visible = state.hasIconLayer()
+			WidgetVisibility.set(controls.blockIconDropdown(), state.hasIconLayer()
 				&& !state.multipleIconTypes()
 				&& state.source() == IconElement.Source.BLOCK
-				&& !state.folderSelected();
-			controls.blockIconDropdown().active = controls.blockIconDropdown().visible
+				&& !state.folderSelected());
+			controls.blockIconDropdown().active = WidgetVisibility.get(controls.blockIconDropdown())
 				&& state.canCustomize()
 				&& state.labelControlsEnabled();
 		}
 		if (controls.customIconDropdown() != null) {
 			controls.customIconDropdown().setValues(state.pinnedCustomIconValues().get());
 			controls.customIconDropdown().setValue(state.currentCustomIconDropdownValue().get());
-			controls.customIconDropdown().visible = state.hasIconLayer()
+			WidgetVisibility.set(controls.customIconDropdown(), state.hasIconLayer()
 				&& !state.multipleIconTypes()
 				&& state.source() == IconElement.Source.CUSTOM
-				&& !state.folderSelected();
-			controls.customIconDropdown().active = controls.customIconDropdown().visible
+				&& !state.folderSelected());
+			controls.customIconDropdown().active = WidgetVisibility.get(controls.customIconDropdown())
 				&& state.canCustomize()
 				&& state.labelControlsEnabled();
 		}
 		if (controls.initialIconPreviewAnchor() != null) {
-			controls.initialIconPreviewAnchor().visible = state.hasIconLayer()
+			WidgetVisibility.set(controls.initialIconPreviewAnchor(), state.hasIconLayer()
 				&& (state.multipleIconTypes() || state.source() == IconElement.Source.FIRST_LETTER)
-				&& !state.folderSelected();
+				&& !state.folderSelected());
 			controls.initialIconPreviewAnchor().active = false;
 		}
 		updateIconSourceCaption(controls, state.bulkEditing(), state.multipleIconTypes(), state.source());
 		if (controls.labelIconValueButton() != null) {
-			controls.labelIconValueButton().visible = state.hasIconLayer()
+			WidgetVisibility.set(controls.labelIconValueButton(), state.hasIconLayer()
 				&& !state.multipleIconTypes()
 				&& state.source() != IconElement.Source.FIRST_LETTER
-				&& !state.folderSelected();
-			controls.labelIconValueButton().active = controls.labelIconValueButton().visible
+				&& !state.folderSelected());
+			controls.labelIconValueButton().active = WidgetVisibility.get(controls.labelIconValueButton())
 				&& state.canCustomize()
 				&& state.labelControlsEnabled();
 			controls.labelIconValueButton().setMessage(Component.literal("Browse"));
@@ -236,12 +238,12 @@ final class WaypointDetailsVisibilityApplier {
 		if (controls.blockIconCaptionWidget() == null) {
 			return;
 		}
-		controls.blockIconCaptionWidget().visible = (controls.blockIconDropdown() != null && controls.blockIconDropdown().visible)
-			|| (controls.customIconDropdown() != null && controls.customIconDropdown().visible)
-			|| (controls.initialIconPreviewAnchor() != null && controls.initialIconPreviewAnchor().visible);
+		WidgetVisibility.set(controls.blockIconCaptionWidget(), (controls.blockIconDropdown() != null && WidgetVisibility.get(controls.blockIconDropdown()))
+			|| (controls.customIconDropdown() != null && WidgetVisibility.get(controls.customIconDropdown()))
+			|| (controls.initialIconPreviewAnchor() != null && WidgetVisibility.get(controls.initialIconPreviewAnchor())));
 		boolean genericBulkPreview = bulkEditing
 			&& controls.initialIconPreviewAnchor() != null
-			&& controls.initialIconPreviewAnchor().visible;
+			&& WidgetVisibility.get(controls.initialIconPreviewAnchor());
 		String caption = (multipleIconTypes || genericBulkPreview) ? "Preview" : switch (source) {
 			case CUSTOM -> "Image";
 			case FIRST_LETTER -> "Initial Preview";
@@ -254,7 +256,7 @@ final class WaypointDetailsVisibilityApplier {
 	private static void disableLockedDetailWidgets(Controls controls) {
 		for (AbstractWidget widget : controls.detailsScrollState().widgets()) {
 			if (widget != null
-				&& widget.visible
+				&& WidgetVisibility.get(widget)
 				&& widget != controls.createButton()
 				&& widget != controls.deleteButton()
 				&& widget != controls.lockedToggleRow()) {
@@ -265,7 +267,7 @@ final class WaypointDetailsVisibilityApplier {
 
 	private static void setWidgetVisibleAndActive(AbstractWidget widget, boolean visible, boolean active) {
 		if (widget != null) {
-			widget.visible = visible;
+			WidgetVisibility.set(widget, visible);
 			widget.active = active;
 		}
 	}

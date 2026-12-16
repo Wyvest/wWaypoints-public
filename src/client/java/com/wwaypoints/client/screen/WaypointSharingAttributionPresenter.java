@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.sharing.PartySyncService;
 import com.wwaypoints.client.sharing.SharingEditAttribution;
 import com.wwaypoints.client.sharing.WaypointSharingService;
@@ -22,7 +24,7 @@ final class WaypointSharingAttributionPresenter {
 
 	static void render(WaypointListScreen screen, GuiGraphics graphics) {
 		SharingEditAttribution.Attribution attribution = attribution(screen);
-		if (attribution == null || screen.nameField == null || !screen.nameField.visible) return;
+		if (attribution == null || screen.nameField == null || !WidgetVisibility.get(screen.nameField)) return;
 		// Attribution can arrive between layout passes. Apply the idempotent inset now so
 		// the head and name field move together on the first frame that shows it.
 		applyNameLayout(screen);
@@ -34,7 +36,7 @@ final class WaypointSharingAttributionPresenter {
 	static boolean renderTooltip(WaypointListScreen screen, GuiGraphics graphics,
 		int mouseX, int mouseY, int tooltipMouseX, int tooltipMouseY) {
 		SharingEditAttribution.Attribution attribution = attribution(screen);
-		if (attribution == null || screen.nameField == null || !screen.nameField.visible) return false;
+		if (attribution == null || screen.nameField == null || !WidgetVisibility.get(screen.nameField)) return false;
 		int left = screen.nameField.getX() - NAME_INSET;
 		int top = screen.nameField.getY() + Math.max(0, (screen.nameField.getHeight() - FACE_SIZE) / 2);
 		int right = left + FACE_SIZE;

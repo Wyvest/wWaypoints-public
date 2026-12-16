@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +32,7 @@ final class SettingsScreenChromeRenderer {
 	static void renderFocusOutlines(SettingsScreen screen, GuiGraphics guiGraphics, int mouseX, int mouseY) {
 		for (GuiEventListener child : screen.children()) {
 			if (!(child instanceof AbstractWidget widget) || widget == screen.settingsSearchBox
-				|| !drawsSharedFocusOutline(widget) || !widget.visible || !widget.active) continue;
+				|| !drawsSharedFocusOutline(widget) || !WidgetVisibility.get(widget) || !widget.active) continue;
 			WidgetClip clip = widgetClip(screen, widget);
 			boolean hovered = widget.isMouseOver(mouseX, mouseY) && (clip == null || clip.contains(mouseX, mouseY));
 			if (!hovered && !widget.isFocused()) continue;

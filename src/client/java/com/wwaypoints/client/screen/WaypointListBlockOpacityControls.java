@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 
@@ -8,7 +10,7 @@ final class WaypointListBlockOpacityControls {
 	}
 
 	static void render(WaypointListScreen screen, GuiGraphics guiGraphics) {
-		if (guiGraphics == null || screen.throughWallsRow == null || !screen.throughWallsRow.visible || screen.blockHeaderWidget == null || !screen.blockHeaderWidget.visible) {
+		if (guiGraphics == null || screen.throughWallsRow == null || !WidgetVisibility.get(screen.throughWallsRow) || screen.blockHeaderWidget == null || !WidgetVisibility.get(screen.blockHeaderWidget)) {
 			screen.outlineOpacityHeaderW = 0;
 			screen.outlineOpacityHeaderH = 0;
 			screen.fillOpacityHeaderW = 0;
@@ -63,7 +65,7 @@ final class WaypointListBlockOpacityControls {
 			field.setY(layout.valueY());
 			field.setWidth(layout.valueW());
 			CompatWidget.setHeight(field, layout.valueH());
-			field.visible = true;
+			WidgetVisibility.set(field, true);
 			field.active = enabled;
 		}
 	}

@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
@@ -37,7 +39,7 @@ class UiTextInputFocusTest {
 	void hiddenInputCannotRetainFocusAtItsOldBounds() {
 		EditBox input = new TestEditBox();
 		input.setFocused(true);
-		input.visible = false;
+		WidgetVisibility.set(input, false);
 		assertTrue(UiTextInputFocus.blurOutside(input, 15, 15));
 		assertFalse(input.isFocused());
 	}
@@ -59,7 +61,7 @@ class UiTextInputFocusTest {
 
 	// Keep native hit testing, but isolate focus policy from Minecraft's input
 	// subsystem, which EditBox.setFocused requires starting in 26.2.
-	private static final class TestEditBox extends EditBox {
+	private static final class TestEditBox extends com.wwaypoints.client.compat.CompatEditBox {
 		private boolean focused;
 
 		TestEditBox() {

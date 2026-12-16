@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -10,7 +12,7 @@ final class SettingsComposerFocusController {
 
 	static boolean unfocusActiveFieldIfClickOutside(SettingsScreen screen, double mouseX, double mouseY) {
 		GuiEventListener focused = screen.focusedWidget();
-		if (!(focused instanceof AbstractWidget widget) || !widget.visible || !widget.active) {
+		if (!(focused instanceof AbstractWidget widget) || !WidgetVisibility.get(widget) || !widget.active) {
 			return false;
 		}
 		boolean textField = widget instanceof EditBox;
@@ -32,7 +34,7 @@ final class SettingsComposerFocusController {
 
 	static void unfocusActiveInlineSliderIfClickOutside(SettingsScreen screen, double mouseX, double mouseY) {
 		GuiEventListener focused = screen.focusedWidget();
-		if (!(focused instanceof AbstractWidget widget) || !widget.visible || !widget.active) {
+		if (!(focused instanceof AbstractWidget widget) || !WidgetVisibility.get(widget) || !widget.active) {
 			return;
 		}
 		boolean inlineSlider = widget instanceof PercentSlider

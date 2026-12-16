@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.sharing.SharedFolderDraftService;
 import com.wwaypoints.client.sharing.SharedFolderModeService;
@@ -65,7 +67,7 @@ final class WaypointSharedFolderEditor {
 				? HoplitePartyIntegration.canInviteLinkedParty() : shared == null || shared.owned();
 			if (screen.shareButton != null) screen.shareButton.active = canInvite;
 			if (currentMode == Mode.PARTY && screen.folderKeybindRow != null) {
-				screen.folderKeybindRow.visible = false;
+				WidgetVisibility.set(screen.folderKeybindRow, false);
 				screen.folderKeybindRow.active = false;
 			}
 		}
@@ -81,7 +83,7 @@ final class WaypointSharedFolderEditor {
 		if (membershipButton != null) {
 			membershipAction = PartyMembershipPrompt.actionLabel();
 			membershipButton.setMessage(Component.literal(membershipAction));
-			membershipButton.visible = membershipVisible;
+			WidgetVisibility.set(membershipButton, membershipVisible);
 			membershipButton.active = membershipVisible;
 		}
 	}
@@ -170,7 +172,7 @@ final class WaypointSharedFolderEditor {
 			screen.addWaypointWidget(warpAction.button);
 		}
 		if (warpAction == null) return;
-		warpAction.button.visible = visible;
+		WidgetVisibility.set(warpAction.button, visible);
 		warpAction.update();
 		if (!visible && screen.closeButton != null) {
 			// The normal action updater restores Invite/Delete, but Done otherwise

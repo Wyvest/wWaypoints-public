@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.label.preset.SharedPresetSnapshot;
 import com.wwaypoints.client.sharing.PresetInvitations;
@@ -34,7 +36,7 @@ final class PresetLibraryInvitations {
     void tick() {
         if (com.wwaypoints.client.sharing.SharingAvailability.blocked()) {
             boolean hadItems = !items.isEmpty();
-            for (var action : actions) { action.active = false; action.visible = false; }
+            for (var action : actions) { action.active = false; WidgetVisibility.set(action, false); }
             items = List.of();
             validIds.clear();
             if (hadItems && screen != null && !screen.hasOpenModal()
@@ -43,7 +45,7 @@ final class PresetLibraryInvitations {
         }
         if (!items.isEmpty() && PresetInvitations.get().remainingSeconds(items.get(index).id()) == 0) {
             // Avoid resetting another editor's draft just to remove an expired invitation.
-            for (var action : actions) { action.active = false; action.visible = false; }
+            for (var action : actions) { action.active = false; WidgetVisibility.set(action, false); }
         }
         if (revision != PresetInvitations.get().revision() && !screen.hasOpenModal()
             && screen.editingPresetId == null && screen.draggingPresetId == null) screen.init();

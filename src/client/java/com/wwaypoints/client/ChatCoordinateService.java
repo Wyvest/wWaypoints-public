@@ -164,7 +164,11 @@ public final class ChatCoordinateService {
 				runs.add(new StyledRun(text, style));
 			}
 			return Optional.empty();
+		//? if >=26.4 {
+		/*}, Boolean.TRUE, Style.EMPTY);
+		*///?} else {
 		}, Style.EMPTY);
+		//?}
 
 		int cursor = 0;
 		MutableComponent output = Component.empty();

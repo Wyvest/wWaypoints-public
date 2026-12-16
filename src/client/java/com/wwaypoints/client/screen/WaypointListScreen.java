@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.WaypointCreationStyle;
 	import com.wwaypoints.client.GroupData;
 	import com.wwaypoints.client.FolderData;
@@ -271,7 +273,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	boolean isDragOverDimensionButton(double mx, double my) {
-		return dimensionButton != null && dimensionButton.visible && dimensionButton.active
+		return dimensionButton != null && WidgetVisibility.get(dimensionButton) && dimensionButton.active
 			&& mx >= dimensionButton.getX() && mx < dimensionButton.getX() + dimensionButton.getWidth()
 			&& my >= dimensionButton.getY() && my < dimensionButton.getY() + dimensionButton.getHeight();
 	}

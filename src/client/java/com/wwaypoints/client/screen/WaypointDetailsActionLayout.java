@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.Waypoint;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -12,9 +14,9 @@ final class WaypointDetailsActionLayout {
 	static void applyTopFieldsBeforeNameSync(Controls controls, State state) {
 		boolean showCoords = showCoords(state.bulkEditing(), state.selectedType());
 		boolean coordsEditable = coordsEditable(state.bulkEditing(), state.selectedType());
-		controls.xField().visible = showCoords;
-		controls.yField().visible = showCoords;
-		controls.zField().visible = showCoords;
+		WidgetVisibility.set(controls.xField(), showCoords);
+		WidgetVisibility.set(controls.yField(), showCoords);
+		WidgetVisibility.set(controls.zField(), showCoords);
 		controls.xField().active = showCoords && coordsEditable && !state.selectionLocked();
 		controls.yField().active = showCoords && coordsEditable && !state.selectionLocked();
 		controls.zField().active = showCoords && coordsEditable && !state.selectionLocked();
@@ -23,18 +25,18 @@ final class WaypointDetailsActionLayout {
 				|| (state.hasSelection()
 					&& !state.multiEditing()
 					&& (state.selectedType() == Waypoint.Type.NORMAL || state.selectedType() == Waypoint.Type.CLUMP));
-			controls.copyCoordsButton().visible = showCopy;
+			WidgetVisibility.set(controls.copyCoordsButton(), showCopy);
 			controls.copyCoordsButton().active = showCopy;
 		}
-		controls.nameField().visible = !state.multiEditing() || state.bulkEditing();
-		controls.nameField().active = controls.nameField().visible && !state.selectionLocked();
+		WidgetVisibility.set(controls.nameField(), !state.multiEditing() || state.bulkEditing());
+		controls.nameField().active = WidgetVisibility.get(controls.nameField()) && !state.selectionLocked();
 	}
 
 	static void applyTopFieldsAfterNameSync(Controls controls, State state) {
 		layoutTopEditFields(controls, showCoords(state.bulkEditing(), state.selectedType()), state.groupOrFolderSelected());
 		if (controls.waypointVisibleToggle() != null) {
-			controls.waypointVisibleToggle().visible = state.hasSelection() || state.bulkEditing();
-			controls.waypointVisibleToggle().active = controls.waypointVisibleToggle().visible && !state.selectionLocked();
+			WidgetVisibility.set(controls.waypointVisibleToggle(), state.hasSelection() || state.bulkEditing());
+			controls.waypointVisibleToggle().active = WidgetVisibility.get(controls.waypointVisibleToggle()) && !state.selectionLocked();
 		}
 	}
 
@@ -47,15 +49,15 @@ final class WaypointDetailsActionLayout {
 			);
 			controls.createButton().setMessage(Component.literal("New Waypoint"));
 			controls.createButton().active = false;
-			controls.createButton().visible = false;
-			controls.deleteButton().visible = true;
+			WidgetVisibility.set(controls.createButton(), false);
+			WidgetVisibility.set(controls.deleteButton(), true);
 			controls.deleteButton().active = state.bulkEditing() || !state.selectionLocked();
 			controls.deleteButton().setX(layout.deleteX());
 			controls.deleteButton().setY(state.windowTop() + state.windowHeight() - 30);
 			controls.deleteButton().setWidth(layout.deleteWidth());
 			CompatWidget.setHeight(controls.deleteButton(), btnH);
 			if (controls.stopSharingButton() != null) {
-				controls.stopSharingButton().visible = state.ownedSharedFolder();
+				WidgetVisibility.set(controls.stopSharingButton(), state.ownedSharedFolder());
 				controls.stopSharingButton().active = state.ownedSharedFolder();
 				controls.stopSharingButton().setX(layout.shareX());
 				controls.stopSharingButton().setY(state.windowTop() + state.windowHeight() - 30);
@@ -64,7 +66,7 @@ final class WaypointDetailsActionLayout {
 			}
 			if (controls.shareButton() != null) {
 				boolean shareable = state.sharedFolder() || state.shareableSelection();
-				controls.shareButton().visible = shareable;
+				WidgetVisibility.set(controls.shareButton(), shareable);
 				controls.shareButton().active = shareable;
 				controls.shareButton().setMessage(Component.literal(sharingActionLabel(state.sharedFolder())));
 				controls.shareButton().setX(layout.shareX());
@@ -75,15 +77,15 @@ final class WaypointDetailsActionLayout {
 		} else {
 			controls.createButton().setMessage(Component.literal("Create Waypoint"));
 			controls.createButton().active = state.validCoords() && state.anyEnabled();
-			controls.createButton().visible = true;
-			controls.deleteButton().visible = false;
+			WidgetVisibility.set(controls.createButton(), true);
+			WidgetVisibility.set(controls.deleteButton(), false);
 			controls.deleteButton().active = false;
 			if (controls.shareButton() != null) {
-				controls.shareButton().visible = false;
+				WidgetVisibility.set(controls.shareButton(), false);
 				controls.shareButton().active = false;
 			}
 			if (controls.stopSharingButton() != null) {
-				controls.stopSharingButton().visible = false;
+				WidgetVisibility.set(controls.stopSharingButton(), false);
 				controls.stopSharingButton().active = false;
 			}
 			// Share the footer row with Cancel, like Delete/Done in edit mode.
@@ -156,7 +158,7 @@ final class WaypointDetailsActionLayout {
 		// Stacked compact layouts put coordinates on their own row; leave those alone.
 		if (x.getY() != controls.nameField().getY() || copy.getY() != x.getY()) return;
 		int gap = Math.max(0, y.getX() - x.getX() - x.getWidth());
-		int right = copy.visible ? copy.getX() - gap : copy.getX() + copy.getWidth();
+		int right = WidgetVisibility.get(copy) ? copy.getX() - gap : copy.getX() + copy.getWidth();
 		int coordW = z.getWidth();
 		z.setX(right - coordW);
 		y.setX(z.getX() - gap - coordW);

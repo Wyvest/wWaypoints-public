@@ -14,8 +14,8 @@ pluginManagement {
 plugins {
     id("dev.kikugie.stonecutter") version "0.9.7"
     id("dev.kikugie.loom-back-compat") version "0.4.2"
-    id("dev.architectury.loom") version "1.17.491" apply false
-    id("dev.architectury.loom-no-remap") version "1.17.491" apply false
+    id("dev.architectury.loom") version "1.17.495" apply false
+    id("dev.architectury.loom-no-remap") version "1.17.495" apply false
     id("net.minecraftforge.gradle") version "7.0.40" apply false
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
     // Applied only to the OneConfig target by gradle/oneclient-compose.gradle.kts.
@@ -26,7 +26,7 @@ plugins {
 stonecutter {
     create(rootProject) {
         // Narrowing the matrix is the single biggest build-time lever: every node applies a
-        // loader plugin, so configuring all 93 costs tens of minutes. A comma, semicolon, or
+        // loader plugin, so configuring all 97 costs tens of minutes. A comma, semicolon, or
         // space separated list is accepted, from either the CI environment variable or
         // "-Pwwaypoints.targets=", so a local build can name exactly the nodes it needs.
         val requestedTargets = (providers.gradleProperty("wwaypoints.targets").orNull
@@ -110,6 +110,7 @@ stonecutter {
         fabric("26.1.2")
         fabric("26.2")
         fabric("26.3")
+        fabric("26.4")
 
         quilt("1.20")
         quilt("1.20.1")
@@ -135,6 +136,7 @@ stonecutter {
         quilt("26.1.2")
         quilt("26.2")
         quilt("26.3")
+        quilt("26.4")
 
         neoForge("1.20.1")
         neoForge("1.20.2")
@@ -159,6 +161,7 @@ stonecutter {
         neoForge("26.1.2")
         neoForge("26.2")
         neoForge("26.3")
+        neoForge("26.4")
 
         forge("1.20")
         forge("1.20.1")
@@ -182,6 +185,7 @@ stonecutter {
         forge("26.1.2")
         forge("26.2")
         forge("26.3")
+        forge("26.4")
 
         vcsVersion = "1.21.11-fabric"
     }

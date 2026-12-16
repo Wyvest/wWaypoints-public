@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import net.minecraft.client.Minecraft;
@@ -101,7 +103,7 @@ final class WaypointListKeyHandler {
 
 	static boolean handleSearchKey(WaypointListScreen screen, KeyEvent event) {
 		EditBox search = screen.searchBox;
-		if (event == null || search == null || !search.visible || !search.active || screen.listHeight <= 0) return false;
+		if (event == null || search == null || !WidgetVisibility.get(search) || !search.active || screen.listHeight <= 0) return false;
 		boolean find = event.key() == GLFW.GLFW_KEY_F;
 		boolean enter = event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER;
 		if (!find && !(enter && search.isFocused() && screen.isSearchActive())) return false;

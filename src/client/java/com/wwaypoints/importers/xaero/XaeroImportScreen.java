@@ -1,5 +1,7 @@
 package com.wwaypoints.importers.xaero;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.compat.GuiCompat;
 import com.wwaypoints.client.screen.*;
@@ -277,7 +279,7 @@ public final class XaeroImportScreen extends com.wwaypoints.client.compat.Compat
         if (event == null) return false;
         var scaled = scale(event);
         if (UiDropdown.handleGlobalClick(scaled, doubleClick)) return true;
-        for (var child : children()) if (child instanceof AbstractWidget widget && widget.visible && widget.isMouseOver(scaled.x(), scaled.y())) setFocused(widget);
+        for (var child : children()) if (child instanceof AbstractWidget widget && WidgetVisibility.get(widget) && widget.isMouseOver(scaled.x(), scaled.y())) setFocused(widget);
         int next = ImportUiChrome.listScrollAt(scaled.x(), scaled.y(), panelX + PAD, viewport.top,
             panelW - PAD * 2, viewport.bottom - viewport.top, viewport.contentBottom - viewport.top);
         if (next >= 0) { viewport.scroll = next; viewport.apply(session.busy()); return true; }

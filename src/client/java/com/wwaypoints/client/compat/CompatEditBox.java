@@ -15,7 +15,22 @@ public class CompatEditBox extends EditBox {
 		super(font, x, y, width, height, message);
 	}
 
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*// Click routing needs a geometric hit test even after keyboard input.
+	@Override
+	public boolean isMouseOver(double x, double y) {
+		return isActive() && areCoordinatesInRectangle(x, y);
+	}
+
+	@Override
+	public final void extractWidgetRenderState(GuiGraphicsExtractor extractor) {
+		renderWidget(new GuiGraphics(extractor), extractor.mouseX(), extractor.mouseY(), extractor.partialTicks());
+	}
+
+	public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		super.extractWidgetRenderState(graphics.extractor());
+	}
+	*///?} else if >=26.1 {
 	/*@Override
 	public final void extractWidgetRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
 		renderWidget(new GuiGraphics(extractor), mouseX, mouseY, partialTick);

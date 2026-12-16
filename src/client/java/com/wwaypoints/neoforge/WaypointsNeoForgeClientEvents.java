@@ -14,6 +14,7 @@ import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+//? if <26.1
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 //? if >=1.20.5
 import net.neoforged.neoforge.client.event.ClientTickEvent;

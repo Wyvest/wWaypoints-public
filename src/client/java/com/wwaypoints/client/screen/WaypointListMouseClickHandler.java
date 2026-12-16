@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.input.MouseButtonEvent;
 import org.lwjgl.glfw.GLFW;
 
@@ -65,23 +67,23 @@ final class WaypointListMouseClickHandler {
 			if (WaypointListScrollbarInput.mouseClicked(screen, event)) {
 				return true;
 			}
-			if (screen.waypointVisibleToggle != null && screen.waypointVisibleToggle.visible && screen.waypointVisibleToggle.active && screen.waypointVisibleToggle.isMouseOver(event.x(), event.y())) {
+			if (screen.waypointVisibleToggle != null && WidgetVisibility.get(screen.waypointVisibleToggle) && screen.waypointVisibleToggle.active && screen.waypointVisibleToggle.isMouseOver(event.x(), event.y())) {
 				screen.toggleCurrentWaypointVisible();
 				return true;
 			}
-			if (screen.labelHeaderWidget != null && screen.labelHeaderWidget.visible && screen.labelHeaderWidget.active && screen.labelHeaderWidget.isMouseOver(event.x(), event.y())) {
+			if (screen.labelHeaderWidget != null && WidgetVisibility.get(screen.labelHeaderWidget) && screen.labelHeaderWidget.active && screen.labelHeaderWidget.isMouseOver(event.x(), event.y())) {
 				WaypointListBlockLabelEditActions.toggleLabelEnabled(screen);
 				return true;
 			}
-			if (screen.labelToggleRow != null && screen.labelToggleRow.visible && screen.labelToggleRow.active && screen.labelToggleRow.isMouseOver(event.x(), event.y())) {
+			if (screen.labelToggleRow != null && WidgetVisibility.get(screen.labelToggleRow) && screen.labelToggleRow.active && screen.labelToggleRow.isMouseOver(event.x(), event.y())) {
 				WaypointListBlockLabelEditActions.toggleLabelEnabled(screen);
 				return true;
 			}
-			if (screen.blockHeaderWidget != null && screen.blockHeaderWidget.visible && screen.blockHeaderWidget.active && screen.blockHeaderWidget.isMouseOver(event.x(), event.y())) {
+			if (screen.blockHeaderWidget != null && WidgetVisibility.get(screen.blockHeaderWidget) && screen.blockHeaderWidget.active && screen.blockHeaderWidget.isMouseOver(event.x(), event.y())) {
 				WaypointListBlockLabelEditActions.toggleBlockEnabled(screen);
 				return true;
 			}
-			if (screen.blockToggleRow != null && screen.blockToggleRow.visible && screen.blockToggleRow.active && screen.blockToggleRow.isMouseOver(event.x(), event.y())) {
+			if (screen.blockToggleRow != null && WidgetVisibility.get(screen.blockToggleRow) && screen.blockToggleRow.active && screen.blockToggleRow.isMouseOver(event.x(), event.y())) {
 				WaypointListBlockLabelEditActions.toggleBlockEnabled(screen);
 				return true;
 			}

@@ -49,9 +49,29 @@ public final class GuiCompat {
 		*///?}
 	}
 
+	//? if >=26.4 {
+	/*// Vanilla widgets now read the pointer from the extractor. Limit logical
+	// coordinates to this draw so deferred tooltips still see screen coordinates.
+	private static void extractAt(Renderable target, net.minecraft.client.gui.GuiGraphicsExtractor extractor, int x, int y) {
+		var pointer = (com.wwaypoints.client.mixin.GuiMouseAccessor) extractor;
+		int previousX = pointer.wwaypoints$mouseX();
+		int previousY = pointer.wwaypoints$mouseY();
+		try {
+			pointer.wwaypoints$setMouseX(x);
+			pointer.wwaypoints$setMouseY(y);
+			target.extractRenderState(extractor);
+		} finally {
+			pointer.wwaypoints$setMouseX(previousX);
+			pointer.wwaypoints$setMouseY(previousY);
+		}
+	}
+	*///?}
+
 	public static void renderScreen(Screen screen, GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		if (screen == null || graphics == null) return;
-		//? if >=26.1
+		//? if >=26.4
+		//extractAt(screen, graphics.extractor(), mouseX, mouseY);
+		//? if >=26.1 && <26.4
 		//screen.extractRenderState(graphics.extractor(), mouseX, mouseY, partialTick);
 		//? if <26.1
 		screen.render(graphics, mouseX, mouseY, partialTick);
@@ -59,7 +79,9 @@ public final class GuiCompat {
 
 	public static void render(Renderable renderable, GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		if (renderable == null || graphics == null) return;
-		//? if >=26.1
+		//? if >=26.4
+		//extractAt(renderable, graphics.extractor(), mouseX, mouseY);
+		//? if >=26.1 && <26.4
 		//renderable.extractRenderState(graphics.extractor(), mouseX, mouseY, partialTick);
 		//? if <26.1
 		renderable.render(graphics, mouseX, mouseY, partialTick);

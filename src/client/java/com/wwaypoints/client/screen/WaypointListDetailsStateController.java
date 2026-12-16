@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.Waypoint;
 import java.util.List;
 import java.util.Objects;
@@ -34,11 +36,11 @@ final class WaypointListDetailsStateController {
 	}
 
 	static int folderNamePanelBottom(WaypointListScreen screen) {
-		if (screen.nameField == null || !screen.nameField.visible) {
+		if (screen.nameField == null || !WidgetVisibility.get(screen.nameField)) {
 			return screen.detailsTop;
 		}
 		int bottom = screen.nameField.getY() + screen.nameField.getHeight() + 12;
-		if ((folderEditorActive(screen) || screen.commonBulkFieldsEditorActive()) && screen.colorEyedropperButton != null && screen.colorEyedropperButton.visible) {
+		if ((folderEditorActive(screen) || screen.commonBulkFieldsEditorActive()) && screen.colorEyedropperButton != null && WidgetVisibility.get(screen.colorEyedropperButton)) {
 			bottom = Math.max(bottom, screen.hsvSquareY + WaypointListColorPickerController.colorSwatchSize(screen) + 20);
 		}
 		return bottom;

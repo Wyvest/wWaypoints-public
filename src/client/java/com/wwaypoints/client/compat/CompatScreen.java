@@ -21,7 +21,20 @@ public abstract class CompatScreen extends Screen {
 		super(title);
 	}
 
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*@Override
+	public final void extractRenderState(GuiGraphicsExtractor extractor) {
+		render(new GuiGraphics(extractor), extractor.mouseX(), extractor.mouseY(), extractor.partialTicks());
+	}
+
+	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		for (var child : children()) {
+			if (child instanceof Renderable renderable) {
+				GuiCompat.render(renderable, graphics, mouseX, mouseY, partialTick);
+			}
+		}
+	}
+	*///?} else if >=26.1 {
 	/*@Override
 	public final void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
 		render(new GuiGraphics(extractor), mouseX, mouseY, partialTick);

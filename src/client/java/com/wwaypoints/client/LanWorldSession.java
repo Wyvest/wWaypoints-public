@@ -28,9 +28,14 @@ public final class LanWorldSession {
 			|| client.getSingleplayerServer() != null || client.getCurrentServer() == null) return;
 		var server = client.getCurrentServer();
 		if (WorldContextResolver.isRealmServer(server)) return;
+		//? if >=26.4 {
+		/*identity = LanWorldIdentity.withoutSeed(server.isLan(), server.name,
+			server.motd != null ? server.motd.getString() : null, server.ip);
+		*///?} else {
 		long seed = ((BiomeManagerAccessor) client.level.getBiomeManager()).wwaypoints$biomeZoomSeed();
 		identity = LanWorldIdentity.resolve(server.isLan(), server.name,
 			server.motd != null ? server.motd.getString() : null, server.ip, seed);
+		//?}
 		if (identity == null) return;
 		token = new Token(client.getConnection(), identity.key());
 		try {

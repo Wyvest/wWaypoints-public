@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 
@@ -32,7 +34,7 @@ final class WaypointDetailsScrollRenderer {
 			beforeWidgets.run();
 		}
 		for (AbstractWidget widget : detailsScrollState.widgets()) {
-			if (widget != null && widget.visible) {
+			if (widget != null && WidgetVisibility.get(widget)) {
 				com.wwaypoints.client.compat.GuiCompat.render(widget, guiGraphics, mouseX, mouseY, delta);
 			}
 		}

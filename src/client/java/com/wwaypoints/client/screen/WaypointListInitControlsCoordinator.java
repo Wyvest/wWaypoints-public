@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.WaypointIcons;
@@ -78,14 +80,14 @@ final class WaypointListInitControlsCoordinator {
 		initListHeaderControls(screen, compact, frameLayout.largeCompact(), screen.detailsTop + headerHeight + headerGap + screen.screenFont().lineHeight + 4);
 		WaypointListNavigationActions.reloadNavigation(screen);
 		if (screen.mapEditorOnly && !(screen instanceof WaypointMapListPanel)) {
-			screen.backButton.visible = false;
-			screen.folderToggleButton.visible = false;
-			screen.addWaypointButton.visible = false;
-			screen.searchBox.visible = false;
-			screen.dimensionButton.visible = false;
+			WidgetVisibility.set(screen.backButton, false);
+			WidgetVisibility.set(screen.folderToggleButton, false);
+			WidgetVisibility.set(screen.addWaypointButton, false);
+			WidgetVisibility.set(screen.searchBox, false);
+			WidgetVisibility.set(screen.dimensionButton, false);
 		} else if (screen instanceof WaypointMapListPanel) {
-			screen.addWaypointButton.visible = false;
-			screen.dimensionButton.visible = false;
+			WidgetVisibility.set(screen.addWaypointButton, false);
+			WidgetVisibility.set(screen.dimensionButton, false);
 		}
 
 		WaypointListInitLayout.Content contentLayout = WaypointListInitLayout.content(frameLayout, screen.uiScale, screen.searchBox.getY(), screen.screenFont().lineHeight);
@@ -252,7 +254,7 @@ final class WaypointListInitControlsCoordinator {
 		);
 		screen.renderedInvitationCount = screen.currentInvitationCount();
 		screen.renderedIncomingInvitationCount = screen.currentIncomingInvitationCount();
-		screen.invitationButton.visible = !screen.mapEditorOnly && screen.renderedInvitationCount > 0;
+		WidgetVisibility.set(screen.invitationButton, !screen.mapEditorOnly && screen.renderedInvitationCount > 0);
 		screen.addWaypointWidget(screen.invitationButton);
 		screen.updateBackButtonState();
 		screen.updateFolderToggleButtonState();
@@ -312,7 +314,7 @@ final class WaypointListInitControlsCoordinator {
 		);
 		screen.addWaypointWidget(screen.clearUnlockedButton);
 		if (screen.mapEditorOnly) {
-			screen.clearUnlockedButton.visible = false;
+			WidgetVisibility.set(screen.clearUnlockedButton, false);
 		}
 	}
 
@@ -337,7 +339,7 @@ final class WaypointListInitControlsCoordinator {
 				screen.colorHexField.setCursorPosition(screen.colorHexField.getValue().length());
 			}
 		}, true);
-		screen.colorEyedropperButton.visible = false;
+		WidgetVisibility.set(screen.colorEyedropperButton, false);
 		screen.colorEyedropperButton.active = false;
 		screen.addWaypointWidget(screen.colorEyedropperButton);
 
@@ -346,7 +348,7 @@ final class WaypointListInitControlsCoordinator {
 		com.wwaypoints.client.compat.EditBoxCompat.setFilter(screen.colorHexField, HexColorText::isValidEdit);
 		screen.colorHexField.setValue(HexColorText.format(screen.currentColorRgb));
 		screen.colorHexField.setResponder(screen::applyHexColorIfValid);
-		screen.colorHexField.visible = false;
+		WidgetVisibility.set(screen.colorHexField, false);
 		screen.colorHexField.active = false;
 		screen.addWaypointWidget(screen.colorHexField);
 
@@ -355,7 +357,7 @@ final class WaypointListInitControlsCoordinator {
 		com.wwaypoints.client.compat.EditBoxCompat.setCentered(screen.fillOpacityPercentField, true);
 		com.wwaypoints.client.compat.EditBoxCompat.setFilter(screen.fillOpacityPercentField, WaypointListRenderUtil::isOpacityPercentText);
 		screen.fillOpacityPercentField.setResponder(value -> WaypointListBlockOpacityController.applyOpacityPercentField(screen, false, value));
-		screen.fillOpacityPercentField.visible = false;
+		WidgetVisibility.set(screen.fillOpacityPercentField, false);
 		screen.fillOpacityPercentField.active = false;
 		screen.addWaypointWidget(screen.fillOpacityPercentField);
 
@@ -364,7 +366,7 @@ final class WaypointListInitControlsCoordinator {
 		com.wwaypoints.client.compat.EditBoxCompat.setCentered(screen.outlineOpacityPercentField, true);
 		com.wwaypoints.client.compat.EditBoxCompat.setFilter(screen.outlineOpacityPercentField, WaypointListRenderUtil::isOpacityPercentText);
 		screen.outlineOpacityPercentField.setResponder(value -> WaypointListBlockOpacityController.applyOpacityPercentField(screen, true, value));
-		screen.outlineOpacityPercentField.visible = false;
+		WidgetVisibility.set(screen.outlineOpacityPercentField, false);
 		screen.outlineOpacityPercentField.active = false;
 		screen.addWaypointWidget(screen.outlineOpacityPercentField);
 	}

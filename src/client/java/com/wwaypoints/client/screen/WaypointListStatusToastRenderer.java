@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -32,7 +34,7 @@ final class WaypointListStatusToastRenderer {
 		int h = 14;
 		int x0 = windowLeft + 8;
 		int y0 = windowTop + 26;
-		if (anchorButton != null && anchorButton.visible) {
+		if (anchorButton != null && WidgetVisibility.get(anchorButton)) {
 			x0 = anchorButton.getX() + (anchorButton.getWidth() - w) / 2;
 			y0 = anchorButton.getY() - h - 6;
 		}

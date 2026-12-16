@@ -20,7 +20,16 @@ final class WaypointDepthPipelineContractTest {
 		String depthType = "DepthTest" + "Function";
 		String visibleDepth = "visibleDepth" + "TestFunction";
 
-		//? if >=26.2 {
+		//? if >=26.4 {
+		/*var nativeDepth = net.minecraft.client.renderer.pipeline.variant.LineRenderPipelineVariant.TRANSLUCENT
+			.nonOitDepthStencilState();
+		assertSame(nativeDepth.depthTest(), RenderPipelineBuilderCompat.visibleDepthTestFunction());
+		assertEquals(nativeDepth.depthBiasScaleFactor(), 0.0F);
+		var nativeBiasedDepth = net.minecraft.client.renderer.pipeline.variant.LineRenderPipelineVariant.SOLID_WITH_DEPTH_BIAS
+			.nonOitDepthStencilState();
+		assertEquals(nativeBiasedDepth.depthBiasScaleFactor(), RenderPipelineBuilderCompat.towardCameraDepthBias());
+		assertEquals(nativeBiasedDepth.depthBiasConstant(), RenderPipelineBuilderCompat.towardCameraDepthBias());
+		*///?} else if >=26.2 {
 		/*var nativeDepth = net.minecraft.client.renderer.RenderPipelines.LINES_TRANSLUCENT
 			.getDepthStencilState();
 		assertSame(nativeDepth.depthTest(), RenderPipelineBuilderCompat.visibleDepthTestFunction());

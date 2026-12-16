@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.compat.GuiCompat;
 import com.wwaypoints.client.compat.InputCompat;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -150,7 +152,7 @@ final class PresetLibraryNameDialogs {
 			return true;
 		}
 		if (event.key() == GLFW.GLFW_KEY_TAB) {
-			var focusable = controls.stream().filter(widget -> widget.active && widget.visible).toList();
+			var focusable = controls.stream().filter(widget -> widget.active && WidgetVisibility.get(widget)).toList();
 			int index = focusable.indexOf(screen.getFocused());
 			int next = InputCompat.isShiftDown(event) ? (index <= 0 ? focusable.size() - 1 : index - 1)
 				: (index + 1) % focusable.size();

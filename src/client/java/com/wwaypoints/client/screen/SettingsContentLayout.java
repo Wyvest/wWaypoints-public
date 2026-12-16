@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -88,7 +90,7 @@ final class SettingsContentLayout {
 				int ny = by - contentScroll;
 				widget.setY(ny);
 				boolean visible = ny + widget.getHeight() >= contentTop && ny <= contentBottom;
-				widget.visible = visible;
+				WidgetVisibility.set(widget, visible);
 				boolean baseActive = contentBaseActive.getOrDefault(widget, Boolean.TRUE);
 				widget.active = visible && baseActive;
 			}

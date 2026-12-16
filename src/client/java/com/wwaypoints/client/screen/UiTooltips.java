@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -64,7 +66,7 @@ final class UiTooltips {
                          java.util.function.Predicate<AbstractWidget> hoverAllowed) {
       for (Map.Entry<AbstractWidget, List<Component>> entry : this.tooltips.entrySet()) {
          AbstractWidget widget = entry.getKey();
-         if (widget != null && widget.visible && hoverAllowed.test(widget)
+         if (widget != null && WidgetVisibility.get(widget) && hoverAllowed.test(widget)
              && (SharingUnavailableUi.sharingBlocked(widget) ? SharingUnavailableUi.contains(widget, hoverMouseX, hoverMouseY)
                  : widget.isMouseOver(hoverMouseX, hoverMouseY))) {
             List<Component> text = SharingUnavailableUi.sharingBlocked(widget)

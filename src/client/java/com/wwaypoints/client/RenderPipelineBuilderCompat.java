@@ -73,7 +73,7 @@ final class RenderPipelineBuilderCompat {
 	}
 
 	RenderPipelineBuilderCompat withBlend(BlendFunction blend) {
-		//? if >=26.2 {
+		//? if >=26.2 && <26.4 {
 		/*colorTargetState = new ColorTargetState(Optional.ofNullable(blend), colorTargetState.format(), colorTargetState.writeMask());
 		delegate.withColorTargetState(colorTargetState);
 		*///?} else if >=26.1 {

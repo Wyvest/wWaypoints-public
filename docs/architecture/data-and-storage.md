@@ -54,7 +54,10 @@ The generated mixin descriptor currently omits `RealmsMainScreenMixin`, despite 
 descriptor listing it; do not assume selected-name capture is active in packaged clients.
 Without captured context, resolution falls back to the available server name/address.
 `LanWorldSession` pins a profile for the connection; `LanWorldIdentity` combines advertised
-host information with a biome-seed fingerprint, and `LanWorldProfileStore` persists aliases.
+host information with a biome-seed fingerprint through 26.3. From 26.4 the login
+packet omits that seed. The advertised host and world name identify the profile,
+so renames change the key and same-named worlds on one host share it. Unnamed
+connections require explicit selection. `LanWorldProfileStore` persists aliases.
 LAN profiles use `Worlds/Servers/lan_<UUID>`; aliases live in `config/lan-world-profiles.json`.
 Old address saves are copied through staging with backups, preserving the originals.
 Ambiguous copies of the same host/seed require explicit profile selection.

@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import net.minecraft.client.gui.GuiGraphics;
@@ -30,7 +32,10 @@ final class WaypointListScreenRenderer {
 		screen.lastScaledMouseY = my;
 
 		ModConfig cfg = WaypointsClient.getConfig();
-		boolean overlayOpen = screen.contextMenuOpen || UiDropdown.isAnyMenuOpen();
+		if (screen.colorPickerExpanded && WaypointListColorPickerController.isMouseOverColorPickerOverlay(screen, mx, my)) {
+			mx = my = -99999;
+		}
+		boolean overlayOpen = screen.colorPickerExpanded || screen.contextMenuOpen || UiDropdown.isAnyMenuOpen();
 		screen.updateFoldAnimations();
 		screen.updateFolderToggleButtonState();
 
@@ -89,8 +94,8 @@ final class WaypointListScreenRenderer {
 
 		Map<AbstractWidget, Boolean> prevDetailsVisible = new IdentityHashMap<>();
 		for (AbstractWidget widget : screen.detailsScrollState.widgets()) {
-			prevDetailsVisible.put(widget, widget.visible);
-			widget.visible = false;
+			prevDetailsVisible.put(widget, WidgetVisibility.get(widget));
+			WidgetVisibility.set(widget, false);
 		}
 		int renderMx = screen.draggingActive ? -99999 : mx;
 		int renderMy = screen.draggingActive ? -99999 : my;
@@ -99,7 +104,7 @@ final class WaypointListScreenRenderer {
 		WaypointListWindowControls.renderBadge(screen, guiGraphics);
 		for (AbstractWidget widget : screen.detailsScrollState.widgets()) {
 			Boolean v = prevDetailsVisible.get(widget);
-			widget.visible = v != null ? v : widget.visible;
+			WidgetVisibility.set(widget, v != null ? v : WidgetVisibility.get(widget));
 		}
 		WaypointListDetailsRenderCoordinator.renderFolderToggleIcon(screen, guiGraphics);
 		if (!overlayOpen && !scaleTransitionActive) {
@@ -109,7 +114,6 @@ final class WaypointListScreenRenderer {
 		WaypointListDetailsRenderCoordinator.renderCreateCoordHints(screen, guiGraphics);
 
 		WaypointListDetailsRenderCoordinator.renderDetailsScrollWidgets(screen, guiGraphics, mx, my, delta);
-		WaypointListColorPickerController.renderExpandedColorPickerOverlay(screen, guiGraphics);
 		WaypointListDetailsRenderCoordinator.renderEyedropperButtonIcon(screen, guiGraphics);
 		WaypointListDetailsRenderCoordinator.renderOpenLabelEditorIcon(screen, guiGraphics);
 
@@ -130,6 +134,8 @@ final class WaypointListScreenRenderer {
 			(text, maxWidthPx) -> WaypointListFormat.ellipsize(screen.screenFont(), text, maxWidthPx)
 		);
 		WaypointListDetailsRenderCoordinator.renderModeHint(screen, guiGraphics);
+		// The label button draws its icon and caption separately from the clipped widget pass.
+		WaypointListColorPickerController.renderExpandedColorPickerOverlay(screen, guiGraphics);
 		if (!overlayOpen && !scaleTransitionActive) {
 			screen.renderCustomizeTooltips(guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
 		}

@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
@@ -63,18 +65,18 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		if (backButton == null || folderToggleButton == null || searchBox == null) return;
 		int y = panelTop + 27;
 		int buttonWidth = HEADER_CONTROL_HEIGHT;
-		backButton.visible = true;
+		WidgetVisibility.set(backButton, true);
 		backButton.setX(listLeft);
 		backButton.setY(y);
 		backButton.setWidth(buttonWidth);
 		folderToggleButton.setX(listLeft + buttonWidth + HEADER_CONTROL_GAP);
 		folderToggleButton.setY(y);
 		folderToggleButton.setWidth(buttonWidth);
-		int toggleSpace = folderToggleButton.visible ? buttonWidth + HEADER_CONTROL_GAP : 0;
+		int toggleSpace = WidgetVisibility.get(folderToggleButton) ? buttonWidth + HEADER_CONTROL_GAP : 0;
 		int searchX = listLeft + buttonWidth + HEADER_CONTROL_GAP + toggleSpace;
 		SearchEditBoxFactory.setBounds(searchBox, searchX, y, Math.max(40, listLeft + listWidth - searchX), HEADER_CONTROL_HEIGHT);
-		searchBox.visible = true;
-		if (dimensionButton != null) dimensionButton.visible = false;
+		WidgetVisibility.set(searchBox, true);
+		if (dimensionButton != null) WidgetVisibility.set(dimensionButton, false);
 	}
 
 	public void renderPanel(GuiGraphics graphics, int mouseX, int mouseY, int tooltipMouseX, int tooltipMouseY, float delta) {
@@ -89,7 +91,7 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, panelLeft, panelTop, panelWidth, panelHeight, UiTheme.ACCENT);
 		graphics.drawString(screenFont(), Component.literal("Waypoints"), panelLeft + 9, panelTop + 8, UiTheme.TEXT, false);
 		com.wwaypoints.client.compat.GuiCompat.render(backButton, graphics, mouseX, mouseY, delta);
-		if (folderToggleButton.visible) com.wwaypoints.client.compat.GuiCompat.render(folderToggleButton, graphics, mouseX, mouseY, delta);
+		if (WidgetVisibility.get(folderToggleButton)) com.wwaypoints.client.compat.GuiCompat.render(folderToggleButton, graphics, mouseX, mouseY, delta);
 		com.wwaypoints.client.compat.GuiCompat.render(searchBox, graphics, mouseX, mouseY, delta);
 		WaypointListDetailsRenderCoordinator.renderFolderToggleIcon(this, graphics);
 		renderList(graphics, mouseX, mouseY);
@@ -103,7 +105,7 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 			);
 		} else if (backButton.isMouseOver(mouseX, mouseY)) {
 			com.wwaypoints.client.compat.GuiCompat.tooltip(graphics, Component.literal("Back"), tooltipMouseX, tooltipMouseY);
-		} else if (folderToggleButton.visible && folderToggleButton.isMouseOver(mouseX, mouseY)) {
+		} else if (WidgetVisibility.get(folderToggleButton) && folderToggleButton.isMouseOver(mouseX, mouseY)) {
 			String label = folderToggleButton.active ? (isFolderToggleOpen() ? "Collapse all" : "Expand all") : (hasFolderToggleTargets() ? "Search is active" : "No folders or groups");
 			com.wwaypoints.client.compat.GuiCompat.tooltip(graphics, Component.literal(label), tooltipMouseX, tooltipMouseY);
 		}
@@ -129,7 +131,7 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		if (getFocused() == searchBox) setFocused(null);
 		searchBox.setFocused(false);
 		if (backButton.mouseClicked(event, doubleClick)
-			|| (folderToggleButton.visible && folderToggleButton.mouseClicked(event, doubleClick))) return true;
+			|| (WidgetVisibility.get(folderToggleButton) && folderToggleButton.mouseClicked(event, doubleClick))) return true;
 		if (event.y() < listTop) return true;
 		ListEntry entry = entryAt(event.x(), event.y());
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {

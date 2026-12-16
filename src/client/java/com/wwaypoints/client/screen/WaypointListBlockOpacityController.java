@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.WaypointCreationStyle;
 
 import com.wwaypoints.WaypointsClient;
@@ -15,11 +17,11 @@ final class WaypointListBlockOpacityController {
 
 	static void hideInlineOpacityFields(WaypointListScreen screen) {
 		if (screen.fillOpacityPercentField != null) {
-			screen.fillOpacityPercentField.visible = false;
+			WidgetVisibility.set(screen.fillOpacityPercentField, false);
 			screen.fillOpacityPercentField.active = false;
 		}
 		if (screen.outlineOpacityPercentField != null) {
-			screen.outlineOpacityPercentField.visible = false;
+			WidgetVisibility.set(screen.outlineOpacityPercentField, false);
 			screen.outlineOpacityPercentField.active = false;
 		}
 	}
@@ -31,10 +33,10 @@ final class WaypointListBlockOpacityController {
 			return;
 		}
 		boolean overFill = screen.fillOpacityPercentField != null
-			&& screen.fillOpacityPercentField.visible
+			&& WidgetVisibility.get(screen.fillOpacityPercentField)
 			&& WaypointListRules.isMouseOverRect(mouseX, mouseY, screen.fillOpacityPercentField.getX(), screen.fillOpacityPercentField.getY(), screen.fillOpacityPercentField.getWidth(), screen.fillOpacityPercentField.getHeight());
 		boolean overOutline = screen.outlineOpacityPercentField != null
-			&& screen.outlineOpacityPercentField.visible
+			&& WidgetVisibility.get(screen.outlineOpacityPercentField)
 			&& WaypointListRules.isMouseOverRect(mouseX, mouseY, screen.outlineOpacityPercentField.getX(), screen.outlineOpacityPercentField.getY(), screen.outlineOpacityPercentField.getWidth(), screen.outlineOpacityPercentField.getHeight());
 		if (overFill || overOutline) {
 			return;

@@ -43,6 +43,8 @@
     //"GuiGraphicsScissorMixin",
     //? if >=26.1
     //"GuiWaypointOverlayMixin",
+    //? if >=26.4
+    //"GuiMouseAccessor",
     "ToastOverlayMixin",
     "KeyMappingClickModifierMixin",
     "KeyMappingCompareToMixin",

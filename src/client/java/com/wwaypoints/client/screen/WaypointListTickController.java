@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointFileEdit;
@@ -35,7 +37,7 @@ final class WaypointListTickController {
 		if (count == screen.renderedInvitationCount && incomingCount == screen.renderedIncomingInvitationCount) return;
 		screen.renderedInvitationCount = count;
 		screen.renderedIncomingInvitationCount = incomingCount;
-		screen.invitationButton.visible = !screen.mapEditorOnly && count > 0;
+		WidgetVisibility.set(screen.invitationButton, !screen.mapEditorOnly && count > 0);
 		screen.updateFolderToggleButtonState();
 	}
 

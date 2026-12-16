@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import java.util.List;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.label.preset.LabelPreset;
@@ -17,7 +19,7 @@ final class PresetLibraryMyPresetRows {
 		List<AbstractWidget> controls = controls(screen, current);
 		int step = forward ? 1 : -1;
 		for (int i = controls.indexOf(screen.getFocused()) + step; i >= 0 && i < controls.size(); i += step) {
-			if (controls.get(i).active && controls.get(i).visible) return false;
+			if (controls.get(i).active && WidgetVisibility.get(controls.get(i))) return false;
 		}
 
 		int next = current + step;
@@ -26,7 +28,7 @@ final class PresetLibraryMyPresetRows {
 		controls = controls(screen, next);
 		for (int i = forward ? 0 : controls.size() - 1; i >= 0 && i < controls.size(); i += step) {
 			AbstractWidget candidate = controls.get(i);
-			if (candidate.active && candidate.visible) {
+			if (candidate.active && WidgetVisibility.get(candidate)) {
 				screen.setFocused(candidate);
 				return true;
 			}

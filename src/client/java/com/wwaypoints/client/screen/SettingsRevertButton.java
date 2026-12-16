@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -18,7 +20,7 @@ final class SettingsRevertButton extends com.wwaypoints.client.compat.CompatAbst
         this.setting = setting;
     }
 
-    private boolean shown() { return visible && owner.visible && setting.differsFromDefault(); }
+    private boolean shown() { return visible && WidgetVisibility.get(owner) && setting.differsFromDefault(); }
 
     @Override public boolean isMouseOver(double x, double y) {
         return shown() && super.isMouseOver(x, y);

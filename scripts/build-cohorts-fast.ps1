@@ -3,7 +3,7 @@
 Builds the public cohort jars one narrowed Stonecutter target at a time.
 
 .DESCRIPTION
-"gradlew buildCohorts" asks a single Gradle invocation for 49 subproject tasks, so Gradle has to
+"gradlew buildCohorts" asks a single Gradle invocation for 52 subproject tasks, so Gradle has to
 configure all of them (plus the always-included active and version-control nodes) before it can
 execute anything. Every node applies Architectury Loom, ForgeGradle, or the NeoForged plugins, and
 on a mechanical disk that configuration phase dominates the build.
@@ -72,7 +72,7 @@ function Invoke-Gradle {
 $fabricAnchors = @(
     '1.20', '1.20.2', '1.20.3', '1.20.5',
     '1.21', '1.21.2', '1.21.4', '1.21.5', '1.21.6', '1.21.9', '1.21.11',
-    '26.1', '26.2', '26.3'
+    '26.1', '26.2', '26.3', '26.4'
 )
 $neoForgeAnchors = @('1.20.1') + @($fabricAnchors | Where-Object { $_ -ne '1.20' } | ForEach-Object {
     $_
@@ -81,7 +81,7 @@ $neoForgeAnchors = @('1.20.1') + @($fabricAnchors | Where-Object { $_ -ne '1.20'
 $forgeVersions = @(
     '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4', '1.20.6',
     '1.21', '1.21.1', '1.21.3', '1.21.4', '1.21.5', '1.21.6', '1.21.7', '1.21.8',
-    '1.21.9', '1.21.10', '1.21.11', '26.1', '26.2', '26.3'
+    '1.21.9', '1.21.10', '1.21.11', '26.1', '26.2', '26.3', '26.4'
 )
 
 if (-not $Targets) {

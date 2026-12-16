@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -31,9 +33,9 @@ final class SettingsStylistLeftScrollModel {
 				int yy = (int)Math.round(baseY.intValue() - scroll);
 				widget.setY(yy);
 				boolean inViewport = yy + widget.getHeight() >= scrollTop && yy <= scrollBottom;
-				boolean visible = desiredVisible.getOrDefault(widget, widget.visible);
+				boolean visible = desiredVisible.getOrDefault(widget, WidgetVisibility.get(widget));
 				boolean active = desiredActive.getOrDefault(widget, widget.active);
-				widget.visible = visible && inViewport;
+				WidgetVisibility.set(widget, visible && inViewport);
 				widget.active = active && inViewport;
 			}
 		}

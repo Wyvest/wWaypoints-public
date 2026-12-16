@@ -7,7 +7,6 @@ import com.wwaypoints.client.ModPaths;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,7 +34,7 @@ import java.util.stream.Stream;
 
 /**
  * Loads user-supplied images from {@link ModPaths#customIconsDir()} as
- * {@link DynamicTexture}s registered with the texture manager. STB
+ * textures registered with the texture manager. STB
  * ({@link NativeImage#read(InputStream)}) handles PNG/JPG/BMP/TGA. GIFs are
  * decoded via {@code javax.imageio} so all frames + per-frame delays survive,
  * giving us animated playback.
@@ -273,9 +272,9 @@ public final class CustomIcons {
 
 	private static Frame registerFrame(Minecraft mc, String filename, int frameIdx, NativeImage image, int delayMs) {
 		Identifier id = idForFilenameAndFrame(filename, frameIdx);
-		DynamicTexture tex = TextureCompat.dynamic(() -> "wwaypoints custom icon: " + filename + "#" + frameIdx, image);
-		mc.getTextureManager().register(id, tex);
-		return new Frame(id, tex, image.getWidth(), image.getHeight(), delayMs);
+		int width = image.getWidth(), height = image.getHeight();
+		TextureCompat.register(mc.getTextureManager(), id, () -> "wwaypoints custom icon: " + filename + "#" + frameIdx, image);
+		return new Frame(id, width, height, delayMs);
 	}
 
 	private static GifFrameMeta parseGifFrameMeta(IIOMetadata meta) {
@@ -387,7 +386,7 @@ public final class CustomIcons {
 		if (e == null) return;
 		for (Frame f : e.frames) {
 			try {
-				if (f.texture != null) f.texture.close();
+				Minecraft.getInstance().getTextureManager().release(f.id);
 			} catch (Throwable ignored) {
 			}
 		}
@@ -402,14 +401,12 @@ public final class CustomIcons {
 
 	private static final class Frame {
 		final Identifier id;
-		final DynamicTexture texture;
 		final int width;
 		final int height;
 		final int delayMs;
 
-		Frame(Identifier id, DynamicTexture texture, int width, int height, int delayMs) {
+		Frame(Identifier id, int width, int height, int delayMs) {
 			this.id = id;
-			this.texture = texture;
 			this.width = width;
 			this.height = height;
 			this.delayMs = delayMs;

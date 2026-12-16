@@ -16,7 +16,20 @@ public abstract class CompatAbstractWidget extends AbstractWidget {
 		super(x, y, width, height, message);
 	}
 
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*// Click routing needs a geometric hit test even after keyboard input.
+	@Override
+	public boolean isMouseOver(double x, double y) {
+		return isActive() && areCoordinatesInRectangle(x, y);
+	}
+
+	@Override
+	protected final void extractWidgetRenderState(GuiGraphicsExtractor extractor) {
+		renderWidget(new GuiGraphics(extractor), extractor.mouseX(), extractor.mouseY(), extractor.partialTicks());
+	}
+
+	protected abstract void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick);
+	*///?} else if >=26.1 {
 	/*@Override
 	protected final void extractWidgetRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
 		renderWidget(new GuiGraphics(extractor), mouseX, mouseY, partialTick);

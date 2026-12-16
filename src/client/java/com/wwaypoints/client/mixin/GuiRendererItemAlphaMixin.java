@@ -1,7 +1,11 @@
 //? if >=1.21.6 {
 package com.wwaypoints.client.mixin;
 
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
+*///?} else {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+//?}
 import com.wwaypoints.client.WaypointIconAlphaRegistry;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.gui.render.state.GuiItemRenderState;
@@ -13,6 +17,9 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 @Mixin(GuiRenderer.class)
 public class GuiRendererItemAlphaMixin {
+	//? if >=26.4
+	//private static GuiPipeline premulGuiTexturedPipeline() {
+	//? if <26.4
 	private static RenderPipeline premulGuiTexturedPipeline() {
 		// Use a direct reference so this works in the remapped (intermediary) distributable jar too.
 		return RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA;
@@ -22,7 +29,9 @@ public class GuiRendererItemAlphaMixin {
 		method = "submitBlitFromItemAtlas",
 		at = @At(
 			value = "INVOKE",
-			//? if >=26.2 {
+			//? if >=26.4 {
+			/*target = "Lnet/minecraft/client/renderer/state/gui/BlitRenderState;<init>(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/client/gui/render/TextureSetup;Lorg/joml/Matrix3x2fc;IIIIFFFFILnet/minecraft/client/gui/navigation/ScreenRectangle;Lnet/minecraft/client/gui/navigation/ScreenRectangle;)V"
+			*///?} else if >=26.2 {
 			/*target = "Lnet/minecraft/client/renderer/state/gui/BlitRenderState;<init>(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/gui/render/TextureSetup;Lorg/joml/Matrix3x2fc;IIIIFFFFILnet/minecraft/client/gui/navigation/ScreenRectangle;Lnet/minecraft/client/gui/navigation/ScreenRectangle;)V"
 			*///?} else if >=26.1 {
 			/*target = "Lnet/minecraft/client/renderer/state/gui/BlitRenderState;<init>(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/gui/render/TextureSetup;Lorg/joml/Matrix3x2f;IIIIFFFFILnet/minecraft/client/gui/navigation/ScreenRectangle;Lnet/minecraft/client/gui/navigation/ScreenRectangle;)V"
@@ -42,7 +51,7 @@ public class GuiRendererItemAlphaMixin {
 			return;
 		}
 
-		RenderPipeline premulPipeline = premulGuiTexturedPipeline();
+		var premulPipeline = premulGuiTexturedPipeline();
 		if (premulPipeline != null) {
 			args.set(0, premulPipeline);
 			// Premultiply the tint since the pipeline expects premultiplied alpha.

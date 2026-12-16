@@ -202,9 +202,12 @@ tasks.processResources {
         "version" to project.property("mod.version"),
         "minecraft_version" to compatibilityMinecraftRange,
         "java_version" to requiredJava.majorVersion,
-        // Our loader calls are present in 0.19.2, also exposed by Quilt 0.30.
-        // The resolved development loader may be newer than the supported floor.
-        "fabric_loader_version" to if (sc.current.parsed >= "26.1") "0.19.2" else project.property("deps.fabric_loader"),
+        // 26.4 Fabric API requires 0.20.0 even on loaders exposing Fabric compatibility.
+        "fabric_loader_version" to when {
+            sc.current.parsed >= "26.4" -> "0.20.0"
+            sc.current.parsed >= "26.1" -> "0.19.2"
+            else -> project.property("deps.fabric_loader")
+        },
         "modmenu_version" to project.property("deps.modmenu")
     )
     inputs.properties(props)

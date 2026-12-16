@@ -2,11 +2,36 @@ package com.wwaypoints.client.screen;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaypointListColorPickerRendererTest {
+	@Test
+	void pickerCoversManualButtonArtworkButStaysBelowGlobalMenus() throws IOException {
+		String renderer = Files.readString(Path.of("src/client/java/com/wwaypoints/client/screen/WaypointListScreenRenderer.java"));
+		int picker = renderer.indexOf("renderExpandedColorPickerOverlay(");
+		for (String pass : new String[]{"renderDetailsScrollWidgets(", "renderEyedropperButtonIcon(", "renderOpenLabelEditorIcon(", "renderModeHint("}) {
+			int position = renderer.indexOf(pass);
+			assertTrue(position >= 0 && position < picker, pass);
+		}
+		assertTrue(picker < renderer.indexOf("UiDropdown.renderGlobalMenu("));
+	}
+
+	@Test
+	void pickerCapturesInputAcrossHexFieldAndBottomPadding() {
+		for (boolean preset : new boolean[]{false, true}) {
+			assertTrue(WaypointListColorPickerRenderer.isMouseOverOverlay(660, 414, true, 599, 276, 116, 14, preset));
+			assertTrue(WaypointListColorPickerRenderer.isMouseOverOverlay(660, 429, true, 599, 276, 116, 14, preset));
+			assertFalse(WaypointListColorPickerRenderer.isMouseOverOverlay(660, 431, true, 599, 276, 116, 14, preset));
+			assertFalse(WaypointListColorPickerRenderer.isMouseOverOverlay(660, 414, false, 599, 276, 116, 14, preset));
+		}
+	}
+
 	@Test
 	void narrowSwatchesFitEyedropperAndIndicatorInsideLabelCard() {
 		int availableRowWidth = 254;

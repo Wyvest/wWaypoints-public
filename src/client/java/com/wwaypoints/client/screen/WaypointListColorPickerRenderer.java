@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.ColorUtil;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -69,6 +71,7 @@ final class WaypointListColorPickerRenderer {
 		boolean canReset,
 		boolean resetHovered
 	) {
+		com.wwaypoints.client.compat.GuiCompat.beginOverlay(guiGraphics);
 		int pad = 6;
 		int popupW = Math.max(square + 8 + Math.max(hueW, presetEditMode ? resetSize : hueW), 148);
 		int hexH = 20;
@@ -86,7 +89,7 @@ final class WaypointListColorPickerRenderer {
 			posePushed = true;
 		}
 		float alpha = closing ? Mth.clamp(progress, 0.0F, 1.0F) : 1.0F;
-		guiGraphics.fill(x - pad, y - pad, x + popupW + pad, y - pad + popupH, scaleAlpha(0xF0181818, alpha));
+		guiGraphics.fill(x - pad, y - pad, x + popupW + pad, y - pad + popupH, scaleAlpha(0xFF181818, alpha));
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x - pad, y - pad, popupW + pad * 2, popupH, scaleAlpha(0x90FFFFFF, alpha));
 
 		int hueX = x + square + 8;
@@ -99,11 +102,11 @@ final class WaypointListColorPickerRenderer {
 			colorHexField.setY(hexY);
 			colorHexField.setWidth(square);
 			CompatWidget.setHeight(colorHexField, hexH);
-			colorHexField.visible = true;
+			WidgetVisibility.set(colorHexField, true);
 			colorHexField.active = true;
 			com.wwaypoints.client.compat.GuiCompat.render(colorHexField, guiGraphics, -99999, -99999, 0.0f);
 		} else if (colorHexField != null) {
-			colorHexField.visible = false;
+			WidgetVisibility.set(colorHexField, false);
 			colorHexField.active = false;
 		}
 		if (presetEditMode) {

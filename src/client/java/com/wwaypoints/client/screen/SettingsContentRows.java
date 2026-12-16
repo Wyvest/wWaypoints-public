@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.UiScale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -26,7 +28,7 @@ final class SettingsContentRows {
 		}
 		screen.dynamicActiveBindings.add(new DynamicActiveBinding(widget, activeSupplier));
 		boolean active = activeSupplier.getAsBoolean();
-		widget.active = widget.visible && active;
+		widget.active = WidgetVisibility.get(widget) && active;
 		if (screen.contentBaseActive.containsKey(widget)) {
 			screen.contentBaseActive.put(widget, active);
 		}
@@ -44,7 +46,7 @@ final class SettingsContentRows {
 			if (screen.contentBaseActive.containsKey(binding.widget)) {
 				screen.contentBaseActive.put(binding.widget, active);
 			}
-			binding.widget.active = binding.widget.visible && active;
+			binding.widget.active = WidgetVisibility.get(binding.widget) && active;
 		}
 	}
 

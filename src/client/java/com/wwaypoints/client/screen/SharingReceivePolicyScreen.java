@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import com.wwaypoints.client.sharing.SharingReceivePolicy;
 import com.wwaypoints.client.sharing.SharingReceivePolicyService;
 import java.util.ArrayList;
@@ -320,7 +322,7 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 	protected void renderScreenOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
         if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
 		for (UiTextureIconButton remove : removeButtons) {
-			if (remove.visible && remove.isHovered()) {
+			if (WidgetVisibility.get(remove) && remove.isHovered()) {
 				com.wwaypoints.client.compat.GuiCompat.tooltip(graphics, remove.getMessage(), mouseX, mouseY);
 				return;
 			}

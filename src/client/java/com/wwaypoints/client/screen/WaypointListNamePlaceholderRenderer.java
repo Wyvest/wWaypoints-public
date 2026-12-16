@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -10,7 +12,7 @@ final class WaypointListNamePlaceholderRenderer {
 	}
 
 	static void render(GuiGraphics guiGraphics, Font font, EditBox nameField, boolean mixedNames, int color) {
-		if (guiGraphics == null || font == null || nameField == null || !nameField.visible) {
+		if (guiGraphics == null || font == null || nameField == null || !WidgetVisibility.get(nameField)) {
 			return;
 		}
 		if (nameField.isFocused()) {

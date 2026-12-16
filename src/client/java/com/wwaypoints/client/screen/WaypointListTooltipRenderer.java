@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
@@ -24,8 +26,8 @@ final class WaypointListTooltipRenderer {
 		if (WaypointSharingAttributionPresenter.renderTooltip(screen, guiGraphics,
 			mouseX, mouseY, tooltipMouseX, tooltipMouseY)) return;
 		boolean draggingBackDropTarget = screen.draggingActive && screen.isBackDropTarget(mouseX, mouseY);
-		boolean folderToggleOpenNow = screen.folderToggleButton != null && screen.folderToggleButton.visible && screen.isFolderToggleOpen();
-		boolean folderToggleHasTargets = screen.folderToggleButton != null && screen.folderToggleButton.visible && screen.hasFolderToggleTargets();
+		boolean folderToggleOpenNow = screen.folderToggleButton != null && WidgetVisibility.get(screen.folderToggleButton) && screen.isFolderToggleOpen();
+		boolean folderToggleHasTargets = screen.folderToggleButton != null && WidgetVisibility.get(screen.folderToggleButton) && screen.hasFolderToggleTargets();
 		boolean lockedEditActive = screen.selected != null && screen.isCurrentEditLocked() && (screen.multiSelectedIds.size() <= 1 || screen.isBulkEditActive());
 		Component lockedTooltip = lockedEditActive ? screen.lockedEditTooltip() : Component.empty();
 		boolean lockedColorControlHovered = lockedEditActive
@@ -85,23 +87,23 @@ final class WaypointListTooltipRenderer {
 		if (guiGraphics == null) {
 			return;
 		}
-		if (backButton != null && backButton.visible && backButton.isMouseOver(mouseX, mouseY)) {
+		if (backButton != null && WidgetVisibility.get(backButton) && backButton.isMouseOver(mouseX, mouseY)) {
 			String label = draggingBackDropTarget ? "Move back" : "Back";
 			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal(label), tooltipMouseX, tooltipMouseY);
 			return;
 		}
-		if (folderToggleButton != null && folderToggleButton.visible && folderToggleButton.isMouseOver(mouseX, mouseY)) {
+		if (folderToggleButton != null && WidgetVisibility.get(folderToggleButton) && folderToggleButton.isMouseOver(mouseX, mouseY)) {
 			String label = folderToggleButton.active ? (folderToggleOpen ? "Collapse all" : "Expand all") : (folderToggleHasTargets ? "Search is active" : "No folders or groups");
 			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal(label), tooltipMouseX, tooltipMouseY);
 			return;
 		}
-		if (addWaypointButton != null && addWaypointButton.visible && addWaypointButton.isMouseOver(mouseX, mouseY)) {
+		if (addWaypointButton != null && WidgetVisibility.get(addWaypointButton) && addWaypointButton.isMouseOver(mouseX, mouseY)) {
 			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Create…"), tooltipMouseX, tooltipMouseY);
 			return;
 		}
 		if (lockedEditActive) {
 			for (AbstractWidget widget : detailsWidgets) {
-				if (widget == null || !widget.visible || widget.active) {
+				if (widget == null || !WidgetVisibility.get(widget) || widget.active) {
 					continue;
 				}
 				if (widget == createButton || widget == deleteButton) {
@@ -117,24 +119,24 @@ final class WaypointListTooltipRenderer {
 				return;
 			}
 		}
-		if (iconButton != null && iconButton.visible && iconButton.isHovered()) {
+		if (iconButton != null && WidgetVisibility.get(iconButton) && iconButton.isHovered()) {
 			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Choose which block icon to render."), tooltipMouseX, tooltipMouseY);
 			return;
 		}
-		if (folderKeybindRow != null && folderKeybindRow.visible && folderKeybindRow.isHovered()) {
+		if (folderKeybindRow != null && WidgetVisibility.get(folderKeybindRow) && folderKeybindRow.isHovered()) {
 			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Press to bind a keyboard shortcut for this folder in this world. Esc, Backspace, or Delete clears it."), tooltipMouseX, tooltipMouseY);
 			return;
 		}
-		if (showDistanceRow != null && showDistanceRow.visible && showDistanceRow.isHovered()) {
+		if (showDistanceRow != null && WidgetVisibility.get(showDistanceRow) && showDistanceRow.isHovered()) {
 			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Show Distance: shows compact distance below labels (e.g. \"1.0K\")."), tooltipMouseX, tooltipMouseY);
 			return;
 		}
-		if (labelTypeDropdown != null && labelTypeDropdown.visible && labelTypeDropdown.isHovered()) {
+		if (labelTypeDropdown != null && WidgetVisibility.get(labelTypeDropdown) && labelTypeDropdown.isHovered()) {
 			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Label Type: Initial, Text, or Icon."), tooltipMouseX, tooltipMouseY);
 			return;
 		}
 		for (AbstractWidget widget : detailsWidgets) {
-			if (widget == null || !widget.visible) {
+			if (widget == null || !WidgetVisibility.get(widget)) {
 				continue;
 			}
 			if (!widget.isMouseOver(mouseX, mouseY)) {

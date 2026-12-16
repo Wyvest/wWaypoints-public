@@ -22,20 +22,30 @@ public final class LanWorldIdentity {
 	}
 
 	public static Identity resolve(boolean listedLan, String name, String motd, String address, long seed) {
+		return resolve(listedLan, name, motd, address, Long.toUnsignedString(seed, 16));
+	}
+
+	// 26.4 removed the biome seed from the login packet. Avoid folding every
+	// world on a host into one profile when the advertisement names the world.
+	public static Identity withoutSeed(boolean listedLan, String name, String motd, String address) {
+		return resolve(listedLan, name, motd, address, null);
+	}
+
+	private static Identity resolve(boolean listedLan, String name, String motd, String address, String fingerprint) {
 		String localHost = localHost(address);
 		if (!listedLan && localHost == null) return null;
 		Description description = description(motd);
 		// Vanilla's LAN browser passes the advertisement as ServerData.name, not motd.
 		if (description == null && listedLan) description = description(name);
-		String fingerprint = Long.toUnsignedString(seed, 16);
 		if (description != null) {
+			if (fingerprint == null) fingerprint = "name:" + description.world();
 			return new Identity("lan-host:" + description.host().toLowerCase(Locale.ROOT) + "\n" + fingerprint,
 				description.host() + " - " + description.world(), true);
 		}
 		String host = localHost != null ? localHost : host(address);
 		if (host == null) return null;
 		// Direct connections have no reliable LAN flag: only opt in after an explicit selection.
-		return new Identity("lan-address:" + host + "\n" + fingerprint, host, listedLan);
+		return new Identity("lan-address:" + host + "\n" + (fingerprint != null ? fingerprint : "unidentified"), host, listedLan && fingerprint != null);
 	}
 
 	/** Returns only a validated private/loopback literal, never resolving a hostname through DNS. */

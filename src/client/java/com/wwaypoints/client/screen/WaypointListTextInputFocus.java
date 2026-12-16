@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.WidgetVisibility;
+
 import net.minecraft.client.gui.components.EditBox;
 
 final class WaypointListTextInputFocus {
@@ -22,7 +24,7 @@ final class WaypointListTextInputFocus {
 			return false;
 		}
 		for (EditBox field : fields) {
-			if (field != null && field.visible && field.isFocused()) {
+			if (field != null && WidgetVisibility.get(field) && field.isFocused()) {
 				return true;
 			}
 		}

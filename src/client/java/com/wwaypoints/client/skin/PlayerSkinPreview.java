@@ -154,8 +154,7 @@ public final class PlayerSkinPreview {
         Identifier id() {
             if (id == null) {
                 id = CompatId.of("wwaypoints", "dynamic/player_skin_preview/" + nextId++);
-                Minecraft.getInstance().getTextureManager().register(id,
-                    TextureCompat.dynamic(() -> "Player skin preview", image));
+                TextureCompat.register(Minecraft.getInstance().getTextureManager(), id, () -> "Player skin preview", image);
                 image = null;
             }
             return id;

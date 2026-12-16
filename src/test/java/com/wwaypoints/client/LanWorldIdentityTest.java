@@ -19,6 +19,15 @@ class LanWorldIdentityTest {
 		assertNotEquals(first.key(), LanWorldIdentity.resolve(true, "Other - New World", null, "10.0.0.1:5000", 42).key());
 	}
 
+	@Test void seedlessWorldsUseTheAdvertisementAndKeepDirectConnectionsOptIn() {
+		var first = LanWorldIdentity.withoutSeed(true, "Friend - A", "", "10.0.0.1:5000");
+		assertEquals(first.key(), LanWorldIdentity.withoutSeed(false, "Saved", "Friend - A", "10.0.0.2:6000").key());
+		assertNotEquals(first.key(), LanWorldIdentity.withoutSeed(true, "Friend - B", "", "10.0.0.1:5000").key());
+		assertNotEquals(first.key(), LanWorldIdentity.resolve(true, "Friend - A", "", "10.0.0.1:5000", 0).key());
+		assertFalse(LanWorldIdentity.withoutSeed(false, "Server", "", "10.0.0.1:5000").automatic());
+		assertNull(LanWorldIdentity.withoutSeed(false, "Server", "", "example.com"));
+	}
+
 	@Test void doesNotUseLossyFilenameSanitizationForIdentity() {
 		assertNotEquals(LanWorldIdentity.description("Friend - A B").world(), LanWorldIdentity.description("Friend - A_B").world());
 		assertEquals("World - Part 2", LanWorldIdentity.description("Friend - World - Part 2").world());

@@ -70,7 +70,8 @@ without erasing individual preferences. Vanilla sneak controls remain native whi
 vanilla builds keybind category headers; mappings stay registered and saved.
 
 `KeybindModifierGuard` records input-time modifier/capture metadata, consumes
-accepted clicks and drains rejected ones. Shift remains usable for sneak-create.
+accepted clicks and drains rejected ones. Shift stays unblocked. Quick-create
+clicks and holds also allow the configured Sneak key as the sole blocking modifier.
 Toggle Sneak accepts held modifiers but still requires eligible fresh presses and
 honors text capture. Raw held-key paths use blocking/capture guards.
 Release/reset paths clear metadata so old presses cannot replay later.

@@ -89,10 +89,10 @@ public final class QuickWaypointController {
 			}
 			return;
 		}
-		boolean clicked = drainClicks(createWaypointKey);
+		boolean clicked = KeybindModifierGuard.drainClicks(createWaypointKey, KeybindModifierGuard.Action.QUICK_CREATE);
 		boolean pressed = createWaypointKey.isDown() || isBoundKeyPhysicallyDown(createWaypointKey, client);
 		if (cancelStalePress(pressed)) return;
-		if (pressed && !KeybindModifierGuard.blockingModifierDown(createWaypointKey)) {
+		if (pressed && !KeybindModifierGuard.blocksQuickCreate(createWaypointKey)) {
 			if (!down) {
 				beginPress(client);
 			} else {
@@ -114,10 +114,6 @@ public final class QuickWaypointController {
 		resetHoldState();
 		waitForRelease = keyDown;
 		return true;
-	}
-
-	private static boolean drainClicks(KeyMapping keyMapping) {
-		return KeybindModifierGuard.drainClicks(keyMapping);
 	}
 
 	private static boolean isBoundKeyPhysicallyDown(KeyMapping keyMapping, Minecraft client) {

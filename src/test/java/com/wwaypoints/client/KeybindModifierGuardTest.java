@@ -1,5 +1,7 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.client.KeybindModifierGuard.Action;
+import com.wwaypoints.client.KeybindModifierGuard.Modifier;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
@@ -77,13 +79,13 @@ class KeybindModifierGuardTest {
 
 		press(toggle, key, key, true);
 		press(toggle, key, key, true);
-		assertTrue(KeybindModifierGuard.consumeClick(toggle, true));
-		assertFalse(KeybindModifierGuard.consumeClick(toggle, true));
+		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
+		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
 
 		KeybindModifierGuard.recordRelease(key);
 		press(toggle, key, key, true);
-		assertTrue(KeybindModifierGuard.consumeClick(toggle, true));
-		assertFalse(KeybindModifierGuard.consumeClick(toggle, true));
+		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
+		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
 	}
 
 	@Test
@@ -94,12 +96,12 @@ class KeybindModifierGuardTest {
 		press(toggle, key, key, true);
 		press(toggle, key, key, false);
 		press(toggle, key, key, true);
-		assertTrue(KeybindModifierGuard.consumeClick(toggle, true));
-		assertFalse(KeybindModifierGuard.consumeClick(toggle, true));
+		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
+		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
 
 		KeybindModifierGuard.recordRelease(key);
 		press(toggle, key, key, false);
-		assertTrue(KeybindModifierGuard.consumeClick(toggle, true));
+		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
 	}
 
 	@Test
@@ -109,13 +111,13 @@ class KeybindModifierGuardTest {
 		KeyMapping action = mapping("key.wwaypoints.test.guarded_action", key);
 
 		press(action, key, toggleKey, true);
-		assertFalse(KeybindModifierGuard.consumeClick(action, false));
+		assertFalse(KeybindModifierGuard.consumeClick(action, Action.STANDARD));
 		assertFalse(action.consumeClick());
 
 		press(action, key, toggleKey, true);
 		press(action, key, toggleKey, false);
-		assertTrue(KeybindModifierGuard.consumeClick(action, false));
-		assertFalse(KeybindModifierGuard.consumeClick(action, false));
+		assertTrue(KeybindModifierGuard.consumeClick(action, Action.STANDARD));
+		assertFalse(KeybindModifierGuard.consumeClick(action, Action.STANDARD));
 	}
 
 	@Test
@@ -127,11 +129,11 @@ class KeybindModifierGuardTest {
 		press(toggle, key, key, false);
 		KeyMapping.releaseAll();
 		KeybindModifierGuard.reset();
-		assertFalse(KeybindModifierGuard.consumeClick(toggle, true));
+		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
 
 		press(toggle, key, key, true);
-		assertTrue(KeybindModifierGuard.consumeClick(toggle, true));
-		assertFalse(KeybindModifierGuard.consumeClick(toggle, true));
+		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
+		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
 	}
 
 	@Test
@@ -140,11 +142,11 @@ class KeybindModifierGuardTest {
 		KeyMapping action = mapping("key.wwaypoints.test.editor_typing", key);
 		press(action, key, null, false, true);
 		KeybindModifierGuard.recordRelease(key);
-		assertFalse(KeybindModifierGuard.consumeClick(action, false));
+		assertFalse(KeybindModifierGuard.consumeClick(action, Action.STANDARD));
 		assertFalse(action.consumeClick());
 
 		press(action, key, null, false);
-		assertTrue(KeybindModifierGuard.consumeClick(action, false));
+		assertTrue(KeybindModifierGuard.consumeClick(action, Action.STANDARD));
 	}
 
 	@Test
@@ -153,10 +155,10 @@ class KeybindModifierGuardTest {
 		KeyMapping toggle = mapping("key.wwaypoints.test.editor_toggle", key);
 		press(toggle, key, key, true, true);
 		press(toggle, key, key, false, true);
-		assertFalse(KeybindModifierGuard.consumeClick(toggle, true));
+		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
 		KeybindModifierGuard.recordRelease(key);
 		press(toggle, key, key, true);
-		assertTrue(KeybindModifierGuard.consumeClick(toggle, true));
+		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
 	}
 
 	@Test
@@ -181,7 +183,44 @@ class KeybindModifierGuardTest {
 		KeybindModifierGuard.reset();
 		assertFalse(KeybindModifierGuard.keyboardCaptured(action));
 		press(action, key, null, false);
-		assertTrue(KeybindModifierGuard.consumeClick(action, false));
+		assertTrue(KeybindModifierGuard.consumeClick(action, Action.STANDARD));
+	}
+
+	@Test
+	void onlyQuickCreateAcceptsTheConfiguredSneakModifierAtPressTime() {
+		var ctrl = InputConstants.getKey("key.keyboard.left.control");
+		var key = InputConstants.getKey("key.keyboard.j");
+		var sneak = mapping("key.wwaypoints.test.sneak", ctrl);
+		var create = mapping("key.wwaypoints.test.preset", key);
+		var modifier = KeybindModifierGuard.classifyModifiers(key.getValue(), sneak, value -> value == ctrl.getValue());
+		assertEquals(Modifier.SNEAK_ONLY, modifier);
+		KeybindModifierGuard.recordPress(key, null, modifier, false);
+		queueClick(create);
+		KeybindModifierGuard.recordRelease(ctrl);
+		assertTrue(KeybindModifierGuard.drainClicks(create, Action.QUICK_CREATE));
+
+		KeybindModifierGuard.recordPress(key, null, modifier, false);
+		queueClick(create);
+		assertFalse(KeybindModifierGuard.consumeClick(create, Action.STANDARD));
+		KeybindModifierGuard.recordPress(key, null, modifier, true);
+		queueClick(create);
+		assertTrue(KeybindModifierGuard.blocksQuickCreate(create));
+		KeybindModifierGuard.recordRelease(key);
+		assertFalse(KeybindModifierGuard.drainClicks(create, Action.QUICK_CREATE));
+	}
+
+	@Test
+	void extraModifiersAndTheOppositeControlKeyStillBlockPainting() {
+		int left = InputConstants.getKey("key.keyboard.left.control").getValue();
+		int right = InputConstants.getKey("key.keyboard.right.control").getValue();
+		int alt = InputConstants.getKey("key.keyboard.left.alt").getValue();
+		int key = InputConstants.getKey("key.keyboard.j").getValue();
+		var sneak = mapping("key.wwaypoints.test.hold", InputConstants.getKey("key.keyboard.left.control"));
+		assertEquals(Modifier.OTHER, KeybindModifierGuard.classifyModifiers(key, sneak, v -> v == left || v == alt));
+		assertEquals(Modifier.OTHER, KeybindModifierGuard.classifyModifiers(key, sneak, v -> v == right));
+		assertEquals(Modifier.NONE, KeybindModifierGuard.classifyModifiers(left, sneak, v -> v == left));
+		sneak.setKey(InputConstants.getKey("key.keyboard.left.shift"));
+		assertEquals(Modifier.OTHER, KeybindModifierGuard.classifyModifiers(key, sneak, v -> v == left));
 	}
 
 	private static void press(KeyMapping mapping, InputConstants.Key key, InputConstants.Key toggleKey, boolean modified) {
@@ -191,7 +230,11 @@ class KeybindModifierGuardTest {
 	private static void press(KeyMapping mapping, InputConstants.Key key, InputConstants.Key toggleKey,
 							  boolean modified, boolean captured) {
 		// Unit tests do not apply mixins; supply the native hook's input explicitly.
-		KeybindModifierGuard.recordPress(key, toggleKey, modified, captured);
+		KeybindModifierGuard.recordPress(key, toggleKey, modified ? Modifier.OTHER : Modifier.NONE, captured);
+		queueClick(mapping);
+	}
+
+	private static void queueClick(KeyMapping mapping) {
 		// Native loader dispatch needs a real Minecraft instance to poll active modifiers.
 		// This test supplies that decision above; inject only the native click it would queue.
 		try {

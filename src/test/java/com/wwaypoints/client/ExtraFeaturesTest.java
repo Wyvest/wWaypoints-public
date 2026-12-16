@@ -19,9 +19,15 @@ final class ExtraFeaturesTest {
     @Test void activeLegacyExtrasAreAdoptedWithoutChangingIndividualPreferences() {
         for (String json : java.util.List.of("{\"signGuiPopup\":false}", "{\"nickHider\":true}",
             "{\"sneakKeybindOverrides\":true}", "{\"toggleSneakIndicatorMode\":\"ALWAYS\"}",
-            "{\"crawlToggleSneakIndicator\":true}", "{\"showHiddenPotionEffectsOnHud\":true}",
-            "{\"toggleSneakBetterInteractions\":false}")) {
+            "{\"crawlToggleSneakIndicator\":true}")) {
             assertTrue(ExtraFeatures.enabled(ConfigStorage.fromJson(json)), json);
+        }
+        // Old releases wrote these values for every player.
+        for (String json : java.util.List.of("{\"showHiddenPotionEffectsOnHud\":true}",
+            "{\"toggleSneakImprovements\":false}", "{\"toggleSneakBetterInteractions\":false}",
+            "{\"showHiddenPotionEffectsOnHud\":true,\"toggleSneakStaySneakedInContainers\":false,"
+                + "\"toggleSneakBetterInteractions\":false,\"toggleSneakIndicatorMode\":\"OFF\"}")) {
+            assertFalse(ExtraFeatures.enabled(ConfigStorage.fromJson(json)), json);
         }
         ModConfig sign = ConfigStorage.fromJson("{\"signGuiPopup\":false}");
         assertFalse(sign.signGuiPopup);
@@ -46,6 +52,22 @@ final class ExtraFeaturesTest {
             assertTrue(ExtraFeatures.resolveLegacyBindings(config, binding == 0, binding == 1, binding == 2));
             assertTrue(ExtraFeatures.enabled(config));
         }
+    }
+
+    @Test void recheckTurnsOffExtrasThatOnlyTheLegacyMigrationEnabled() {
+        ModConfig adopted = ConfigStorage.fromJson("{\"extrasEnabled\":true,\"showHiddenPotionEffectsOnHud\":true,"
+            + "\"toggleSneakStaySneakedInContainers\":false,\"toggleSneakBetterInteractions\":false}");
+        assertFalse(adopted.extrasRechecked);
+        assertTrue(ExtraFeatures.wronglyAdopted(adopted, false, false, false));
+        assertFalse(ExtraFeatures.wronglyAdopted(adopted, true, false, false));
+        assertFalse(ExtraFeatures.wronglyAdopted(adopted, false, true, false));
+        assertFalse(ExtraFeatures.wronglyAdopted(adopted, false, false, true));
+        adopted.nickHider = true;
+        assertFalse(ExtraFeatures.wronglyAdopted(adopted, false, false, false));
+        adopted.extrasEnabled = false;
+        assertFalse(ExtraFeatures.wronglyAdopted(adopted, false, false, false));
+        assertTrue(ConfigStorage.createDefaultConfig().extrasRechecked);
+        assertTrue(ConfigStorage.fromJson("{\"extrasEnabled\":true,\"extrasRechecked\":true}").extrasRechecked);
     }
 
     @Test void explicitOptOutWinsOverOldBindingsAndSettings() {

@@ -377,6 +377,9 @@ public class ModConfig {
 	/** Master opt-in for features unrelated to waypoints; null awaits legacy keybind detection. */
 	public Boolean extrasEnabled = false;
 
+	/** Marks the one-time check that turns off Extras the legacy migration enabled without player input. */
+	public boolean extrasRechecked = false;
+
 	/** When ON (default), placing a sign opens the sign editor GUI. */
 	public boolean signGuiPopup = true;
 

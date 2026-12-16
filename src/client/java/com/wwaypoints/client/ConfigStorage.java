@@ -161,6 +161,7 @@ public class ConfigStorage {
 	public static ModConfig createDefaultConfig() {
 		ModConfig cfg = new ModConfig();
 		cfg.sneakKeybindsMigrated = true;
+		cfg.extrasRechecked = true;
 		cfg.saveMigrationVersion = SaveMigration.CURRENT_SAVE_MIGRATION_VERSION;
 		cfg.legacyColorLabelsForPresetMigration = false;
 		migrateLabelDefaults(cfg);

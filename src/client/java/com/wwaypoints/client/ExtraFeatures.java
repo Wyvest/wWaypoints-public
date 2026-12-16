@@ -25,16 +25,25 @@ public final class ExtraFeatures {
 
     static boolean migrate(JsonObject source, ModConfig config) {
         if (source.has("extrasEnabled") && !source.get("extrasEnabled").isJsonNull()) return false;
-        // Default-on advanced sneak options alone do not demonstrate a configured toggle key.
-        boolean configured = !config.signGuiPopup || config.nickHider || config.sneakKeybindOverrides
-            || config.crawlToggleSneakIndicator
-            || config.toggleSneakIndicatorMode != null && config.toggleSneakIndicatorMode != ModConfig.ToggleSneakIndicatorMode.OFF
-            || source.has("showHiddenPotionEffectsOnHud") && config.showHiddenPotionEffectsOnHud
-            || Boolean.FALSE.equals(config.toggleSneakStaySneakedInContainers)
-            || Boolean.FALSE.equals(config.toggleSneakBetterInteractions);
         // Null is deliberately omitted by Gson until restored options can establish existing bindings.
-        config.extrasEnabled = configured ? Boolean.TRUE : null;
+        config.extrasEnabled = configured(config) ? Boolean.TRUE : null;
         return true;
+    }
+
+    /**
+     * Settings a player had to change on purpose. Old releases always saved
+     * {@code showHiddenPotionEffectsOnHud=true}, and the toggleSneakImprovements migration writes both
+     * advanced sneak options, so those values say nothing about whether the player used extras.
+     */
+    static boolean configured(ModConfig config) {
+        return !config.signGuiPopup || config.nickHider || config.sneakKeybindOverrides
+            || config.crawlToggleSneakIndicator
+            || config.toggleSneakIndicatorMode != null && config.toggleSneakIndicatorMode != ModConfig.ToggleSneakIndicatorMode.OFF;
+    }
+
+    /** Whether Extras was only switched on by the earlier migration that adopted every legacy config. */
+    static boolean wronglyAdopted(ModConfig config, boolean toggleBound, boolean signBound, boolean vanillaToggle) {
+        return enabled(config) && !configured(config) && !toggleBound && !signBound && !vanillaToggle;
     }
 
     static boolean resolveLegacyBindings(ModConfig config, boolean toggleBound, boolean signBound, boolean vanillaToggle) {
@@ -45,10 +54,19 @@ public final class ExtraFeatures {
 
     public static void tick(Minecraft client, ModConfig config, KeyMapping toggle, KeyMapping sign) {
         if (config == null || client == null || client.options == null) return;
-        if (config.extrasEnabled == null) {
+        if (config.extrasEnabled == null || !config.extrasRechecked) {
             if (toggle == null || sign == null || client.options.keyMappings == null
                 || Arrays.stream(client.options.keyMappings).noneMatch(key -> key == toggle)) return;
-            resolveLegacyBindings(config, !toggle.isUnbound(), !sign.isUnbound(), client.options.toggleCrouch().get());
+            boolean toggleBound = !toggle.isUnbound();
+            boolean signBound = !sign.isUnbound();
+            boolean vanillaToggle = client.options.toggleCrouch().get();
+            resolveLegacyBindings(config, toggleBound, signBound, vanillaToggle);
+            // An unbound toggle with vanilla Hold means SneakKeybindMigration never moved the sneak key.
+            if (!config.extrasRechecked && wronglyAdopted(config, toggleBound, signBound, vanillaToggle)) {
+                config.extrasEnabled = false;
+                ToggleSneakService.forceDisable(client);
+            }
+            config.extrasRechecked = true;
             ConfigStorage.save(config);
         }
         if (enabled(config)) SneakKeybindMigration.tick(client, config, toggle);

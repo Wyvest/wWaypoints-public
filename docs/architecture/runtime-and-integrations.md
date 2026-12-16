@@ -63,7 +63,9 @@ and cleanup are distinct from `hoplite/` Party membership reconciliation.
 
 `ExtraFeatures` owns the `extrasEnabled` opt-in, default off for new configurations.
 Legacy active settings or restored sign/Toggle Sneak bindings enable it once; explicit
-opt-outs survive reload/import. Default-on advanced sneak options alone are insufficient.
+opt-outs survive reload/import. Values every old release saved (hidden potion icons, advanced
+sneak options) are insufficient. `extrasRechecked` runs that check once more on configs an
+earlier, broader migration opted in, and turns Extras off when nothing shows it was used.
 The master gates sign suppression, toggle sneak, Nick Hider and hidden potion HUD icons
 without erasing individual preferences. Vanilla sneak controls remain native while off.
 `ExtraKeybindVisibility` and `KeyBindsListExtrasMixin` filter disabled extra rows before

@@ -157,6 +157,9 @@ and post-composite hooks from 1.21.6, Fabric/Quilt world rendering at 1.21.9,
 Forge world bridges at 1.21.3/1.21.5, frame/HUD bridges at 1.21.6/1.21.7,
 Forge submit rendering from 26.2, and the late world hook on every 26.2 loader.
 Read the generator for exact ranges rather than copying this summary as a list.
+From 26.1, Stonecutter routes GUI and player-face calls on every loader through
+`GuiGraphics26` and `PlayerFaceRenderer26` in the mod's own package. Shipping
+replacement classes under `net.minecraft` can collide with other mods at load time.
 26.3 preprocessing adapts RenderPearl names and SDL input; related shims are
 `GLFW26`, `SdlInputCompat`, `NumericKeyInput`, and `NativeFileDialogCompat`.
 

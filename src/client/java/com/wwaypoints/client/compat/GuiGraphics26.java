@@ -1,4 +1,4 @@
-//? if >=26.1 && (neoforge || forge) {
+//? if >=26.1 {
 /*package com.wwaypoints.client.compat;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -15,7 +15,7 @@ import java.lang.reflect.Field;
 import java.util.List;
 
 // Loader-safe 26.x facade over Minecraft's extractor-based GUI API.
-public final class GuiGraphics {
+public final class GuiGraphics26 {
 	private static volatile Field guiRenderStateField;
 	private final GuiGraphicsExtractor extractor;
 

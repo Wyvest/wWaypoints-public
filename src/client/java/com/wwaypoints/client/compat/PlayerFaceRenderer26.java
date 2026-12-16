@@ -1,4 +1,4 @@
-//? if >=26.1 && (neoforge || forge) {
+//? if >=26.1 {
 /*package com.wwaypoints.client.compat;
 
 import net.minecraft.client.renderer.RenderPipelines;

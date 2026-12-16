@@ -1,5 +1,7 @@
 package com.wwaypoints.client;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -14,14 +16,10 @@ import org.objectweb.asm.tree.MethodInsnNode;
 final class GuiTextureRegionCompatibilityTest {
     @Test
     void scaledTextureFacadePreservesSourceRegionArguments() throws Exception {
-        // Avoid triggering Stonecutter's compatibility-type renaming in this resource path.
-        String resource = "com/wwaypoints/client/compat/Gui" + "Graphics26.class";
-        InputStream facade = getClass().getClassLoader().getResourceAsStream(resource);
-        if (facade == null && getClass().getClassLoader().getResource("net/minecraft/client/gui/GuiGraphicsExtractor.class") != null) {
-            facade = getClass().getClassLoader().getResourceAsStream("net/minecraft/client/gui/Gui" + "Graphics.class");
-        }
-        try (InputStream input = facade) {
-            assumeTrue(input != null, "Only the extractor facade needs this forwarding bridge");
+        ClassLoader loader = getClass().getClassLoader();
+        assumeTrue(loader.getResource("net/minecraft/client/gui/GuiGraphicsExtractor.class") != null);
+        try (InputStream input = loader.getResourceAsStream("com/wwaypoints/client/compat/GuiGraphics26.class")) {
+            assertNotNull(input);
             ClassNode node = new ClassNode(Opcodes.ASM9);
             new ClassReader(input).accept(node, 0);
             boolean checked = false;
@@ -38,5 +36,15 @@ final class GuiTextureRegionCompatibilityTest {
             }
             assertTrue(checked, "Expected the tinted source-region overload");
         }
+    }
+
+    @Test
+    void extractorAdaptersStayOutOfMinecraftNamespace() {
+        ClassLoader loader = getClass().getClassLoader();
+        assumeTrue(loader.getResource("net/minecraft/client/gui/GuiGraphicsExtractor.class") != null);
+        assertNotNull(loader.getResource("com/wwaypoints/client/compat/GuiGraphics26.class"));
+        assertNotNull(loader.getResource("com/wwaypoints/client/compat/PlayerFaceRenderer26.class"));
+        assertNull(loader.getResource("net/minecraft/client/gui/GuiGraphics.class"));
+        assertNull(loader.getResource("net/minecraft/client/gui/components/PlayerFace" + "Renderer.class"));
     }
 }

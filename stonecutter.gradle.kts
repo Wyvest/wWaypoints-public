@@ -63,7 +63,8 @@ stonecutter parameters {
 			replace("context.commandQueue()", "context.submitNodeCollector()")
         }
 
-		string(current.parsed >= "26.1" && (current.project.endsWith("-neoforge") || current.project.endsWith("-forge"))) {
+		// Keep extractor adapters in our namespace on every loader to avoid collisions with other mods.
+		string(current.parsed >= "26.1") {
 			replace("import net.minecraft.client.gui.GuiGraphics;", "import com.wwaypoints.client.compat.GuiGraphics26;")
 			replace("net.minecraft.client.gui.GuiGraphics graphics", "com.wwaypoints.client.compat.GuiGraphics26 graphics")
 			replace("net.minecraft.client.gui.GuiGraphics guiGraphics", "com.wwaypoints.client.compat.GuiGraphics26 guiGraphics")

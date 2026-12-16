@@ -7,9 +7,7 @@ class PlayerFaceRegionCompatibilityTest {
     //? if >=26.1 {
     /*@Test
     void resizedFacesKeepEightPixelSkinRegions() throws Exception {
-        String path = "net/minecraft/client/gui/components/Player" + "FaceRenderer.class";
-        //? if neoforge || forge
-        path = "com/wwaypoints/client/compat/Player" + "FaceRenderer26.class";
+        String path = "com/wwaypoints/client/compat/PlayerFaceRenderer26.class";
         try (var input = getClass().getClassLoader().getResourceAsStream(path)) {
             assertNotNull(input);
             var owner = new org.objectweb.asm.tree.ClassNode();

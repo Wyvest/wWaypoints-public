@@ -38,7 +38,11 @@ public final class WaypointsForge {
 		WaypointsMod.init();
 		WaypointsForgeClientEvents.register(context);
 		WaypointsClient.initClient();
+		//? if >=26.4 {
+		/^WaypointsForgeConfigScreen.register(context);
+		^///?} else {
 		WaypointsForgeConfigScreen.register();
+		//?}
 		//? if <1.21.3 || =1.21.4 || >=1.21.8
 		WaypointsForgeRenderEvents.register();
 	}

@@ -11,8 +11,14 @@ final class WaypointsForgeConfigScreen {
 	private WaypointsForgeConfigScreen() {
 	}
 
+	// Forge 67.0.6 removed ModLoadingContext.get().
+	//? if >=26.4 {
+	/^static void register(ModLoadingContext context) {
+	^///?} else {
 	static void register() {
-		ModLoadingContext.get().registerExtensionPoint(ConfigScreenFactory.class,
+		ModLoadingContext context = ModLoadingContext.get();
+	//?}
+		context.registerExtensionPoint(ConfigScreenFactory.class,
 			() -> new ConfigScreenFactory((minecraft, parent) -> create(parent)));
 	}
 

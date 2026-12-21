@@ -186,7 +186,7 @@ public final class OneConfigSettingsEntry {
 	private static void openWaypoints(java.util.function.Function<Screen, Screen> factory) {
 		Minecraft client = Minecraft.getInstance();
 		client.execute(() -> {
-			if (ServerFeaturePolicy.allowsMod()) {
+			if (ServerFeaturePolicy.serverAllowsMod()) {
 				client.setScreen(factory.apply(ClientScreenCompat.screen(client)));
 			}
 		});

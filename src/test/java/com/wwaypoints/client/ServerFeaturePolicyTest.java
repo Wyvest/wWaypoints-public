@@ -85,4 +85,21 @@ final class ServerFeaturePolicyTest {
 
 		assertEquals(2, changes.get());
 	}
+
+	@Test
+	void oneClientSwitchTurnsFeaturesOffWithoutCountingAsAServerBan() throws ReflectiveOperationException {
+		var enabled = com.wwaypoints.client.screen.OneConfigSettingsEntry.class.getDeclaredField("enabled");
+		enabled.setAccessible(true);
+		try {
+			enabled.setBoolean(null, false);
+			assertFalse(ServerFeaturePolicy.allowsMod());
+			assertTrue(ServerFeaturePolicy.serverAllowsMod());
+			ServerFeaturePolicy.apply(new WaypointsPolicyPayload(1));
+			assertFalse(ServerFeaturePolicy.serverAllowsMod());
+		} finally {
+			enabled.setBoolean(null, true);
+		}
+		assertFalse(ServerFeaturePolicy.allowsMod());
+		assertFalse(ServerFeaturePolicy.serverAllowsMod());
+	}
 }

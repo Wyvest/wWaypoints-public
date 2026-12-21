@@ -13,13 +13,23 @@ final class SettingsGeneralPage {
 
 	static void build(SettingsScreen screen, int startY, int btnH, int rowGap) {
 		ModConfig cfg = WaypointsClient.getConfig();
-		int y = SettingsContentRows.addHeader(screen, startY, "Waypoint behavior");
+		int y = OneConfigSettingsEntry.enabled() ? startY : addTurnedOffNotice(screen, startY, btnH, rowGap);
+		y = SettingsContentRows.addHeader(screen, y, "Waypoint behavior");
 		y = addZoomWithFovRow(screen, y, btnH, rowGap, cfg);
 		y = addDeathWaypointsRow(screen, y, btnH, rowGap, cfg);
 		y = addUseBlockModelRow(screen, y, btnH, rowGap, cfg);
 		y = addSortOrderRow(screen, y, btnH, rowGap, cfg);
 		y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 		addGeneralUiRows(screen, y, btnH, rowGap, cfg);
+	}
+
+	private static int addTurnedOffNotice(SettingsScreen screen, int y, int btnH, int rowGap) {
+		y = SettingsContentRows.addHeader(screen, y, "OneClient");
+		UiButton open = new UiButton(0, 0, 10, btnH, Component.literal("Open"), OneConfigSettingsEntry::openOneClient);
+		open.active = OneConfigSettingsEntry.canOpenOneClient();
+		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "wWaypoints is turned off",
+			"Turn it back on in OneClient's mod list to use your waypoints.", open);
+		return SettingsContentRows.addSectionSpacer(screen, y, 10);
 	}
 
 	private static int addZoomWithFovRow(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {

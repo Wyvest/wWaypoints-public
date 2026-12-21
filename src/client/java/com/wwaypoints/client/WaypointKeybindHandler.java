@@ -45,6 +45,7 @@ public final class WaypointKeybindHandler {
 	}
 
 	public void tickBlockedByServer(Minecraft client) {
+		if (ServerFeaturePolicy.serverAllowsMod()) handleOpenSettings(client);
 		ModKeybindings keys = context.keybindings();
 		boolean attempted = false;
 		for (net.minecraft.client.KeyMapping key : new net.minecraft.client.KeyMapping[] {

@@ -305,6 +305,11 @@ public class WaypointsClient
 		com.wwaypoints.client.screen.ClientMessagePrompt.tick(client);
 		if (!ServerFeaturePolicy.allowsMod()) {
 			com.wwaypoints.client.ServerPolicyEnforcement.apply(client);
+			if (ServerFeaturePolicy.serverAllowsMod()) {
+				// Settings stay reachable, so their imports still need the current world and dimension.
+				tickWorldContext(client);
+				tickServerTransferDetection(client);
+			}
 			keybindHandler.tickBlockedByServer(client);
 			return;
 		}

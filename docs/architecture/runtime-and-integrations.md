@@ -185,6 +185,9 @@ Rows write through the classic helpers (`SettingsBackupActions`, `SettingsResetA
 sharing and party services), offer Reset to default from the row context menu, and
 recompose only when `OneClientPageRefresh`'s snapshot of the displayed state changes.
 Without the Compose classes the tree falls back to plain page links.
+OneClient's on/off switch for wWaypoints gates features through `allowsMod()` like a
+server ban, but only `serverAllowsMod()` closes screens: settings stay reachable and
+world/dimension tracking continues so imports reach the current save.
 
 With Match OneClient selected in Interface, the Waypoints key and window controls
 open `OneClientWaypointScreen` instead of `WaypointListScreen`. That screen is a

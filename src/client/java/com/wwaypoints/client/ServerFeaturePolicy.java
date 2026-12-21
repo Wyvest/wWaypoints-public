@@ -51,6 +51,11 @@ public final class ServerFeaturePolicy {
 		return allows(WaypointsFeature.ENTIRE_MOD);
 	}
 
+	/** Ignores the player's own OneClient switch, which turns features off but must leave settings reachable. */
+	public static boolean serverAllowsMod() {
+		return (disabledMask() & WaypointsFeature.ENTIRE_MOD.mask()) == 0;
+	}
+
 	public static boolean suppressesSignEditor(ModConfig config) {
 		return allows(WaypointsFeature.SIGN_MODIFICATIONS) && ExtraFeatures.enabled(config) && !config.signGuiPopup;
 	}

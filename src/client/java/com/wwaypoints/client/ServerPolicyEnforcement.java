@@ -18,7 +18,7 @@ public final class ServerPolicyEnforcement {
 		if (!ServerFeaturePolicy.allowsMod() && client != null) {
 			Screen screen = ClientScreenCompat.screen(client);
 			boolean devControls = screen instanceof SettingsScreen settings && settings.isDeveloperPageActive();
-			if (!devControls && screen != null && screen.getClass().getName().startsWith("com.wwaypoints.")) {
+			if (!ServerFeaturePolicy.serverAllowsMod() && !devControls && screen != null && screen.getClass().getName().startsWith("com.wwaypoints.")) {
 				client.setScreen(null);
 				ServerPolicyFeedback.rejectIfDisabled(client);
 			}

@@ -9,6 +9,7 @@ import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.compat.ClientScreenCompat;
 import com.wwaypoints.client.compat.InputCompat;
+import com.wwaypoints.client.compat.WidgetVisibility;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelPreset;
@@ -88,7 +89,7 @@ public final class NativeGuiScenario {
 		AbstractWidget widget = factoryButton(screen);
 		JsonObject result = rect(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight());
 		result.addProperty("active", widget.active);
-		result.addProperty("visible", widget.visible);
+		result.addProperty("visible", WidgetVisibility.get(widget));
 		result.addProperty("screenScale", ((Number)NativeParityAccess.read(screen, "screenScale")).floatValue());
 		result.addProperty("eventButton", 0);
 		return result;

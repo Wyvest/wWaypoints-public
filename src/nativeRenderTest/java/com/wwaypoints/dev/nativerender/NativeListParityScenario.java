@@ -9,6 +9,7 @@ import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WaypointMenuNavigation;
 import com.wwaypoints.client.compat.ClientScreenCompat;
 import com.wwaypoints.client.compat.InputCompat;
+import com.wwaypoints.client.compat.WidgetVisibility;
 import com.wwaypoints.client.screen.ScreenPopupHost;
 import com.wwaypoints.client.screen.SettingsScreen;
 import com.wwaypoints.client.screen.WaypointListScreen;
@@ -47,7 +48,7 @@ public final class NativeListParityScenario {
 	public static boolean detachedButtonReady(WaypointListScreen screen) {
 		if (screen == null) return false;
 		Object value = NativeParityAccess.read(screen, "labelCustomizeButton");
-		return value instanceof AbstractWidget button && button.visible && button.active;
+		return value instanceof AbstractWidget button && WidgetVisibility.get(button) && button.active;
 	}
 
 	public static JsonObject singleClick(WaypointListScreen screen) {
@@ -96,9 +97,9 @@ public final class NativeListParityScenario {
 		JsonObject result = result();
 		AbstractWidget button = (AbstractWidget)NativeParityAccess.read(screen, "labelCustomizeButton");
 		check(result, "list-detached-stylist-button-available",
-			button != null && button.visible && button.active, "visible and active",
-			button == null ? "missing" : "visible=" + button.visible + ", active=" + button.active);
-		if (button == null || !button.visible || !button.active) return result;
+			button != null && WidgetVisibility.get(button) && button.active, "visible and active",
+			button == null ? "missing" : "visible=" + WidgetVisibility.get(button) + ", active=" + button.active);
+		if (button == null || !WidgetVisibility.get(button) || !button.active) return result;
 
 		RowPoint point = widgetPoint(screen, button);
 		boolean handled = clickEvent(screen, point, false);

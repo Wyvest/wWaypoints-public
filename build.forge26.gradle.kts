@@ -10,6 +10,7 @@ apply(from = rootProject.file("gradle/resource-pack-metadata.gradle.kts"))
 apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
 apply(from = rootProject.file("gradle/native-render-test.gradle.kts"))
 apply(from = rootProject.file("gradle/compatibility-cohorts.gradle.kts"))
+apply(from = rootProject.file("gradle/shared-jar-references.gradle.kts"))
 
 val compatibilityMinecraftRange = extra["compatibility.minecraftRange"] as String
 val compatibilityArchiveVersion = extra["compatibility.archiveVersion"] as String

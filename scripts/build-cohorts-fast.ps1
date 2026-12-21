@@ -15,6 +15,9 @@ repeated start-up cost is small compared with what is saved.
 
 Collected jars accumulate in build/cohorts exactly as buildCohorts leaves them.
 
+An anchor whose jar covers several Minecraft versions also runs verifySharedJar, which fails when
+the jar calls something one of those versions does not have.
+
 .PARAMETER Targets
 Explicit Stonecutter nodes to build. Defaults to the full public cohort set.
 
@@ -84,6 +87,14 @@ $forgeVersions = @(
     '1.21.9', '1.21.10', '1.21.11', '26.1', '26.2', '26.3', '26.4', '26.4.1'
 )
 
+# Later versions served by an anchor's jar, kept in step with gradle/compatibility-cohorts.gradle.kts.
+# They are configured only so verifySharedJar can link the jar against their Minecraft classes.
+$sharedMembers = @{
+    '1.20' = @('1.20.1'); '1.20.3' = @('1.20.4'); '1.20.5' = @('1.20.6'); '1.21' = @('1.21.1')
+    '1.21.2' = @('1.21.3'); '1.21.6' = @('1.21.7', '1.21.8'); '1.21.9' = @('1.21.10')
+    '26.1' = @('26.1.1', '26.1.2')
+}
+
 if (-not $Targets) {
     $Targets = @()
     if (-not $Loader -or $Loader -eq 'fabric') { $Targets += $fabricAnchors | ForEach-Object { "$_-fabric" } }
@@ -106,7 +117,21 @@ foreach ($target in $Targets) {
     $elapsed = $started.Elapsed.ToString('hh\:mm\:ss')
     Write-Host "[wWaypoints] ($index/$($Targets.Count)) $target  [elapsed $elapsed]"
 
-    Invoke-Gradle @(":${target}:buildAndCollect", '--console=plain', "-Pwwaypoints.targets=$target")
+    $minecraft, $targetLoader = $target -split '-', 2
+    $nodes = @($target)
+    $tasks = @(":${target}:buildAndCollect")
+    # NeoForge 1.20.3 and Forge before 26.1 ship one jar per version.
+    $shared = switch ($targetLoader) {
+        'fabric' { $true }
+        'neoforge' { $minecraft -ne '1.20.3' }
+        'forge' { $minecraft -eq '26.1' }
+        default { $false }
+    }
+    if ($shared -and $sharedMembers.ContainsKey($minecraft)) {
+        $nodes += $sharedMembers[$minecraft] | ForEach-Object { "$_-$targetLoader" }
+        $tasks += ":${target}:verifySharedJar"
+    }
+    Invoke-Gradle ($tasks + @('--console=plain', "-Pwwaypoints.targets=$($nodes -join ',')"))
     if ($LASTEXITCODE -ne 0) {
         if (-not $ContinueOnFailure) { throw "$target failed with exit code $LASTEXITCODE" }
         Write-Warning "$target failed with exit code $LASTEXITCODE"

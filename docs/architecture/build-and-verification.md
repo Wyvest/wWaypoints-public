@@ -85,13 +85,13 @@ and 1.21.2 have no published matching loader coordinate. Do not infer a target e
 a version number. Forge shares 26.1–26.1.2; all three loaders build 26.4.1 separately.
 Native loader versions in `stonecutter.properties.toml` are also the players' minimum.
 
-`buildAndCollect` writes distribution JARs into `build/cohorts`. It builds the
-archive and does **not** imply that `test` or `check` ran. `buildCohorts` likewise
-collects artifacts without a full test gate. Run checks separately for the
-selected targets. [build-cohorts-fast.ps1](../../scripts/build-cohorts-fast.ps1)
-iterates narrowed anchor builds; `-Targets` or `-Loader` limits its scope.
-`cleanCohorts` removes collected output; `cleanVersionBuilds` removes generated
-version build output while retaining collected JARs.
+`buildAndCollect` writes distribution JARs into `build/cohorts`; `buildCohorts` collects all of them.
+Neither runs `test` or `check`; run those separately. [build-cohorts-fast.ps1](../../scripts/build-cohorts-fast.ps1)
+iterates narrowed anchor builds (`-Targets`/`-Loader` limit it) and runs [`verifySharedJar`](../../gradle/shared-jar-references.gradle.kts),
+which links a multi-version jar's Minecraft/loader references and exact mixin targets against every
+cohort member; name all members in `-Pwwaypoints.targets`. CI does not run it. It skips Fabric API,
+bare-name hooks, reflection and behavior, so a pass does not replace launching the shared jar.
+`cleanCohorts` removes collected output; `cleanVersionBuilds` keeps it but removes version builds.
 
 The opt-in [compact bundle packager](../../tools/universal-bundle/README.md)
 adds three experimental JARs: shared Fabric/Quilt, Forge, and NeoForge.

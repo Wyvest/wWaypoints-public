@@ -111,6 +111,7 @@ stonecutter {
         fabric("26.2")
         fabric("26.3")
         fabric("26.4")
+        fabric("26.4.1")
 
         quilt("1.20")
         quilt("1.20.1")
@@ -137,6 +138,7 @@ stonecutter {
         quilt("26.2")
         quilt("26.3")
         quilt("26.4")
+        quilt("26.4.1")
 
         neoForge("1.20.1")
         neoForge("1.20.2")
@@ -162,6 +164,7 @@ stonecutter {
         neoForge("26.2")
         neoForge("26.3")
         neoForge("26.4")
+        neoForge("26.4.1")
 
         forge("1.20")
         forge("1.20.1")
@@ -186,6 +189,7 @@ stonecutter {
         forge("26.2")
         forge("26.3")
         forge("26.4")
+        forge("26.4.1")
 
         vcsVersion = "1.21.11-fabric"
     }

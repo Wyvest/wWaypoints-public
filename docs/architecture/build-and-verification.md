@@ -67,9 +67,9 @@ the default Fabric client cannot verify a different loader or Minecraft version.
 
 ## Matrix and distribution artifacts
 
-The matrix currently declares 97 nodes: 25 Fabric, 25 Quilt, 24 NeoForge, and
-23 Forge. The public collection tasks name 52 anchors across 15 combined
-Fabric/Quilt, 16 NeoForge and 21 Forge artifacts.
+The matrix currently declares 101 nodes: 26 Fabric, 26 Quilt, 25 NeoForge, and
+24 Forge. The public collection tasks name 55 anchors across 16 combined
+Fabric/Quilt, 17 NeoForge and 22 Forge artifacts.
 Recalculate these counts from the scripts when the matrix changes.
 
 Fabric/Quilt and NeoForge use compatibility cohorts. The anchor is the oldest
@@ -78,12 +78,12 @@ public artifact. Other members remain independent verification targets.
 Minecraft 1.21.4 uses a separate anchor because its native pose-aware scissor
 must not load the earlier clipping backport. NeoForge 1.20.3 and 1.20.4 also use
 separate anchors because their networking APIs differ.
-Quilt nodes do not emit an additional collected artifact. Keep 26.4 Quilt for
-compilation and testing only while Quilt exposes Fabric Loader 0.19.5 and the
-26.4 Fabric API requires 0.20.0. Exclude Quilt from 26.4 release listings. NeoForge 1.20 and
-Forge 1.20.5 and 1.21.2 have no published matching loader coordinate. Do not infer a target
-exists from a version number or add a loader coordinate without checking settings.
-Forge normally has one artifact per Minecraft version, with a shared 26.1–26.1.2 cohort.
+Quilt nodes do not emit an additional collected artifact. Keep 26.4 and 26.4.1
+Quilt compile/test-only while Quilt exposes Fabric Loader 0.19.5 and their Fabric API
+requires 0.20.0; exclude both from Quilt release listings. NeoForge 1.20 and Forge 1.20.5
+and 1.21.2 have no published matching loader coordinate. Do not infer a target exists from
+a version number. Forge shares 26.1–26.1.2; all three loaders build 26.4.1 separately.
+Native loader versions in `stonecutter.properties.toml` are also the players' minimum.
 
 `buildAndCollect` writes distribution JARs into `build/cohorts`. It builds the
 archive and does **not** imply that `test` or `check` ran. `buildCohorts` likewise
@@ -214,10 +214,10 @@ It uses an isolated profile with B's full settings and DevAuth identity, verifie
 the loaded artifact, and records safe stage timings. It does not exercise Lunar
 screens, browser OAuth, or multiplayer delivery; see [dev/README.md](../../dev/README.md).
 
-CI currently builds fifteen targets: the six native boundaries `1.20.1-forge`,
+CI currently builds nineteen targets: the six native boundaries `1.20.1-forge`,
 `1.20.1-neoforge`, `1.20.3-neoforge`, `1.20.4-neoforge`, `26.3-forge`, and
 `26.3-neoforge`, plus `1.20.5-quilt`, `1.21.11-fabric`, `26.2-forge`,
-`26.3-fabric`, `26.3-quilt`, and all four 26.4 targets. It runs target `build` tasks and captures JARs;
+`26.3-fabric`, `26.3-quilt`, and all four targets each for 26.4 and 26.4.1. It runs target `build` tasks and captures JARs;
 it is neither a full-matrix build nor a real-client smoke test.
 
 ## Runtime launch workflow

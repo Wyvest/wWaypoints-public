@@ -18,12 +18,12 @@ Client-side Minecraft waypoints mod for Fabric, Quilt, NeoForge, and Forge.
 
 | Loader | Minecraft versions |
 | --- | --- |
-| Fabric | 1.20 – 1.21.11, 26.1 – 26.4 |
+| Fabric | 1.20 – 1.21.11, 26.1 – 26.4.1 |
 | Quilt | 1.20 – 1.21.11, 26.1 – 26.3 (shared Fabric/Quilt artifact) |
-| NeoForge | 1.20.1 – 1.21.11, 26.1 – 26.4 |
-| Forge | 1.20 – 1.20.4, 1.20.6, 1.21 – 1.21.1, 1.21.3 – 1.21.11, 26.1 – 26.4 |
+| NeoForge | 1.20.1 – 1.21.11, 26.1 – 26.4.1 |
+| Forge | 1.20 – 1.20.4, 1.20.6, 1.21 – 1.21.1, 1.21.3 – 1.21.11, 26.1 – 26.4.1 |
 
-On 26.4, Fabric API requires Fabric Loader 0.20.0 or newer. Quilt Loader 0.30.2 provides 0.19.5.
+On 26.4 and 26.4.1, Fabric API requires Fabric Loader 0.20.0 or newer. Quilt Loader 0.30.2 provides 0.19.5.
 
 Java requirements follow Minecraft: Java 17 (`1.20`–`1.20.4`), Java 21 (`1.20.5`–`1.21.11`), and Java 25 (`26.1`+).
 

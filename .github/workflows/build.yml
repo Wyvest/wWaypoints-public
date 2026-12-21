@@ -45,6 +45,14 @@ jobs:
             java: '25'
           - target: 26.4-neoforge
             java: '25'
+          - target: 26.4.1-fabric
+            java: '25'
+          - target: 26.4.1-quilt
+            java: '25'
+          - target: 26.4.1-forge
+            java: '25'
+          - target: 26.4.1-neoforge
+            java: '25'
     env:
       STONECUTTER_CI_TARGET: ${{ matrix.target }}
     steps:

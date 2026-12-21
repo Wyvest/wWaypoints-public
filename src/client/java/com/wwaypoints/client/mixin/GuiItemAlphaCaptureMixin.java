@@ -24,7 +24,9 @@ public class GuiItemAlphaCaptureMixin {
         index = 0
     )
     private GuiItemRenderState wwaypoints$captureItemAlpha(GuiItemRenderState state) {
-        WaypointIconAlphaRegistry.capture(state.itemStackRenderState());
+        // Key on the submitted item itself: 1.21.7 changed the return type of itemStackRenderState(),
+        // and one jar covers 1.21.6-1.21.8. The renderer hands this same instance to the atlas blit.
+        WaypointIconAlphaRegistry.capture(state);
         return state;
     }
 }

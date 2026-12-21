@@ -46,7 +46,7 @@ public class GuiRendererItemAlphaMixin {
 		if (item == null) {
 			return;
 		}
-		int a = WaypointIconAlphaRegistry.alphaFor(item.itemStackRenderState());
+		int a = WaypointIconAlphaRegistry.alphaFor(item);
 		if (a < 0) {
 			return;
 		}

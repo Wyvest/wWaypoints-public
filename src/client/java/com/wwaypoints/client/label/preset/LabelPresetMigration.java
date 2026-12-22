@@ -62,14 +62,6 @@ final class LabelPresetMigration {
 		p.originGlobals = LabelGlobals.copy(def.globalsFactory().get());
 	}
 
-	void setSelfOrigin(LabelPreset p) {
-		if (p == null) return;
-		p.originBuiltInId = null;
-		p.originPresetId = null;
-		p.originComposition = p.composition != null ? LabelCompositions.deepCopy(p.composition) : null;
-		p.originGlobals = LabelGlobals.copy(p.globals != null ? p.globals : new LabelGlobals());
-	}
-
 	boolean normalizeLegacyDefaultPresetCopies() {
 		boolean changed = false;
 		for (LabelPreset p : presets()) {

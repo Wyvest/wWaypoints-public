@@ -114,14 +114,6 @@ public class WaypointStorage {
 		return WaypointStoragePaths.hasData(worldId, dimension);
 	}
 
-	public static boolean hasAnyData(String worldId) {
-		return WaypointStoragePaths.hasAnyData(worldId);
-	}
-
-	public static void migrateWorldIdIfNeeded(String fromWorldId, String toWorldId) {
-		WaypointStoragePaths.migrateWorldIdIfNeeded(fromWorldId, toWorldId);
-	}
-
 	public static LoadResult load(String worldId, DimensionKey dimension) {
 		LoadResult result = loadForUpdate(worldId, dimension);
 		return result != null ? result : emptyLoadResult();

@@ -81,17 +81,14 @@ final class WaypointManagerCleanup {
 		manager.markClumpDisplayNamesDirty();
 	}
 
-	void clearUnlocked(String tagId) {
+	void clearUnlocked() {
 		Set<String> protectedIds = lockedIdsIncludingContainerContents();
 		List<Waypoint> toRemove = new ArrayList<>();
 		for (Waypoint waypoint : waypoints) {
 			if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
 				continue;
 			}
-			if (tagId != null && !tagId.isBlank() && waypoint.isLocked()) {
-				continue;
-			}
-			if (!protectedIds.contains(waypoint.getId()) && matchesTagFilter(tagId)) {
+			if (!protectedIds.contains(waypoint.getId())) {
 				toRemove.add(waypoint);
 			}
 		}
@@ -139,10 +136,5 @@ final class WaypointManagerCleanup {
 			changed |= memberId != null && protectedIds.add(memberId);
 		}
 		return changed;
-	}
-
-	private static boolean matchesTagFilter(String tagId) {
-		// Tags were removed; preserve the legacy no-filter behavior.
-		return tagId == null || tagId.isBlank();
 	}
 }

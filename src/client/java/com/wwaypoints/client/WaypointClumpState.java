@@ -1,26 +1,16 @@
 package com.wwaypoints.client;
 
-import java.util.ArrayList;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 
-/** Owns clump open state, member restoration, and aggregate geometry queries. */
+/** Owns clump open state and aggregate geometry queries. */
 final class WaypointClumpState {
 	private final WaypointManager manager;
 	private final Map<String, ClumpData> clumpsById;
-	private final Map<String, GroupData> groupsById;
-	private final Map<String, String> groupIdByWaypointId;
 
-	WaypointClumpState(
-		WaypointManager manager,
-		Map<String, ClumpData> clumpsById,
-		Map<String, GroupData> groupsById,
-		Map<String, String> groupIdByWaypointId
-	) {
+	WaypointClumpState(WaypointManager manager, Map<String, ClumpData> clumpsById) {
 		this.manager = manager;
 		this.clumpsById = clumpsById;
-		this.groupsById = groupsById;
-		this.groupIdByWaypointId = groupIdByWaypointId;
 	}
 
 	ClumpData.Member removeMember(String clumpId, BlockPos pos) {
@@ -46,43 +36,6 @@ final class WaypointClumpState {
 		if (data != null) {
 			data.setOpen(open);
 		}
-	}
-
-	boolean unclump(Waypoint clumpWaypoint) {
-		if (clumpWaypoint == null || clumpWaypoint.getType() != Waypoint.Type.CLUMP) {
-			return false;
-		}
-		ClumpData data = clumpsById.get(clumpWaypoint.getId());
-		if (data == null || data.size() == 0) {
-			manager.removeWaypoint(clumpWaypoint);
-			return true;
-		}
-
-		String clumpId = clumpWaypoint.getId();
-		String groupId = manager.getGroupIdForWaypoint(clumpId);
-		GroupData groupData = groupId != null ? groupsById.get(groupId) : null;
-		int insertIndex = groupData != null ? groupData.indexOfMember(clumpId) : -1;
-		manager.removeWaypoint(clumpWaypoint);
-
-		ArrayList<String> restoredIds = new ArrayList<>();
-		for (ClumpData.Member member : data.getMembersByPos().values()) {
-			Waypoint restored = manager.createWaypoint(member.pos(), member.name(), member.color(), member.iconId(), false, Waypoint.Type.NORMAL);
-			if (restored != null) {
-				restored.setBlockModelShape(member.blockModelShape());
-				restoredIds.add(restored.getId());
-			}
-		}
-		if (groupId != null && !restoredIds.isEmpty()) {
-			Waypoint group = manager.getById(groupId);
-			GroupData currentGroup = groupsById.get(groupId);
-			if (group != null && group.getType() == Waypoint.Type.GROUP && currentGroup != null) {
-				currentGroup.insertMembersAt(insertIndex >= 0 ? insertIndex : currentGroup.size(), restoredIds);
-				for (String id : restoredIds) {
-					groupIdByWaypointId.put(id, groupId);
-				}
-			}
-		}
-		return true;
 	}
 
 	void syncAppearance(String clumpId, int color, String iconId) {

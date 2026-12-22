@@ -188,18 +188,6 @@ public final class WaypointTemplates {
 		return true;
 	}
 
-	public static Template getByName(String name) {
-		if (name == null) return null;
-		synchronized (TEMPLATES) {
-			for (Template t : TEMPLATES) {
-				if (t != null && name.equalsIgnoreCase(t.name)) {
-					return t;
-				}
-			}
-		}
-		return null;
-	}
-
 	public static String addTemplate(Template template) {
 		if (template == null) {
 			return null;

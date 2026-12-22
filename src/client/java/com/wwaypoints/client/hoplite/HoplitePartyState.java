@@ -252,10 +252,6 @@ public final class HoplitePartyState {
 		return DISBAND.matcher(normalize(raw)).matches();
 	}
 
-	static boolean confirmsLeaderPromotion(String raw) {
-		return PROMOTE.matcher(normalize(raw)).matches();
-	}
-
 	static boolean confirmsLocalIdentityChange(String raw) {
 		String message = normalize(raw);
 		return message.equals("You are now nicked. Hover over this message for details.")

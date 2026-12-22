@@ -105,10 +105,6 @@ public final class BlockModelHighlightGeometry {
 		BlockModelHighlightShapeCache.clear();
 	}
 
-	static void refreshShapeCache(BlockPos pos) {
-		BlockModelHighlightShapeCache.refresh(pos, null);
-	}
-
 	static void refreshShapeCache(BlockPos pos, BlockModelShape fallbackShape) {
 		BlockModelHighlightShapeCache.refresh(pos, fallbackShape);
 	}

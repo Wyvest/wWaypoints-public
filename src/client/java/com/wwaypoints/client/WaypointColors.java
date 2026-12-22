@@ -52,7 +52,6 @@ public final class WaypointColors {
 		new Entry("Violet", 0x6D55A8),
 		new Entry("Rose", 0xA84F75)
 	);
-	public static final List<Entry> PRESET = Collections.unmodifiableList(DEFAULT_WAYPOINT_PRESET);
 
 	private static boolean loaded;
 	private static final List<Entry> waypointPreset = new ArrayList<>();
@@ -70,11 +69,6 @@ public final class WaypointColors {
 	public static synchronized List<Entry> waypointPreset() {
 		ensureLoaded();
 		return Collections.unmodifiableList(new ArrayList<>(waypointPreset));
-	}
-
-	public static synchronized List<Entry> folderPreset() {
-		ensureLoaded();
-		return Collections.unmodifiableList(new ArrayList<>(folderPreset));
 	}
 
 	public static synchronized int presetRgb(boolean folder, int index) {
@@ -108,20 +102,6 @@ public final class WaypointColors {
 		Entry def = defaults.get(index);
 		list.set(index, new Entry(def.name(), rgb & 0xFFFFFF));
 		save();
-	}
-
-	public static Entry next(int currentRgb) {
-		ensureLoaded();
-		if (waypointPreset.isEmpty()) {
-			return new Entry("White", 0xFFFFFF);
-		}
-		int base = currentRgb & 0xFFFFFF;
-		for (int i = 0; i < waypointPreset.size(); i++) {
-			if ((waypointPreset.get(i).rgb() & 0xFFFFFF) == base) {
-				return waypointPreset.get((i + 1) % waypointPreset.size());
-			}
-		}
-		return waypointPreset.get(0);
 	}
 
 	public static synchronized Entry cycle(boolean folder) {

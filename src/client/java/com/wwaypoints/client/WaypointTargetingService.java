@@ -101,10 +101,6 @@ public final class WaypointTargetingService {
 			pos -> client.level.getBlockState(pos).isAir(), inScope);
 	}
 
-	public static BlockPos resolveQuickWaypointTargetPos(Minecraft client, BlockPos targetedPos) {
-		return resolveQuickWaypointTargetPos(client, targetedPos, SNEAK_TARGET_RANGE_BLOCKS);
-	}
-
 	private static BlockPos resolveQuickWaypointTargetPos(Minecraft client, BlockPos targetedPos, double reach) {
 		if (client == null || client.level == null || targetedPos == null) {
 			return null;

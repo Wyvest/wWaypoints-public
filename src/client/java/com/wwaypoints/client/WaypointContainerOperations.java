@@ -9,8 +9,6 @@ import net.minecraft.core.BlockPos;
 /** Owns group and folder membership mutations for {@link WaypointManager}. */
 final class WaypointContainerOperations {
 	private final WaypointManager manager;
-	private final List<Waypoint> waypoints;
-	private final Map<String, Waypoint> waypointsById;
 	private final Map<String, GroupData> groupsById;
 	private final Map<String, String> groupIdByWaypointId;
 	private final Map<String, FolderData> foldersById;
@@ -18,16 +16,12 @@ final class WaypointContainerOperations {
 
 	WaypointContainerOperations(
 		WaypointManager manager,
-		List<Waypoint> waypoints,
-		Map<String, Waypoint> waypointsById,
 		Map<String, GroupData> groupsById,
 		Map<String, String> groupIdByWaypointId,
 		Map<String, FolderData> foldersById,
 		Map<String, String> folderIdByWaypointId
 	) {
 		this.manager = manager;
-		this.waypoints = waypoints;
-		this.waypointsById = waypointsById;
 		this.groupsById = groupsById;
 		this.groupIdByWaypointId = groupIdByWaypointId;
 		this.foldersById = foldersById;
@@ -153,29 +147,6 @@ final class WaypointContainerOperations {
 				groupsById.remove(groupId);
 			}
 		}
-	}
-
-	void ungroup(Waypoint group) {
-		if (group == null || group.getType() != Waypoint.Type.GROUP) {
-			return;
-		}
-		String folderId = folderIdByWaypointId.get(group.getId());
-		removeFromFolder(group.getId());
-		GroupData data = groupsById.remove(group.getId());
-		if (data != null) {
-			for (String memberId : data.getMemberIds()) {
-				groupIdByWaypointId.remove(memberId);
-				if (folderId != null) {
-					Waypoint member = manager.getById(memberId);
-					Waypoint folder = manager.getById(folderId);
-					if (member != null && folder != null && folder.getType() == Waypoint.Type.FOLDER) {
-						addToFolder(folder, member);
-					}
-				}
-			}
-		}
-		waypoints.remove(group);
-		waypointsById.remove(group.getId(), group);
 	}
 
 	Waypoint createEmptyFolder(String name, int rgb) {

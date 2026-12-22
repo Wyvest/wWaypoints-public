@@ -47,9 +47,7 @@ class HoplitePartyStateTest {
 
 	@Test
 	void identifiesOnlyExplicitLeaderPromotionAsTransferEvidence() {
-		assertTrue(HoplitePartyState.confirmsLeaderPromotion("NewLeader has been promoted to the party leader!"));
 		assertEquals("newleader", HoplitePartyState.promotedLeader("NewLeader has been promoted to the party leader!"));
-		assertFalse(HoplitePartyState.confirmsLeaderPromotion("You are now nicked. Hover over this message for details."));
 		assertEquals("", HoplitePartyState.promotedLeader("You are now nicked. Hover over this message for details."));
 	}
 	@Test

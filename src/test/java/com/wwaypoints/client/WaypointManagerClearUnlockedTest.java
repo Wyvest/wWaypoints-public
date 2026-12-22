@@ -85,33 +85,15 @@ class WaypointManagerClearUnlockedTest {
 	}
 
 	@Test
-	void clearUnlockedInTagKeepsUnlockedFolders() {
+	void clearUnlockedKeepsUnlockedFolders() {
 		Waypoint folder = waypoint("folder", Waypoint.Type.FOLDER);
 		Waypoint normal = waypoint("normal", Waypoint.Type.NORMAL);
 		WaypointManager manager = manager(List.of(folder, normal), Map.of(folder.getId(), new FolderData(folder.getId())));
 
-		manager.clearUnlockedInTag(null);
+		manager.clearUnlocked();
 
 		assertNotNull(manager.getById("folder"));
 		assertNull(manager.getById("normal"));
-	}
-
-	@Test
-	void clearUnlockedInTagKeepsMembersOfLockedFolder() {
-		Waypoint folder = waypoint("folder", Waypoint.Type.FOLDER);
-		folder.setLocked(true);
-		Waypoint member = waypoint("member", Waypoint.Type.NORMAL);
-		Waypoint outside = waypoint("outside", Waypoint.Type.NORMAL);
-		FolderData folderData = new FolderData(folder.getId());
-		folderData.addMember(member.getId());
-		WaypointManager manager = manager(List.of(folder, member, outside), Map.of(folder.getId(), folderData));
-
-		manager.clearUnlockedInTag(null);
-
-		assertNotNull(manager.getById("folder"));
-		assertNotNull(manager.getById("member"));
-		assertNull(manager.getById("outside"));
-		assertEquals(List.of("member"), manager.getFolderData("folder").getMemberIds());
 	}
 
 	private static WaypointManager manager(List<Waypoint> waypoints, Map<String, FolderData> folders) {

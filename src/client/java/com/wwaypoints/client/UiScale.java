@@ -134,8 +134,4 @@ public final class UiScale {
 	public static int s(int base, float factor) {
 		return s(base, factor, 1);
 	}
-
-	public static float sf(float base, float factor) {
-		return base * factor;
-	}
 }

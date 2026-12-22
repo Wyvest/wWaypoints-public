@@ -53,10 +53,6 @@ public final class WaypointFileEdit {
 		return replace(root, current, null);
 	}
 
-	public boolean saveCopy(JsonObject projection) {
-		return saveCopy(projection, CopyMode.MERGE);
-	}
-
 	public boolean saveCopy(JsonObject projection, CopyMode mode) {
 		return replace(WorldCopyDimensionCodec.encode(projection), () -> true, Objects.requireNonNull(mode));
 	}

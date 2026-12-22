@@ -37,7 +37,6 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Owns custom block-highlight pipelines and their optional Iris registration. */
 final class WaypointBlockRenderTypes {
 	private static volatile RenderType xrayLines;
-	private static volatile RenderType xrayFilled;
 	private static volatile RenderType depthLines;
 	private static volatile RenderType depthFilled;
 	private static volatile RenderType transparentHostLines;
@@ -79,19 +78,6 @@ final class WaypointBlockRenderTypes {
 			return xrayLines;
 		}
 		//?}
-	}
-
-	static RenderType xrayFilled() {
-		RenderType cached = xrayFilled;
-		if (cached != null) return cached;
-		synchronized (WaypointBlockRenderTypes.class) {
-			//? if >=1.21.5 {
-			if (xrayFilled == null) xrayFilled = createFilled("xray_filled");
-			//?} else {
-			/*if (xrayFilled == null) xrayFilled = LegacyRenderTypes.filled("xray_filled", true);
-			*///?}
-			return xrayFilled;
-		}
 	}
 
 	static RenderType depthLines(float lineWidth) {

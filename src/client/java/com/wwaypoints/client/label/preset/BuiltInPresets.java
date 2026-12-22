@@ -6,9 +6,7 @@ import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.ShapeElement;
 import com.wwaypoints.client.label.compose.TextElement;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
@@ -53,12 +51,6 @@ public final class BuiltInPresets {
 
 	public static List<Definition> all() {
 		return DEFINITIONS;
-	}
-
-	public static Map<String, Definition> byId() {
-		Map<String, Definition> m = new LinkedHashMap<>();
-		for (Definition d : DEFINITIONS) m.put(d.builtInId(), d);
-		return m;
 	}
 
 	public static Definition find(String builtInId) {

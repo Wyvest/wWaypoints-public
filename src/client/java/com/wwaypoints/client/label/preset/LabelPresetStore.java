@@ -654,31 +654,8 @@ public final class LabelPresetStore {
 		return !compositionMatches || !globalsMatches;
 	}
 
-	/** Save a brand-new user preset (no builtInId). Returns the created preset. */
-	public static synchronized LabelPreset saveAsNew(String name, LabelComposition composition) {
-		return saveAsNew(name, composition, null);
-	}
-
-	public static synchronized LabelPreset saveAsNew(String name, LabelComposition composition, LabelGlobals globals) {
-		ensureLoaded();
-		LabelPreset p = new LabelPreset(UUID.randomUUID().toString(),
-			(name == null || name.isBlank()) ? "New Preset" : name.trim(),
-			null,
-			LabelCompositions.deepCopy(composition),
-			LabelGlobals.copy(globals != null ? globals : new LabelGlobals()));
-		MIGRATION.setSelfOrigin(p);
-		MY_PRESETS.add(p);
-		save();
-		return p;
-	}
-
 	public static synchronized LabelPreset createDefaultTextPreset(String name) {
 		return createFromBuiltIn("builtin.text", name);
-	}
-
-	/** Overwrite an existing preset's composition (used by "Update Preset" in the editor). */
-	public static synchronized boolean updatePreset(String presetId, LabelComposition newComposition) {
-		return updatePreset(presetId, newComposition, null);
 	}
 
 	public static synchronized boolean updatePreset(String presetId, LabelComposition newComposition, LabelGlobals newGlobals) {
@@ -757,11 +734,6 @@ public final class LabelPresetStore {
 	 *  waypoint's bound preset's {@link LabelGlobals} if available, else from the global cfg. */
 	public record CurveParams(double exp, double refDistance, int minPx, int maxPx, double sizeAdaptStrength, boolean nearClamp,
 	                          int[] anchorDistances, int[] anchorSizes) {}
-
-	/** Log-distance lerp into the anchor table. Returns target px at the given distance. */
-	public static float interpolateAnchorPx(int[] distances, int[] sizes, double distance) {
-		return LabelPresetResolver.interpolateAnchorPx(distances, sizes, distance);
-	}
 
 	public static CurveParams effectiveCurveFor(Waypoint waypoint, ModConfig config) {
 		return LabelPresetResolver.effectiveCurveFor(waypoint, config);

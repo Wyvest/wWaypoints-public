@@ -11,25 +11,6 @@ public final class LabelPresetResolver {
 	private LabelPresetResolver() {
 	}
 
-	static float interpolateAnchorPx(int[] distances, int[] sizes, double d) {
-		if (distances == null || sizes == null || distances.length == 0 || distances.length != sizes.length) {
-			return Float.NaN;
-		}
-		if (d <= distances[0]) return sizes[0];
-		int last = distances.length - 1;
-		if (d >= distances[last]) return sizes[last];
-		for (int i = 0; i < last; i++) {
-			if (distances[i] <= d && d <= distances[i + 1]) {
-				double logLo = Math.log(Math.max(0.01, distances[i]));
-				double logHi = Math.log(Math.max(0.01, distances[i + 1]));
-				double logD = Math.log(Math.max(0.01, d));
-				double t = (logD - logLo) / Math.max(1e-9, logHi - logLo);
-				return (float) (sizes[i] + t * (sizes[i + 1] - sizes[i]));
-			}
-		}
-		return sizes[last];
-	}
-
 	/**
 	 * Resolve which scale curve a waypoint should render with.
 	 *

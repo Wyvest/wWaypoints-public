@@ -23,10 +23,10 @@ public class WaypointManager {
 	private final Map<String, String> folderIdByWaypointId = new HashMap<>();
 	private final WaypointFolderHierarchy folderHierarchy = new WaypointFolderHierarchy(this, folderIdByWaypointId, foldersById);
 	private final WaypointContainerOperations containerOperations = new WaypointContainerOperations(
-		this, waypoints, waypointsById, groupsById, groupIdByWaypointId, foldersById, folderIdByWaypointId
+		this, groupsById, groupIdByWaypointId, foldersById, folderIdByWaypointId
 	);
 	private final WaypointContainerVisibility containerVisibility = new WaypointContainerVisibility(this, folderHierarchy);
-	private final WaypointClumpState clumpState = new WaypointClumpState(this, clumpsById, groupsById, groupIdByWaypointId);
+	private final WaypointClumpState clumpState = new WaypointClumpState(this, clumpsById);
 	private final WaypointManagerCleanup cleanup = new WaypointManagerCleanup(
 		this, waypoints, waypointsById, clumpsById, groupsById, groupIdByWaypointId, foldersById, folderIdByWaypointId
 	);
@@ -386,23 +386,6 @@ public class WaypointManager {
 		return false;
 	}
 
-	public Waypoint clumpSelected(List<Waypoint> selection) {
-		if (selection == null) {
-			return null;
-		}
-		List<Waypoint> members = new ArrayList<>();
-		for (Waypoint waypoint : selection) {
-			if (waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL) {
-				return null;
-			}
-			members.add(waypoint);
-		}
-		if (members.size() < 2) {
-			return null;
-		}
-		return createClumpFromMembers(members, members.get(0));
-	}
-
 	public Waypoint connectWaypoints(Waypoint a, Waypoint b) {
 		if (a == null || b == null || a.getType() != Waypoint.Type.NORMAL || b.getType() != Waypoint.Type.NORMAL) {
 			return null;
@@ -451,36 +434,6 @@ public class WaypointManager {
 			}
 		}
 
-		if (keepFolderId != null) {
-			Waypoint folder = getById(keepFolderId);
-			if (folder != null && folder.getType() == Waypoint.Type.FOLDER) {
-				addMemberToFolder(folder, clump);
-			}
-		}
-		return clump;
-	}
-
-	private Waypoint createClumpFromMembers(List<Waypoint> members, Waypoint base) {
-		if (members == null || members.size() < 2 || base == null) {
-			return null;
-		}
-		String keepFolderId = commonFolderId(members);
-		for (Waypoint wp : members) {
-			removeWaypoint(wp);
-		}
-
-		String name = firstNonBlankName(members);
-		String iconId = base.getIconId() != null ? base.getIconId() : "minecraft:grass_block";
-		int clumpColor = base.getColor();
-		Waypoint clump = createWaypoint(base.getPosition(), name, clumpColor, iconId, false, Waypoint.Type.CLUMP);
-
-		ClumpData data = clumpsById.get(clump.getId());
-		if (data != null) {
-			for (Waypoint wp : members) {
-				BlockPos pos = wp.getPosition();
-				data.putMember(new ClumpData.Member(pos, wp.getName() != null ? wp.getName() : "", wp.getColor(), wp.getIconId() != null ? wp.getIconId() : "minecraft:grass_block", BlockModelHighlightGeometry.captureCurrentOrStoredShapeData(pos, wp.getBlockModelShape())));
-			}
-		}
 		if (keepFolderId != null) {
 			Waypoint folder = getById(keepFolderId);
 			if (folder != null && folder.getType() == Waypoint.Type.FOLDER) {
@@ -596,10 +549,6 @@ public class WaypointManager {
 
 	public void removeWaypointFromGroup(String waypointId) {
 		containerOperations.removeFromGroup(waypointId);
-	}
-
-	public void ungroup(Waypoint group) {
-		containerOperations.ungroup(group);
 	}
 
 	public Waypoint createEmptyFolder(String name, int rgb) {
@@ -752,10 +701,6 @@ public class WaypointManager {
 		clumpState.setOpen(clumpId, open);
 	}
 
-	public boolean unclump(Waypoint clumpWaypoint) {
-		return clumpState.unclump(clumpWaypoint);
-	}
-
 	public void syncClumpMembersAppearance(String clumpId, int color, String iconId) {
 		clumpState.syncAppearance(clumpId, color, iconId);
 	}
@@ -777,11 +722,7 @@ public class WaypointManager {
 	}
 
 	public void clearUnlocked() {
-		cleanup.clearUnlocked(null);
-	}
-
-	public void clearUnlockedInTag(String tagId) {
-		cleanup.clearUnlocked(tagId);
+		cleanup.clearUnlocked();
 	}
 
 	public void replaceAll(List<Waypoint> newWaypoints, Map<String, ClumpData> newClumpsById) {

@@ -155,16 +155,6 @@ final class SettingsNavigationModel {
 		});
 	}
 
-	static Identifier sidebarIconForSearchMeta(String meta) {
-		if (meta == null || meta.isBlank()) return null;
-		for (SettingsSidebarEntry entry : sidebarEntries()) {
-			String label = entry.title != null ? entry.title : sidebarLabelFor(entry.page);
-			if (entry.page != null && java.util.Arrays.stream(meta.split(" / ")).anyMatch(label::equals))
-				return sidebarIconFor(entry.page, entry.subTab);
-		}
-		return icon(meta.startsWith("Data") ? "settings_data" : "nav_general");
-	}
-
 	static SettingsScreen.Page sidebarOf(SettingsScreen.Page page) {
 		return page;
 	}

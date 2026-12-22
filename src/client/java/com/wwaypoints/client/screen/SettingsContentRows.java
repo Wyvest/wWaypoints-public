@@ -78,10 +78,6 @@ final class SettingsContentRows {
 			screen.searchIndexSection = text;
 		}
 
-		if (screen.searchFilterMode) {
-			screen.pendingSearchSectionHeader = text;
-			return y;
-		}
 		screen.headers.add(new SettingsHeader(y, text, null, UiTheme.ACCENT));
 		return y + headerBodyOffset(screen);
 	}
@@ -92,10 +88,6 @@ final class SettingsContentRows {
 			screen.searchIndexSection = text;
 		}
 
-		if (screen.searchFilterMode) {
-			screen.pendingSearchSectionHeader = text;
-			return y;
-		}
 		screen.headers.add(new SettingsHeader(y, text, targetPage, UiTheme.ACCENT));
 		return y + headerBodyOffset(screen);
 	}
@@ -106,7 +98,7 @@ final class SettingsContentRows {
 	}
 
 	static int addSectionSpacer(SettingsScreen screen, int y, int gap) {
-		return screen != null && screen.searchFilterMode ? y : y + Math.max(0, gap);
+		return y + Math.max(0, gap);
 	}
 
 	static int controlWidthForRows(SettingsScreen screen) {
@@ -208,13 +200,6 @@ final class SettingsContentRows {
 	}
 
 	static int addToggleRowWithKeybindButton(
-		SettingsScreen screen, int y, int rowH, int rowGap, String label, String description, BooleanSupplier getter, Consumer<Boolean> setter, boolean enabled, KeyMapping mapping
-	) {
-		return SettingsRowControls.addToggleRowWithKeybindButton(screen, y, rowH, rowGap, label, description, getter, setter, enabled, mapping);
-	}
-
-
-	static int addToggleRowWithKeybindButton(
 		SettingsScreen screen, int y, int rowH, int rowGap, String label, String description, BooleanSupplier getter, Consumer<Boolean> setter, BooleanSupplier enabled, KeyMapping mapping
 	) {
 		return SettingsRowControls.addToggleRowWithKeybindButton(screen, y, rowH, rowGap, label, description, getter, setter, enabled, mapping);
@@ -222,10 +207,6 @@ final class SettingsContentRows {
 
 	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int rowH) {
 		return addRowText(screen, y, label, description, x, w, UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, null);
-	}
-
-	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int labelColor, int descColor, int rowH) {
-		return addRowText(screen, y, label, description, x, w, labelColor, descColor, rowH, null);
 	}
 
 	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int rowH, Runnable action) {
@@ -252,9 +233,6 @@ final class SettingsContentRows {
 		return SettingsRowTextModel.add(
 			screen.rowTexts,
 			screen.screenFont(),
-			screen.searchFilterMode,
-			screen.searchRowTextAllowed,
-			screen::currentSearchMetaLine,
 			screen::recordSearchEntry,
 			y,
 			label,
@@ -283,9 +261,6 @@ final class SettingsContentRows {
 		return SettingsRowTextModel.addStyled(
 			screen.rowTexts,
 			screen.screenFont(),
-			screen.searchFilterMode,
-			screen.searchRowTextAllowed,
-			screen::currentSearchMetaLine,
 			screen::recordSearchEntry,
 			y,
 			label,
@@ -301,38 +276,6 @@ final class SettingsContentRows {
 		);
 	}
 
-	static void addRowText(SettingsScreen screen, int y, String label, String description, int x, int w) {
-		addRowText(screen, y, label, description, x, w, 20);
-	}
-
-	static void addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int labelColor, int descColor) {
-		addRowText(screen, y, label, description, x, w, labelColor, descColor, 20);
-	}
-
-	static int addStylistRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int rowH) {
-		return SettingsRowTextModel.add(
-			screen.stylistRowTexts,
-			screen.screenFont(),
-			screen.searchFilterMode,
-			screen.searchRowTextAllowed,
-			screen::currentSearchMetaLine,
-			screen::recordSearchEntry,
-			y,
-			label,
-			description,
-			x,
-			w,
-			UiTheme.TEXT,
-			UiTheme.TEXT_SUBTLE,
-			rowH,
-			null
-		);
-	}
-
-	static void addStylistRowText(SettingsScreen screen, int y, String label, String description, int x, int w) {
-		addStylistRowText(screen, y, label, description, x, w, 20);
-	}
-
 	static void renderRowTextsWrapped(SettingsScreen screen, GuiGraphics guiGraphics) {
 		SettingsRowTextRenderer.renderWrapped(
 			guiGraphics,
@@ -340,11 +283,7 @@ final class SettingsContentRows {
 			screen.rowTexts,
 			screen.contentScroll,
 			screen.contentTop,
-			screen.contentBottom,
-			false,
-			screen.resultCardX(),
-			screen.resultCardW(),
-			row -> SettingsSearchInteractionCoordinator.findSearchJumpTargetForRow(screen, row)
+			screen.contentBottom
 		);
 	}
 

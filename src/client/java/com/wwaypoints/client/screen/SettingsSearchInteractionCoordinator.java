@@ -14,14 +14,6 @@ final class SettingsSearchInteractionCoordinator {
       }
    }
 
-   static SettingsSearchJumpTarget findSearchJumpTargetAt(SettingsScreen screen, int mouseX, int mouseY) {
-      return screen.searchState.jumpTargetAt(mouseX, mouseY, screen.contentScroll, screen.contentTop, screen.contentBottom);
-   }
-
-   static SettingsSearchJumpTarget findSearchJumpTargetForRow(SettingsScreen screen, RowText row) {
-      return screen.searchState.jumpTargetForRow(screen.page, row);
-   }
-
    static void renderJumpHighlight(SettingsScreen screen, GuiGraphics guiGraphics) {
       if (screen.jumpHighlightUntilMs <= 0L) return;
       SettingsSearchHighlight.Bounds bounds = SettingsShellRenderer.rowHighlightBounds(
@@ -76,7 +68,6 @@ final class SettingsSearchInteractionCoordinator {
       if (minecraft != null && minecraft.getWindow() != null) {
          long windowHandle = minecraft.getWindow().handle();
          boolean useHand = findClickableHeaderAt(screen, mouseX, mouseY) != null
-            || findSearchJumpTargetAt(screen, mouseX, mouseY) != null
             || findRowActionTargetAt(screen, mouseX, mouseY) != null;
          if (useHand) {
             if (SettingsScreen.handCursorHandle == 0L) {

@@ -328,7 +328,6 @@ final class SettingsComposerMouseController {
       double centerX = screen.composerElScreenXF[idx] + screen.composerElScreenWF[idx] / 2.0;
       double centerY = screen.composerElScreenYF[idx] + screen.composerElScreenHF[idx] / 2.0;
       double startR = Math.max(6.0, Math.hypot(scaled.x() - centerX, scaled.y() - centerY));
-      screen.composerResizeStartDistance = startR;
       screen.composerResizeCenterX = centerX;
       screen.composerResizeCenterY = centerY;
       screen.composerResizeOutX = (scaled.x() - centerX) / startR;

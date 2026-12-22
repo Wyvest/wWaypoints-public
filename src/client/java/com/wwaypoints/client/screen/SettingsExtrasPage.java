@@ -86,11 +86,11 @@ final class SettingsExtrasPage {
             RowText row = screen.rowTexts.get(i);
             if (!"Enable extra features".equals(row.label)) continue;
             screen.rowTexts.set(i, new RowText(row.y, row.label, row.description, row.labelComponent,
-                description, row.meta, row.boxHeight, row.x, row.w, row.labelColor, row.descColor,
+                description, row.boxHeight, row.x, row.w, row.labelColor, row.descColor,
                 row.action, row.enabledSupplier));
-            if (!screen.searchIndexingMode && !screen.searchFilterMode) {
+            if (!screen.searchIndexingMode) {
                 // Anchor to the ordinary description, so adding/removing the warning never moves the switch.
-                int baseHeight = rowH + SettingsRowTextRenderer.extraHeight(screen.screenFont(), row.meta,
+                int baseHeight = rowH + SettingsRowTextRenderer.extraHeight(screen.screenFont(),
                     MASTER_DESCRIPTION, row.w, rowH);
                 screen.children().stream().filter(UiToggle.class::isInstance).map(UiToggle.class::cast)
                     .reduce((previous, current) -> current)

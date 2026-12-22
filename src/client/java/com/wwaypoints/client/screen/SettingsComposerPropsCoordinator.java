@@ -54,7 +54,7 @@ final class SettingsComposerPropsCoordinator {
 			description = null;
 		}
 		screen.recordSearchEntry(label, description);
-		RowText row = new RowText(y, label, description, null, rowH, x, Math.max(0, w), UiTheme.TEXT, UiTheme.TEXT_SUBTLE, null);
+		RowText row = new RowText(y, label, description, rowH, x, Math.max(0, w), UiTheme.TEXT, UiTheme.TEXT_SUBTLE, null);
 		screen.composerPropRowTexts.add(row);
 		if (screen.composerPropsActiveDisclosureKey != null) {
 			screen.composerPropsDisclosureKeyByRow.put(row, screen.composerPropsActiveDisclosureKey);

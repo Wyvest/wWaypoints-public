@@ -14,8 +14,6 @@ final class SettingsSearchResultsPage {
 
 	static void build(SettingsScreen screen, int startY, int btnH, int rowGap) {
 		List<SettingsSearchResult> results = SettingsSearchIndex.presentationResults(screen.currentSearchResults());
-		screen.searchState.clearJumpTargets();
-		screen.searchState.clearActiveResultKeys();
 		int y = summary(screen, startY, results.size(), btnH, rowGap);
 		if (results.isEmpty()) {
 			y = SettingsContentRows.addHeader(screen, y, "No matching settings");

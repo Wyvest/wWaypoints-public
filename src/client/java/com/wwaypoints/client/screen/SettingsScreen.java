@@ -67,7 +67,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    final UiTooltips tooltips = new UiTooltips();
    final List<SettingsHeader> headers = new ArrayList<>();
    final List<RowText> rowTexts = new ArrayList<>();
-   final List<RowText> stylistRowTexts = new ArrayList<>();
    final List<AbstractWidget> fixedWidgets = new ArrayList<>();
    final SettingsSidebarViewport sidebarViewport = new SettingsSidebarViewport();
    final SettingsScrollbarInput scrollbarInput = new SettingsScrollbarInput();
@@ -94,7 +93,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    int contentTop;
    int contentBottom;
    float screenScale = 1.0F;
-   static final Identifier CLOSE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/close.png");
    static final Identifier LAYER_TEXT_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/layer_text.png");
    static final Identifier LAYER_DISTANCE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/layer_distance.png");
    static final Identifier LAYER_PINPOINT_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/layer_icon.png");
@@ -122,17 +120,11 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    SettingsScreen.Page lastPage = SettingsScreen.Page.GENERAL;
    long deferredRefreshAtMs;
    KeyMapping editingKeyMapping;
-   SettingsScreen.Page editingKeybindPage;
    EditBox settingsSearchBox;
-   boolean searchFilterMode;
-   boolean searchRowTextAllowed;
    boolean searchIndexingMode;
    final SettingsToggleSneakDisclosure toggleSneakDisclosure = new SettingsToggleSneakDisclosure();
    SettingsScreen.Page searchIndexPage;
    String searchIndexSection;
-   SettingsScreen.Page searchBuildPage;
-   boolean searchBuildPageHeaderAdded;
-   String pendingSearchSectionHeader;
    String currentSectionHeader;
    SettingsScreen.Page jumpHighlightPage;
    String jumpHighlightSection;
@@ -186,7 +178,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    final float[] composerDragStartOffY = new float[4];
    boolean composerResizeActive;
    int composerResizeHandleIdx = -1;
-   double composerResizeStartDistance;
    float composerResizeStartScale;
    float composerResizeStartScaleY;
    float composerResizeStartHalfW;
@@ -268,11 +259,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    LabelGlobals detachedOriginalGlobals;
    static final long COMPOSER_CTX_MENU_ANIM_MS = 150L;
    int composerRowH = 20;
-   int composerRowGap = 4;
-   int composerPalettePanelX;
-   int composerPalettePanelY;
-   int composerPalettePanelW;
-   int composerPalettePanelH;
    int composerLayersPanelX;
    int composerLayersPanelY;
    int composerLayersPanelW;
@@ -287,9 +273,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    int composerPropsPanelH;
    String composerPropsTitle = "";
    Identifier composerPropsTitleIcon;
-   int composerPropsTitleX;
    int composerPropsTitleY;
-   int composerPropsTitleW;
    double composerPropsScroll;
    int composerPropsScrollTop;
    int composerPropsScrollBottom;
@@ -546,34 +530,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       return this.searchState.isActive();
    }
 
-   boolean matchesSearchRow(String label, String description) {
-      return SettingsSearchCoordinator.matchesRow(this, label, description);
-   }
-
-   int flushSearchHeaders(int y) {
-      return SettingsSearchCoordinator.flushHeaders(this, y);
-   }
-
-   String currentSearchMetaLine() {
-      return SettingsSearchCoordinator.currentMetaLine(this);
-   }
-
-   void addSearchJumpTarget(String meta, String label, int x, int y, int width, int rowH) {
-      SettingsSearchCoordinator.addJumpTarget(this, meta, label, x, y, width, rowH);
-   }
-
-   int searchResultExtraGap() {
-      return SettingsSearchCoordinator.resultExtraGap(this);
-   }
-
-   int resultCardX() {
-      return SettingsSearchCoordinator.resultCardX(this);
-   }
-
-   int resultCardW() {
-      return SettingsSearchCoordinator.resultCardW(this);
-   }
-
    boolean matchesJumpHighlight(String label) {
       return SettingsSearchCoordinator.matchesJumpHighlight(this, label);
    }
@@ -596,7 +552,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       this.floatingTooltip = null;
       this.headers.clear();
       this.rowTexts.clear();
-      this.stylistRowTexts.clear();
       this.fixedWidgets.clear();
       this.keybindButtons.clear();
       this.contentBaseY.clear();
@@ -604,7 +559,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       this.dynamicActiveBindings.clear();
       this.sidebarRows.clear();
       this.contentCards.clear();
-      this.searchState.clearJumpTargets();
       this.rowActionTargets.clear();
    }
 

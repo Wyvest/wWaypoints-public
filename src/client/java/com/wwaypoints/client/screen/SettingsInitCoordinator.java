@@ -44,7 +44,6 @@ final class SettingsInitCoordinator {
 		screen.tooltips.clear();
 		screen.headers.clear();
 		screen.rowTexts.clear();
-		screen.stylistRowTexts.clear();
 		screen.composerPropRowTexts.clear();
 		screen.fixedWidgets.clear();
 		screen.keybindButtons.clear();

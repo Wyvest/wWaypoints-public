@@ -187,7 +187,7 @@ class SettingsNavigationModelTest {
     @Test void rowColumnsDoNotOverlapAtSmallAndLargePanelWidths() {
         for (int width : new int[]{360, 480, 680}) {
             int controls = SettingsContentLayout.controlWidthForRows(width);
-            var row = SettingsContentLayout.rowLayout(false, 0, width, width, controls, true);
+            var row = SettingsContentLayout.rowLayout(0, width, width, controls, true);
             assertTrue(row.controlX() + row.controlW() <= width - row.pad());
             if (!row.stackControl()) assertTrue(row.innerX() + row.labelW() + row.gap() <= row.controlX());
         }

@@ -8,54 +8,6 @@ final class SettingsSearchCoordinator {
 	private SettingsSearchCoordinator() {
 	}
 
-	static boolean matchesRow(SettingsScreen screen, String label, String description) {
-		return screen.searchState.matchesRow(
-			screen.searchFilterMode,
-			screen.searchBuildPage,
-			screen.currentSectionHeader,
-			label,
-			description
-		);
-	}
-
-	static int flushHeaders(SettingsScreen screen, int y) {
-		if (screen.searchFilterMode && screen.searchBuildPage != null) {
-			screen.searchBuildPageHeaderAdded = true;
-			screen.pendingSearchSectionHeader = null;
-			return y;
-		}
-		return y;
-	}
-
-	static String currentMetaLine(SettingsScreen screen) {
-		return SettingsSearchIndex.metaLine(screen.searchFilterMode, screen.page, screen.currentSectionHeader);
-	}
-
-	static int metaLineHeight(SettingsScreen screen, String meta, int width) {
-		return SettingsSearchIndex.metaLineHeight(screen.screenFont(), meta, width);
-	}
-
-	static int titleOffset(SettingsScreen screen, String meta, int width) {
-		return SettingsSearchIndex.titleOffset(screen.screenFont(), meta, width);
-	}
-
-	static void addJumpTarget(SettingsScreen screen, String meta, String label, int x, int y, int width, int rowH) {
-		int targetY = y + titleOffset(screen, meta, width);
-		screen.searchState.addJumpTarget(screen.page, screen.currentSectionHeader, label, x, targetY, width, screen.screenFont(), rowH);
-	}
-
-	static int resultExtraGap(SettingsScreen screen) {
-		return SettingsSearchIndex.resultExtraGap(screen.searchFilterMode);
-	}
-
-	static int resultCardX(SettingsScreen screen) {
-		return screen.panelLeft() + 20;
-	}
-
-	static int resultCardW(SettingsScreen screen) {
-		return Math.max(1, screen.panelRight() - screen.panelLeft() - 40);
-	}
-
 	static boolean matchesJumpHighlight(SettingsScreen screen, String label) {
 		return SettingsSearchIndex.matchesJumpHighlight(
 			screen.jumpHighlightUntilMs,

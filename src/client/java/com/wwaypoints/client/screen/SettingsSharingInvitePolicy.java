@@ -47,7 +47,7 @@ final class SettingsSharingInvitePolicy {
             return SettingsContentRows.addSettingRow(screen, y, buttonH, gap, "Invitation settings",
                 com.wwaypoints.client.sharing.SharingAvailability.hint(), unavailable);
         }
-        if (screen.searchIndexingMode || screen.searchFilterMode) {
+        if (screen.searchIndexingMode) {
             return SettingsContentRows.addToggleRow(screen, y, buttonH, gap, "Allow sharing from everyone",
                 "Turn off to choose a whitelist or block list as your prevention method.", () -> true, value -> {}, false);
         }

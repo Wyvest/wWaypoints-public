@@ -35,11 +35,10 @@ final class SettingsRowReverts {
             .reduce((previous, current) -> current).orElse(null);
         if (row == null) return;
         Font font = screen.screenFont();
-        int metaLines = row.meta == null || row.meta.isBlank() ? 0 : font.split(Component.literal(row.meta), Math.max(1, row.w)).size();
         Component source = row.labelComponent != null ? row.labelComponent : Component.literal(label != null ? label : "");
         int labelWidth = font.width(SettingsRowTextRenderer.fitLabel(font, source, row.w));
         SettingsRevertButton button = besideLabel(owner, setting, label, row.x,
-            row.y + SettingsRowTextRenderer.labelOffset(metaLines), labelWidth);
+            row.y + SettingsRowTextRenderer.LABEL_OFFSET, labelWidth);
         screen.addSettingsWidget(button);
         screen.putTip(button, "Reset to default");
         SettingsContentRows.bindContentWidgetActive(screen, button,

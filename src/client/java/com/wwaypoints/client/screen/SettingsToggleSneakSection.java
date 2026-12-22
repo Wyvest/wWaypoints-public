@@ -24,14 +24,14 @@ final class SettingsToggleSneakSection {
         if (keybind != null) SettingsContentRows.bindContentWidgetActive(screen, keybind, () -> ExtraFeatures.enabled(cfg) && ServerFeaturePolicy.allowsMod());
 
         // Index every option without changing the disclosure; search results reveal their owner on navigation.
-        if (!screen.searchIndexingMode && !screen.searchFilterMode) {
+        if (!screen.searchIndexingMode) {
             var disclosure = screen.toggleSneakDisclosure;
             int headerY = y - 4;
             int headerH = 16;
             screen.addSettingsWidget(new SettingsAdvancedDisclosure(screen.panelLeft() + 9, headerY,
                 screen.panelRight() - screen.panelLeft() - 18, headerH, disclosure));
             // Card measurement happens before widget positions are captured. Include the disclosure's own row.
-            screen.rowTexts.add(new RowText(headerY + 4, "", "", null, headerH - 4, screen.panelLeft() + 9,
+            screen.rowTexts.add(new RowText(headerY + 4, "", "", headerH - 4, screen.panelLeft() + 9,
                 screen.panelWidth() - 18, UiTheme.TEXT_SUBTLE, UiTheme.TEXT_SUBTLE, null));
             int closedBottom = headerY + headerH;
             int firstWidget = screen.children().size();

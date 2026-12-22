@@ -158,12 +158,6 @@ final class SettingsShellRenderer {
 		if (drawText && font != null) renderSearchBoxChrome(guiGraphics, settingsSearchBox, searchActive);
 	}
 
-	static void renderWindowFrame(GuiGraphics guiGraphics, int frameLeft, int frameTop, int frameRight, int frameBottom) {
-		guiGraphics.fill(frameLeft - 4, frameTop - 4, frameRight + 4, frameBottom + 4, 1426063360);
-		guiGraphics.fill(frameLeft, frameTop, frameRight, frameBottom, UiTheme.PANEL_BG);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, frameLeft, frameTop, frameRight - frameLeft, frameBottom - frameTop, UiTheme.PANEL_BORDER_STRONG);
-	}
-
 	static void renderSearchBoxChrome(GuiGraphics guiGraphics, EditBox settingsSearchBox, boolean searchActive) {
 		if (settingsSearchBox == null) {
 			return;

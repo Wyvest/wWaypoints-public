@@ -57,6 +57,6 @@ final class SettingsCardLayoutTest {
     }
 
     private static RowText row(int y, String label) {
-        return new RowText(y, label, "Description", null, 30, 20, 300, 0, 0, null);
+        return new RowText(y, label, "Description", 30, 20, 300, 0, 0, null);
     }
 }

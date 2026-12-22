@@ -28,7 +28,6 @@ final class SettingsKeybindCaptureController {
 		}
 
 		screen.editingKeyMapping = mapping;
-		screen.editingKeybindPage = screen.page;
 		updateButton(screen, previous);
 		updateButton(screen, mapping);
 	}
@@ -39,7 +38,6 @@ final class SettingsKeybindCaptureController {
 		}
 		KeyMapping previous = screen.editingKeyMapping;
 		screen.editingKeyMapping = null;
-		screen.editingKeybindPage = null;
 		if (refreshButton) {
 			updateButton(screen, previous);
 		}

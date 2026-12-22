@@ -12,10 +12,6 @@ final class SettingsRowControls {
 	private SettingsRowControls() {
 	}
 
-	private static int searchControlY(int y, int rowHeight, int controlH) {
-		return y - SettingsRowTextRenderer.searchCardTopInset() + Math.max(0, (rowHeight - controlH) / 2);
-	}
-
 	private static BooleanSupplier enabledSupplier(boolean enabled) {
 		return () -> enabled;
 	}
@@ -60,14 +56,10 @@ final class SettingsRowControls {
 		Runnable labelAction,
 		int preferredControlWidth
 	) {
-		if (!screen.matchesSearchRow(label, description)) {
-			return y;
-		}
-		y = screen.flushSearchHeaders(y);
 		int controlW = preferredControlWidth > 0 ? preferredControlWidth
 			: SettingsContentRows.preferredControlWidth(screen, control, SettingsContentRows.controlWidthForRows(screen));
 		SettingsContentLayout.RowLayout layout = SettingsContentLayout.rowLayout(
-			screen.searchFilterMode, screen.panelLeft(), screen.panelRight(), screen.panelWidth(),
+			screen.panelLeft(), screen.panelRight(), screen.panelWidth(),
             controlW, true
 		);
         layout = SettingsRowReverts.reserveLabelSpace(layout, SettingsRowReverts.supports(control) || screen.keybindButtons.containsValue(control));
@@ -81,11 +73,9 @@ final class SettingsRowControls {
 			screen.addSettingsWidget(control);
 		}
 
-		screen.searchRowTextAllowed = true;
 		int extra = labelComponent != null || descriptionComponent != null
 			? SettingsContentRows.addStyledRowText(screen, y, label, description, labelComponent, descriptionComponent, layout.innerX(), layout.labelW(), rowH)
 			: SettingsContentRows.addRowText(screen, y, label, description, layout.innerX(), layout.labelW(), rowH, labelAction);
-		screen.searchRowTextAllowed = false;
 		int rowHeight = Math.max(rowH, controlH) + extra;
 		if (layout.stackControl()) {
 			int controlY = y + rowH + extra + 4;
@@ -94,16 +84,10 @@ final class SettingsRowControls {
 			}
 			rowHeight = controlY + controlH - y;
 		}
-		if (!screen.searchFilterMode && !layout.stackControl() && control != null) {
+		if (!layout.stackControl() && control != null) {
 			control.setY(y + Math.max(0, (rowHeight - controlH) / 2));
 		}
-		if (screen.searchFilterMode) {
-			if (control != null) {
-				control.setY(searchControlY(y, rowHeight, controlH));
-			}
-			String meta = screen.currentSearchMetaLine();
-			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowHeight);
-		} else if (screen.matchesJumpHighlight(label)) {
+		if (screen.matchesJumpHighlight(label)) {
 			screen.setJumpHighlightBounds(
 				layout.innerX() - 6,
 				y - 3,
@@ -112,7 +96,7 @@ final class SettingsRowControls {
 			);
 		}
 
-		if (!screen.searchFilterMode && labelAction != null && screen.screenFont() != null) {
+		if (labelAction != null && screen.screenFont() != null) {
 			screen.addRowActionTarget(
 				new RowActionTarget(
 					layout.innerX(),
@@ -125,7 +109,7 @@ final class SettingsRowControls {
 		}
 
 		SettingsRowReverts.add(screen, control, label);
-		return y + rowHeight + rowGap + screen.searchResultExtraGap();
+		return y + rowHeight + rowGap;
 	}
 
 	static int addKeybindRow(
@@ -200,40 +184,30 @@ final class SettingsRowControls {
 		Consumer<Boolean> setter,
 		BooleanSupplier enabledSupplier
 	) {
-		if (!screen.matchesSearchRow(label, description)) {
-			return y;
-		}
-		y = screen.flushSearchHeaders(y);
 		boolean enabled = enabledNow(enabledSupplier);
 		int toggleW = Math.max(42, rowH * 2);
 		int toggleH = Math.max(14, rowH - 2);
-		int controlW = screen.searchFilterMode ? toggleW : Math.max(toggleW, SettingsContentRows.controlWidthForRows(screen));
+		int controlW = Math.max(toggleW, SettingsContentRows.controlWidthForRows(screen));
 		SettingsContentLayout.RowLayout layout = SettingsContentLayout.rowLayout(
-			screen.searchFilterMode, screen.panelLeft(), screen.panelRight(), screen.panelWidth(),
+			screen.panelLeft(), screen.panelRight(), screen.panelWidth(),
             controlW, true
 		);
         layout = SettingsRowReverts.reserveLabelSpace(layout, getter instanceof SettingsDefaults.Toggle);
 
-		UiToggle toggle = new UiToggle(screen.searchFilterMode ? layout.controlX() : layout.controlX() + layout.controlW() - toggleW, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
+		UiToggle toggle = new UiToggle(layout.controlX() + layout.controlW() - toggleW, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
 		toggle.active = enabled;
 		screen.addSettingsWidget(toggle);
 		SettingsContentRows.bindContentWidgetActive(screen, toggle, enabledSupplier);
-		screen.searchRowTextAllowed = true;
 		int extra = SettingsContentRows.addRowText(
 			screen, y, label, description, layout.innerX(), layout.labelW(), UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, null, enabledSupplier
 		);
-		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
 		if (layout.stackControl()) {
 			toggle.setY(y + rowH + extra + 4 + (rowH - toggleH) / 2);
 			rowHeight = toggle.getY() + toggleH - y;
 		}
-		if (!screen.searchFilterMode && !layout.stackControl()) toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
-		if (screen.searchFilterMode) {
-			toggle.setY(searchControlY(y, rowHeight, toggleH));
-			String meta = screen.currentSearchMetaLine();
-			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowHeight);
-		} else if (screen.matchesJumpHighlight(label)) {
+		if (!layout.stackControl()) toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
+		if (screen.matchesJumpHighlight(label)) {
 			screen.setJumpHighlightBounds(
 				layout.innerX() - 6,
 				y - 3,
@@ -244,7 +218,7 @@ final class SettingsRowControls {
 
 		SettingsRowReverts.add(screen, toggle, label);
 		SettingsServerRestriction.addLock(screen, toggle, label);
-		return y + rowHeight + rowGap + screen.searchResultExtraGap();
+		return y + rowHeight + rowGap;
 	}
 
 	static int addToggleRowWithButton(
@@ -288,20 +262,14 @@ final class SettingsRowControls {
 	private static int addToggleActionRow(SettingsScreen screen, int y, int rowH, int rowGap, String label,
 		String description, BooleanSupplier getter, Consumer<Boolean> setter, BooleanSupplier enabledSupplier,
 		String buttonLabel, Runnable buttonAction, boolean previewButton) {
-		if (!screen.matchesSearchRow(label, description)) {
-			return y;
-		}
-		y = screen.flushSearchHeaders(y);
 		boolean enabled = enabledNow(enabledSupplier);
 		int toggleW = Math.max(42, rowH * 2);
 		int toggleH = Math.max(14, rowH - 2);
 		boolean menuButton = "Configure".equals(buttonLabel);
-		int preferredButtonW = menuButton || previewButton ? 24 : screen.searchFilterMode
-			? Math.max(92, Math.min(164, (screen.screenFont() != null ? screen.screenFont().width(Component.literal(buttonLabel != null ? buttonLabel : "Edit")) : 48) + 34))
-			: 74;
-		int controlW = screen.searchFilterMode ? toggleW + 12 + preferredButtonW : Math.max(SettingsContentRows.controlWidthForRows(screen), toggleW + 8 + preferredButtonW);
+		int preferredButtonW = menuButton || previewButton ? 24 : 74;
+		int controlW = Math.max(SettingsContentRows.controlWidthForRows(screen), toggleW + 8 + preferredButtonW);
 		SettingsContentLayout.RowLayout layout = SettingsContentLayout.rowLayout(
-			screen.searchFilterMode, screen.panelLeft(), screen.panelRight(), screen.panelWidth(),
+			screen.panelLeft(), screen.panelRight(), screen.panelWidth(),
             controlW, false
 		);
         layout = SettingsRowReverts.reserveLabelSpace(layout, getter instanceof SettingsDefaults.Toggle);
@@ -334,23 +302,13 @@ final class SettingsRowControls {
 		buttonRef[0] = btn;
 		screen.addSettingsWidget(btn);
 		SettingsContentRows.bindContentWidgetActive(screen, btn, buttonEnabled);
-		screen.searchRowTextAllowed = true;
 		int extra = SettingsContentRows.addRowText(
 			screen, y, label, description, layout.innerX(), layout.labelW(), UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, null, enabledSupplier
 		);
-		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
-		if (!screen.searchFilterMode) {
-			toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
-			btn.setY(y + Math.max(0, (rowHeight - rowH) / 2));
-		}
-		if (screen.searchFilterMode) {
-			int centeredY = searchControlY(y, rowHeight, rowH);
-			toggle.setY(centeredY + (rowH - toggleH) / 2);
-			btn.setY(centeredY);
-			String meta = screen.currentSearchMetaLine();
-			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowHeight);
-		} else if (screen.matchesJumpHighlight(label)) {
+		toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
+		btn.setY(y + Math.max(0, (rowHeight - rowH) / 2));
+		if (screen.matchesJumpHighlight(label)) {
 			screen.setJumpHighlightBounds(
 				layout.innerX() - 6,
 				y - 3,
@@ -361,22 +319,7 @@ final class SettingsRowControls {
 
 		SettingsRowReverts.add(screen, toggle, label);
 		SettingsServerRestriction.addLock(screen, toggle, label);
-		return y + rowH + rowGap + extra + screen.searchResultExtraGap();
-	}
-
-	static int addToggleRowWithKeybindButton(
-		SettingsScreen screen,
-		int y,
-		int rowH,
-		int rowGap,
-		String label,
-		String description,
-		BooleanSupplier getter,
-		Consumer<Boolean> setter,
-		boolean enabled,
-		KeyMapping mapping
-	) {
-		return addToggleRowWithKeybindButton(screen, y, rowH, rowGap, label, description, getter, setter, enabledSupplier(enabled), mapping);
+		return y + rowH + rowGap + extra;
 	}
 
 	static int addToggleRowWithKeybindButton(
@@ -391,20 +334,13 @@ final class SettingsRowControls {
 		BooleanSupplier enabledSupplier,
 		KeyMapping mapping
 	) {
-		if (!screen.matchesSearchRow(label, description)) {
-			return y;
-		}
-		y = screen.flushSearchHeaders(y);
 		boolean enabled = enabledNow(enabledSupplier);
 		int toggleW = Math.max(42, rowH * 2);
 		int toggleH = Math.max(14, rowH - 2);
-		if (screen.searchFilterMode) {
-			return addSearchToggleOnlyRow(screen, y, rowH, rowGap, label, description, getter, setter, enabledSupplier, toggleW, toggleH);
-		}
 		int preferredButtonW = 74;
 		int controlW = Math.max(SettingsContentRows.controlWidthForRows(screen), toggleW + 8 + preferredButtonW);
 		SettingsContentLayout.RowLayout layout = SettingsContentLayout.rowLayout(
-			screen.searchFilterMode, screen.panelLeft(), screen.panelRight(), screen.panelWidth(),
+			screen.panelLeft(), screen.panelRight(), screen.panelWidth(),
             controlW, false
 		);
         layout = SettingsRowReverts.reserveLabelSpace(layout, getter instanceof SettingsDefaults.Toggle);
@@ -423,23 +359,13 @@ final class SettingsRowControls {
 		screen.addSettingsWidget(btn);
 		SettingsContentRows.bindContentWidgetActive(screen, btn, enabledSupplier);
 		screen.putTip(btn, "Click, then press a key or mouse button to bind it.", "Press Esc while rebinding to clear it to Unbound.");
-		screen.searchRowTextAllowed = true;
 		int extra = SettingsContentRows.addRowText(
 			screen, y, label, description, layout.innerX(), layout.labelW(), UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, null, enabledSupplier
 		);
-		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
-		if (!screen.searchFilterMode) {
-			toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
-			btn.setY(y + Math.max(0, (rowHeight - rowH) / 2));
-		}
-		if (screen.searchFilterMode) {
-			int centeredY = searchControlY(y, rowHeight, rowH);
-			toggle.setY(centeredY + (rowH - toggleH) / 2);
-			btn.setY(centeredY);
-			String meta = screen.currentSearchMetaLine();
-			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowHeight);
-		} else if (screen.matchesJumpHighlight(label)) {
+		toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
+		btn.setY(y + Math.max(0, (rowHeight - rowH) / 2));
+		if (screen.matchesJumpHighlight(label)) {
 			screen.setJumpHighlightBounds(
 				layout.innerX() - 6,
 				y - 3,
@@ -450,43 +376,7 @@ final class SettingsRowControls {
 
 		SettingsRowReverts.add(screen, toggle, label);
 		SettingsServerRestriction.addLock(screen, toggle, label);
-		return y + rowH + rowGap + extra + screen.searchResultExtraGap();
-	}
-
-	private static int addSearchToggleOnlyRow(
-		SettingsScreen screen,
-		int y,
-		int rowH,
-		int rowGap,
-		String label,
-		String description,
-		BooleanSupplier getter,
-		Consumer<Boolean> setter,
-		BooleanSupplier enabledSupplier,
-		int toggleW,
-		int toggleH
-	) {
-		boolean enabled = enabledNow(enabledSupplier);
-		SettingsContentLayout.RowLayout layout = SettingsContentLayout.rowLayout(
-			true, screen.panelLeft(), screen.panelRight(), screen.panelWidth(), toggleW, false
-		);
-        layout = SettingsRowReverts.reserveLabelSpace(layout, getter instanceof SettingsDefaults.Toggle);
-		UiToggle toggle = new UiToggle(layout.controlX(), y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
-		toggle.active = enabled;
-		screen.addSettingsWidget(toggle);
-		SettingsContentRows.bindContentWidgetActive(screen, toggle, enabledSupplier);
-		screen.searchRowTextAllowed = true;
-		int extra = SettingsContentRows.addRowText(
-			screen, y, label, description, layout.innerX(), layout.labelW(), UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, null, enabledSupplier
-		);
-		screen.searchRowTextAllowed = false;
-		int rowHeight = rowH + extra;
-		toggle.setY(searchControlY(y, rowHeight, toggleH));
-		String meta = screen.currentSearchMetaLine();
-		screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowHeight);
-		SettingsRowReverts.add(screen, toggle, label);
-		SettingsServerRestriction.addLock(screen, toggle, label);
-		return y + rowHeight + rowGap + screen.searchResultExtraGap();
+		return y + rowH + rowGap + extra;
 	}
 
     private static void addKeybindRevert(SettingsScreen screen, UiButton button, KeyMapping mapping, String label) {

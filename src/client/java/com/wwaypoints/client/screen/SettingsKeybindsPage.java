@@ -55,12 +55,8 @@ final class SettingsKeybindsPage {
 	private static int addCycleOptionsRow(SettingsScreen screen, int y, int rowH, int rowGap, ModConfig cfg) {
 		String label = "Cycle Options";
 		String description = "Press the keybind to cycle through these options from left to right.";
-		if (!screen.matchesSearchRow(label, description)) {
-			return y;
-		}
-		y = screen.flushSearchHeaders(y);
 		SettingsContentLayout.RowLayout layout = SettingsContentLayout.rowLayout(
-			screen.searchFilterMode, screen.panelLeft(), screen.panelRight(), screen.panelWidth(), 0, false
+			screen.panelLeft(), screen.panelRight(), screen.panelWidth(), 0, false
 		);
 		int innerX = layout.innerX();
 		int innerW = layout.innerW();
@@ -68,22 +64,17 @@ final class SettingsKeybindsPage {
 			KeyMapping mapping = WaypointsClient.getHideWaypointsKey();
 			return mapping != null && !mapping.isUnbound();
 		};
-		screen.searchRowTextAllowed = true;
 		int extra = SettingsContentRows.addRowText(screen, y, label, description, innerX, Math.max(1, innerW - SettingsRowReverts.LABEL_SPACE),
 			UiTheme.TEXT, UiTheme.TEXT_SUBTLE, rowH, null, enabled);
-		screen.searchRowTextAllowed = false;
 
 		int editorY = y + rowH + extra + 4;
 		HideWaypointCycleEditor cycleEditor = new HideWaypointCycleEditor(innerX, editorY, innerW, 58, cfg);
 		screen.addSettingsWidget(cycleEditor);
 		SettingsContentRows.bindContentWidgetActive(screen, cycleEditor, enabled);
 		SettingsRowReverts.add(screen, cycleEditor, label);
-		if (screen.searchFilterMode) {
-			String meta = screen.currentSearchMetaLine();
-			screen.addSearchJumpTarget(meta, label, innerX, y, innerW, cycleEditor.getY() + cycleEditor.getHeight() - y);
-		} else if (screen.matchesJumpHighlight(label)) {
+		if (screen.matchesJumpHighlight(label)) {
 			screen.setJumpHighlightBounds(innerX - 6, y - 3, innerW + 12, cycleEditor.getY() + cycleEditor.getHeight() - y + 6);
 		}
-		return cycleEditor.getY() + cycleEditor.getHeight() + rowGap + screen.searchResultExtraGap();
+		return cycleEditor.getY() + cycleEditor.getHeight() + rowGap;
 	}
 }

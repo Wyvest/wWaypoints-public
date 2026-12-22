@@ -226,14 +226,6 @@ class SettingsSearchUtilTest {
 	}
 
 	@Test
-	void searchMetaUsesNavigationContextForTabbedPages() {
-		assertEquals("Preferences / Hoplite", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.HOPLITE, "Hoplite"));
-		assertEquals("Preferences / Keybinds / Extras", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.KEYBINDS, "Extras"));
-		assertEquals("Preferences / Extras", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.HOPLITE_EXTRAS, "Extras"));
-		assertEquals("Data / Waypoints", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.IMPORT, "Waypoints"));
-	}
-
-	@Test
 	void presentationKeepsAllRankedSettingsAndDeduplicatesMenuActions() {
 		var results = new java.util.ArrayList<SettingsSearchResult>();
 		for (int i = 0; i < 20; i++) results.add(new SettingsSearchResult(

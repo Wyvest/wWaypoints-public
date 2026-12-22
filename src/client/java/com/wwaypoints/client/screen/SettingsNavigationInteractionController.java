@@ -18,12 +18,6 @@ final class SettingsNavigationInteractionController {
 			rowActionTarget.action().run();
 			return true;
 		}
-		SettingsSearchJumpTarget searchTarget = SettingsSearchInteractionCoordinator.findSearchJumpTargetAt(screen, (int)scaled.x(), (int)scaled.y());
-		if (searchTarget != null) {
-			SettingsKeybindCaptureController.cancel(screen, false);
-			SettingsSearchCoordinator.openResult(screen, new SettingsSearchEntry(searchTarget.page(), searchTarget.section(), searchTarget.label(), "", 0));
-			return true;
-		}
 		SettingsHeader headerLink = SettingsSearchInteractionCoordinator.findClickableHeaderAt(screen, (int)scaled.x(), (int)scaled.y());
 		if (headerLink != null && headerLink.targetPage() != null) {
 			SettingsKeybindCaptureController.cancel(screen, false);

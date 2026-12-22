@@ -169,28 +169,20 @@ final class SettingsContentLayout {
 	}
 
 	static RowLayout rowLayout(
-		boolean searchFilterMode,
 		int panelLeft,
 		int panelRight,
 		int panelWidth,
 		int controlWidth,
 		boolean allowStack
 	) {
-		int pad = searchFilterMode ? 40 : 24;
+		int pad = 24;
 		int innerX = panelLeft + pad;
 		int innerW = Math.max(1, panelWidth - pad * 2);
-		int gap = searchFilterMode ? 18 : 12;
-		boolean stackControl = allowStack && !searchFilterMode && innerW < controlWidth + gap + 160;
+		int gap = 12;
+		boolean stackControl = allowStack && innerW < controlWidth + gap + 160;
 		int resolvedControlW = controlWidth;
-		int controlX;
-		int labelW;
-		if (searchFilterMode) {
-			controlX = panelRight - pad - resolvedControlW;
-			labelW = Math.max(160, controlX - innerX - gap);
-		} else {
-			controlX = panelRight - pad - resolvedControlW;
-			labelW = Math.max(0, controlX - innerX - gap);
-		}
+		int controlX = panelRight - pad - resolvedControlW;
+		int labelW = Math.max(0, controlX - innerX - gap);
 		if (controlX + controlWidth > panelRight - pad) {
 			controlX = panelRight - pad - controlWidth;
 			labelW = Math.max(0, controlX - innerX - gap);

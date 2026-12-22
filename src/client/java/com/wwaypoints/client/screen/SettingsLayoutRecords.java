@@ -58,7 +58,6 @@ final class RowText {
 	final String description;
 	final Component labelComponent;
 	final Component descriptionComponent;
-	final String meta;
 	final int boxHeight;
 	final int x;
 	final int w;
@@ -67,8 +66,8 @@ final class RowText {
 	final Runnable action;
 	final BooleanSupplier enabledSupplier;
 
-	RowText(int y, String label, String description, String meta, int boxHeight, int x, int w, int labelColor, int descColor, Runnable action) {
-		this(y, label, description, null, null, meta, boxHeight, x, w, labelColor, descColor, action, null);
+	RowText(int y, String label, String description, int boxHeight, int x, int w, int labelColor, int descColor, Runnable action) {
+		this(y, label, description, null, null, boxHeight, x, w, labelColor, descColor, action, null);
 	}
 
 	RowText(
@@ -77,7 +76,6 @@ final class RowText {
 		String description,
 		Component labelComponent,
 		Component descriptionComponent,
-		String meta,
 		int boxHeight,
 		int x,
 		int w,
@@ -85,7 +83,7 @@ final class RowText {
 		int descColor,
 		Runnable action
 	) {
-		this(y, label, description, labelComponent, descriptionComponent, meta, boxHeight, x, w, labelColor, descColor, action, null);
+		this(y, label, description, labelComponent, descriptionComponent, boxHeight, x, w, labelColor, descColor, action, null);
 	}
 
 	RowText(
@@ -94,7 +92,6 @@ final class RowText {
 		String description,
 		Component labelComponent,
 		Component descriptionComponent,
-		String meta,
 		int boxHeight,
 		int x,
 		int w,
@@ -108,7 +105,6 @@ final class RowText {
 		this.description = description;
 		this.labelComponent = labelComponent;
 		this.descriptionComponent = descriptionComponent;
-		this.meta = meta;
 		this.boxHeight = boxHeight;
 		this.x = x;
 		this.w = w;

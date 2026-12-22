@@ -49,7 +49,7 @@ class SettingsSearchHighlightTest {
 	}
 
 	private static RowText row(int y, String label) {
-		return new RowText(y, label, "Description", null, 26, 224, 320, 0, 0, null);
+		return new RowText(y, label, "Description", 26, 224, 320, 0, 0, null);
 	}
 
 	@Test

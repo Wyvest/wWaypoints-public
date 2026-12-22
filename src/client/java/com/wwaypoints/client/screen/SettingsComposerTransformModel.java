@@ -83,7 +83,6 @@ final class SettingsComposerTransformModel {
 		screen.composerResizeStartCenterWorldX = (screen.composerResizeGroupCenterX - SettingsComposerCanvasViewport.canvasViewCenterX(screen)) / previewScale;
 		screen.composerResizeStartCenterWorldY = (screen.composerResizeGroupCenterY - SettingsComposerCanvasViewport.canvasViewCenterY(screen, cfg)) / previewScale;
 		double startR = Math.max(6.0, Math.hypot(mouseX - screen.composerResizeGroupCenterX, mouseY - screen.composerResizeGroupCenterY));
-		screen.composerResizeStartDistance = startR;
 		screen.composerResizeCenterX = screen.composerResizeGroupCenterX;
 		screen.composerResizeCenterY = screen.composerResizeGroupCenterY;
 		screen.composerResizeOutX = (mouseX - screen.composerResizeGroupCenterX) / startR;

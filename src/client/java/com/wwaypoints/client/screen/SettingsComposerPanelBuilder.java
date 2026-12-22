@@ -16,7 +16,6 @@ final class SettingsComposerPanelBuilder {
       screen.composerPresetResetButton = null;
       screen.composerApplyPresetButton = null;
       screen.composerRowH = rowH;
-      screen.composerRowGap = rowGap;
       if (screen.searchIndexingMode) {
          // Search indexing must only collect static entries. Preparing composer state can fill
          // missing elements and save them into whichever preset the screen was editing.
@@ -55,10 +54,6 @@ final class SettingsComposerPanelBuilder {
          } else if (!screen.specialStylistActive()) {
             SettingsComposerPresetActions.buildLabelPresetBar(screen, barLeft, propsLeft, barRight, startY, presetBarH);
          }
-         screen.composerPalettePanelX = outerX;
-         screen.composerPalettePanelY = areaY;
-         screen.composerPalettePanelW = 0;
-         screen.composerPalettePanelH = 0;
          screen.composerLayersPanelX = layout.layersX();
          screen.composerLayersPanelY = layout.layersY();
          screen.composerLayersPanelW = layout.layersW();
@@ -83,9 +78,7 @@ final class SettingsComposerPanelBuilder {
          if (screen.composerSelection.isEmpty()) {
             screen.composerPropsTitle = "Global";
             screen.composerPropsTitleIcon = SettingsScreen.NAV_GLOBAL_ICON;
-            screen.composerPropsTitleX = screen.composerPropsPanelX + 8;
             screen.composerPropsTitleY = chkH;
-            screen.composerPropsTitleW = screen.composerPropsPanelW - 16;
             chkH += 42 - headerInset;
             if (screen.detachedStylistActive()) {
                chkH = screen.composerAddDetachedWaypointNameControl(chkH, rowH, rowGap);

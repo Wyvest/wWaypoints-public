@@ -14,7 +14,7 @@ final class SettingsSharingPage {
 	}
 
 	static void build(SettingsScreen screen, int startY, int btnH, int rowGap) {
-		int y = screen.searchIndexingMode || screen.searchFilterMode
+		int y = screen.searchIndexingMode
             ? SettingsContentRows.addHeader(screen, startY, "Sharing") : startY;
 		if (screen.searchIndexingMode) {
 			y = addVerificationRow(screen, y, btnH, rowGap, "Sharing automatically uses your signed-in Minecraft account. Connect Patreon for extra features.");
@@ -53,7 +53,7 @@ final class SettingsSharingPage {
 	}
 
 	private static int addMembershipRow(SettingsScreen screen, int y, int btnH, int rowGap, SharingAuthService.Snapshot state) {
-		if (!screen.searchIndexingMode && !screen.searchFilterMode) {
+		if (!screen.searchIndexingMode) {
 			if (state != null && state.patreonConnected()) {
                 return SettingsSharingAccountHeader.add(screen, y, rowGap, state,
                     SettingsSharingMembershipCard::openPlans, () -> signOut(screen));

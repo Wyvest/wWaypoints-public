@@ -18,9 +18,7 @@ final class SettingsComposerSelectionControls {
       ElementStyle style = screen.composerStyle(selected);
       screen.composerPropsTitle = screen.composerKindLabel(screen.composerSelectedKind);
       screen.composerPropsTitleIcon = screen.composerLayerIcon(screen.composerSelectedKind);
-      screen.composerPropsTitleX = screen.composerPropsPanelX + 8;
       screen.composerPropsTitleY = y;
-      screen.composerPropsTitleW = screen.composerPropsPanelW - 16;
       y += 42;
       if (!screen.composerIsVisible(comp, screen.composerSelectedKind)) {
          return screen.composerAddDisabledLayerNotice(y, rowH, rowGap, cfg, comp, screen.composerSelectedKind);

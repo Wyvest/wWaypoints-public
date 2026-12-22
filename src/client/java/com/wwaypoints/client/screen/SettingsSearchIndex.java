@@ -1,16 +1,12 @@
 package com.wwaypoints.client.screen;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.function.BiConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.Font;
-import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 
 @Environment(EnvType.CLIENT)
 final class SettingsSearchIndex {
@@ -149,128 +145,6 @@ final class SettingsSearchIndex {
 
 	static String settingKey(SettingsScreen.Page page, String section, String label) {
 		return SettingsSearchUtil.settingKey(page != null ? page.label : "", section, label);
-	}
-
-	static boolean matchesRow(
-		boolean searchFilterMode,
-		String query,
-		Collection<String> activeSearchResultKeys,
-		SettingsScreen.Page searchBuildPage,
-		String currentSectionHeader,
-		String label,
-		String description
-	) {
-		if (!searchFilterMode || !isActive(query)) {
-			return true;
-		}
-		if (activeSearchResultKeys != null && !activeSearchResultKeys.isEmpty()) {
-			return activeSearchResultKeys.contains(settingKey(searchBuildPage, currentSectionHeader, label));
-		}
-		SettingsSearchEntry entry = new SettingsSearchEntry(searchBuildPage, currentSectionHeader, label, description, 0);
-		String normalizedQuery = SettingsSearchUtil.normalizeText(query);
-		return normalizedQuery.isEmpty() || score(entry, normalizedQuery, normalizedQuery.split("\\s+")) > Integer.MIN_VALUE;
-	}
-
-	static String metaLine(boolean searchFilterMode, SettingsScreen.Page page, String currentSectionHeader) {
-		if (!searchFilterMode || page == null) {
-			return null;
-		}
-		String pageLabel = metaPageLabel(page);
-		String section = currentSectionHeader;
-		return section != null && !section.isBlank() && !section.equalsIgnoreCase(page.label) && !section.equalsIgnoreCase(pageLabel)
-			&& !pageLabel.toLowerCase(java.util.Locale.ROOT).endsWith(" / " + section.toLowerCase(java.util.Locale.ROOT))
-			? pageLabel + " / " + section
-			: pageLabel;
-	}
-
-	private static String metaPageLabel(SettingsScreen.Page page) {
-		if (page == null) {
-			return "";
-		}
-		String title = SettingsNavigationModel.sidebarLabelFor(SettingsNavigationModel.sidebarOf(page));
-		for (SettingsSidebarEntry entry : SettingsNavigationModel.sidebarEntries()) {
-			if (entry.page == SettingsNavigationModel.sidebarOf(page)) {
-				if (page == SettingsScreen.Page.IMPORT) return "Data";
-				return entry.group + " / " + (entry.title != null ? entry.title : title);
-			}
-		}
-		return title;
-	}
-
-	static int metaLineHeight(Font font, String meta, int width) {
-		if (meta == null || meta.isBlank() || font == null) {
-			return 0;
-		}
-		int w = Math.max(1, width);
-		int lineH = 9;
-		int lineGap = 1;
-		List<FormattedCharSequence> metaLines = font.split(Component.literal(meta), w);
-		int metaCount = Math.max(1, metaLines.size());
-		return metaCount * lineH + Math.max(0, metaCount - 1) * lineGap + 3;
-	}
-
-	static int titleOffset(Font font, String meta, int width) {
-		return 2 + metaLineHeight(font, meta, width);
-	}
-
-	static int resultExtraGap(boolean searchFilterMode) {
-		return searchFilterMode ? 12 : 0;
-	}
-
-	static SettingsSearchJumpTarget jumpTarget(
-		SettingsScreen.Page page,
-		String section,
-		String label,
-		int x,
-		int y,
-		int width,
-		Font font,
-		int rowH
-	) {
-		return new SettingsSearchJumpTarget(page, section, label, x, y, Math.max(18, width), font != null ? 9 + 4 : rowH);
-	}
-
-	static SettingsSearchJumpTarget jumpTargetAt(
-		List<SettingsSearchJumpTarget> targets,
-		int mouseX,
-		int mouseY,
-		int contentScroll,
-		int contentTop,
-		int contentBottom
-	) {
-		if (targets == null || targets.isEmpty()) {
-			return null;
-		}
-		for (SettingsSearchJumpTarget target : targets) {
-			int yy = target.y() - contentScroll;
-			if (yy + target.h() >= contentTop
-				&& yy <= contentBottom
-				&& mouseX >= target.x()
-				&& mouseX <= target.x() + target.w()
-				&& mouseY >= yy
-				&& mouseY <= yy + target.h()) {
-				return target;
-			}
-		}
-
-		return null;
-	}
-
-	static SettingsSearchJumpTarget jumpTargetForRow(List<SettingsSearchJumpTarget> targets, SettingsScreen.Page page, RowText row) {
-		if (targets == null || targets.isEmpty() || row == null) {
-			return null;
-		}
-		for (SettingsSearchJumpTarget target : targets) {
-			if (target.page() == page
-				&& target.x() == row.x
-				&& target.label().equals(row.label)
-				&& target.y() >= row.y
-				&& target.y() <= row.y + Math.max(1, row.boxHeight)) {
-				return target;
-			}
-		}
-
-		return null;
 	}
 
 	static boolean matchesJumpHighlight(

@@ -1,7 +1,5 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.client.ModConfig;
-import com.wwaypoints.client.label.compose.AngleVisibility;
 import com.wwaypoints.client.label.compose.DistanceElement;
 import com.wwaypoints.client.label.compose.ElementStyle;
 import com.wwaypoints.client.label.compose.IconElement;
@@ -40,12 +38,6 @@ final class SettingsComposerElementModel {
 		if (element instanceof ShapeElement shape) {
 			shape.visible = visible;
 		}
-	}
-
-	static float contentScale(ModConfig cfg, String kind, Object element) {
-		if (cfg == null || element == null) return 1.0F;
-		float base = "distance".equals(kind) ? cfg.distanceContentScale : cfg.labelContentScale;
-		return Mth.clamp(base * scale(element), 0.1F, 8.0F);
 	}
 
 	static float scale(Object element) {
@@ -161,19 +153,6 @@ final class SettingsComposerElementModel {
 		}
 		ShapeElement shape = comp.shape;
 		return shape != null && (shape.coloredFill || shape.coloredOutline);
-	}
-
-	static AngleVisibility angleVisibility(Object element) {
-		if (element instanceof IconElement icon) {
-			return icon.angleVisibility;
-		}
-		if (element instanceof TextElement text) {
-			return text.angleVisibility;
-		}
-		if (element instanceof DistanceElement distance) {
-			return distance.angleVisibility;
-		}
-		return element instanceof ShapeElement shape ? shape.angleVisibility : new AngleVisibility();
 	}
 
 	static boolean hideWhenNear(Object element) {

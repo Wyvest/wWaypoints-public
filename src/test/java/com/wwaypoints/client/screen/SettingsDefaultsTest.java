@@ -93,7 +93,7 @@ class SettingsDefaultsTest {
         assertFalse(range.differsFromDefault());
     }
     @Test void labelSpaceDoesNotMoveOrShrinkControls() {
-        var row = SettingsContentLayout.rowLayout(false, 0, 600, 600, 140, true);
+        var row = SettingsContentLayout.rowLayout(0, 600, 600, 140, true);
         var reserved = SettingsRowReverts.reserveLabelSpace(row, true);
         assertEquals(row.controlX(), reserved.controlX());
         assertEquals(row.controlW(), reserved.controlW());

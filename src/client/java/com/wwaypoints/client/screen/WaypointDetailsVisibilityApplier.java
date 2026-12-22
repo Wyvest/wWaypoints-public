@@ -117,9 +117,6 @@ final class WaypointDetailsVisibilityApplier {
 		setWidgetVisibleAndActive(controls.throughWallsRow(), showBlockSettings, showBlockSettings && state.blockEnabled() && !state.blockSettingsLocked());
 		setWidgetVisibleAndActive(controls.outlineThicknessSlider(), false, false);
 		controls.outlineThicknessSlider().refresh();
-		setWidgetVisibleAndActive(controls.iconScaleSlider(), false, false);
-		controls.iconScaleSlider().refresh();
-		setWidgetVisibleAndActive(controls.showDistanceRow(), false, false);
 		boolean showFade = state.showQuickLabelFadeRange()
 			&& state.supportsLabels()
 			&& !state.folderSelected()
@@ -159,8 +156,6 @@ final class WaypointDetailsVisibilityApplier {
 		setWidgetVisibleAndActive(controls.labelTypeDropdown(), false, false);
 		setWidgetVisibleAndActive(controls.iconButton(), false, false);
 		setWidgetVisibleAndActive(controls.labelFadeRangeSlider(), false, false);
-		setWidgetVisibleAndActive(controls.showDistanceRow(), false, false);
-		setWidgetVisibleAndActive(controls.iconScaleSlider(), false, false);
 		setWidgetVisibleAndActive(controls.openClumpToggleButton(), false, false);
 		setWidgetVisibleAndActive(controls.deleteOnArrivalToggleButton(), false, false);
 		setWidgetVisibleAndActive(controls.propertiesHeaderWidget(), false, false);
@@ -303,8 +298,6 @@ final class WaypointDetailsVisibilityApplier {
 		AbstractWidget iconButton,
 		ToggleRowWidget throughWallsRow,
 		WaypointRangedFloatSlider outlineThicknessSlider,
-		WaypointRangedFloatSlider iconScaleSlider,
-		ToggleRowWidget showDistanceRow,
 		UiRangeSlider labelFadeRangeSlider,
 		DetailsScrollState detailsScrollState
 	) {

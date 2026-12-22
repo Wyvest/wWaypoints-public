@@ -14,7 +14,6 @@ public final class WaypointCreationStyle {
 	/** Suppress labels in this unsaved draft while retaining the selected preset. */
 	public boolean hiddenLabel = false;
 
-	public boolean showDistance = true;
 	public boolean blockThroughWalls = false;
 
 	/** -1 means "use global default". */
@@ -23,8 +22,6 @@ public final class WaypointCreationStyle {
 	public int fillOpacityPercent = -1;
 	/** Null means "use global default". */
 	public Float outlineThickness = null;
-	/** Null means "use global default". */
-	public Float iconScale = null;
 	/** Null means "use global default". */
 	public Float labelFadeStartBlocks = null;
 	/** Null means "use global default". */
@@ -50,12 +47,10 @@ public final class WaypointCreationStyle {
 		iconId = source.iconId;
 		presetId = source.presetId;
 		hiddenLabel = source.hiddenLabel;
-		showDistance = source.showDistance;
 		blockThroughWalls = source.blockThroughWalls;
 		outlineOpacityPercent = source.outlineOpacityPercent;
 		fillOpacityPercent = source.fillOpacityPercent;
 		outlineThickness = source.outlineThickness;
-		iconScale = source.iconScale;
 		labelFadeStartBlocks = source.labelFadeStartBlocks;
 		labelFadeEndBlocks = source.labelFadeEndBlocks;
 	}
@@ -68,7 +63,6 @@ public final class WaypointCreationStyle {
 		style.hiddenLabel = LabelPresetStore.isBlockOnlyPreset(preset);
 		style.displayMode = style.hiddenLabel ? Waypoint.DisplayMode.BLOCK_ONLY
 			: preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY;
-		style.showDistance = preset.globals == null || preset.globals.showDistance;
 		style.blockThroughWalls = preset.blockThroughWalls;
 		style.outlineOpacityPercent = preset.outlineOpacityPercent;
 		style.fillOpacityPercent = preset.fillOpacityPercent;

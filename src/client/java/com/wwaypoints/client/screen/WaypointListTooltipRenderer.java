@@ -54,7 +54,6 @@ final class WaypointListTooltipRenderer {
 			screen.deleteButton,
 			screen.iconButton,
 			screen.folderKeybindRow,
-			screen.showDistanceRow,
 			screen.throughWallsRow,
 			screen.labelTypeDropdown
 		);
@@ -80,7 +79,6 @@ final class WaypointListTooltipRenderer {
 		AbstractWidget deleteButton,
 		AbstractWidget iconButton,
 		AbstractWidget folderKeybindRow,
-		AbstractWidget showDistanceRow,
 		AbstractWidget throughWallsRow,
 		AbstractWidget labelTypeDropdown
 	) {
@@ -125,10 +123,6 @@ final class WaypointListTooltipRenderer {
 		}
 		if (folderKeybindRow != null && WidgetVisibility.get(folderKeybindRow) && folderKeybindRow.isHovered()) {
 			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Press to bind a keyboard shortcut for this folder in this world. Esc, Backspace, or Delete clears it."), tooltipMouseX, tooltipMouseY);
-			return;
-		}
-		if (showDistanceRow != null && WidgetVisibility.get(showDistanceRow) && showDistanceRow.isHovered()) {
-			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Show Distance: shows compact distance below labels (e.g. \"1.0K\")."), tooltipMouseX, tooltipMouseY);
 			return;
 		}
 		if (labelTypeDropdown != null && WidgetVisibility.get(labelTypeDropdown) && labelTypeDropdown.isHovered()) {

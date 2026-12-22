@@ -112,18 +112,6 @@ final class WaypointListBlockLabelEditActions {
 		return d != null ? d.blockThroughWalls : global;
 	}
 
-	static boolean getCurrentEditShowDistanceEffective(WaypointListScreen screen) {
-		boolean global = WaypointsClient.getConfig().showDistance;
-		Waypoint anchor = screen.currentEditAnchor();
-		if (anchor != null) {
-			return anchor.hasShowDistanceOverride()
-				? Boolean.TRUE.equals(anchor.getShowDistanceOverride())
-				: global;
-		}
-		WaypointCreationStyle d = screen.createDraftStyle();
-		return d != null ? d.showDistance : global;
-	}
-
 	static float globalLabelFadeStart() {
 		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg == null || cfg.labelFadeStartBlocks == null || !Float.isFinite(cfg.labelFadeStartBlocks)) {
@@ -307,69 +295,6 @@ final class WaypointListBlockLabelEditActions {
 		return WaypointListDisplayText.outlineThicknessLabel(global, value, overridden);
 	}
 
-	static Component labelScaleOverrideLabel(WaypointListScreen screen, float value) {
-		float global = WaypointsClient.getConfig().iconScale;
-		WaypointCreationStyle d = screen.createDraftStyle();
-		Waypoint anchor = screen.currentEditAnchor();
-		boolean overridden = anchor != null ? anchor.hasIconScaleOverride() : (d != null && d.iconScale != null);
-		return WaypointListDisplayText.labelScaleOverrideLabel(global, value, overridden);
-	}
-
-	static void toggleShowDistance(WaypointListScreen screen) {
-		ModConfig cfg = WaypointsClient.getConfig();
-		boolean global = cfg != null && cfg.showDistance;
-		boolean cur;
-		if (screen.isBulkEditActive()) {
-			List<Waypoint> selection = screen.currentBulkEditSelection();
-			cur = !selection.isEmpty() && selection.stream().allMatch(waypoint ->
-				waypoint.hasShowDistanceOverride() ? Boolean.TRUE.equals(waypoint.getShowDistanceOverride()) : global
-			);
-		} else {
-			cur = screen.selected != null
-				? (screen.selected.hasShowDistanceOverride() ? Boolean.TRUE.equals(screen.selected.getShowDistanceOverride()) : global)
-				: getCurrentEditShowDistanceEffective(screen);
-		}
-		boolean next = !cur;
-		if (screen.isBulkEditActive()) {
-			if (screen.isCurrentEditLocked()) {
-				screen.updateActionButtons();
-				return;
-			}
-			screen.pushUndoState();
-			for (Waypoint waypoint : screen.currentBulkEditSelection()) {
-				if (waypoint == null) {
-					continue;
-				}
-				if (next == global) {
-					waypoint.clearShowDistanceOverride();
-				} else {
-					waypoint.setShowDistanceOverride(next);
-				}
-			}
-			WaypointsClient.saveWaypoints();
-		} else if (screen.selected != null) {
-			if (screen.isSelectedLockedIncludingContainers()) {
-				screen.updateActionButtons();
-				return;
-			}
-			screen.pushUndoState();
-			if (next == global) {
-				screen.selected.clearShowDistanceOverride();
-			} else {
-				screen.selected.setShowDistanceOverride(next);
-			}
-			WaypointsClient.saveWaypoints();
-		}
-		if (screen.selected == null) {
-			WaypointCreationStyle d = screen.createDraftStyle();
-			if (d != null) {
-				screen.createDraftStyleTouched = true;
-				d.showDistance = next;
-			}
-		}
-		screen.updateActionButtons();
-	}
-
 	static void toggleRenderThroughBlocks(WaypointListScreen screen) {
 		ModConfig cfg = WaypointsClient.getConfig();
 		boolean global = cfg != null && cfg.renderThroughWalls;
@@ -473,58 +398,6 @@ final class WaypointListBlockLabelEditActions {
 			screen.selected.clearOutlineThicknessOverride();
 		} else {
 			screen.selected.setOutlineThicknessOverride(value);
-		}
-		WaypointsClient.saveWaypoints();
-	}
-
-	static float getSelectedIconScale(WaypointListScreen screen) {
-		float global = WaypointsClient.getConfig().iconScale;
-		Waypoint anchor = screen.currentEditAnchor();
-		if (anchor == null) {
-			WaypointCreationStyle d = screen.createDraftStyle();
-			return (d != null && d.iconScale != null && Float.isFinite(d.iconScale)) ? d.iconScale : global;
-		}
-		return anchor.hasIconScaleOverride() ? anchor.getIconScaleOverride() : global;
-	}
-
-	static void setSelectedIconScale(WaypointListScreen screen, float value) {
-		float global = WaypointsClient.getConfig().iconScale;
-		if (screen.selected == null && !screen.isBulkEditActive()) {
-			WaypointCreationStyle d = screen.createDraftStyle();
-			if (d != null) {
-				screen.createDraftStyleTouched = true;
-				d.iconScale = Math.abs(value - global) < 0.0001f ? null : value;
-			}
-			return;
-		}
-		if (screen.isBulkEditActive()) {
-			if (screen.isCurrentEditLocked()) {
-				screen.updateActionButtons();
-				return;
-			}
-			screen.pushUndoStateForEditIfNeeded("icon-scale");
-			for (Waypoint waypoint : screen.currentBulkEditSelection()) {
-				if (waypoint == null) {
-					continue;
-				}
-				if (Math.abs(value - global) < 0.0001f) {
-					waypoint.clearIconScaleOverride();
-				} else {
-					waypoint.setIconScaleOverride(value);
-				}
-			}
-			WaypointsClient.saveWaypoints();
-			return;
-		}
-		if (screen.isSelectedLockedIncludingContainers()) {
-			screen.updateActionButtons();
-			return;
-		}
-		screen.pushUndoStateForEditIfNeeded("icon-scale");
-		if (Math.abs(value - global) < 0.0001f) {
-			screen.selected.clearIconScaleOverride();
-		} else {
-			screen.selected.setIconScaleOverride(value);
 		}
 		WaypointsClient.saveWaypoints();
 	}

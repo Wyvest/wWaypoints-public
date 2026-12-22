@@ -111,8 +111,6 @@ final class WaypointListDetailsStateController {
 			screen.iconButton,
 			screen.throughWallsRow,
 			screen.outlineThicknessSlider,
-			screen.iconScaleSlider,
-			screen.showDistanceRow,
 			screen.labelFadeRangeSlider,
 			screen.detailsScrollState
 		);

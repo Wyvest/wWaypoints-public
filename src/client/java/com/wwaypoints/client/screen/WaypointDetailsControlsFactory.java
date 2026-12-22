@@ -102,12 +102,6 @@ final class WaypointDetailsControlsFactory {
 		Component iconLabel,
 		Runnable toggleIcon,
 		Supplier<String> currentIconId,
-		Supplier<Float> iconScaleGetter,
-		Consumer<Float> iconScaleSetter,
-		Function<Float, Component> iconScaleLabel,
-		float iconScaleDefault,
-		BooleanSupplier showDistanceGetter,
-		Runnable toggleShowDistance,
 		Supplier<Float> labelFadeStartGetter,
 		Supplier<Float> labelFadeEndGetter,
 		BiConsumer<Float, Float> setLabelFadeRange,
@@ -160,24 +154,6 @@ final class WaypointDetailsControlsFactory {
 		);
 		add(addWidget, registerWidget, iconButton, DetailsColumn.LABEL);
 
-		WaypointRangedFloatSlider iconScaleSlider = new WaypointRangedFloatSlider(
-			x,
-			y,
-			w,
-			buttonHeight,
-			iconScaleGetter,
-			iconScaleSetter,
-			0.5f,
-			4.0f,
-			0.1f,
-			iconScaleLabel,
-			iconScaleDefault
-		);
-		add(addWidget, registerWidget, iconScaleSlider, DetailsColumn.LABEL);
-
-		ToggleRowWidget showDistanceRow = new ToggleRowWidget(x, y, w, buttonHeight, "Show Distance", showDistanceGetter, toggleShowDistance);
-		add(addWidget, registerWidget, showDistanceRow, DetailsColumn.LABEL);
-
 		UiRangeSlider labelFadeRangeSlider = new UiRangeSlider(
 			x,
 			y,
@@ -200,8 +176,6 @@ final class WaypointDetailsControlsFactory {
 			labelCustomizeButton,
 			labelTypeDropdown,
 			iconButton,
-			iconScaleSlider,
-			showDistanceRow,
 			labelFadeRangeSlider
 		);
 	}
@@ -418,8 +392,6 @@ final class WaypointDetailsControlsFactory {
 		UiButton labelCustomizeButton,
 		UiDropdown<Waypoint.LabelType> labelTypeDropdown,
 		AbstractWidget iconButton,
-		WaypointRangedFloatSlider iconScaleSlider,
-		ToggleRowWidget showDistanceRow,
 		UiRangeSlider labelFadeRangeSlider
 	) {
 	}

@@ -107,7 +107,6 @@ final class WaypointListDetailsRenderCoordinator {
 			screen.dimensionButton,
 			screen.labelTypeDropdown,
 			screen.outlineThicknessSlider,
-			screen.iconScaleSlider,
 			screen.groupCollapseDistanceSlider
 		);
 	}

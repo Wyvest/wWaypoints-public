@@ -19,7 +19,6 @@ class SharedPersistenceTest {
 		WaypointCreationStyle source = new WaypointCreationStyle();
 		source.hiddenLabel = true;
 		source.presetId = "preset";
-		source.iconScale = 1.75f;
 		source.labelFadeStartBlocks = 12.0f;
 		source.labelFadeEndBlocks = 48.0f;
 
@@ -28,7 +27,6 @@ class SharedPersistenceTest {
 		assertNotSame(source, copy);
 		assertTrue(copy.hiddenLabel);
 		assertEquals("preset", copy.presetId);
-		assertEquals(1.75f, copy.iconScale);
 		assertEquals(12.0f, copy.labelFadeStartBlocks);
 		assertEquals(48.0f, copy.labelFadeEndBlocks);
 	}

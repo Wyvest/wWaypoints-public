@@ -106,13 +106,6 @@ final class WaypointListDisplayText {
 		}
 		return Component.literal(String.format(Locale.ROOT, "Outline Thickness: %.1f", value));
 	}
-
-	static Component labelScaleOverrideLabel(float global, float value, boolean overridden) {
-		if (!overridden) {
-			return Component.literal(String.format(Locale.ROOT, "Label Scale: Default (%.1f)", global));
-		}
-		return Component.literal(String.format(Locale.ROOT, "Label Scale: %.1f", value));
-	}
 }
 
 

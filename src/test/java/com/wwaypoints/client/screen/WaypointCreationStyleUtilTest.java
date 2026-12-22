@@ -14,13 +14,11 @@ class WaypointCreationStyleUtilTest {
 	void copyStyleReturnsIndependentDefaults() {
 		WaypointCreationStyle src = new WaypointCreationStyle();
 		src.iconId = "minecraft:stone";
-		src.showDistance = true;
 
 		WaypointCreationStyle copy = WaypointCreationStyleUtil.copyStyle(src);
 
 		assertNotSame(src, copy);
 		assertEquals("minecraft:stone", copy.iconId);
-		assertEquals(src.showDistance, copy.showDistance);
 		assertNotNull(WaypointCreationStyleUtil.copyStyle(null));
 	}
 }

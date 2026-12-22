@@ -559,12 +559,6 @@ final class WaypointListInitControlsCoordinator {
 			WaypointListDisplayText.iconLabel(screen.getCurrentEditIconId()),
 			() -> WaypointListLabelStyleActions.toggleIcon(screen),
 			screen::getCurrentEditIconId,
-			() -> WaypointListBlockLabelEditActions.getSelectedIconScale(screen),
-			value -> WaypointListBlockLabelEditActions.setSelectedIconScale(screen, value),
-			value -> WaypointListBlockLabelEditActions.labelScaleOverrideLabel(screen, value),
-			WaypointsClient.getConfig().iconScale,
-			() -> WaypointListBlockLabelEditActions.getCurrentEditShowDistanceEffective(screen),
-			() -> WaypointListBlockLabelEditActions.toggleShowDistance(screen),
 			() -> WaypointListBlockLabelEditActions.getCurrentEditLabelFadeStartEffective(screen),
 			() -> WaypointListBlockLabelEditActions.getCurrentEditLabelFadeEndEffective(screen),
 			(startBlocks, endBlocks) -> WaypointListBlockLabelEditActions.setCurrentEditLabelFadeRange(screen, startBlocks, endBlocks),
@@ -577,8 +571,6 @@ final class WaypointListInitControlsCoordinator {
 		screen.labelCustomizeButton = controls.labelCustomizeButton();
 		screen.labelTypeDropdown = controls.labelTypeDropdown();
 		screen.iconButton = controls.iconButton();
-		screen.iconScaleSlider = controls.iconScaleSlider();
-		screen.showDistanceRow = controls.showDistanceRow();
 		screen.labelFadeRangeSlider = controls.labelFadeRangeSlider();
 	}
 

@@ -66,6 +66,7 @@ Legacy active settings or restored sign/Toggle Sneak bindings enable it once; ex
 opt-outs survive reload/import. Values every old release saved (hidden potion icons, advanced
 sneak options) are insufficient. `extrasRechecked` runs that check once more on configs an
 earlier, broader migration opted in, and turns Extras off when nothing shows it was used.
+Configs without the `singleWaypointDefaults` key (written by 0.3 through 0.8.1) keep their choice.
 The master gates sign suppression, toggle sneak, Nick Hider and hidden potion HUD icons
 without erasing individual preferences. Vanilla sneak controls remain native while off.
 `ExtraKeybindVisibility` and `KeyBindsListExtrasMixin` filter disabled extra rows before

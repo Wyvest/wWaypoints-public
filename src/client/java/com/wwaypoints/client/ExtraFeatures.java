@@ -34,21 +34,22 @@ public final class ExtraFeatures {
      * Settings a player had to change on purpose. Old releases always saved
      * {@code showHiddenPotionEffectsOnHud=true}, and the toggleSneakImprovements migration writes both
      * advanced sneak options, so those values say nothing about whether the player used extras.
+     * 0.3 through 0.5.3 also saved {@code crawlToggleSneakIndicator=true} by default; since 0.6 the mode is the setting.
      */
     static boolean configured(ModConfig config) {
         return !config.signGuiPopup || config.nickHider || config.sneakKeybindOverrides
-            || config.crawlToggleSneakIndicator
             || config.toggleSneakIndicatorMode != null && config.toggleSneakIndicatorMode != ModConfig.ToggleSneakIndicatorMode.OFF;
     }
 
     /** Whether Extras was only switched on by the earlier migration that adopted every legacy config. */
-    static boolean wronglyAdopted(ModConfig config, boolean toggleBound, boolean signBound, boolean vanillaToggle) {
-        return enabled(config) && !configured(config) && !toggleBound && !signBound && !vanillaToggle;
+    static boolean wronglyAdopted(ModConfig config, boolean toggleBound, boolean signBound) {
+        return enabled(config) && config.legacySingleWaypointDefaults != null && !configured(config)
+            && !toggleBound && !signBound;
     }
 
-    static boolean resolveLegacyBindings(ModConfig config, boolean toggleBound, boolean signBound, boolean vanillaToggle) {
+    static boolean resolveLegacyBindings(ModConfig config, boolean toggleBound, boolean signBound) {
         if (config.extrasEnabled != null) return false;
-        config.extrasEnabled = toggleBound || signBound || vanillaToggle;
+        config.extrasEnabled = toggleBound || signBound;
         return true;
     }
 
@@ -59,10 +60,8 @@ public final class ExtraFeatures {
                 || Arrays.stream(client.options.keyMappings).noneMatch(key -> key == toggle)) return;
             boolean toggleBound = !toggle.isUnbound();
             boolean signBound = !sign.isUnbound();
-            boolean vanillaToggle = client.options.toggleCrouch().get();
-            resolveLegacyBindings(config, toggleBound, signBound, vanillaToggle);
-            // An unbound toggle with vanilla Hold means SneakKeybindMigration never moved the sneak key.
-            if (!config.extrasRechecked && wronglyAdopted(config, toggleBound, signBound, vanillaToggle)) {
+            resolveLegacyBindings(config, toggleBound, signBound);
+            if (!config.extrasRechecked && wronglyAdopted(config, toggleBound, signBound)) {
                 config.extrasEnabled = false;
                 ToggleSneakService.forceDisable(client);
             }

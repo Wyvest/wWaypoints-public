@@ -11,7 +11,6 @@ import net.minecraft.client.gui.components.AbstractWidget;
 final class BlockPropertiesUi {
 	static final int WIDTH = 460;
 	static final int PRESET_HEIGHT = 334;
-	static final int WAYPOINT_HEIGHT = 286;
 	static final int ROW_HEIGHT = 40;
 	static final int ROW_GAP = 8;
 	static final int CONTENT_TOP = 40;

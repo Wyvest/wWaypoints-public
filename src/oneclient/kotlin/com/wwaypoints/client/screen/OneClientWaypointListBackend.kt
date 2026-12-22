@@ -291,7 +291,6 @@ internal class OneClientWaypointListBackend(front: Screen, create: WaypointListS
 
     fun classicX(localX: Float): Double = screen.listLeft + localX / unit.toDouble()
     fun classicY(localY: Float): Double = screen.listTop + localY / unit.toDouble()
-    fun localY(classicY: Double): Float = ((classicY - screen.listTop) * unit).toFloat()
     fun px(units: Number): Float = units.toFloat() * unit
 
     /** Moves a classic header widget onto its OneClient counterpart so drop targets line up. */
@@ -406,19 +405,6 @@ internal class OneClientWaypointListBackend(front: Screen, create: WaypointListS
         return handled
     }
 
-    /** Called by [edit] before the editor changes a waypoint: one undo step per field session. */
-    fun beforeEdit() {
-        if (ready()) screen.pushUndoStateForEditIfNeeded("oneclient:" + (selectedId.value ?: "create"))
-    }
-
-    /** Called by [edit] afterwards: sharing, party colour memory and the list order update as in the classic editor. */
-    fun afterEdit() {
-        if (!ready()) return
-        screen.markDirty()
-        screen.requestRefresh()
-        bump()
-    }
-
     /**
      * Classic input handlers divide event coordinates by `screenScale` (they expect GUI units),
      * so layout-unit positions are scaled up here; otherwise every hit test misses the list.
@@ -459,6 +445,3 @@ internal class OneClientWaypointListBackend(front: Screen, create: WaypointListS
 
 /** Ids of every waypoint in the list's multi-selection (empty for a single selection). */
 internal val selectedIds = mutableStateOf<Set<String>>(emptySet())
-
-/** The classic list's current primary waypoint, if the window is open. */
-internal fun listSelectedWaypoint(): Waypoint? = OneClientWaypointListBackend.current?.screen?.selected

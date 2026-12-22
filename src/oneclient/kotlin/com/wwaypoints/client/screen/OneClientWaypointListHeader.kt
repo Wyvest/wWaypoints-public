@@ -23,8 +23,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.client.WaypointMenuNavigation
-import net.minecraft.world.item.ItemStack
-import org.polyfrost.compose.minecraft.mc.McItemIcon
 import org.polyfrost.design.ui.components.Badge
 import org.polyfrost.design.ui.components.BadgeTone
 import org.polyfrost.design.ui.components.ControlSize
@@ -218,33 +216,6 @@ private fun DimensionButton(backend: OneClientWaypointListBackend, dragX: Double
 @Composable
 private fun DimensionIcon(option: DimensionOption, tint: Color = Color.Unspecified) {
     Icon(OneClientIcons.dimension(option.dimensionId), null, Modifier.size(16.dp), tint = tint)
-}
-
-/** The classic mode header above the editor: "Create waypoint", "Edit waypoint", bulk edits. */
-@Composable
-internal fun WaypointModeHeader(backend: OneClientWaypointListBackend, modifier: Modifier = Modifier) {
-    backend.observe()
-    if (!backend.ready()) return
-    val screen = backend.screen
-    val state = WaypointListModeHeaderRenderer.state(
-        screen.multiSelectedIds.size,
-        screen.currentBulkEditCollection(),
-        screen.selected,
-        WaypointPartyFolderActions.isPartyFolder(screen.selected, com.wwaypoints.client.sharing.PartySyncService.get().snapshot()),
-    )
-    if (!state.visible()) return
-    val theme = PolyTheme.current
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            state.title(),
-            color = if (state.createMode()) theme.info else theme.warning,
-            style = PolyTheme.typography.titleSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            legacyFormatting = false,
-        )
-        if (state.helperText().isNotBlank()) Muted(state.helperText())
-    }
 }
 
 /**

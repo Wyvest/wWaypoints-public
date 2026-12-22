@@ -3,9 +3,7 @@ package com.wwaypoints.client.screen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,14 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.google.gson.JsonObject
-import com.wwaypoints.client.UiScale
 import com.wwaypoints.client.label.preset.LabelPreset
 import com.wwaypoints.client.label.preset.LabelPresetStore
 import com.wwaypoints.client.sharing.PresetSharingService
 import com.wwaypoints.client.label.preset.SharedPresetSnapshot
 import com.wwaypoints.client.sharing.SharingAvailability
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.screens.Screen
 import org.polyfrost.design.ui.components.CardBorder
 import org.polyfrost.design.ui.components.ControlStyle
 import org.polyfrost.design.ui.components.Divider
@@ -158,26 +154,5 @@ internal fun PresetSendBody(preset: LabelPreset, close: () -> Unit) {
                 { state.send() }, style = ControlStyle.Primary, enabled = state.canSend,
             )
         }
-    }
-}
-
-/** The send panel as its own window, at the classic 420x318 modal size. */
-internal class OneClientPresetSendWindow(parent: Screen?, private val preset: LabelPreset) :
-    OneClientWindowScreen("Send preset", parent, "upload") {
-    override fun classicSize(layoutWidth: Int, layoutHeight: Int): Pair<Int, Int> {
-        val mc = Minecraft.getInstance()
-        val fitted = ModalScaleFit.fit(
-            UiScale.menuScaleFactor(mc, com.wwaypoints.WaypointsClient.getConfig()), mc.window.guiScale.toDouble(),
-            mc.window.guiScaledWidth, mc.window.guiScaledHeight, 444, 342,
-        )
-        return classicWindowUnits(420, 318, fitted)
-    }
-
-    @Composable
-    override fun RowScope.HeaderActions() {}
-
-    @Composable
-    override fun ColumnScope.Body() {
-        PresetSendBody(preset, ::dismiss)
     }
 }

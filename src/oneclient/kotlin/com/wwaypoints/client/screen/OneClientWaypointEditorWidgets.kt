@@ -94,20 +94,6 @@ internal fun EditorToggle(
     }
 }
 
-/** A row of label and trailing controls filling the card width. */
-@Composable
-internal fun EditorRow(label: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit) {
-    val spacing = PolyTheme.current.spacing
-    Row(
-        modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.m),
-    ) {
-        Text(label, Modifier.weight(1f), style = PolyTheme.typography.bodyMedium, maxLines = 1)
-        trailing()
-    }
-}
-
 /**
  * Shows the classic locked-edit tooltip over controls that a lock disables. The tooltip host
  * stays in place while [text] is null (it then never opens), so locking or unlocking does not

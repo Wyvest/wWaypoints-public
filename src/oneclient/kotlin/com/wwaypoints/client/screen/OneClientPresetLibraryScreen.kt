@@ -36,14 +36,6 @@ internal fun openNativePresetLibrary(parent: Screen?, waypointId: String?): Bool
     return true
 }
 
-/** Opens the native "Send preset" window for [presetId]; false when classic should open instead. */
-internal fun openNativePresetSend(parent: Screen?, presetId: String): Boolean {
-    if (!nativeWindowsEnabled()) return false
-    val preset = com.wwaypoints.client.label.preset.LabelPresetStore.findById(presetId) ?: return false
-    show(OneClientPresetSendWindow(parent, preset))
-    return true
-}
-
 /**
  * Window size of a classic screen drawn at [classicScale] (classic layout units per GUI unit),
  * expressed in the layout units [OneClientWindowScreen] uses, so both occupy the same pixels.

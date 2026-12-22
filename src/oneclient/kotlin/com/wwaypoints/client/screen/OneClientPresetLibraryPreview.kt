@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -42,7 +41,6 @@ import com.wwaypoints.client.LabelPresetColorService
 import com.wwaypoints.client.PercentAlpha
 import com.wwaypoints.client.Waypoint
 import com.wwaypoints.client.WaypointIcons
-import com.wwaypoints.client.label.CustomIcons
 import com.wwaypoints.client.label.compose.DistanceElement
 import com.wwaypoints.client.label.compose.ElementStyle
 import com.wwaypoints.client.label.compose.IconElement
@@ -61,7 +59,6 @@ import org.polyfrost.compose.render.PolyBitmap
 import org.polyfrost.design.ui.components.rememberImageBitmap
 import org.polyfrost.design.ui.theme.PolyTheme
 import java.nio.file.Path as FilePath
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -407,6 +404,3 @@ private fun shapePath(type: ShapeElement.Type, cx: Float, cy: Float, w: Float, h
         }
     }
 }
-
-/** True when [a] and [b] describe the same preview content (cheap guard for callers that cache). */
-internal fun samePreviewSize(a: Float, b: Float) = abs(a - b) < 0.01f

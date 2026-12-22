@@ -374,9 +374,4 @@ internal class OneClientLabelStylistScreen(
         if (visual === controller || visual === this) return true
         return screen is OneConfigComposeScreen && screen.previous === this
     }
-
-    /** Header close: classic close (center-when-done, detached save) then back to the parent. */
-    fun closeLikeClassic() {
-        controller.closeScreen()
-    }
 }

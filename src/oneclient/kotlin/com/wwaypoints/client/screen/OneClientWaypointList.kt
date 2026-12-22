@@ -419,8 +419,3 @@ internal fun DeleteUnlockedButton(backend: OneClientWaypointListBackend, modifie
 }
 
 private const val HOLD_TO_CONFIRM_MS = 1000L
-
-@Composable
-internal fun ColorDot(rgb: Int, modifier: Modifier = Modifier) {
-    Box(modifier.size(10.dp).background(Color(0xFF000000.toInt() or (rgb and 0xFFFFFF)), CircleShape))
-}

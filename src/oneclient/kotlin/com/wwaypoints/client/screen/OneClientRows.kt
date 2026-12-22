@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mojang.blaze3d.platform.InputConstants
@@ -262,16 +261,6 @@ internal fun SectionScope.KeyRow(label: String, description: String?, mapping: K
 @Composable
 internal fun Muted(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier, color = PolyTheme.current.mutedText, style = PolyTheme.typography.small)
-}
-
-@Composable
-internal fun Toolbar(content: @Composable RowScope.() -> Unit) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(PolyTheme.current.spacing.m),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
 }
 
 /** Another Minecraft mapping on the same key, as Controls would mark it. */

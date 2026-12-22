@@ -322,7 +322,8 @@ internal class OneClientLabelStylistScreen(
      */
     private fun interceptClassicScreens() {
         val mc = Minecraft.getInstance()
-        if (SettingsPageRouter.showingEmbeddedPresetLibrary(controller)) {
+        // Closing a waypoint's stylist also clears the state this checks, so ignore it once closed.
+        if (ClientScreenCompat.screen(mc) === this && SettingsPageRouter.showingEmbeddedPresetLibrary(controller)) {
             // Classic "Back to List" turns its popup into the embedded preset list. The window
             // only draws the composer, so show the native Preset Library in the stylist's place.
             controller.forceComposerStylist = true

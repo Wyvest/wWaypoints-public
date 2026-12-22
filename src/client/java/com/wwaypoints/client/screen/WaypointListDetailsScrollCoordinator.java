@@ -34,14 +34,11 @@ final class WaypointListDetailsScrollCoordinator {
 	}
 
 	static void layoutPropertiesWidgets(WaypointListScreen screen) {
-		screen.propertiesPanelBottom = WaypointDetailsPropertiesLayout.layout(
+		WaypointDetailsPropertiesLayout.layout(
 			screen.propertiesPanelLeft,
 			screen.propertiesPanelTop,
 			screen.propertiesPanelWidth,
-			screen.settingsRowGap,
-			screen.propertiesHeaderWidget,
-			screen.openClumpToggleButton,
-			screen.deleteOnArrivalToggleButton
+			screen.openClumpToggleButton
 		);
 	}
 

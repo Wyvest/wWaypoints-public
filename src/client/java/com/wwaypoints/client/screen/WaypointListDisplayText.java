@@ -3,8 +3,6 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WaypointMenuNavigation;
-import com.wwaypoints.client.WaypointIcons;
-import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import java.util.Locale;
 import java.util.function.Supplier;
@@ -69,26 +67,6 @@ final class WaypointListDisplayText {
 		return sb.toString();
 	}
 
-	static Component iconLabel(String iconId) {
-		String iconName = WaypointIcons.displayName(iconId);
-		return Component.literal("Icon: " + iconName);
-	}
-
-	static Component quickIconValueLabel(IconElement icon, String initial, String defaultIconId) {
-		if (icon == null) {
-			return Component.literal("Icon");
-		}
-		if (icon.source == IconElement.Source.BLOCK) {
-			String iconId = icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : defaultIconId;
-			return Component.literal("Block: " + WaypointIcons.displayName(iconId));
-		}
-		if (icon.source == IconElement.Source.CUSTOM) {
-			String name = icon.customIconFile != null && !icon.customIconFile.isBlank() ? icon.customIconFile : "(none)";
-			return Component.literal(name);
-		}
-		return Component.literal("Initial: " + initial);
-	}
-
 	static Component onOffLabel(String prefix, boolean enabled) {
 		return WaypointListRules.onOffLabel(prefix, enabled);
 	}
@@ -98,13 +76,6 @@ final class WaypointListDisplayText {
 			return Component.literal(String.format(Locale.ROOT, "%.0f", global));
 		}
 		return Component.literal(String.format(Locale.ROOT, "%.0f", value));
-	}
-
-	static Component outlineThicknessLabel(float global, float value, boolean overridden) {
-		if (!overridden) {
-			return Component.literal(String.format(Locale.ROOT, "Outline Thickness: Default (%.1f)", global));
-		}
-		return Component.literal(String.format(Locale.ROOT, "Outline Thickness: %.1f", value));
 	}
 }
 

@@ -52,10 +52,8 @@ final class WaypointListTooltipRenderer {
 			screen.detailsScrollState.widgets(),
 			screen.createButton,
 			screen.deleteButton,
-			screen.iconButton,
 			screen.folderKeybindRow,
-			screen.throughWallsRow,
-			screen.labelTypeDropdown
+			screen.throughWallsRow
 		);
 	}
 
@@ -77,10 +75,8 @@ final class WaypointListTooltipRenderer {
 		Iterable<AbstractWidget> detailsWidgets,
 		AbstractWidget createButton,
 		AbstractWidget deleteButton,
-		AbstractWidget iconButton,
 		AbstractWidget folderKeybindRow,
-		AbstractWidget throughWallsRow,
-		AbstractWidget labelTypeDropdown
+		AbstractWidget throughWallsRow
 	) {
 		if (guiGraphics == null) {
 			return;
@@ -117,16 +113,8 @@ final class WaypointListTooltipRenderer {
 				return;
 			}
 		}
-		if (iconButton != null && WidgetVisibility.get(iconButton) && iconButton.isHovered()) {
-			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Choose which block icon to render."), tooltipMouseX, tooltipMouseY);
-			return;
-		}
 		if (folderKeybindRow != null && WidgetVisibility.get(folderKeybindRow) && folderKeybindRow.isHovered()) {
 			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Press to bind a keyboard shortcut for this folder in this world. Esc, Backspace, or Delete clears it."), tooltipMouseX, tooltipMouseY);
-			return;
-		}
-		if (labelTypeDropdown != null && WidgetVisibility.get(labelTypeDropdown) && labelTypeDropdown.isHovered()) {
-			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Label Type: Initial, Text, or Icon."), tooltipMouseX, tooltipMouseY);
 			return;
 		}
 		for (AbstractWidget widget : detailsWidgets) {

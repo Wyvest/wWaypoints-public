@@ -550,10 +550,6 @@ public class WaypointListScreen extends WaypointListScreenState {
 		return WaypointListRules.normalizeDisplayMode(d != null ? d.displayMode : null);
 	}
 
-	void setEditLabelType(Waypoint.LabelType type) {
-		WaypointListLabelStyleActions.setEditLabelType(this, type);
-	}
-
 	BlockPos currentDraftOrPlayerPosition() {
 		BlockPos pos = readPosFromFields();
 		if (pos == null && this.minecraft != null && this.minecraft.player != null) {

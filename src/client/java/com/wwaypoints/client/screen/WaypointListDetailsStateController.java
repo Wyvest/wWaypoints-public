@@ -86,7 +86,6 @@ final class WaypointListDetailsStateController {
 			screen.blockHeaderWidget,
 			screen.blockToggleRow,
 			screen.settingsGroupSpacer,
-			screen.propertiesHeaderWidget,
 			screen.labelHeaderWidget,
 			screen.labelToggleRow,
 			screen.labelPresetDropdown,
@@ -102,15 +101,11 @@ final class WaypointListDetailsStateController {
 			screen.blockIconCaptionWidget,
 			screen.labelIconValueButton,
 			screen.labelCustomizeButton,
-			screen.labelTypeDropdown,
 			screen.openClumpToggleButton,
-			screen.deleteOnArrivalToggleButton,
 			screen.groupCollapseDistanceSlider,
 			screen.folderKeybindRow,
 			screen.lockedToggleRow,
-			screen.iconButton,
 			screen.throughWallsRow,
-			screen.outlineThicknessSlider,
 			screen.labelFadeRangeSlider,
 			screen.detailsScrollState
 		);

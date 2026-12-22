@@ -26,7 +26,6 @@ final class WaypointDetailsVisibilityApplier {
 		setWidgetVisibleAndActive(controls.blockHeaderWidget(), state.showBlockSection(), state.showBlockSection());
 		setWidgetVisibleAndActive(controls.blockToggleRow(), state.showBlockSection(), state.showBlockSection());
 		setWidgetVisibleAndActive(controls.settingsGroupSpacer(), state.showBlockSection(), state.showBlockSection());
-		setWidgetVisibleAndActive(controls.propertiesHeaderWidget(), true, false);
 		setWidgetVisibleAndActive(controls.labelHeaderWidget(), state.supportsLabels(), state.supportsLabels());
 		setWidgetVisibleAndActive(controls.labelToggleRow(), state.supportsLabels(), state.supportsLabels());
 		if (controls.labelPresetDropdown() != null) {
@@ -75,10 +74,6 @@ final class WaypointDetailsVisibilityApplier {
 			controls.labelCustomizeButton().active = state.canCustomize() && state.labelControlsEnabled();
 			controls.labelCustomizeButton().setMessage(Component.empty());
 		}
-		if (controls.labelTypeDropdown() != null) {
-			controls.labelTypeDropdown().setValue(WaypointListRules.normalizeLabelType(state.labelType()));
-			setWidgetVisibleAndActive(controls.labelTypeDropdown(), false, false);
-		}
 	}
 
 	static void updatePropertyAndQuickControls(Controls controls, PropertyState state) {
@@ -87,8 +82,6 @@ final class WaypointDetailsVisibilityApplier {
 			state.clumpSelected(),
 			state.clumpSelected() && !state.selectionLocked()
 		);
-		setWidgetVisibleAndActive(controls.deleteOnArrivalToggleButton(), false, false);
-		controls.deleteOnArrivalToggleButton().setMessage(state.deleteOnArrivalLabel().get());
 		setWidgetVisibleAndActive(
 			controls.groupCollapseDistanceSlider(),
 			state.groupSelected(),
@@ -102,21 +95,16 @@ final class WaypointDetailsVisibilityApplier {
 			state.folderSelected() && state.hasSelection() && !state.bulkEditing(),
 			state.folderSelected() && state.hasSelection() && !state.bulkEditing() && !state.selectionLocked()
 		);
-		setWidgetVisibleAndActive(controls.propertiesHeaderWidget(), false, false);
 		setWidgetVisibleAndActive(
 			controls.lockedToggleRow(),
 			(state.hasSelection() || state.bulkEditing()) && !state.sharedFolderSelected(),
 			(state.hasSelection() || state.bulkEditing()) && !state.sharedFolderSelected()
 		);
-		setWidgetVisibleAndActive(controls.iconButton(), false, false);
-		controls.iconButton().setMessage(state.iconLabel().get());
 		boolean showBlockSettings = state.supportsBlocks();
 		if (controls.blockToggleRow() != null && state.blockSettingsLocked()) {
 			controls.blockToggleRow().active = false;
 		}
 		setWidgetVisibleAndActive(controls.throughWallsRow(), showBlockSettings, showBlockSettings && state.blockEnabled() && !state.blockSettingsLocked());
-		setWidgetVisibleAndActive(controls.outlineThicknessSlider(), false, false);
-		controls.outlineThicknessSlider().refresh();
 		boolean showFade = state.showQuickLabelFadeRange()
 			&& state.supportsLabels()
 			&& !state.folderSelected()
@@ -137,7 +125,6 @@ final class WaypointDetailsVisibilityApplier {
 		setWidgetVisibleAndActive(controls.blockHeaderWidget(), false, false);
 		setWidgetVisibleAndActive(controls.blockToggleRow(), false, false);
 		setWidgetVisibleAndActive(controls.throughWallsRow(), false, false);
-		setWidgetVisibleAndActive(controls.outlineThicknessSlider(), false, false);
 		setWidgetVisibleAndActive(controls.settingsGroupSpacer(), false, false);
 		setWidgetVisibleAndActive(controls.labelHeaderWidget(), false, false);
 		setWidgetVisibleAndActive(controls.labelToggleRow(), false, false);
@@ -153,12 +140,8 @@ final class WaypointDetailsVisibilityApplier {
 		setWidgetVisibleAndActive(controls.blockIconCaptionWidget(), false, false);
 		setWidgetVisibleAndActive(controls.labelIconValueButton(), false, false);
 		setWidgetVisibleAndActive(controls.labelCustomizeButton(), false, false);
-		setWidgetVisibleAndActive(controls.labelTypeDropdown(), false, false);
-		setWidgetVisibleAndActive(controls.iconButton(), false, false);
 		setWidgetVisibleAndActive(controls.labelFadeRangeSlider(), false, false);
 		setWidgetVisibleAndActive(controls.openClumpToggleButton(), false, false);
-		setWidgetVisibleAndActive(controls.deleteOnArrivalToggleButton(), false, false);
-		setWidgetVisibleAndActive(controls.propertiesHeaderWidget(), false, false);
 		setWidgetVisibleAndActive(controls.groupCollapseDistanceSlider(), false, false);
 		setWidgetVisibleAndActive(controls.folderKeybindRow(), false, false);
 		setWidgetVisibleAndActive(controls.lockedToggleRow(), false, false);
@@ -273,7 +256,6 @@ final class WaypointDetailsVisibilityApplier {
 		SectionHeaderWidget blockHeaderWidget,
 		ToggleRowWidget blockToggleRow,
 		AbstractWidget settingsGroupSpacer,
-		SectionHeaderWidget propertiesHeaderWidget,
 		SectionHeaderWidget labelHeaderWidget,
 		ToggleRowWidget labelToggleRow,
 		UiDropdown<LabelPreset> labelPresetDropdown,
@@ -289,15 +271,11 @@ final class WaypointDetailsVisibilityApplier {
 		CaptionWidget blockIconCaptionWidget,
 		AbstractWidget labelIconValueButton,
 		AbstractWidget labelCustomizeButton,
-		UiDropdown<Waypoint.LabelType> labelTypeDropdown,
 		AbstractWidget openClumpToggleButton,
-		AbstractWidget deleteOnArrivalToggleButton,
 		WaypointRangedFloatSlider groupCollapseDistanceSlider,
 		AbstractWidget folderKeybindRow,
 		ToggleRowWidget lockedToggleRow,
-		AbstractWidget iconButton,
 		ToggleRowWidget throughWallsRow,
-		WaypointRangedFloatSlider outlineThicknessSlider,
 		UiRangeSlider labelFadeRangeSlider,
 		DetailsScrollState detailsScrollState
 	) {
@@ -326,7 +304,6 @@ final class WaypointDetailsVisibilityApplier {
 		boolean hasIconLayer,
 		boolean labelControlsEnabled,
 		boolean multipleIconTypes,
-		Waypoint.LabelType labelType,
 		IconElement.Source source,
 		ColorState colorState,
 		Supplier<List<String>> pinnedBlockIconValues,
@@ -360,11 +337,8 @@ final class WaypointDetailsVisibilityApplier {
 		boolean sharedFolderSelected,
 		Waypoint.LabelType labelType,
 		boolean showQuickLabelFadeRange,
-		boolean showQuickRenderThroughWalls,
 		boolean clumpSelected,
-		boolean blockSettingsLocked,
-		Supplier<Component> deleteOnArrivalLabel,
-		Supplier<Component> iconLabel
+		boolean blockSettingsLocked
 	) {
 	}
 }

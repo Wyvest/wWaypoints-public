@@ -4,7 +4,6 @@ import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import net.minecraft.network.chat.Component;
 
-import java.util.List;
 
 final class WaypointListSpecialPropertyActions {
 	private WaypointListSpecialPropertyActions() {
@@ -75,58 +74,6 @@ final class WaypointListSpecialPropertyActions {
 		WaypointsClient.saveWaypoints();
 		screen.openClumpToggleButton.setMessage(openClumpLabel(screen));
 		screen.updateActionButtons();
-	}
-
-	static boolean selectedSupportsDeleteOnArrival(WaypointListScreen screen) {
-		return WaypointDeleteOnArrivalModel.supports(screen.selected);
-	}
-
-	static boolean effectiveDeleteOnArrivalForSelected(WaypointListScreen screen) {
-		return WaypointDeleteOnArrivalModel.effectiveForSelection(screen.isBulkEditActive(), screen.currentBulkEditSelection(), screen.selected, WaypointsClient.getConfig());
-	}
-
-	static Component deleteOnArrivalLabel(WaypointListScreen screen) {
-		return WaypointListDisplayText.onOffLabel("Delete on arrival", effectiveDeleteOnArrivalForSelected(screen));
-	}
-
-	static void toggleDeleteOnArrival(WaypointListScreen screen) {
-		if (screen.isBulkEditActive()) {
-			List<Waypoint> selection = screen.currentBulkEditSelection();
-			if (selection.isEmpty() || !selection.stream().allMatch(WaypointListSpecialPropertyActions::supportsDeleteOnArrival)) {
-				return;
-			}
-			if (screen.isCurrentEditLocked()) {
-				return;
-			}
-			boolean next = !effectiveDeleteOnArrivalForSelected(screen);
-			screen.pushUndoState();
-			for (Waypoint waypoint : selection) {
-				if (waypoint == null) {
-					continue;
-				}
-				WaypointDeleteOnArrivalModel.setOverride(waypoint, next);
-			}
-			WaypointsClient.saveWaypoints();
-			screen.deleteOnArrivalToggleButton.setMessage(deleteOnArrivalLabel(screen));
-			screen.updateActionButtons();
-			return;
-		}
-		if (!selectedSupportsDeleteOnArrival(screen) || screen.selected == null) {
-			return;
-		}
-		if (screen.isSelectedLockedIncludingContainers()) {
-			return;
-		}
-		boolean next = !effectiveDeleteOnArrivalForSelected(screen);
-		screen.pushUndoState();
-		WaypointDeleteOnArrivalModel.setOverride(screen.selected, next);
-		WaypointsClient.saveWaypoints();
-		screen.deleteOnArrivalToggleButton.setMessage(deleteOnArrivalLabel(screen));
-		screen.updateActionButtons();
-	}
-
-	private static boolean supportsDeleteOnArrival(Waypoint waypoint) {
-		return WaypointDeleteOnArrivalModel.supports(waypoint);
 	}
 
 	static Component groupCollapseDistanceLabel(WaypointListScreen screen, float value) {

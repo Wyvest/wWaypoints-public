@@ -56,7 +56,7 @@ final class WaypointDetailsScrollLayout {
 				continue;
 			}
 			if (metrics.folderLikeColorEditor && widget != c.lockedToggleRow && widget != c.folderKeybindRow) {
-				if (widget == c.groupCollapseDistanceSlider || widget == c.openClumpToggleButton || widget == c.deleteOnArrivalToggleButton || widget == c.propertiesHeaderWidget) {
+				if (widget == c.groupCollapseDistanceSlider || widget == c.openClumpToggleButton) {
 					continue;
 				}
 			}
@@ -621,8 +621,6 @@ final class WaypointDetailsScrollLayout {
 		AbstractWidget settingsGroupSpacer;
 		AbstractWidget groupCollapseDistanceSlider;
 		AbstractWidget openClumpToggleButton;
-		AbstractWidget deleteOnArrivalToggleButton;
-		AbstractWidget propertiesHeaderWidget;
 		AbstractWidget throughWallsRow;
 		AbstractWidget colorCaptionWidget;
 		AbstractWidget presetCaptionWidget;

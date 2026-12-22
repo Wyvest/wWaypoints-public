@@ -10,92 +10,11 @@ import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
-import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import java.util.List;
-import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 
 final class WaypointListLabelStyleActions {
 	private WaypointListLabelStyleActions() {
-	}
-
-	static void setEditLabelType(WaypointListScreen screen, Waypoint.LabelType type) {
-		Waypoint.LabelType next = (type != null && type != Waypoint.LabelType.NONE) ? type : Waypoint.LabelType.INITIAL;
-		List<Waypoint> bulkSelection = screen.currentBulkEditSelection();
-		if (!bulkSelection.isEmpty() && screen.currentBulkEditCollection() != null) {
-			if (screen.isCurrentEditLocked()) {
-				screen.updateActionButtons();
-				return;
-			}
-			screen.pushUndoState();
-			for (Waypoint waypoint : bulkSelection) {
-				if (waypoint == null) {
-					continue;
-				}
-				waypoint.setLabelType(next);
-				if (next == Waypoint.LabelType.ICON) {
-					waypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
-					String currentIconId = waypoint.getIconId();
-					if (waypoint.getType() == Waypoint.Type.CLUMP) {
-						ClumpIconChoice choice = screen.mostCommonBlockIconForClump(waypoint.getId(), currentIconId);
-						if (choice != null && WaypointListRules.isDefaultIconId(currentIconId)) {
-							waypoint.setIconId(choice.iconId);
-						}
-						WaypointsClient.waypointManager.syncClumpMembersAppearance(waypoint.getId(), waypoint.getColor(), waypoint.getIconId());
-					} else if (WaypointListRules.isDefaultIconId(currentIconId)) {
-						String worldIconId = screen.iconIdForWorldBlock(waypoint.getPosition());
-						if (worldIconId != null && !worldIconId.isBlank()) {
-							waypoint.setIconId(worldIconId);
-						}
-					}
-				}
-			}
-			screen.markDirty();
-		} else if (screen.selected != null) {
-			if (screen.isSelectedLockedIncludingContainers()) {
-				screen.updateActionButtons();
-				return;
-			}
-			if (screen.selected.getLabelType() != next) {
-				screen.pushUndoState();
-			}
-			screen.selected.setLabelType(next);
-			// 0.0.6+: Icon labels are always "block icon" (no per-waypoint mode toggle).
-			if (next == Waypoint.LabelType.ICON) {
-				screen.selected.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
-				String currentIconId = screen.selected.getIconId();
-				if (screen.selected.getType() == Waypoint.Type.CLUMP) {
-					ClumpIconChoice choice = screen.mostCommonBlockIconForClump(screen.selected.getId(), currentIconId);
-					if (choice != null && WaypointListRules.isDefaultIconId(currentIconId)) {
-						screen.selected.setIconId(choice.iconId);
-						WaypointsClient.waypointManager.syncClumpMembersAppearance(screen.selected.getId(), screen.selected.getColor(), screen.selected.getIconId());
-					}
-				} else if (WaypointListRules.isDefaultIconId(currentIconId)) {
-					String worldIconId = screen.iconIdForWorldBlock(screen.selected.getPosition());
-					if (worldIconId != null && !worldIconId.isBlank()) {
-						screen.selected.setIconId(worldIconId);
-					}
-				}
-			}
-			screen.markDirty();
-		} else {
-			WaypointCreationStyle d = screen.createDraftStyle();
-			if (d != null) {
-				d.labelType = next;
-			}
-			if (next == Waypoint.LabelType.ICON && WaypointListRules.isDefaultIconId(screen.getCurrentEditIconId())) {
-				BlockPos pos = screen.readPosFromFields();
-				if (pos == null && screen.minecraftClient() != null && screen.minecraftClient().player != null) {
-					pos = WaypointsClient.standingWaypointPos(screen.minecraftClient().player);
-				}
-				if (d != null) {
-					String worldIconId = screen.iconIdForWorldBlock(pos);
-					d.iconId = worldIconId != null && !worldIconId.isBlank() ? worldIconId : WaypointListScreen.DEFAULT_BLOCK_ICON_ID;
-				}
-			}
-		}
-		screen.updateActionButtons();
 	}
 
 	static void setQuickBlockIconId(WaypointListScreen screen, String iconId) {
@@ -331,21 +250,6 @@ final class WaypointListLabelStyleActions {
 		}
 	}
 
-	static Component quickIconValueLabel(WaypointListScreen screen) {
-		Waypoint waypoint = WaypointListStyleEditingController.singleDisplayedStyleTarget(screen);
-		IconElement icon = waypoint != null ? WaypointListStyleEditingController.effectiveIconElement(waypoint) : null;
-		if (icon == null && screen.selected == null) {
-			LabelComposition draft = WaypointListStyleEditingController.createDraftComposition(screen);
-			icon = draft != null ? draft.icon : null;
-		}
-		if (icon == null) {
-			LabelPreset preset = WaypointListStyleEditingController.currentSourcePreset(screen);
-			icon = preset != null && preset.composition != null ? preset.composition.icon : null;
-		}
-		String initial = waypoint != null ? WaypointListRules.initialFor(waypoint) : "W";
-		return WaypointListDisplayText.quickIconValueLabel(icon, initial, WaypointListScreen.DEFAULT_ICON_ID);
-	}
-
 	static void openWaypointLabelCustomize(WaypointListScreen screen) {
 		if (screen.minecraftClient() == null) return;
 		if (screen.selected == null && !screen.isBulkEditActive()) {
@@ -365,62 +269,6 @@ final class WaypointListLabelStyleActions {
 			screen.updateActionButtons();
 			screen.rebuildList();
 		}));
-	}
-
-	static void toggleIcon(WaypointListScreen screen) {
-		if (screen.getCurrentEditLabelType() != Waypoint.LabelType.ICON) {
-			return;
-		}
-		if (screen.minecraftClient() == null) {
-			return;
-		}
-		Waypoint anchor = screen.currentEditAnchor();
-		ScreenPopupHost.open(screen, new IconPickerScreen(
-			screen,
-			iconId -> setEditIconId(screen, iconId),
-			anchor == null,
-			screen.getCurrentEditIconId(),
-			anchor != null ? anchor.getId() : null
-		));
-	}
-
-	private static void setEditIconId(WaypointListScreen screen, String iconId) {
-		if (iconId == null || iconId.isBlank()) {
-			return;
-		}
-		List<Waypoint> bulkSelection = screen.currentBulkEditSelection();
-		if (!bulkSelection.isEmpty() && screen.currentBulkEditCollection() != null) {
-			if (screen.isCurrentEditLocked()) {
-				return;
-			}
-			screen.pushUndoStateForEditIfNeeded("icon");
-			for (Waypoint waypoint : bulkSelection) {
-				if (waypoint == null) {
-					continue;
-				}
-				waypoint.setIconId(iconId);
-				if (waypoint.getType() == Waypoint.Type.CLUMP) {
-					WaypointsClient.waypointManager.syncClumpMembersAppearance(waypoint.getId(), waypoint.getColor(), waypoint.getIconId());
-				}
-			}
-			screen.markDirty();
-		} else if (screen.selected != null) {
-			if (screen.isSelectedLockedIncludingContainers()) {
-				return;
-			}
-			screen.pushUndoStateForEditIfNeeded("icon");
-			screen.selected.setIconId(iconId);
-			if (screen.selected.getType() == Waypoint.Type.CLUMP) {
-				WaypointsClient.waypointManager.syncClumpMembersAppearance(screen.selected.getId(), screen.selected.getColor(), screen.selected.getIconId());
-			}
-			screen.markDirty();
-		} else {
-			WaypointCreationStyle defaults = screen.createDraftStyle();
-			if (defaults != null) {
-				defaults.iconId = iconId;
-			}
-		}
-		screen.updateActionButtons();
 	}
 }
 

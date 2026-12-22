@@ -105,8 +105,6 @@ final class WaypointListDetailsRenderCoordinator {
 			screen.draggingActive && screen.isDragEligibleForDimensionDrop() && screen.isDragOverDimensionButton(mouseX, mouseY),
 			screen.backButton,
 			screen.dimensionButton,
-			screen.labelTypeDropdown,
-			screen.outlineThicknessSlider,
 			screen.groupCollapseDistanceSlider
 		);
 	}

@@ -287,14 +287,6 @@ final class WaypointListBlockLabelEditActions {
 		return Component.literal(String.format(Locale.ROOT, "Label Fade Range: %.1f \u2192 %.1f", start, end));
 	}
 
-	static Component outlineThicknessLabel(WaypointListScreen screen, float value) {
-		float global = WaypointsClient.getConfig().outlineThickness;
-		WaypointCreationStyle d = screen.createDraftStyle();
-		Waypoint anchor = screen.currentEditAnchor();
-		boolean overridden = anchor != null ? anchor.hasOutlineThicknessOverride() : (d != null && d.outlineThickness != null);
-		return WaypointListDisplayText.outlineThicknessLabel(global, value, overridden);
-	}
-
 	static void toggleRenderThroughBlocks(WaypointListScreen screen) {
 		ModConfig cfg = WaypointsClient.getConfig();
 		boolean global = cfg != null && cfg.renderThroughWalls;
@@ -348,58 +340,6 @@ final class WaypointListBlockLabelEditActions {
 			}
 		}
 		screen.updateActionButtons();
-	}
-
-	static float getSelectedOutlineThickness(WaypointListScreen screen) {
-		float global = WaypointsClient.getConfig().outlineThickness;
-		Waypoint anchor = screen.currentEditAnchor();
-		if (anchor == null) {
-			WaypointCreationStyle d = screen.createDraftStyle();
-			return (d != null && d.outlineThickness != null && Float.isFinite(d.outlineThickness)) ? d.outlineThickness : global;
-		}
-		return anchor.hasOutlineThicknessOverride() ? anchor.getOutlineThicknessOverride() : global;
-	}
-
-	static void setSelectedOutlineThickness(WaypointListScreen screen, float value) {
-		float global = WaypointsClient.getConfig().outlineThickness;
-		if (screen.selected == null && !screen.isBulkEditActive()) {
-			WaypointCreationStyle d = screen.createDraftStyle();
-			if (d != null) {
-				screen.createDraftStyleTouched = true;
-				d.outlineThickness = Math.abs(value - global) < 0.0001f ? null : value;
-			}
-			return;
-		}
-		if (screen.isBulkEditActive()) {
-			if (screen.isCurrentEditLocked()) {
-				screen.updateActionButtons();
-				return;
-			}
-			screen.pushUndoStateForEditIfNeeded("outline-thickness");
-			for (Waypoint waypoint : screen.currentBulkEditSelection()) {
-				if (waypoint == null) {
-					continue;
-				}
-				if (Math.abs(value - global) < 0.0001f) {
-					waypoint.clearOutlineThicknessOverride();
-				} else {
-					waypoint.setOutlineThicknessOverride(value);
-				}
-			}
-			WaypointsClient.saveWaypoints();
-			return;
-		}
-		if (screen.isSelectedLockedIncludingContainers()) {
-			screen.updateActionButtons();
-			return;
-		}
-		screen.pushUndoStateForEditIfNeeded("outline-thickness");
-		if (Math.abs(value - global) < 0.0001f) {
-			screen.selected.clearOutlineThicknessOverride();
-		} else {
-			screen.selected.setOutlineThicknessOverride(value);
-		}
-		WaypointsClient.saveWaypoints();
 	}
 }
 

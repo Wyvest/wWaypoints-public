@@ -152,8 +152,6 @@ final class WaypointListInitControlsCoordinator {
 
 	static void initPropertyControls(WaypointListScreen screen, int buttonHeight) {
 		int width = Math.max(0, screen.propertiesPanelWidth);
-		screen.propertiesHeaderWidget = new SectionHeaderWidget(screen.propertiesPanelLeft, screen.propertiesPanelTop, width, 20, "Properties");
-		screen.addWaypointWidget(screen.propertiesHeaderWidget);
 		screen.groupCollapseDistanceSlider = new WaypointRangedFloatSlider(
 			screen.propertiesPanelLeft,
 			screen.propertiesPanelTop,
@@ -180,16 +178,6 @@ final class WaypointListInitControlsCoordinator {
 			(guiGraphics, x, y, size, active) -> WaypointDetailsPanelRenderer.renderClumpToggleIcon(guiGraphics, WaypointListScreen.LABEL_STYLIST_ICON_TEX, x, y, size, active)
 		);
 		screen.addWaypointWidget(screen.openClumpToggleButton);
-		screen.deleteOnArrivalToggleButton = new UiButton(
-			screen.propertiesPanelLeft,
-			screen.propertiesPanelTop,
-			width,
-			buttonHeight,
-			WaypointListSpecialPropertyActions.deleteOnArrivalLabel(screen),
-			() -> WaypointListSpecialPropertyActions.toggleDeleteOnArrival(screen),
-			true
-		);
-		screen.addWaypointWidget(screen.deleteOnArrivalToggleButton);
 	}
 
 	static void configureSearchField(WaypointListScreen screen, EditBox previous) {
@@ -472,7 +460,6 @@ final class WaypointListInitControlsCoordinator {
 		screen.propertiesPanelLeft = screen.detailsLeft;
 		screen.propertiesPanelTop = cardTop + com.wwaypoints.client.UiScale.s(compact ? 235 : 244, screen.uiScale, 182);
 		screen.propertiesPanelWidth = screen.detailsWidth;
-		screen.propertiesPanelBottom = screen.propertiesPanelTop;
 
 		screen.detailsScrollLeft = screen.detailsLeft;
 		screen.detailsScrollWidth = screen.detailsWidth;
@@ -554,11 +541,6 @@ final class WaypointListInitControlsCoordinator {
 			screen.detailsScrollWidth,
 			btnH,
 			() -> WaypointListLabelStyleActions.openWaypointLabelCustomize(screen),
-			screen.getCurrentEditLabelType(),
-			screen::setEditLabelType,
-			WaypointListDisplayText.iconLabel(screen.getCurrentEditIconId()),
-			() -> WaypointListLabelStyleActions.toggleIcon(screen),
-			screen::getCurrentEditIconId,
 			() -> WaypointListBlockLabelEditActions.getCurrentEditLabelFadeStartEffective(screen),
 			() -> WaypointListBlockLabelEditActions.getCurrentEditLabelFadeEndEffective(screen),
 			(startBlocks, endBlocks) -> WaypointListBlockLabelEditActions.setCurrentEditLabelFadeRange(screen, startBlocks, endBlocks),
@@ -569,8 +551,6 @@ final class WaypointListInitControlsCoordinator {
 			(widget, column) -> WaypointListDetailsStateController.registerDetailsScrollWidget(screen, widget, column)
 		);
 		screen.labelCustomizeButton = controls.labelCustomizeButton();
-		screen.labelTypeDropdown = controls.labelTypeDropdown();
-		screen.iconButton = controls.iconButton();
 		screen.labelFadeRangeSlider = controls.labelFadeRangeSlider();
 	}
 
@@ -584,10 +564,6 @@ final class WaypointListInitControlsCoordinator {
 			() -> WaypointListBlockLabelEditActions.toggleBlockEnabled(screen),
 			() -> WaypointListBlockLabelEditActions.getCurrentEditRenderThroughWallsEffective(screen),
 			() -> WaypointListBlockLabelEditActions.toggleRenderThroughBlocks(screen),
-			() -> WaypointListBlockLabelEditActions.getSelectedOutlineThickness(screen),
-			value -> WaypointListBlockLabelEditActions.setSelectedOutlineThickness(screen, value),
-			value -> WaypointListBlockLabelEditActions.outlineThicknessLabel(screen, value),
-			WaypointsClient.getConfig().outlineThickness,
 			screen.openClumpToggleButton,
 			new FolderKeybindRowWidget(
 				screen.detailsScrollLeft,
@@ -609,7 +585,6 @@ final class WaypointListInitControlsCoordinator {
 		screen.blockHeaderWidget = controls.blockHeaderWidget();
 		screen.blockToggleRow = controls.blockToggleRow();
 		screen.throughWallsRow = controls.throughWallsRow();
-		screen.outlineThicknessSlider = controls.outlineThicknessSlider();
 		screen.folderKeybindRow = controls.folderKeybindRow();
 		screen.lockedToggleRow = controls.lockedToggleRow();
 		screen.sharedFolderEditor = new WaypointSharedFolderEditor(screen, btnH);

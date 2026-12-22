@@ -21,8 +21,6 @@ final class WaypointListHoverOutlineRenderer {
 		boolean dimensionDropTarget,
 		AbstractWidget backButton,
 		AbstractWidget dimensionButton,
-		AbstractWidget labelTypeDropdown,
-		AbstractWidget outlineThicknessSlider,
 		AbstractWidget groupCollapseDistanceSlider
 	) {
 		if (guiGraphics == null) {
@@ -51,7 +49,7 @@ final class WaypointListHoverOutlineRenderer {
 			if (!widget.isMouseOver(mouseX, mouseY)) {
 				continue;
 			}
-			if (isSelfRenderingRowWidget(widget, labelTypeDropdown, outlineThicknessSlider, groupCollapseDistanceSlider)) {
+			if (isSelfRenderingRowWidget(widget, groupCollapseDistanceSlider)) {
 				continue;
 			}
 			UiRenderUtil.renderThickOutline(guiGraphics, widget.getX() - 1, widget.getY() - 1, widget.getWidth() + 2, widget.getHeight() + 2, UiTheme.ACCENT_DIM, thickness);
@@ -60,16 +58,11 @@ final class WaypointListHoverOutlineRenderer {
 
 	private static boolean isSelfRenderingRowWidget(
 		AbstractWidget widget,
-		AbstractWidget labelTypeDropdown,
-		AbstractWidget outlineThicknessSlider,
 		AbstractWidget groupCollapseDistanceSlider
 	) {
 		return widget instanceof ToggleRowWidget
 			|| widget instanceof SectionHeaderWidget
 			|| widget instanceof SpacerWidget
-			|| widget instanceof IconPickerRowWidget
-			|| widget == labelTypeDropdown
-			|| widget == outlineThicknessSlider
 			|| widget == groupCollapseDistanceSlider;
 	}
 }

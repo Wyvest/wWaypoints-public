@@ -97,11 +97,6 @@ final class WaypointDetailsControlsFactory {
 		int width,
 		int buttonHeight,
 		Runnable openCustomize,
-		Waypoint.LabelType currentLabelType,
-		Consumer<Waypoint.LabelType> setLabelType,
-		Component iconLabel,
-		Runnable toggleIcon,
-		Supplier<String> currentIconId,
 		Supplier<Float> labelFadeStartGetter,
 		Supplier<Float> labelFadeEndGetter,
 		BiConsumer<Float, Float> setLabelFadeRange,
@@ -124,36 +119,6 @@ final class WaypointDetailsControlsFactory {
 		);
 		add(addWidget, registerWidget, labelCustomizeButton, DetailsColumn.LABEL);
 
-		UiDropdown<Waypoint.LabelType> labelTypeDropdown = new UiDropdown<>(
-			x,
-			y,
-			w,
-			buttonHeight,
-			List.of(Waypoint.LabelType.INITIAL, Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.STYLIST),
-			WaypointListRules.normalizeLabelType(currentLabelType),
-			v -> "Label Type: " + switch (v) {
-				case TEXT -> "Text";
-				case ICON -> "Icon";
-				case INITIAL -> "Initial";
-				case STYLIST -> "Stylist";
-				default -> "Initial";
-			},
-			v -> setLabelType.accept(WaypointListRules.normalizeLabelType(v)),
-			UiDropdown.Style.EMBEDDED_ROW
-		);
-		add(addWidget, registerWidget, labelTypeDropdown, DetailsColumn.LABEL);
-
-		IconPickerRowWidget iconButton = new IconPickerRowWidget(
-			x,
-			y,
-			w,
-			buttonHeight,
-			iconLabel,
-			toggleIcon,
-			currentIconId
-		);
-		add(addWidget, registerWidget, iconButton, DetailsColumn.LABEL);
-
 		UiRangeSlider labelFadeRangeSlider = new UiRangeSlider(
 			x,
 			y,
@@ -174,8 +139,6 @@ final class WaypointDetailsControlsFactory {
 
 		return new LabelBehaviorControls(
 			labelCustomizeButton,
-			labelTypeDropdown,
-			iconButton,
 			labelFadeRangeSlider
 		);
 	}
@@ -189,10 +152,6 @@ final class WaypointDetailsControlsFactory {
 		Runnable toggleBlockDisplay,
 		BooleanSupplier renderThroughWalls,
 		Runnable toggleRenderThroughBlocks,
-		Supplier<Float> outlineThicknessGetter,
-		Consumer<Float> outlineThicknessSetter,
-		Function<Float, Component> outlineThicknessLabel,
-		float outlineThicknessDefault,
 		AbstractWidget openClumpToggleButton,
 		FolderKeybindRowWidget folderKeybindRow,
 		BooleanSupplier currentLockEnabled,
@@ -214,21 +173,6 @@ final class WaypointDetailsControlsFactory {
 
 		ToggleRowWidget throughWallsRow = new ToggleRowWidget(x, y, w, buttonHeight, "Render Through Walls", renderThroughWalls, toggleRenderThroughBlocks);
 		add(addWidget, registerWidget, throughWallsRow, DetailsColumn.BLOCK);
-
-		WaypointRangedFloatSlider outlineThicknessSlider = new WaypointRangedFloatSlider(
-			x,
-			y,
-			w,
-			buttonHeight,
-			outlineThicknessGetter,
-			outlineThicknessSetter,
-			0.5f,
-			6.0f,
-			0.1f,
-			outlineThicknessLabel,
-			outlineThicknessDefault
-		);
-		add(addWidget, registerWidget, outlineThicknessSlider, DetailsColumn.BLOCK);
 
 		if (registerWidget != null) {
 			registerWidget.accept(openClumpToggleButton, DetailsColumn.FULL);
@@ -255,7 +199,6 @@ final class WaypointDetailsControlsFactory {
 			blockHeaderWidget,
 			blockToggleRow,
 			throughWallsRow,
-			outlineThicknessSlider,
 			folderKeybindRow,
 			lockedToggleRow
 		);
@@ -390,8 +333,6 @@ final class WaypointDetailsControlsFactory {
 
 	record LabelBehaviorControls(
 		UiButton labelCustomizeButton,
-		UiDropdown<Waypoint.LabelType> labelTypeDropdown,
-		AbstractWidget iconButton,
 		UiRangeSlider labelFadeRangeSlider
 	) {
 	}
@@ -401,7 +342,6 @@ final class WaypointDetailsControlsFactory {
 		SectionHeaderWidget blockHeaderWidget,
 		ToggleRowWidget blockToggleRow,
 		ToggleRowWidget throughWallsRow,
-		WaypointRangedFloatSlider outlineThicknessSlider,
 		FolderKeybindRowWidget folderKeybindRow,
 		ToggleRowWidget lockedToggleRow
 	) {

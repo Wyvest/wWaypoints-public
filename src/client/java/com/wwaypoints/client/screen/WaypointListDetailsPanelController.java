@@ -59,8 +59,6 @@ final class WaypointListDetailsPanelController {
 		context.settingsGroupSpacer = screen.settingsGroupSpacer;
 		context.groupCollapseDistanceSlider = screen.groupCollapseDistanceSlider;
 		context.openClumpToggleButton = screen.openClumpToggleButton;
-		context.deleteOnArrivalToggleButton = screen.deleteOnArrivalToggleButton;
-		context.propertiesHeaderWidget = screen.propertiesHeaderWidget;
 		context.throughWallsRow = screen.throughWallsRow;
 		context.colorCaptionWidget = screen.colorCaptionWidget;
 		context.presetCaptionWidget = screen.presetCaptionWidget;

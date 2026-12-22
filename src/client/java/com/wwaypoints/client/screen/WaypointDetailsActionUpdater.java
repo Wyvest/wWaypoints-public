@@ -36,7 +36,6 @@ final class WaypointDetailsActionUpdater {
 		ModConfig cfg = WaypointsClient.getConfig();
 		ModConfig.PerWaypointEditorCustomization qc = cfg != null ? cfg.perWaypointEditor : null;
 		boolean showQuickLabelFadeRange = qc != null && Boolean.TRUE.equals(qc.quickLabelFadeRange);
-		boolean showQuickRenderThroughWalls = true;
 		boolean anyEnabled = labelEnabled || blockEnabled;
 		boolean validCoords = screen.hasValidCoordinates();
 		List<Waypoint> shareSelection = WaypointMultiActionService.sharingSelection(
@@ -128,7 +127,6 @@ final class WaypointDetailsActionUpdater {
 				hasIconLayer,
 				labelControlsEnabled,
 				multipleIconTypes,
-				labelType,
 				source,
 				new WaypointDetailsVisibilityApplier.ColorState(
 					hasSelection,
@@ -164,11 +162,8 @@ final class WaypointDetailsActionUpdater {
 				sharedFolderSelected,
 				labelType,
 				showQuickLabelFadeRange,
-				showQuickRenderThroughWalls,
 				clumpSelected,
-				dynamicYLocked,
-				() -> WaypointListSpecialPropertyActions.deleteOnArrivalLabel(screen),
-				() -> WaypointListDisplayText.iconLabel(screen.getCurrentEditIconId())
+				dynamicYLocked
 			)
 		);
 		WaypointListDetailsStateController.layoutPropertiesWidgets(screen);

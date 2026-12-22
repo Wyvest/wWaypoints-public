@@ -2,8 +2,6 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.compat.WidgetVisibility;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.UiScale;
@@ -22,7 +20,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
-import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -44,7 +41,6 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 
 	final int libraryTextX() { return panelX + (embeddedMode ? 8 : PAD + 8); }
 
-	static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	static final int BASE_PANEL_W = 720;
 	static final int BASE_PANEL_H = 520;
 	static final int PAD = 12;
@@ -68,11 +64,6 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	static final Identifier DATA_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_data.png");
 	static final Identifier KEYBOARD_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_controls.png");
 
-	enum View {
-		MY_PRESETS,
-		CREATE_FROM
-	}
-
 	final Screen parent;
 	final boolean embeddedMode;
 	int embeddedX;
@@ -88,11 +79,8 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	int panelW;
 	int panelH;
 	int listX;
-	int listY;
 	int listW;
-	int listH;
 	int contentTop;
-	View activeView = View.MY_PRESETS;
 	float screenScale = 1.0f;
 	EditBox renameBox;
 	EditBox createNameBox;
@@ -119,8 +107,6 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	String duplicateNameDraft = "";
 	String duplicateValidationError = "";
 	long duplicateModalOpenedAtMs;
-	boolean importModalOpen;
-	long importModalOpenedAtMs;
 	int renderMouseX;
 	int renderMouseY;
 	BuiltInPresets.Definition selectedBuiltIn;
@@ -133,7 +119,6 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	final Waypoint createPreviewWaypoint = new Waypoint(
 		"preset_create_preview", BlockPos.ZERO, "w", 0x4CAEFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL
 	);
-	static volatile Path lastNativeDialogDir;
 	List<BuiltInPresets.Definition> builtInRows = List.of();
 	List<LabelPreset> myRows = List.of();
 	final long screenOpenAnimStartMs = System.currentTimeMillis();
@@ -171,8 +156,6 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 		listX = panelX + PAD;
 		listW = panelW - PAD * 2;
 		contentTop = panelY + HEADER_H + PAD;
-		listY = contentTop;
-		listH = panelH - HEADER_H - PAD * 3 - BUTTON_H - 8;
 	}
 
 	int createNameFieldW() {
@@ -257,24 +240,6 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 
 	int duplicateModalY() {
 		return (embeddedMode ? modalViewportY : panelY) + ((embeddedMode ? modalViewportH : panelH) - duplicateModalH()) / 2;
-	}
-
-	int importModalW() {
-		int basisW = embeddedMode ? modalViewportW : panelW;
-		return Math.min(300, Math.max(236, basisW - 96));
-	}
-
-	int importModalH() {
-		int basisH = embeddedMode ? modalViewportH : panelH;
-		return Math.min(248, Math.max(210, basisH - 96));
-	}
-
-	int importModalX() {
-		return (embeddedMode ? modalViewportX : panelX) + ((embeddedMode ? modalViewportW : panelW) - importModalW()) / 2;
-	}
-
-	int importModalY() {
-		return (embeddedMode ? modalViewportY : panelY) + ((embeddedMode ? modalViewportH : panelH) - importModalH()) / 2;
 	}
 
 	boolean hasActiveStatus() {
@@ -427,7 +392,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	}
 
 	final void updateMyPresetRowWidgetPositions() {
-		if (activeView != View.MY_PRESETS || myPresetRowWidgets.isEmpty()) return;
+		if (myPresetRowWidgets.isEmpty()) return;
 		int rowsTop = myPresetRowsTop();
 		int rowsBottom = myPresetRowsBottom();
 		MyPresetRowLayout layout = myPresetRowLayout();

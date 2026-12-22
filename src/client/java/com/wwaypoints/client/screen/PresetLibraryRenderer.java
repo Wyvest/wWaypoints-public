@@ -69,57 +69,6 @@ final class PresetLibraryRenderer {
 		com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 	}
 
-	void renderImportModal(GuiGraphics g, int mouseX, int mouseY) {
-		if (!screen.importModalOpen) return;
-		com.wwaypoints.client.compat.GuiCompat.beginOverlay(g);
-		int modalW = screen.importModalW();
-		int modalH = screen.importModalH();
-		int x = screen.importModalX();
-		int y = screen.importModalY();
-		float modalT = smoothAnimationProgress(screen.importModalOpenedAtMs, 170L);
-		int dimAlpha = (int)(0x18 + 0x68 * modalT);
-		int dimX = screen.embeddedMode ? screen.modalViewportX : screen.panelX;
-		int dimY = screen.embeddedMode ? screen.modalViewportY : screen.panelY;
-		int dimW = screen.embeddedMode ? screen.modalViewportW : screen.panelW;
-		int dimH = screen.embeddedMode ? screen.modalViewportH : screen.panelH;
-		g.fill(dimX, dimY, dimX + dimW, dimY + dimH, (dimAlpha << 24));
-		float scale = 0.96F + 0.04F * modalT;
-		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
-		com.wwaypoints.client.compat.GuiCompat.pose(g).translate(x + modalW / 2.0F, y + modalH / 2.0F);
-		com.wwaypoints.client.compat.GuiCompat.pose(g).scale(scale, scale);
-		com.wwaypoints.client.compat.GuiCompat.pose(g).translate(-(x + modalW / 2.0F), -(y + modalH / 2.0F));
-		renderModalFrame(g, "Import Preset", x, y, modalW, modalH, 44);
-		UiDialogClose.render(g, x + modalW, y, PresetLibraryScreenState.MODAL_HEADER_HEIGHT, mouseX, mouseY);
-
-		int dropX = x + 18;
-		int dropY = y + 46;
-		int dropW = modalW - 36;
-		int dropH = Math.max(118, modalH - 96);
-		boolean dropHovered = mouseX >= dropX && mouseX <= dropX + dropW && mouseY >= dropY && mouseY <= dropY + dropH;
-		g.fill(dropX, dropY, dropX + dropW, dropY + dropH, dropHovered ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG);
-		drawDashedOutline(g, dropX, dropY, dropW, dropH, dropHovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
-
-		int iconSize = 34;
-		int iconX = x + modalW / 2 - iconSize / 2;
-		int iconY = dropY + 24;
-		com.wwaypoints.client.compat.GuiCompat.blit(g, PresetLibraryScreen.IMPORT_DROP_ICON, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, 16, 16, 16, 16, UiTheme.TEXT);
-		g.drawCenteredString(font, Component.literal("Drag and drop your .wpreset file here"), x + modalW / 2, iconY + iconSize + 20, UiTheme.TEXT);
-		g.drawCenteredString(font, Component.literal("or click the button below to browse"), x + modalW / 2, iconY + iconSize + 38, UiTheme.TEXT_MUTED);
-
-		int openW = 118;
-		int openH = 22;
-		int openX = x + modalW / 2 - openW / 2;
-		int openY = dropY + dropH - openH - 22;
-		renderImportOpenButton(g, openX, openY, openW, openH, mouseX, mouseY);
-
-		int cancelW = 82;
-		int cancelH = 24;
-		int cancelX = x + modalW - 18 - cancelW;
-		int cancelY = y + modalH - 34;
-		renderModalButton(g, cancelX, cancelY, cancelW, cancelH, "Cancel", false, true, mouseX, mouseY);
-		com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
-	}
-
 	void renderDuplicatePresetModal(GuiGraphics g, int mouseX, int mouseY) {
 		if (screen.duplicateModalPreset == null) return;
 		com.wwaypoints.client.compat.GuiCompat.beginOverlay(g);
@@ -217,63 +166,6 @@ final class PresetLibraryRenderer {
 		g.drawString(font, Component.literal(title), x + 24, UiRenderUtil.centeredTextY(y, PresetLibraryScreenState.MODAL_HEADER_HEIGHT, font.lineHeight), UiTheme.TEXT, false);
 		g.hLine(x + 1, x + w - 2, y + PresetLibraryScreenState.MODAL_HEADER_HEIGHT, UiTheme.PANEL_BORDER);
 		g.hLine(x + 18, x + w - 19, y + h - footerHeight, UiTheme.PANEL_BORDER);
-	}
-
-	void renderModalButton(GuiGraphics g, int x, int y, int w, int h, String label, boolean danger, boolean active, int mouseX, int mouseY) {
-		renderModalButton(g, x, y, w, h, label, danger, false, active, mouseX, mouseY);
-	}
-
-	private void renderModalButton(GuiGraphics g, int x, int y, int w, int h, String label, boolean danger, boolean primary, boolean active, int mouseX, int mouseY) {
-		boolean hovered = active && mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-		int bg = !active ? UiTheme.CONTROL_BG_DISABLED
-			: danger ? (hovered ? 0x60401C1C : 0x40241111)
-			: primary ? (hovered ? UiTheme.COMMAND_PRIMARY_BG_HOVER : UiTheme.COMMAND_PRIMARY_BG)
-			: (hovered ? UiTheme.COMMAND_BG_HOVER : UiTheme.COMMAND_BG);
-		int border = danger ? (active ? 0xFFFF5555 : 0xB0AA3333)
-			: primary ? (hovered ? UiTheme.CONTROL_BORDER_STRONG_HOVER : UiTheme.CONTROL_BORDER_STRONG)
-			: (hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
-		int color = danger ? (active ? 0xFFFF6666 : 0xFF7A4D4D) : (active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
-		g.fill(x, y, x + w, y + h, bg);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, border);
-		if (danger) {
-			int iconSize = 16;
-			int gap = 8;
-			int groupW = iconSize + gap + font.width(label);
-			int groupX = x + (w - groupW) / 2;
-			com.wwaypoints.client.compat.GuiCompat.blit(g, PresetLibraryScreen.DELETE_ICON, groupX, y + (h - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, color);
-			g.drawString(font, Component.literal(label), groupX + iconSize + gap, y + (h - font.lineHeight) / 2 + 1, color, false);
-		} else {
-			g.drawCenteredString(font, Component.literal(label), x + w / 2, y + (h - font.lineHeight) / 2 + 1, color);
-		}
-	}
-
-	void renderImportOpenButton(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY) {
-		boolean hovered = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-		int bg = hovered ? UiTheme.COMMAND_PRIMARY_BG_HOVER : UiTheme.COMMAND_PRIMARY_BG;
-		int border = hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
-		g.fill(x, y, x + w, y + h, bg);
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, border);
-		int iconSize = 16;
-		String label = "Open File...";
-		int gap = 7;
-		int groupW = iconSize + gap + font.width(label);
-		int groupX = x + (w - groupW) / 2;
-		int iconY = y + (h - iconSize) / 2;
-		com.wwaypoints.client.compat.GuiCompat.blit(g, PresetLibraryScreen.FOLDER_OPEN_ICON, groupX, iconY, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, 0xFFE8EEF6);
-		g.drawString(font, Component.literal(label), groupX + iconSize + gap, y + (h - font.lineHeight) / 2 + 1, UiTheme.TEXT, false);
-	}
-
-	private static void drawDashedOutline(GuiGraphics g, int x, int y, int w, int h, int color) {
-		int dash = 5;
-		int gap = 4;
-		for (int px = x; px < x + w; px += dash + gap) {
-			g.fill(px, y, Math.min(px + dash, x + w), y + 1, color);
-			g.fill(px, y + h - 1, Math.min(px + dash, x + w), y + h, color);
-		}
-		for (int py = y; py < y + h; py += dash + gap) {
-			g.fill(x, py, x + 1, Math.min(py + dash, y + h), color);
-			g.fill(x + w - 1, py, x + w, Math.min(py + dash, y + h), color);
-		}
 	}
 
 	static float smoothAnimationProgress(long startedAtMs, long durationMs) {

@@ -23,7 +23,6 @@ final class PopupLayeringContractTest {
 	@Test
 	void presetLibraryPopupsStartAboveLibraryBatches() throws IOException {
 		assertOverlayBeforeFill("PresetLibraryRenderer.java", "void renderCreateFromView(");
-		assertOverlayBeforeFill("PresetLibraryRenderer.java", "void renderImportModal(");
 		assertOverlayBeforeFill("PresetLibraryRenderer.java", "void renderDuplicatePresetModal(");
 	}
 

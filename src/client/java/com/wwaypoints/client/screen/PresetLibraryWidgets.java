@@ -69,11 +69,6 @@ final class PresetActionButton extends com.wwaypoints.client.compat.CompatAbstra
 		return sharingAction && com.wwaypoints.client.sharing.SharingAvailability.outdated();
 	}
 
-	void clearVerticalClip() {
-		this.clipTop = Integer.MIN_VALUE;
-		this.clipBottom = Integer.MAX_VALUE;
-	}
-
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (sharingBlocked()) { active = false; return false; }

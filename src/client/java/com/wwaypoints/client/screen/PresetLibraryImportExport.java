@@ -14,9 +14,8 @@ final class PresetLibraryImportExport {
         Screen parent = popupParent(screen);
         ScreenPopupHost.open(parent, new PresetSendScreen(parent, preset));
     }
-    static void browseImportPreset(PresetLibraryScreen screen) { openRequests(screen); }
+    /** Also called by name from the settings review agent in dev/settings-review. */
     static void openRequests(PresetLibraryScreen screen) {
-        screen.closeImportModal();
         screen.setStatus("Incoming invitations appear above My presets for two minutes.", UiTheme.TEXT_MUTED);
     }
     private static Screen popupParent(PresetLibraryScreen screen) {

@@ -231,7 +231,7 @@ internal class MembershipController(
         rebuild()
     }
 
-    private fun accountChanged() = onClient { if (Minecraft.getInstance().screen === window) rebuild() }
+    private fun accountChanged() = onClient { if (ClientScreenCompat.screen(Minecraft.getInstance()) === window) rebuild() }
 
     private fun activateLocalPartyIfNeeded() {
         if (SharingAvailability.blocked()) return
@@ -254,7 +254,7 @@ internal class MembershipController(
                     activationRetryAt = System.currentTimeMillis() + maxOf(ACTIVATION_RETRY_MS, offers.sharingCooldownMillis())
                 }
             }
-            if (Minecraft.getInstance().screen === window) rebuild()
+            if (ClientScreenCompat.screen(Minecraft.getInstance()) === window) rebuild()
         } }
     }
 
@@ -269,7 +269,7 @@ internal class MembershipController(
         offers.powerParty { result -> onClient {
             powering = false
             notice = if (result.successful()) "Party powered for free. Each new party needs its own activation." else result.error()
-            if (Minecraft.getInstance().screen === window) rebuild()
+            if (ClientScreenCompat.screen(Minecraft.getInstance()) === window) rebuild()
         } }
         rebuild()
     }

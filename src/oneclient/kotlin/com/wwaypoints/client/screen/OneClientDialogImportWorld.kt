@@ -29,7 +29,6 @@ import com.wwaypoints.client.WaypointStorage
 import com.wwaypoints.client.compat.ClientScreenCompat
 import kotlinx.coroutines.delay
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import org.lwjgl.glfw.GLFW
 import org.polyfrost.design.ui.components.ConfirmDialog
@@ -87,7 +86,7 @@ internal class OneClientImportWorldWindow(
         reload()
     }
 
-    override val underlay: ((GuiGraphics) -> Unit)? get() = backdrop.underlay()
+    override fun gameUnderlay(): ((GameGraphics) -> Unit)? = backdrop.underlay()
 
     override fun init() {
         super.init()
@@ -377,7 +376,7 @@ internal class OneClientImportWorldWindow(
                         val settings = SettingsScreen(null)
                         settings.page = SettingsScreen.Page.IMPORT
                         settings.importSubTab = 0
-                        Minecraft.getInstance().setScreen(settings)
+                        ClientScreenCompat.show(Minecraft.getInstance(), settings)
                     } catch (failure: java.io.IOException) {
                         flash(failure.message)
                         pending = null

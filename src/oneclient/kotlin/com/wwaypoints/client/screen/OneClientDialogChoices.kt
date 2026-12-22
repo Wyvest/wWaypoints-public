@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.ClientScreenCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,7 +97,7 @@ internal class OneClientCreateExitDialog(
     private fun closeMenu() {
         val mc = Minecraft.getInstance()
         WaypointsClient.onWaypointMenuClosed(mc)
-        mc.setScreen(null)
+        ClientScreenCompat.show(mc, null)
         WaypointsClient.scheduleWaylandCursorRegrab(mc)
     }
 

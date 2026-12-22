@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.ClientScreenCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -487,13 +488,13 @@ private fun openLabelEditor(e: OneClientEditorEngine) {
             WaypointListLabelStyleActions.ensureWaypointCustomStyleSnapshot(it)
             WaypointListLabelStyleActions.saveWaypointCustomStyleChange(it)
         }
-        if (openNativeLabelStylist(Minecraft.getInstance().screen, e.selected?.id)) return
+        if (openNativeLabelStylist(ClientScreenCompat.screen(Minecraft.getInstance()), e.selected?.id)) return
     }
     OneClientEditor.act { WaypointListLabelStyleActions.openWaypointLabelCustomize(it) }
 }
 
 /** Manage Presets: the native Preset Library when available, otherwise the classic one. */
 private fun openPresets(e: OneClientEditorEngine) {
-    if (openNativePresetLibrary(Minecraft.getInstance().screen, e.selected?.id)) return
+    if (openNativePresetLibrary(ClientScreenCompat.screen(Minecraft.getInstance()), e.selected?.id)) return
     OneClientEditor.act { WaypointListStyleEditingController.openPresetLibrary(it) }
 }

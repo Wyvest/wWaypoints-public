@@ -32,6 +32,16 @@ public final class GuiCompat {
 		return new GuiPoseCompat(graphics);
 	}
 
+	/** Draws everything that follows above what is already drawn. */
+	public static void nextStratum(GuiGraphics graphics) {
+		//? if >=26.1 {
+		/*graphics.extractor().nextStratum();
+		*///?} else if >=1.21.6 {
+		graphics.nextStratum();
+		//?} else
+		//beginOverlay(graphics);
+	}
+
 	/** Starts an independent overlay above all text/item depths from its visual parent. */
 	public static void beginOverlay(GuiGraphics graphics) {
 		if (graphics == null) return;

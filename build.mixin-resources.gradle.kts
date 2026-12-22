@@ -180,8 +180,9 @@ tasks.named<ProcessResources>("processResources") {
 			&& (generatedMixinLoader == "fabric" || generatedMixinLoader == "quilt")) {
 			mixins += "LevelRendererWorldRenderMixin"
 		}
-		if (generatedMixinLoader == "fabric" && generatedMixinMinecraftVersion == "1.21.11") {
+		if (generatedMixinLoader == "fabric" && project.hasProperty("deps.oneconfig")) {
 			mixins += "MinecraftNativeScreenRouteMixin"
+			if (compareVersion(generatedMixinMinecraftVersion, "1.21.6") < 0) mixins += "MinecraftLateGuiMixin"
 		}
 		if (compareVersion(generatedMixinMinecraftVersion, "1.21.11") >= 0) {
 			mixins += listOf(

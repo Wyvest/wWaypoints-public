@@ -152,7 +152,7 @@ private fun ModeHeader(e: OneClientEditorEngine) {
             Text(state.helperText(), color = PolyTheme.current.textColorSecondary, style = PolyTheme.typography.small, maxLines = 1)
         }
         val toggle = e.waypointVisibleToggle
-        if (toggle != null && toggle.visible) {
+        if (toggle != null && toggle.shown) {
             val visible = e.isCurrentWaypointVisible()
             EditorToggle("Visible", visible, toggle.active, icon = if (visible) "eye" else "eye-off", tooltip = lockTip(e)) {
                 OneClientEditor.act { it.toggleCurrentWaypointVisible() }
@@ -168,11 +168,11 @@ private fun TopCard(e: OneClientEditorEngine, pickers: EditorPickers) {
     live { }
     val spacing = PolyTheme.current.spacing
     val nameField = e.nameField ?: return
-    val coords = e.xField?.visible == true
+    val coords = e.xField?.shown == true
     val folderLike = WaypointListDetailsStateController.folderEditorActive(e) || e.commonBulkFieldsEditorActive()
     EditorCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
-            if (nameField.visible) {
+            if (nameField.shown) {
                 Column(Modifier.weight(1f)) {
                     EditorCaption("Name")
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
@@ -186,7 +186,7 @@ private fun TopCard(e: OneClientEditorEngine, pickers: EditorPickers) {
             }
             if (coords) CoordinateFields(e)
             val copy = e.copyCoordsButton
-            if (copy != null && copy.visible) {
+            if (copy != null && copy.shown) {
                 TextButton("Copy Coords", "copy", { OneClientEditor.act { it.copySelectedCoordsToClipboard() } }, enabled = copy.active)
             }
         }
@@ -292,7 +292,7 @@ private fun Footer(e: OneClientEditorEngine) {
     val spacing = PolyTheme.current.spacing
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m)) {
         val create = e.createButton
-        if (create != null && create.visible) {
+        if (create != null && create.shown) {
             TextButton(create.message.string, "plus", { OneClientEditor.act { it.primaryAction() } }, Modifier.weight(1f),
                 style = ControlStyle.Primary, enabled = create.active, fillWidth = true)
         } else {
@@ -300,7 +300,7 @@ private fun Footer(e: OneClientEditorEngine) {
         }
         WarpButton(e)
         val share = e.shareButton
-        if (share != null && share.visible) {
+        if (share != null && share.shown) {
             val blocked = (share as? UiButton)?.sharingBlocked() == true
             val tip = if (blocked) SharingAvailability.hint() else OneClientEditorSharing.shareTooltip(e)
             LockTip(tip) {
@@ -309,7 +309,7 @@ private fun Footer(e: OneClientEditorEngine) {
             }
         }
         val delete = e.deleteButton
-        if (delete != null && delete.visible) {
+        if (delete != null && delete.shown) {
             val blocked = (delete as? UiButton)?.sharingBlocked() == true
             val label = delete.message.string
             LockTip(if (blocked) SharingAvailability.hint() else null) {

@@ -76,7 +76,7 @@ private fun RowScope.HeaderControls(backend: OneClientWaypointListBackend) {
     val dragX = backend.classicX(pointer.x)
     val dragY = backend.classicY(pointer.y)
     val back = screen.backButton
-    if (back != null && back.visible) {
+    if (back != null && back.shown) {
         val overBack = screen.draggingActive && screen.isBackDropTarget(dragX, dragY)
         IconButton(
             "left-arrow",
@@ -91,7 +91,7 @@ private fun RowScope.HeaderControls(backend: OneClientWaypointListBackend) {
         )
     }
     val toggle = screen.folderToggleButton
-    if (toggle != null && toggle.visible) {
+    if (toggle != null && toggle.shown) {
         val open = screen.isFolderToggleOpen
         val tooltip = when {
             toggle.active -> if (open) "Collapse all" else "Expand all"
@@ -119,7 +119,7 @@ private fun RowScope.HeaderControls(backend: OneClientWaypointListBackend) {
     )
     DimensionButton(backend, dragX, dragY)
     val invitations = screen.invitationButton
-    if (invitations != null && invitations.visible) {
+    if (invitations != null && invitations.shown) {
         val incoming = screen.renderedIncomingInvitationCount
         Box {
             IconButton(
@@ -177,7 +177,7 @@ private fun DimensionButton(backend: OneClientWaypointListBackend, dragX: Double
     backend.observe()
     val screen = backend.screen
     val dropdown = screen.dimensionButton ?: return
-    if (!dropdown.visible) return
+    if (!dropdown.shown) return
     var open by remember { mutableStateOf(false) }
     val current = screen.menuDimension ?: DimensionOption.OVERWORLD
     val dropTarget = screen.isDragEligibleForDimensionDrop && screen.isDragOverDimensionButton(dragX, dragY)

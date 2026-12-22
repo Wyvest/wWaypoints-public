@@ -34,4 +34,15 @@ final class UiInputUtil {
 		return InputConstants.isKeyDown(window, 342) || InputConstants.isKeyDown(window, 346);
 		//?}
 	}
+
+	/** Modifier keys held now, in the bit layout the game's own input events use. */
+	static int heldModifiers() {
+		//? if >=26.3 {
+		/*return org.lwjgl.sdl.SDLKeyboard.SDL_GetModState();
+		*///?} else {
+		return (isShiftDown() ? org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT : 0)
+			| (isCtrlDown() ? org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL : 0)
+			| (isAltDown() ? org.lwjgl.glfw.GLFW.GLFW_MOD_ALT : 0);
+		//?}
+	}
 }

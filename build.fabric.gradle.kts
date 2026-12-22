@@ -44,13 +44,14 @@ val authenticatedDevClient = providers.gradleProperty("authenticatedDevClient")
     .map(String::toBoolean)
     .getOrElse(false)
 val requestedRunDirectory = providers.gradleProperty("wwaypointsRunDirectory").orNull
-val oneClientDev = sc.current.project == "1.21.11-fabric" &&
+val oneClientTarget = !quiltTarget && hasProperty("deps.oneconfig")
+val oneClientDev = oneClientTarget &&
     providers.gradleProperty("wwaypointsOneClientDev").orNull.toBoolean()
 val devAuthConfigDirectory = providers.gradleProperty("wwaypointsDevAuthConfigDirectory").orNull
 
 configurations.configureEach {
     // The optional UI mods require a newer loader in their development profile.
-    if (oneClientDev) resolutionStrategy.force("net.fabricmc:fabric-loader:0.19.5")
+    if (oneClientDev && sc.current.parsed < "26.3") resolutionStrategy.force("net.fabricmc:fabric-loader:0.19.5")
     if (quiltTarget) {
         exclude(group = "net.fabricmc", module = "fabric-loader")
     }
@@ -141,7 +142,7 @@ tasks.register("prepareFastClient") {
     }
 }
 
-if (sc.current.project == "1.21.11-fabric") apply(from = rootProject.file("gradle/oneclient-compose.gradle.kts"))
+if (oneClientTarget) apply(from = rootProject.file("gradle/oneclient-compose.gradle.kts"))
 
 dependencies {
     minecraft("com.mojang:minecraft:${sc.current.version}")

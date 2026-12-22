@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.GuiCompat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -15,7 +16,6 @@ import com.wwaypoints.WaypointsClient
 import com.wwaypoints.client.label.compose.ShapeElement
 import com.wwaypoints.render.LabelCompositionRenderer
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import org.polyfrost.design.ui.components.ContextMenu
 import org.polyfrost.design.ui.components.MenuAction
 import kotlin.math.max
@@ -95,7 +95,7 @@ private fun withAlpha(argb: Int, alpha: Float): Int = ((alpha.coerceIn(0f, 1f) *
  * handles and marquee on top of it, in theme colors. The pose maps classic layout units onto
  * the native canvas. Open native popups over the canvas are cut out so they stay on top.
  */
-internal fun renderStylistCanvasOverlay(ui: StylistUiState, g: GuiGraphics) {
+internal fun renderStylistCanvasOverlay(ui: StylistUiState, g: GameGraphics) {
     val c = ui.classic
     val cfg = WaypointsClient.getConfig() ?: return
     val comp = cfg.defaultLabelComposition ?: return
@@ -107,7 +107,7 @@ internal fun renderStylistCanvasOverlay(ui: StylistUiState, g: GuiGraphics) {
     val h = max(1, c.composerCanvasH - 34)
     val regions = visibleRegions(ui, x, y, w, h)
     if (regions.isEmpty()) return
-    val pose = g.pose()
+    val pose = GuiCompat.pose(g)
     pose.pushMatrix()
     pose.translate(map.ox / p - map.rcX * map.k / p, map.oy / p - map.rcY * map.k / p)
     pose.scale(map.k / p, map.k / p)
@@ -161,7 +161,7 @@ private fun visibleRegions(ui: StylistUiState, x: Int, y: Int, w: Int, h: Int): 
 private fun StylistMapping.layoutXFromWindow(px: Float): Double = rcX + (px - ox) / k.toDouble()
 private fun StylistMapping.layoutYFromWindow(px: Float): Double = rcY + (px - oy) / k.toDouble()
 
-private fun drawGuides(ui: StylistUiState, g: GuiGraphics, x: Int, y: Int, w: Int, h: Int) {
+private fun drawGuides(ui: StylistUiState, g: GameGraphics, x: Int, y: Int, w: Int, h: Int) {
     val c = ui.classic
     val cfg = WaypointsClient.getConfig() ?: return
     if (c.composerCenterGuides) {
@@ -183,7 +183,7 @@ private fun drawGuides(ui: StylistUiState, g: GuiGraphics, x: Int, y: Int, w: In
 }
 
 /** Selection, hover and marquee outlines with handles, as `SettingsStylistRenderCoordinator` draws them. */
-private fun drawSelection(ui: StylistUiState, g: GuiGraphics, comp: com.wwaypoints.client.label.compose.LabelComposition, cx: Int, cy: Int, cw: Int, ch: Int) {
+private fun drawSelection(ui: StylistUiState, g: GameGraphics, comp: com.wwaypoints.client.label.compose.LabelComposition, cx: Int, cy: Int, cw: Int, ch: Int) {
     val c = ui.classic
     val mx = ui.mouseLayoutX
     val my = ui.mouseLayoutY
@@ -231,7 +231,7 @@ private fun drawSelection(ui: StylistUiState, g: GuiGraphics, comp: com.wwaypoin
     }
 }
 
-private fun drawHandles(ui: StylistUiState, g: GuiGraphics, x: Int, y: Int, w: Int, h: Int) {
+private fun drawHandles(ui: StylistUiState, g: GameGraphics, x: Int, y: Int, w: Int, h: Int) {
     val c = ui.classic
     val handle = SettingsComposerCanvasViewport.handleDraw(c)
     val centers = SettingsComposerCanvasViewport.handleCenters(c, x, y, w, h) ?: return

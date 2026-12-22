@@ -23,7 +23,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import net.minecraft.client.Minecraft
-import net.minecraft.core.ClientAsset
 import net.minecraft.resources.Identifier
 import org.polyfrost.compose.backend.asComposeImageBitmap
 import org.polyfrost.compose.render.PolyBitmap
@@ -47,7 +46,7 @@ import javax.imageio.ImageIO
 // from Minecraft's skin disk cache, its texture URL, or the game resources for a default skin.
 
 private val HTTP: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
-private val faces = ConcurrentHashMap<ClientAsset.Texture, Pair<Long, ImageBitmap?>>()
+private val faces = ConcurrentHashMap<SharePlayerFace.FaceSource, Pair<Long, ImageBitmap?>>()
 private const val RETRY_FAILED_MS = 30_000L
 private const val SKIN_RECHECK_MS = 500L
 
@@ -95,17 +94,13 @@ internal fun rememberPlayerFace(username: String, uuid: String?): ImageBitmap? {
     return image
 }
 
-private fun cachedFace(texture: ClientAsset.Texture): ImageBitmap? = faces[texture]?.second
+private fun cachedFace(texture: SharePlayerFace.FaceSource): ImageBitmap? = faces[texture]?.second
 
-private fun loadFace(texture: ClientAsset.Texture): ImageBitmap? {
+private fun loadFace(texture: SharePlayerFace.FaceSource): ImageBitmap? {
     faces[texture]?.let { (stamp, image) ->
         if (image != null || System.currentTimeMillis() - stamp < RETRY_FAILED_MS) return image
     }
-    val skin = when (texture) {
-        is ClientAsset.DownloadedTexture -> readDownloaded(texture.url())
-        is ClientAsset.ResourceTexture -> readResource(texture.texturePath())
-        else -> null
-    }
+    val skin = texture.url()?.let(::readDownloaded) ?: texture.resource()?.let(::readResource)
     val face = skin?.let(::cropFace)?.let { runCatching { PolyBitmap.fromAwt(it).asComposeImageBitmap() }.getOrNull() }
     faces[texture] = System.currentTimeMillis() to face
     return face

@@ -174,9 +174,10 @@ owns instance authorization. Previews must not grant auth, billing consent or ac
 ### OneConfig and OneClient
 
 On Fabric, `OneConfigSettingsEntry` registers the wWaypoints mod tree through
-`oneconfig:config`. On `1.21.11-fabric`, Kotlin Compose sources in
+`oneconfig:config`. From Minecraft 1.21, except 1.21.2-3, Kotlin Compose sources in
 `src/oneclient/kotlin` (built by `gradle/oneclient-compose.gradle.kts`) are loaded
-reflectively only when OneConfig is present. `OneClientPages` lists one marker
+reflectively only when OneConfig is present. `canMatchOneClient` hides the Theme option
+when they did not load. `OneClientPages` lists one marker
 setting per settings section, and Mods > Waypoints shows them as tabs (General,
 Keybinds, Sharing, Presets, Hoplite, Data). A `SettingRowDecorator` replaces each
 marker with rows from OneConfig's UI kit (`OneClientRows`). OneClient draws each
@@ -196,9 +197,8 @@ blur and active theme, including custom and Minecraft pixel themes. Like the
 classic menu, it is a single page without scrolling: a list on the left; then
 name and coordinates, the Label and Block Display panels side by side, and the
 editor footer. Creating at a targeted block, label styling, templates, presets
-and folder arrangement still open the classic screens over OneClient. In those
-screens, `UiTheme` follows the public OneConfig palette; choosing wWaypoints keeps
-the original palette.
+and folder arrangement still open the classic screens over OneClient. Classic
+screens always keep the wWaypoints palette.
 
 wWorld Map consumes `SettingsExtensions`, `ScreenPopupHost`, `WaypointMapListPanel`,
 common public controls and the world-render surface. Keep

@@ -78,7 +78,7 @@ final class SettingsGeneralPage {
 
 	private static int addGeneralUiRows(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {
 		y = SettingsContentRows.addHeader(screen, y, "Interface");
-		if (com.wwaypoints.client.compat.OneConfigThemeBridge.available()) {
+		if (OneConfigSettingsEntry.canMatchOneClient()) {
 			y = addThemeRow(screen, y, btnH, rowGap, cfg);
 		}
 		if (OneConfigSettingsEntry.canOpenOneClient()) {

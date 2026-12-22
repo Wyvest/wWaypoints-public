@@ -76,7 +76,7 @@ internal fun StylistGeom.ClassicWidgets(ui: StylistUiState) {
     for (child in c.children()) {
         val w = child as? AbstractWidget ?: continue
         // Classic registers property rows as fixed (content scroll skips them); they still draw here.
-        if (!w.visible || (w in c.fixedWidgets && w !in props)) continue
+        if (!w.shown || (w in c.fixedWidgets && w !in props)) continue
         val base = c.composerPropsScrollBaseYByWidget[w] ?: c.contentBaseY[w] ?: w.y
         val id = "${w.javaClass.name}:${w.x}:$base:${w.width}"
         val n = counts.merge(id, 1, Int::plus)!!

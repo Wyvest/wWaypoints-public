@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.InputCompat
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableFloatStateOf
@@ -9,7 +10,6 @@ import androidx.compose.ui.geometry.Rect
 import com.wwaypoints.WaypointsClient
 import com.wwaypoints.client.compat.ClientScreenCompat
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.KeyEvent
@@ -35,7 +35,7 @@ internal fun openNativeLabelStylist(parent: Screen?, waypointId: String?): Boole
         }
     }
     val client = Minecraft.getInstance()
-    client.execute { client.setScreen(OneClientLabelStylistScreen(parent, controller)) }
+    client.execute { ClientScreenCompat.show(client, OneClientLabelStylistScreen(parent, controller)) }
     return true
 }
 
@@ -61,7 +61,7 @@ internal fun openNativeSpecialStylist(parent: Screen?, kind: HopliteAppearanceSc
     val controller = LabelStylistController(parent)
     controller.copyModeFrom(SettingsScreen.specialLabelStylist(parent, kind))
     val client = Minecraft.getInstance()
-    client.execute { client.setScreen(OneClientLabelStylistScreen(parent, controller)) }
+    client.execute { ClientScreenCompat.show(client, OneClientLabelStylistScreen(parent, controller)) }
     return true
 }
 
@@ -172,7 +172,7 @@ internal class OneClientLabelStylistScreen(
         interceptClassicScreens()
     }
 
-    override fun render(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(guiGraphics: GameGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         prepareClassicFrame()
         ui.frame.intValue++
         if (ui.map.valid) {
@@ -181,8 +181,7 @@ internal class OneClientLabelStylistScreen(
         }
         super.render(guiGraphics, mouseX, mouseY, delta)
         if (ui.map.valid && ui.picker.value == null) {
-            guiGraphics.nextStratum()
-            renderStylistCanvasOverlay(ui, guiGraphics)
+            drawOver(guiGraphics) { renderStylistCanvasOverlay(ui, it) }
         }
     }
 
@@ -260,7 +259,7 @@ internal class OneClientLabelStylistScreen(
                 controller.composerExitPresetRename(true)
             }
         }
-        if (com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) !== this) return true
+        if (ClientScreenCompat.screen(minecraft) !== this) return true
         return super.mouseClicked(event, doubleClick) || handled
     }
 
@@ -281,7 +280,7 @@ internal class OneClientLabelStylistScreen(
     }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, deltaX: Double, deltaY: Double): Boolean {
-        val fake = MouseButtonEvent(mouseX, mouseY, net.minecraft.client.input.MouseButtonInfo(0, 0))
+        val fake = InputCompat.mouseEvent(mouseX, mouseY, 0, 0)
         if (forwardable(fake)) {
             val x = ui.map.layoutX(mouseX) * controller.screenScale
             val y = ui.map.layoutY(mouseY) * controller.screenScale
@@ -299,7 +298,7 @@ internal class OneClientLabelStylistScreen(
         // Typing a slider value: the slider takes every key (digits, Enter, Escape, arrows), as in classic.
         val editing = ui.inlineEditing()
         if (editing is AbstractWidget && !ui.modalOpen()) {
-            editing.keyPressed(event)
+            InputCompat.keyPressed(editing, event)
             return true
         }
         val renameKey = controller.composerPresetRenameActive &&
@@ -335,16 +334,16 @@ internal class OneClientLabelStylistScreen(
         when {
             content is HsvColorPickerScreen -> {
                 ui.picker.value = StylistPicker.Color(content)
-                mc.setScreen(this)
+                ClientScreenCompat.show(mc, this)
             }
             content is IconPickerScreen -> {
                 ui.picker.value = StylistPicker.Icon(content)
-                mc.setScreen(this)
+                ClientScreenCompat.show(mc, this)
             }
             content is SettingsScreen && content !is LabelStylistController && content.popupLabelEditor -> {
                 val nested = LabelStylistController(this)
                 nested.copyModeFrom(content)
-                mc.setScreen(OneClientLabelStylistScreen(this, nested))
+                ClientScreenCompat.show(mc, OneClientLabelStylistScreen(this, nested))
             }
             content is PresetLibraryScreen && !libraryRequested -> {
                 // The native Preset Library (when ported) replaces the classic one.

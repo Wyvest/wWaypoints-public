@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.ClientScreenCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -82,7 +83,7 @@ internal class ShareController(
         get() = singleFolder && !SharedFolderDraftService.isDraft(waypoint) && sharedFolder == null &&
             (mode == ShareMode.ONE_TIME || mode == ShareMode.CREATE_FOLDER)
 
-    private fun active(): Boolean = Minecraft.getInstance().screen === window
+    private fun active(): Boolean = ClientScreenCompat.screen(Minecraft.getInstance()) === window
 
     /** Classic refresh(): rebuild, which re-runs initModal's loads. */
     fun refresh() {

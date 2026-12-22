@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.GuiCompat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -15,7 +16,6 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -34,7 +34,7 @@ import kotlin.math.roundToInt
 internal class McPreviewOverlay {
     fun interface Draw {
         /** Draws into the box at [x], [y] of size [w] x [h] in GUI units. */
-        fun draw(g: GuiGraphics, x: Int, y: Int, w: Int, h: Int)
+        fun draw(g: GameGraphics, x: Int, y: Int, w: Int, h: Int)
     }
 
     private class Slot(val layer: Int) {
@@ -79,11 +79,12 @@ internal class McPreviewOverlay {
         layers.remove(key)
     }
 
+    val hasContent: Boolean get() = slots.isNotEmpty()
+
     /** Draws every visible slot of the topmost open layer; call after the Compose surface. */
-    fun render(g: GuiGraphics) {
+    fun render(g: GameGraphics) {
         if (slots.isEmpty()) return
         val top = layers.values.maxOrNull() ?: 0
-        var started = false
         for (slot in slots.values) {
             if (slot.layer < top) continue
             val draw = slot.draw ?: continue
@@ -94,10 +95,6 @@ internal class McPreviewOverlay {
             val right = floor(slot.clipRight / p).toInt()
             val bottom = floor(slot.clipBottom / p).toInt()
             if (right <= left || bottom <= top2 || slot.w <= 0f || slot.h <= 0f) continue
-            if (!started) {
-                g.nextStratum()
-                started = true
-            }
             val gx = slot.x / p
             val gy = slot.y / p
             val gw = slot.w / p
@@ -106,7 +103,7 @@ internal class McPreviewOverlay {
             val wi = max(1, gw.roundToInt())
             val hi = max(1, gh.roundToInt())
             g.enableScissor(left, top2, right, bottom)
-            val pose = g.pose()
+            val pose = GuiCompat.pose(g)
             pose.pushMatrix()
             try {
                 pose.translate(gx, gy)

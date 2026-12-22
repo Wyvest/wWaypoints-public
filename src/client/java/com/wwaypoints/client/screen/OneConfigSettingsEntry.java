@@ -81,9 +81,14 @@ public final class OneConfigSettingsEntry {
 		}
 	}
 
+	/** Whether this build and OneConfig version have the windows that Match OneClient switches to. */
+	static boolean canMatchOneClient() {
+		return nativeOpen != null;
+	}
+
 	/** Native pages replace wWaypoints' own windows while the theme follows OneClient. */
 	static boolean nativeUi() {
-		return nativeOpen != null && WaypointsClient.getConfig().matchOneClientTheme;
+		return canMatchOneClient() && WaypointsClient.getConfig().matchOneClientTheme;
 	}
 
 	public static boolean openNativeWaypoints(String selectedId) {
@@ -213,8 +218,6 @@ public final class OneConfigSettingsEntry {
 		}
 
 		void addPreferenceSwitches() throws ReflectiveOperationException {
-			addSwitch("matchOneClientTheme", "Match OneClient theme", "Use the active OneClient theme in wWaypoints menus.",
-				"Interface", () -> WaypointsClient.getConfig().matchOneClientTheme, OneConfigSettingsEntry::setFollowOneClient, true);
 			addSwitch("ignoreFov", "Zoom With FOV", "Let zoom mods zoom into waypoint labels.",
 				"General", () -> WaypointsClient.getConfig().ignoreFov, SettingsGeneralChanges::zoomWithFov, SettingsDefaults.CONFIG.ignoreFov);
 			addSwitch("deathWaypoints", "Death waypoints", "Create a temporary waypoint at your death location.",

@@ -212,7 +212,8 @@ With Match OneClient enabled, `MinecraftNativeScreenRouteMixin` asks `NativeScre
 classic screens with design-ui windows from `src/oneclient/kotlin`. `OneClientRoutes` maps classes to
 factories. Returning null keeps the classic screen, including placement workflows with external callbacks.
 Native windows use classic sizing helpers and write through the shared models and services.
-`gradle/oneclient-compose.gradle.kts` builds the UI. Register Fabric mixins in `build.mixin-resources.gradle.kts`.
+`OneClientHostScreen` gives every version the same render and input methods; keep Minecraft version
+differences there or in `client/compat`, not in windows. From 26.2 the route hook targets `Gui`.
 
 `McPreviewOverlay` draws game previews in clipped Compose bounds after the Compose pass.
 `McPreviewLayer` hides lower slots behind dialogs. Item icons use PolyCompose `McItemIcon`.

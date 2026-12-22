@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.ClientScreenCompat
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
@@ -22,7 +23,7 @@ internal fun nativeWindowsEnabled(): Boolean =
 
 private fun show(window: Screen) {
     val client = Minecraft.getInstance()
-    client.execute { client.setScreen(window) }
+    client.execute { ClientScreenCompat.show(client, window) }
 }
 
 /**

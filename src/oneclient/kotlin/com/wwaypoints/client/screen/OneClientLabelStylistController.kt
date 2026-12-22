@@ -1,9 +1,9 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.ClientScreenCompat
 import com.wwaypoints.WaypointsClient
 import com.wwaypoints.client.Waypoint
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.MouseButtonEvent
 
@@ -21,6 +21,11 @@ internal class LabelStylistController(parent: Screen?) : SettingsScreen(parent, 
     var window: Screen? = null
 
     init {
+        // Before 1.21.11 Minecraft sets these only when a screen is shown, which this one never is.
+        //? if <1.21.11 {
+        /*minecraft = Minecraft.getInstance()
+        font = Minecraft.getInstance().font
+        *///?}
         popupLabelEditor = true
         page = Page.WAYPOINTS_LABEL_STYLIST
         lastPage = Page.WAYPOINTS_LABEL_STYLIST
@@ -33,12 +38,12 @@ internal class LabelStylistController(parent: Screen?) : SettingsScreen(parent, 
         super.init()
         val mc = Minecraft.getInstance()
         val target = window
-        if (target != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) === this) {
-            mc.execute { if (com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) === this) mc.setScreen(target) }
+        if (target != null && ClientScreenCompat.screen(mc) === this) {
+            mc.execute { if (ClientScreenCompat.screen(mc) === this) ClientScreenCompat.show(mc, target) }
         }
     }
 
-    override fun render(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {}
+    override fun render(guiGraphics: GameGraphics, mouseX: Int, mouseY: Int, delta: Float) {}
 
     /** Rebuilds the classic widgets exactly as classic does after a change. */
     fun rebuild() = init()

@@ -1,19 +1,18 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.InputCompat
+import com.wwaypoints.client.compat.ClientScreenCompat
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntSize
-import com.mojang.blaze3d.platform.InputConstants
 import com.wwaypoints.WaypointsClient
 import com.wwaypoints.client.Waypoint
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
-import net.minecraft.client.input.MouseButtonInfo
 import org.lwjgl.glfw.GLFW
 import org.polyfrost.oneconfig.api.ui.v1.platform.OneConfigComposeScreen
 import kotlinx.coroutines.channels.Channel
@@ -77,7 +76,7 @@ internal class OneClientWaypointListBackend(front: Screen, create: WaypointListS
         // window first opened, so the list jumps there and the editor shows its fields.
         val multi = if (initialized) screen.multiSelectedIds.toList() else emptyList()
         if (initialized) screen.prepareResumeAfterChild(screen.selected == null, screen.selected?.id)
-        screen.init(front.width, front.height)
+        ClientScreenCompat.initHidden(Minecraft.getInstance(), screen, front.width, front.height)
         if (multi.size > 1) {
             screen.multiSelectedIds.clear()
             screen.multiSelectedIds.addAll(multi.filter { WaypointsClient.waypointManager.getById(it) != null })
@@ -104,7 +103,7 @@ internal class OneClientWaypointListBackend(front: Screen, create: WaypointListS
         val mc = Minecraft.getInstance()
         mc.execute {
             val front = frontRef.get()
-            if (front != null && ownedBy(mc.screen, front)) return@execute
+            if (front != null && ownedBy(ClientScreenCompat.screen(mc), front)) return@execute
             close()
         }
     }
@@ -155,8 +154,8 @@ internal class OneClientWaypointListBackend(front: Screen, create: WaypointListS
         return WaypointListViewStamp.of(
             WaypointListViewStamp.entries(screen.listEntries),
             screen.liveRefreshHash, WaypointListViewStamp.markers(screen.listEntries, WaypointListViewStamp::marker), distance, screen.selected?.id, screen.passiveSelectedId, screen.multiSelectedIds.toSet(),
-            screen.renderedInvitationCount, screen.renderedIncomingInvitationCount, screen.invitationButton?.visible,
-            screen.pendingDeleteCommitAtMs, toggle?.visible, toggle?.active,
+            screen.renderedInvitationCount, screen.renderedIncomingInvitationCount, screen.invitationButton?.shown,
+            screen.pendingDeleteCommitAtMs, toggle?.shown, toggle?.active,
             // The toast must disappear when it expires, after the frame loop has gone idle.
             screen.statusToastText?.takeIf { System.currentTimeMillis() <= screen.statusToastUntilMs },
         )
@@ -380,7 +379,7 @@ internal class OneClientWaypointListBackend(front: Screen, create: WaypointListS
         if (!listShortcut && key != GLFW.GLFW_KEY_DELETE) return false
         // No OneClient text field took the key, so a field the engine still marks focused is stale.
         if (screen.isAnyTextInputFocused) screen.clearTextInputFocus()
-        val handled = WaypointListKeyHandler.keyPressed(screen, Minecraft.getInstance(), KeyEvent(key, 0, modifiers)) { false }
+        val handled = WaypointListKeyHandler.keyPressed(screen, Minecraft.getInstance(), InputCompat.keyEvent(key, modifiers)) { false }
         if (handled) changed()
         return handled
     }
@@ -391,13 +390,13 @@ internal class OneClientWaypointListBackend(front: Screen, create: WaypointListS
      */
     fun escape(modifiers: Int): Boolean {
         if (!ready()) return false
-        val handled = WaypointListKeyHandler.keyPressed(screen, Minecraft.getInstance(), KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, modifiers)) { false }
+        val handled = WaypointListKeyHandler.keyPressed(screen, Minecraft.getInstance(), InputCompat.keyEvent(GLFW.GLFW_KEY_ESCAPE, modifiers)) { false }
         if (handled) changed()
         return handled
     }
 
     fun keyReleased(key: Int, modifiers: Int) {
-        if (ready()) screen.keyReleased(KeyEvent(key, 0, modifiers))
+        if (ready()) screen.keyReleased(InputCompat.keyEvent(key, modifiers))
     }
 
     fun navigationButton(button: Int): Boolean {
@@ -426,7 +425,7 @@ internal class OneClientWaypointListBackend(front: Screen, create: WaypointListS
      */
     private fun event(local: Offset, button: Int): MouseButtonEvent {
         val scale = screen.screenScale.toDouble()
-        return MouseButtonEvent(classicX(local.x) * scale, classicY(local.y) * scale, MouseButtonInfo(button, modifiers()))
+        return InputCompat.mouseEvent(classicX(local.x) * scale, classicY(local.y) * scale, button, modifiers())
     }
 
     companion object {
@@ -454,14 +453,7 @@ internal class OneClientWaypointListBackend(front: Screen, create: WaypointListS
         var current: OneClientWaypointListBackend? = null
             private set
 
-        fun modifiers(): Int {
-            val window = Minecraft.getInstance().window
-            var mods = 0
-            if (InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SHIFT) || InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT)) mods = mods or GLFW.GLFW_MOD_SHIFT
-            if (UiInputUtil.isCtrlDown()) mods = mods or GLFW.GLFW_MOD_CONTROL
-            if (InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_ALT) || InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_ALT)) mods = mods or GLFW.GLFW_MOD_ALT
-            return mods
-        }
+        fun modifiers(): Int = UiInputUtil.heldModifiers()
     }
 }
 

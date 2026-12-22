@@ -14,6 +14,31 @@ public final class InputCompat {
 	private InputCompat() {
 	}
 
+	/** A click event for {@code button}, numbered left 0, right 1, middle 2 on every version. */
+	public static MouseButtonEvent mouseEvent(double x, double y, int button, int modifiers) {
+		//? if >=26.3 {
+		/*return new MouseButtonEvent(x, y,
+			new net.minecraft.client.input.MouseButtonInfo(SdlInputCompat.nativeMouseButtonValue(button), modifiers));
+		*///?} else if >=1.21.9 {
+		return new MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(button, modifiers));
+		//?} else
+		//return new MouseButtonEvent(x, y, com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(button));
+	}
+
+	/** A key press for {@code key} in the game's own key numbering. */
+	public static KeyEvent keyEvent(int key, int modifiers) {
+		//? if >=26.4 {
+		/*return new KeyEvent(key, 0, modifiers, false);
+		*///?} else
+		return new KeyEvent(key, 0, modifiers);
+	}
+
+	/** The key for a mouse button value recorded by OneConfig, which already uses the game's own numbering. */
+	public static com.mojang.blaze3d.platform.InputConstants.Key recordedMouseKey(int button) {
+		var mouse = com.mojang.blaze3d.platform.InputConstants.Type.MOUSE;
+		return mouse.getOrCreate(button);
+	}
+
 	public static boolean mouseClicked(GuiEventListener target, MouseButtonEvent event, boolean doubleClick) {
 		if (target == null || event == null) return false;
 		//? if >=1.21.9 {

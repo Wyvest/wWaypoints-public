@@ -126,7 +126,7 @@ object OneClientPages {
 /** Opens a wWaypoints editor over the OneClient window; closing it returns there. */
 internal fun openClassic(factory: (Screen?) -> Screen) {
     val client = Minecraft.getInstance()
-    client.execute { client.setScreen(factory(ClientScreenCompat.screen(client))) }
+    client.execute { ClientScreenCompat.show(client, factory(ClientScreenCompat.screen(client))) }
 }
 
 /** Opens a wWaypoints dialog drawn over the OneClient window. */

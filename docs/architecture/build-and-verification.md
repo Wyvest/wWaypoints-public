@@ -24,15 +24,13 @@ is under `src/`; `versions/<target>/` contains target-generated source/build out
 Quilt selects Fabric source behavior through Stonecutter's `codeLoader` constant,
 while retaining its own loader tag and development runtime.
 
-Only `1.21.11-fabric` applies `gradle/oneclient-compose.gradle.kts`. It adds Kotlin,
-the Compose compiler and `src/oneclient/kotlin`, and compiles against OneConfig's UI
-kit. It also compiles against compile-only copies of OneConfig and PolyCompose with
-their newer Loom stamp removed; neither is shipped or put on the runtime classpath.
-Running those pages needs a profile with PolyPlus or OneConfig, which require
-Fabric Loader 0.19.5 or newer. The fast launcher detects OneConfig, PolyPlus or
-PolyCompose jars by filename in the profile's mods folder and refreshes its cache
-when switching profiles with different loader requirements. Only those development
-launches select 0.19.5 (`-PwwaypointsOneClientDev=true`).
+Fabric targets with `deps.oneconfig` in `stonecutter.properties.toml` apply
+`gradle/oneclient-compose.gradle.kts`, which preprocesses and compiles `src/oneclient/kotlin`
+against the oldest supported OneConfig, PolyCompose and design-ui. Shared-jar anchors borrow
+their cohort's OneConfig build (1.21 uses 1.21.1). These are compile-only copies without their
+newer Loom stamp; neither is shipped or on the runtime classpath. OneConfig needs Fabric Loader
+0.19.5 or newer: the fast launcher detects OneConfig, PolyPlus or PolyCompose jars in the
+profile's mods folder and sets `-PwwaypointsOneClientDev=true` for those launches only.
 
 The isolated fast launcher also accepts explicit `1.21.1-fabric` for native legacy
 input verification. The opt-in sneak probe and server scenario live in

@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.InputCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -248,7 +249,7 @@ internal fun SectionScope.KeyRow(label: String, description: String?, mapping: K
             mapping.setKey(
                 when {
                     code != null -> InputConstants.Type.KEYSYM.getOrCreate(code)
-                    mouse != null -> InputConstants.Type.MOUSE.getOrCreate(mouse)
+                    mouse != null -> InputCompat.recordedMouseKey(mouse)
                     else -> InputConstants.UNKNOWN
                 }
             )

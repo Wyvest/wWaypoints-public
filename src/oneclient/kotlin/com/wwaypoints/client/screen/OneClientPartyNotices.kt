@@ -26,7 +26,6 @@ import com.wwaypoints.client.sharing.ClientMessageService
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.FormattedText
 import net.minecraft.network.chat.Style
 import org.lwjgl.glfw.GLFW
 import org.polyfrost.design.ui.components.ControlStyle
@@ -156,7 +155,7 @@ private fun annotated(component: Component, theme: PolyThemeData): AnnotatedStri
     val text = UiTheme.TEXT and 0xFFFFFF
     val muted = UiTheme.TEXT_MUTED and 0xFFFFFF
     val subtle = UiTheme.TEXT_SUBTLE and 0xFFFFFF
-    component.visit(FormattedText.StyledContentConsumer<Unit> { style: Style, content: String ->
+    val add = { style: Style, content: String ->
         val rgb = style.color?.value
         val color = when (rgb) {
             null -> Color.Unspecified
@@ -179,6 +178,10 @@ private fun annotated(component: Component, theme: PolyThemeData): AnnotatedStri
         )
         append(content)
         pop()
-        Optional.empty()
-    }, Style.EMPTY)
+    }
+    //? if >=26.4 {
+    /*component.visitWithoutResult({ style, content -> add(style, content); Optional.empty() }, Style.EMPTY)
+    *///?} else {
+    component.visit<Unit>({ style, content -> add(style, content); Optional.empty() }, Style.EMPTY)
+    //?}
 }

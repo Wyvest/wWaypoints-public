@@ -81,7 +81,7 @@ private fun editPreset(preset: LabelPreset) {
     val id = preset.id ?: return
     onScreen { parent ->
         // Block-only presets have no label; the preset library edits their block properties.
-        if (LabelPresetStore.isBlockOnlyPreset(preset)) Minecraft.getInstance().setScreen(PresetLibraryScreen(parent))
+        if (LabelPresetStore.isBlockOnlyPreset(preset)) ClientScreenCompat.show(Minecraft.getInstance(), PresetLibraryScreen(parent))
         else if (!openNativePresetStylist(parent, id)) ScreenPopupHost.open(parent, SettingsScreen.labelPresetStylist(parent, id))
     }
 }

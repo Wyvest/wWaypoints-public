@@ -4,7 +4,6 @@ import com.wwaypoints.WaypointsClient
 import com.wwaypoints.client.compat.ClientScreenCompat
 import com.wwaypoints.client.compat.GuiCompat
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import com.wwaypoints.client.sharing.PartySyncService
 import com.wwaypoints.client.sharing.PartyWarpService
@@ -25,7 +24,7 @@ import org.polyfrost.design.ui.components.Toasts
 internal class OneClientEditorEngine(val window: Screen, val contextKey: String, initialSelectedId: String? = null,
     create: WaypointListScreen? = null,
 ) : WaypointListScreen(initialSelectedId, create?.initialCreatePos, create?.initialCreatePreset) {
-    override fun render(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(guiGraphics: GameGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         GuiCompat.renderScreen(window, guiGraphics, mouseX, mouseY, delta)
     }
 
@@ -33,7 +32,7 @@ internal class OneClientEditorEngine(val window: Screen, val contextKey: String,
         super.added()
         val client = Minecraft.getInstance()
         // A classic popup closed back to the engine; return to the native window next frame.
-        client.schedule { if (ClientScreenCompat.screen(client) === this) client.setScreen(window) }
+        ClientScreenCompat.runLater(client) { if (ClientScreenCompat.screen(client) === this) ClientScreenCompat.show(client, window) }
     }
 
     override fun isPauseScreen(): Boolean = window.isPauseScreen
@@ -68,7 +67,7 @@ internal object OneClientEditor {
         if (current != null && current.window === window && current.contextKey == key) return current
         current?.let(::flush)
         val created = OneClientEditorEngine(window, key)
-        created.init(client.window.guiScaledWidth, client.window.guiScaledHeight)
+        ClientScreenCompat.initHidden(client, created, client.window.guiScaledWidth, client.window.guiScaledHeight)
         engine = created
         boundId = null
         boundMulti = emptySet()
@@ -178,7 +177,7 @@ internal object OneClientEditor {
         )
         for (widget in widgets) {
             if (widget == null) continue
-            parts += widget.visible
+            parts += widget.shown
             parts += widget.active
             parts += if (widget is EditBox) widget.value else widget.message.string
         }

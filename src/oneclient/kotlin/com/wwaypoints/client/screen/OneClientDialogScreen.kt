@@ -1,12 +1,12 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.GuiCompat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.wwaypoints.client.compat.ClientScreenCompat
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import org.lwjgl.glfw.GLFW
@@ -26,7 +26,7 @@ internal abstract class OneClientDialogScreen(
     windowTitle: String,
     protected val classicParent: Screen?,
     private val behind: Screen? = ClientScreenCompat.screen(Minecraft.getInstance()),
-) : OneConfigComposeScreen(Component.literal(windowTitle), behind ?: classicParent, RenderMode.OnDemand) {
+) : OneClientHostScreen(windowTitle, behind ?: classicParent) {
     private val backdrop = ParentBackdrop(behind, this)
 
     override val pausesGame: Boolean get() = false
@@ -55,7 +55,7 @@ internal abstract class OneClientDialogScreen(
     override val panoramaBackground: Boolean get() = false
 
     /** Draws the parent window behind the dialog (the dialog's own scrim dims it). */
-    override val underlay: ((GuiGraphics) -> Unit)? get() = if (overParent) backdrop.underlay() else null
+    override fun gameUnderlay(): ((GameGraphics) -> Unit)? = if (overParent) backdrop.underlay() else null
 
     /** Navigates back exactly like the classic modal's `closeToParent()`. */
     protected fun closeToParent() {
@@ -115,10 +115,10 @@ internal class ParentBackdrop(private val behind: Screen?, private val owner: Sc
         runCatching { if (covers(screen) && field?.get(screen) === owner) field?.set(screen, null) }
     }
 
-    fun underlay(): ((GuiGraphics) -> Unit)? = behind?.takeIf { !failed }?.let { parent ->
+    fun underlay(): ((GameGraphics) -> Unit)? = behind?.takeIf { !failed }?.let { parent ->
         { graphics ->
             try {
-                drawAsShown(parent) { parent.render(graphics, -99999, -99999, 0f) }
+                drawBackdropWindow { drawAsShown(parent) { GuiCompat.renderScreen(parent, graphics, -99999, -99999, 0f) } }
             } catch (failure: RuntimeException) {
                 failed = true
                 LoggerFactory.getLogger("wwaypoints").warn("Could not draw the parent window behind a dialog", failure)
@@ -133,13 +133,13 @@ internal class ParentBackdrop(private val behind: Screen?, private val owner: Sc
      */
     private inline fun drawAsShown(parent: Screen, draw: () -> Unit) {
         val client = Minecraft.getInstance()
-        val shown = client.screen
+        val shown = ClientScreenCompat.screen(client)
         if (shown === parent || parent.javaClass.name != ONECLIENT_WINDOW) return draw()
-        client.screen = parent
+        ClientScreenCompat.setCurrent(client, parent)
         try {
             draw()
         } finally {
-            if (client.screen === parent) client.screen = shown
+            if (ClientScreenCompat.screen(client) === parent) ClientScreenCompat.setCurrent(client, shown)
         }
     }
 

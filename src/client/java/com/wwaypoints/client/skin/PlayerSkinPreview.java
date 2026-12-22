@@ -63,14 +63,11 @@ public final class PlayerSkinPreview {
         return true;
     }
 
-    //? if >=1.21.9 {
-    /** The loaded preview as a downloadable texture, for UIs that decode the PNG; null until ready. */
-    public static net.minecraft.core.ClientAsset.DownloadedTexture readyTexture(String username, UUID uuid) {
+    /** The loaded preview's address, for UIs that decode the PNG; null until ready. */
+    public static String readyUrl(String username, UUID uuid) {
         String key = key(username, uuid);
-        Texture texture = key == null ? null : CACHE.get(key);
-        return texture == null ? null : new net.minecraft.core.ClientAsset.DownloadedTexture(texture.id(), SKIN_URL + key);
+        return key == null || CACHE.get(key) == null ? null : SKIN_URL + key;
     }
-    //?}
 
     //? if >=1.20.2 {
     /** Retain vanilla model/cape/elytra metadata; a CDN body is cosmetic, not signed evidence. */

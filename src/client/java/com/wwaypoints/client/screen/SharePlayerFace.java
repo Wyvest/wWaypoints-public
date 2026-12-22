@@ -71,17 +71,26 @@ final class SharePlayerFace {
 		}
 	}
 
-	//? if >=1.21.9 {
+	/** Where a skin PNG can be read: its download {@code url}, or a game {@code resource} for default skins. */
+	record FaceSource(String url, net.minecraft.resources.Identifier resource) { }
+
+	//? if >=1.20.2 {
 	/**
 	 * The skin texture {@link #render} would draw, for the native windows that decode the PNG
 	 * themselves: the public preview, a resolved real skin, or the default skin. A server's
 	 * default (for example a nick) is replaced exactly as in classic. Null if lookup failed.
 	 */
-	static net.minecraft.core.ClientAsset.Texture faceTexture(String username, String uuid) {
+	static FaceSource faceTexture(String username, String uuid) {
 		try {
-			net.minecraft.core.ClientAsset.Texture[] preview = new net.minecraft.core.ClientAsset.Texture[1];
-			var skin = faceSkin(username, uuid, previewUuid -> (preview[0] = PlayerSkinPreview.readyTexture(username, previewUuid)) != null);
-			return skin != null ? skin.body() : preview[0];
+			String[] preview = new String[1];
+			var skin = faceSkin(username, uuid, previewUuid -> (preview[0] = PlayerSkinPreview.readyUrl(username, previewUuid)) != null);
+			if (skin == null) return preview[0] != null ? new FaceSource(preview[0], null) : null;
+			//? if >=1.21.9 {
+			return skin.body() instanceof net.minecraft.core.ClientAsset.DownloadedTexture downloaded
+				? new FaceSource(downloaded.url(), null) : new FaceSource(null, skin.body().texturePath());
+			//?} else {
+			/*return skin.textureUrl() != null ? new FaceSource(skin.textureUrl(), null) : new FaceSource(null, skin.texture());
+			*///?}
 		} catch (RuntimeException | LinkageError failure) {
 			reportFailure(failure);
 			return null;

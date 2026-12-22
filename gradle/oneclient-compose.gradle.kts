@@ -1,5 +1,5 @@
 // Optional OneClient UI: Kotlin Compose pages rendered by OneConfig's own UI kit.
-// Only the OneConfig/PolyPlus target compiles them; Java code reaches them reflectively,
+// Only Fabric targets with a OneConfig build compile them; Java code reaches them reflectively,
 // so every other target and installs without OneConfig never load these classes.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
@@ -16,16 +16,24 @@ repositories {
     google()
 }
 
-val oneClientUiVersion = "1.11.1"
+val unobfuscated = project.name.startsWith("26.")
+// stonecutter.properties.toml names the OneConfig build that serves each target and the oldest
+// release to compile against, so older installs keep working.
+val oneConfigMinecraft = property("deps.oneconfig_minecraft").toString()
+val oneClientUiVersion = property("deps.oneconfig").toString()
+val polyComposeVersion = property("deps.polycompose").toString()
 val designUiVersion = "0.1.0"
+val oneClientJava = if (unobfuscated) 25 else 21
 val sourceSets = extensions.getByType<SourceSetContainer>()
 
 extensions.configure<KotlinJvmProjectExtension> {
-    jvmToolchain(21)
+    jvmToolchain(oneClientJava)
 }
+fun SourceSet.kotlinSources() = extensions.getByName<org.gradle.api.file.SourceDirectorySet>("kotlin")
+// Its own source set only so Stonecutter preprocesses src/oneclient; it compiles as part of client.
+val oneClientSources = sourceSets.create("oneclient")
 sourceSets.named("client") {
-    extensions.getByName<org.gradle.api.file.SourceDirectorySet>("kotlin")
-        .srcDir(rootProject.file("src/oneclient/kotlin"))
+    kotlinSources().source(oneClientSources.kotlinSources())
 }
 
 dependencies {
@@ -45,8 +53,10 @@ dependencies {
     }
     "clientCompileOnly"("org.jetbrains.kotlin:kotlin-stdlib:2.4.21")
     // OneConfigComposeScreen (on PolyCompose's ComposeScreen) hosts the standalone wWaypoints windows.
-    "modCompileOnly"(files(compileOnlyMod("org.polyfrost:polycompose-1.21.11-fabric:3.1.4", "polycompose")))
-    "modCompileOnly"(files(compileOnlyMod("org.polyfrost.oneconfig:1.21.11-fabric:$oneClientUiVersion", "oneconfig")))
+    // 26.x jars already use Minecraft's own names, so only earlier versions need remapping.
+    val hostMods = if (unobfuscated) "clientCompileOnly" else "modCompileOnly"
+    hostMods(files(compileOnlyMod("org.polyfrost:polycompose-$oneConfigMinecraft-fabric:$polyComposeVersion", "polycompose")))
+    hostMods(files(compileOnlyMod("org.polyfrost.oneconfig:$oneConfigMinecraft-fabric:$oneClientUiVersion", "oneconfig")))
 }
 
 /**
@@ -82,7 +92,7 @@ fun compileOnlyMod(coordinates: String, name: String): File {
 
 tasks.withType<KotlinCompile>().configureEach {
     compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_21)
+        jvmTarget.set(JvmTarget.fromTarget(oneClientJava.toString()))
         optIn.add("org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi")
         optIn.add("org.polyfrost.design.ui.ExperimentalDesignUiApi")
     }

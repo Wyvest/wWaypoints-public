@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.WaypointsClient
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import org.polyfrost.design.ui.components.Divider
@@ -45,16 +44,16 @@ internal abstract class OneClientWindowScreen(
     private val windowTitle: String,
     parent: Screen?,
     private val icon: String? = null,
-) : OneConfigComposeScreen(Component.literal(windowTitle), parent, RenderMode.OnDemand) {
+) : OneClientHostScreen(windowTitle, parent) {
 
     override val pausesGame: Boolean get() = false
 
     /** Previews the game draws over this window (labels in the Minecraft font). */
     internal val mcPreviews = McPreviewOverlay()
 
-    override fun render(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(guiGraphics: GameGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         super.render(guiGraphics, mouseX, mouseY, delta)
-        mcPreviews.render(guiGraphics)
+        if (mcPreviews.hasContent) drawOver(guiGraphics, mcPreviews::render)
     }
 
     /** Classic window size in classic layout units; defaults to the main menu frame. */

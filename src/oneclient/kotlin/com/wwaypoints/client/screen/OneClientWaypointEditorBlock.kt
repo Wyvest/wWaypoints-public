@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.InputCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,7 +20,6 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.mojang.blaze3d.platform.InputConstants
-import net.minecraft.client.input.KeyEvent
 import org.polyfrost.design.ui.components.Icon
 import org.polyfrost.design.ui.components.NumberField
 import org.polyfrost.design.ui.components.Slider
@@ -217,12 +217,12 @@ internal fun FolderShortcut(e: OneClientEditorEngine) {
                 OneClientEditor.act {
                     WaypointFolderKeybindCaptureController.begin(it)
                     when {
-                        code != null -> WaypointFolderKeybindCaptureController.handleKey(it, KeyEvent(code, 0, 0))
+                        code != null -> WaypointFolderKeybindCaptureController.handleKey(it, InputCompat.keyEvent(code, 0))
                         mouse != null -> {
                             WaypointFolderKeybindCaptureController.cancel(it)
                             it.showStatusToast("Use a keyboard key for folder navigation.")
                         }
-                        else -> WaypointFolderKeybindCaptureController.handleKey(it, KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0))
+                        else -> WaypointFolderKeybindCaptureController.handleKey(it, InputCompat.keyEvent(GLFW.GLFW_KEY_ESCAPE, 0))
                     }
                 }
             }, Modifier.width(140.dp), enabled = e.usable(e.folderKeybindRow), singleKey = true)

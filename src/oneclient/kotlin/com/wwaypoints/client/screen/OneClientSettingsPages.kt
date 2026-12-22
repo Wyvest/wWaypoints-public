@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.ClientScreenCompat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.wwaypoints.WaypointsClient
@@ -10,7 +11,6 @@ import com.wwaypoints.client.ServerFeaturePolicy
 import com.wwaypoints.client.SneakKeybindMigration
 import com.wwaypoints.client.ToggleSneakService
 import com.wwaypoints.client.UiScale
-import com.wwaypoints.client.compat.OneConfigThemeBridge
 import com.wwaypoints.client.label.preset.LabelPresetStore
 import com.wwaypoints.protocol.WaypointsFeature
 import net.minecraft.ChatFormatting
@@ -45,13 +45,11 @@ internal fun OneClientGeneralPage() = OneClientPage {
         ) { saved { cfg.waypointMenuSortOrder = it } }
     }
     Section("Interface") {
-        if (OneConfigThemeBridge.available()) {
-            SelectRow(
-                "Theme", "Match OneClient opens wWaypoints in this window with your OneClient theme.",
-                live { cfg.matchOneClientTheme }, listOf(false, true), { if (it) "Match OneClient" else "wWaypoints" },
-                default = DEFAULTS.matchOneClientTheme,
-            ) { OneConfigSettingsEntry.setFollowOneClient(it); OneClientPages.changed() }
-        }
+        SelectRow(
+            "Theme", "Match OneClient opens wWaypoints in this window with your OneClient theme.",
+            live { cfg.matchOneClientTheme }, listOf(false, true), { if (it) "Match OneClient" else "wWaypoints" },
+            default = DEFAULTS.matchOneClientTheme,
+        ) { OneConfigSettingsEntry.setFollowOneClient(it); OneClientPages.changed() }
         SelectRow(
             "UI Scale", "Size of wWaypoints' own windows and editors.",
             live { UiScale.normalizeMenuReferenceScale(cfg.waypointMenuGuiScale) },
@@ -271,5 +269,5 @@ private const val DARKNESS_DEFAULT = 50
 
 /** Death and Hoplite "Configure": the native stylist when available, else the classic popup. */
 private fun openSpecialStylist(kind: HopliteAppearanceScreen.Kind) {
-    if (!openNativeSpecialStylist(Minecraft.getInstance().screen, kind)) openPopup { SettingsScreen.specialLabelStylist(it, kind) }
+    if (!openNativeSpecialStylist(ClientScreenCompat.screen(Minecraft.getInstance()), kind)) openPopup { SettingsScreen.specialLabelStylist(it, kind) }
 }

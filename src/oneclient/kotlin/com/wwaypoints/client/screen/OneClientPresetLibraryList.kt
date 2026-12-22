@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen
 
+import com.wwaypoints.client.compat.InputCompat
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -402,7 +403,7 @@ private fun PresetKeybind(preset: LabelPreset, modifier: Modifier) {
             val mouse = changed?.mouseBtns?.firstOrNull()
             val next = when {
                 code != null -> InputConstants.Type.KEYSYM.getOrCreate(code)
-                mouse != null -> InputConstants.Type.MOUSE.getOrCreate(mouse)
+                mouse != null -> InputCompat.recordedMouseKey(mouse)
                 else -> null
             }
             WaypointsClient.rebindKeyMapping(mapping, next)

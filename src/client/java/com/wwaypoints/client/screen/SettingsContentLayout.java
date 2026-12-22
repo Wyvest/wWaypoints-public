@@ -76,24 +76,19 @@ final class SettingsContentLayout {
 	static void applyContentScroll(
 		Map<AbstractWidget, Integer> contentBaseY,
 		Map<AbstractWidget, Boolean> contentBaseActive,
-		Map<AbstractWidget, Integer> stylistLeftScrollBaseYByWidget,
-		boolean searchActive,
-		SettingsScreen.Page page,
 		int contentScroll,
 		int contentTop,
 		int contentBottom
 	) {
 		for (Map.Entry<AbstractWidget, Integer> entry : contentBaseY.entrySet()) {
 			AbstractWidget widget = entry.getKey();
-			if (searchActive || page != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || !stylistLeftScrollBaseYByWidget.containsKey(widget)) {
-				int by = entry.getValue();
-				int ny = by - contentScroll;
-				widget.setY(ny);
-				boolean visible = ny + widget.getHeight() >= contentTop && ny <= contentBottom;
-				WidgetVisibility.set(widget, visible);
-				boolean baseActive = contentBaseActive.getOrDefault(widget, Boolean.TRUE);
-				widget.active = visible && baseActive;
-			}
+			int by = entry.getValue();
+			int ny = by - contentScroll;
+			widget.setY(ny);
+			boolean visible = ny + widget.getHeight() >= contentTop && ny <= contentBottom;
+			WidgetVisibility.set(widget, visible);
+			boolean baseActive = contentBaseActive.getOrDefault(widget, Boolean.TRUE);
+			widget.active = visible && baseActive;
 		}
 	}
 

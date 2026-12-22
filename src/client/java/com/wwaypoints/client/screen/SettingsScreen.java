@@ -43,6 +43,8 @@ import net.minecraft.client.gui.screens.Screen;
 // InputConstants.Key (InputConstants.Key is nested)
 // InputConstants.Type (InputConstants.Type is nested)
 import org.lwjgl.glfw.GLFW;
+// InputConstants.Key (InputConstants.Key is nested)
+// InputConstants.Type (InputConstants.Type is nested)
 
 @Environment(EnvType.CLIENT)
 public class SettingsScreen extends SettingsScreenComposerFacade implements PresetLibraryScreen.PresetLibraryParent {
@@ -70,11 +72,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    final SettingsSidebarViewport sidebarViewport = new SettingsSidebarViewport();
    final SettingsScrollbarInput scrollbarInput = new SettingsScrollbarInput();
    final List<SettingsSidebarRow> sidebarRows = new ArrayList<>();
-   final List<SettingsTabStripRow> tabStripRows = new ArrayList<>();
-   final List<SettingsTabStripRow> secondaryTabStripRows = new ArrayList<>();
    final PillIndicator sidebarIndicator = new PillIndicator();
-   final PillIndicator primaryTabIndicator = new PillIndicator();
-   final PillIndicator secondaryTabIndicator = new PillIndicator();
    SettingsPillGroup pillPressGroup = SettingsPillGroup.NONE;
    int pillPressHoverIdx = -1;
    long pillLastTickMs = 0L;
@@ -176,33 +174,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    float stylistPreviewV = 1.0F;
    boolean stylistPreviewColorDirty;
    long stylistLastPreviewColorChangeAtMs;
-   int stylistLeftX;
-   int stylistLeftY;
-   int stylistLeftW;
-   int stylistLeftH;
-   boolean stylistCompactRows;
-   int stylistRowLabelX;
-   int stylistRowLabelW;
-   int stylistRowControlX;
-   int stylistRowControlW;
-   int stylistHsvSquareX;
-   int stylistHsvSquareY;
-   int stylistHsvSquareSize;
-   int stylistHsvHueX;
-   int stylistHsvHueY;
-   int stylistHsvHueW;
-   boolean stylistHsvDragSv;
-   boolean stylistHsvDragHue;
-   double stylistLeftScroll;
-   int stylistLeftScrollTop;
-   int stylistLeftScrollBottom;
-   int stylistLeftScrollContentBottom;
-   int stylistHsvSquareBaseY;
-   int stylistHsvHueBaseY;
-   final List<AbstractWidget> stylistLeftScrollWidgets = new ArrayList<>();
-   final Map<AbstractWidget, Integer> stylistLeftScrollBaseYByWidget = new IdentityHashMap<>();
-   final Map<AbstractWidget, Boolean> stylistLeftScrollDesiredVisible = new IdentityHashMap<>();
-   final Map<AbstractWidget, Boolean> stylistLeftScrollDesiredActive = new IdentityHashMap<>();
    String composerSelectedKind = "";
    String composerDefaultTextDraft = "";
    final LinkedHashSet<String> composerSelection = new LinkedHashSet<>();
@@ -632,15 +603,9 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       this.contentBaseActive.clear();
       this.dynamicActiveBindings.clear();
       this.sidebarRows.clear();
-      this.tabStripRows.clear();
-      this.secondaryTabStripRows.clear();
       this.contentCards.clear();
       this.searchState.clearJumpTargets();
       this.rowActionTargets.clear();
-      this.stylistLeftScrollWidgets.clear();
-      this.stylistLeftScrollBaseYByWidget.clear();
-      this.stylistLeftScrollDesiredVisible.clear();
-      this.stylistLeftScrollDesiredActive.clear();
    }
 
    List<SettingsSearchResult> currentSearchResults() {
@@ -653,8 +618,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
 
    void resetNavigationIndicators() {
       this.sidebarIndicator.reset();
-      this.primaryTabIndicator.reset();
-      this.secondaryTabIndicator.reset();
    }
 
    void openSpecialLabelStylist(HopliteAppearanceScreen.Kind kind) {

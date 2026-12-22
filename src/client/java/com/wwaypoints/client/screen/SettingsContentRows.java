@@ -66,9 +66,6 @@ final class SettingsContentRows {
 		SettingsContentLayout.applyContentScroll(
 			screen.contentBaseY,
 			screen.contentBaseActive,
-			screen.stylistLeftScrollBaseYByWidget,
-			screen.isSearchActive(),
-			screen.page,
 			screen.contentScroll,
 			screen.contentTop,
 			screen.contentBottom

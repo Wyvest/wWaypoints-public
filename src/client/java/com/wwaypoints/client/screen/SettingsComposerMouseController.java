@@ -213,10 +213,7 @@ final class SettingsComposerMouseController {
       if (screen.isSearchActive() || screen.page != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || scaled.button() != 0) {
          return false;
       }
-      if (handleLayerPanelClick(screen, scaled)) {
-         return true;
-      }
-      return handleColorPickerClick(screen, scaled);
+      return handleLayerPanelClick(screen, scaled);
    }
 
    static boolean handleCanvasClick(SettingsScreen screen, MouseButtonEvent scaled) {
@@ -313,28 +310,6 @@ final class SettingsComposerMouseController {
       screen.composerLayerDragActive = false;
       screen.init();
       return true;
-   }
-
-   private static boolean handleColorPickerClick(SettingsScreen screen, MouseButtonEvent scaled) {
-      ModConfig cfg = WaypointsClient.getConfig();
-      boolean colorEditable = cfg != null && cfg.defaultLabelComposition != null && screen.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
-      if (SettingsStylistPreviewColorController.hitSv(screen, scaled.x(), scaled.y())) {
-         UiDropdown.closeAnyMenu();
-         if (colorEditable) {
-            screen.stylistHsvDragSv = true;
-            SettingsStylistPreviewColorController.updateSv(screen, scaled.x(), scaled.y());
-         }
-         return true;
-      }
-      if (SettingsStylistPreviewColorController.hitHue(screen, scaled.x(), scaled.y())) {
-         UiDropdown.closeAnyMenu();
-         if (colorEditable) {
-            screen.stylistHsvDragHue = true;
-            SettingsStylistPreviewColorController.updateHue(screen, scaled.y());
-         }
-         return true;
-      }
-      return false;
    }
 
    private static boolean handleResizeHandleClick(SettingsScreen screen, MouseButtonEvent scaled, ModConfig cfg, LabelComposition comp) {
@@ -480,11 +455,6 @@ final class SettingsComposerMouseController {
                SettingsTemplatesPage.finishDrag(screen);
             }
 
-            if (!screen.isSearchActive() && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 0) {
-               screen.stylistHsvDragSv = false;
-               screen.stylistHsvDragHue = false;
-            }
-
             return SettingsContentRows.runWithScrollableWidgetsDisabledIfOutside(screen, scaled.y(), () -> superMouseReleased.call(scaled));
          }
       }
@@ -561,26 +531,6 @@ final class SettingsComposerMouseController {
                      screen.composerUpdateDrag(cfg, cfg.defaultLabelComposition, scaled.x(), scaled.y());
                      return true;
                   }
-               }
-            }
-
-            if (!screen.isSearchActive() && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 0) {
-               ModConfig cfg = WaypointsClient.getConfig();
-               boolean colorEditable = cfg != null && cfg.defaultLabelComposition != null && screen.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
-               if (!colorEditable && (screen.stylistHsvDragSv || screen.stylistHsvDragHue)) {
-                  screen.stylistHsvDragSv = false;
-                  screen.stylistHsvDragHue = false;
-                  return true;
-               }
-
-               if (screen.stylistHsvDragSv) {
-                  SettingsStylistPreviewColorController.updateSv(screen, scaled.x(), scaled.y());
-                  return true;
-               }
-
-               if (screen.stylistHsvDragHue) {
-                  SettingsStylistPreviewColorController.updateHue(screen, scaled.y());
-                  return true;
                }
             }
 

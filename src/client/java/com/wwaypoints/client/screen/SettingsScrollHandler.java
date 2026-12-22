@@ -38,13 +38,6 @@ final class SettingsScrollHandler {
 			float factor = (float)Math.pow(1.06, deltaY);
 			screen.composerCanvasZoom = Mth.clamp(screen.composerCanvasZoom * factor, 0.25F, 4.0F);
 			return true;
-		} else if (!screen.isSearchActive() && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && screen.isMouseOverStylistLeftPanel(mx, my)) {
-			int viewportH = screen.stylistLeftScrollBottom - screen.stylistLeftScrollTop;
-			int contentH = Math.max(0, screen.stylistLeftScrollContentBottom - screen.stylistLeftScrollTop);
-			double maxScroll = Math.max(0.0, (double)(contentH - viewportH));
-			screen.stylistLeftScroll = UiListViewport.scrollPixelsByWheel(screen.stylistLeftScroll, deltaY, 12.0, maxScroll);
-			screen.updateStylistLeftScrollPositions();
-			return true;
 		} else if (!screen.isSearchActive() && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && screen.isMouseOverComposerPropsPanel(mx, my)) {
 			int viewportH = Math.max(1, screen.composerPropsScrollBottom - screen.composerPropsScrollTop);
 			int contentH = Math.max(0, screen.composerPropsScrollContentBottom - screen.composerPropsScrollTop);
@@ -56,7 +49,6 @@ final class SettingsScrollHandler {
 			if (!screen.isSearchActive() && screen.page == SettingsScreen.Page.TEMPLATES) {
 				boolean overTemplatesContent = mx >= screen.panelLeft && mx <= screen.panelRight && my >= screen.contentTop && my <= screen.contentBottom;
 				if (overTemplatesContent) {
-					SettingsTemplatesPage.closeContextMenu(screen);
 					if (screen.templates.size() > screen.templatesVisibleRows) {
 						SettingsTemplatesPage.scrollTo(screen, UiListViewport.scrollRowByWheel(screen.templatesScrollRow, deltaY, screen.templates.size(), screen.templatesVisibleRows));
 					}

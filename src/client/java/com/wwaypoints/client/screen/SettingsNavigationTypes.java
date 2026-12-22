@@ -70,35 +70,6 @@ final class SettingsSidebarRow {
 }
 
 @Environment(EnvType.CLIENT)
-final class SettingsTabDef {
-	private final String label;
-	private final SettingsScreen.Page target;
-	private final int subTab;
-
-	SettingsTabDef(String label, SettingsScreen.Page target) {
-		this(label, target, 0);
-	}
-
-	SettingsTabDef(String label, SettingsScreen.Page target, int subTab) {
-		this.label = label;
-		this.target = target;
-		this.subTab = subTab;
-	}
-
-	String label() {
-		return label;
-	}
-
-	SettingsScreen.Page target() {
-		return target;
-	}
-
-	int subTab() {
-		return subTab;
-	}
-}
-
-@Environment(EnvType.CLIENT)
 final class SettingsTabStripRow {
 	final String label;
 	final SettingsScreen.Page target;

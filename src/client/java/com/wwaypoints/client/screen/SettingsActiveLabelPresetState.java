@@ -140,8 +140,6 @@ final class SettingsActiveLabelPresetState {
 		screen.composerLayerDragKind = "";
 		screen.composerPanActive = false;
 		screen.composerLabelHeightDragActive = false;
-		screen.stylistHsvDragSv = false;
-		screen.stylistHsvDragHue = false;
 	}
 
 	static LabelGlobals currentLabelGlobalsSnapshot(ModConfig cfg) {

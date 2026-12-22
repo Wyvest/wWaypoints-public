@@ -51,10 +51,6 @@ final class SettingsScreenChromeRenderer {
 			return new WidgetClip(screen.composerPropsPanelX, screen.composerPropsScrollTop,
 				screen.composerPropsPanelX + screen.composerPropsPanelW, screen.composerPropsScrollBottom);
 		}
-		if (screen.stylistLeftScrollBaseYByWidget.containsKey(widget)) {
-			return new WidgetClip(screen.stylistLeftX, screen.stylistLeftScrollTop,
-				screen.stylistLeftX + screen.stylistLeftW, screen.stylistLeftScrollBottom);
-		}
 		if (screen.contentBaseY.containsKey(widget)) {
 			return new WidgetClip(screen.panelLeft - 6, screen.contentTop, screen.panelRight + 6, screen.contentBottom);
 		}

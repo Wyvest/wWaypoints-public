@@ -180,15 +180,7 @@ public final class SettingsExtensions {
 		screen.contentScroll = 0;
 		screen.page = SettingsScreen.Page.GENERAL;
 		ACTIVE.put(screen, entry);
-		String primarySig = SettingsNavigationModel.stripSignature(screen.tabStripRows);
-		String secondarySig = SettingsNavigationModel.stripSignature(screen.secondaryTabStripRows);
 		screen.init();
-		if (!primarySig.equals(SettingsNavigationModel.stripSignature(screen.tabStripRows))) {
-			screen.primaryTabIndicator.reset();
-		}
-		if (!secondarySig.equals(SettingsNavigationModel.stripSignature(screen.secondaryTabStripRows))) {
-			screen.secondaryTabIndicator.reset();
-		}
 	}
 
 	static void buildActive(SettingsScreen screen, int startY, int rowH, int rowGap) {

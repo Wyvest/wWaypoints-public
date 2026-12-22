@@ -113,11 +113,6 @@ final class SettingsSearchCoordinator {
 		for (SettingsSidebarEntry entry : SettingsNavigationModel.sidebarEntries()) {
 			if (entry != null && entry.page != null) {
 				pages.add(entry.page);
-				for (SettingsTabDef tab : SettingsNavigationModel.tabsFor(entry.page)) {
-					if (tab != null && tab.target() != null) {
-						pages.add(tab.target());
-					}
-				}
 			}
 		}
 		// Preset properties belong to individual editors, not the settings search.
@@ -179,16 +174,7 @@ final class SettingsSearchCoordinator {
 			}
 			SettingsExtensions.clearActive(screen);
 			screen.page = targetPage;
-			String primarySig = SettingsNavigationModel.stripSignature(screen.tabStripRows);
-			String secondarySig = SettingsNavigationModel.stripSignature(screen.secondaryTabStripRows);
 			screen.init();
-			if (!primarySig.equals(SettingsNavigationModel.stripSignature(screen.tabStripRows))) {
-				screen.primaryTabIndicator.reset();
-			}
-
-			if (!secondarySig.equals(SettingsNavigationModel.stripSignature(screen.secondaryTabStripRows))) {
-				screen.secondaryTabIndicator.reset();
-			}
 		}
 	}
 }

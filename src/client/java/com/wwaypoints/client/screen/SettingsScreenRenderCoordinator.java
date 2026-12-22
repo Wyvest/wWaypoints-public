@@ -96,7 +96,6 @@ final class SettingsScreenRenderCoordinator {
 			SettingsSearchResultsPage.renderHoveredRow(screen, guiGraphics, mx, my);
 			if (SettingsTemplatesPage.visiblePage(screen)) {
 				SettingsTemplatesPage.renderList(screen, guiGraphics, mx, my);
-				SettingsTemplatesPage.renderContextMenu(screen, guiGraphics, mx, my);
 			}
 
 			{

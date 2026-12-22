@@ -108,8 +108,6 @@ final class SettingsScaleAnimation {
 		screen.composerLayerDragActive = false;
 		screen.composerLayerDragMoved = false;
 		screen.composerLayerDragKind = "";
-		screen.stylistHsvDragSv = false;
-		screen.stylistHsvDragHue = false;
 		screen.pillPressGroup = SettingsPillGroup.NONE;
 		screen.pillPressHoverIdx = -1;
 	}

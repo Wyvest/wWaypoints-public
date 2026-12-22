@@ -52,15 +52,9 @@ final class SettingsInitCoordinator {
 		screen.contentBaseActive.clear();
 		screen.dynamicActiveBindings.clear();
 		screen.sidebarRows.clear();
-		screen.tabStripRows.clear();
-		screen.secondaryTabStripRows.clear();
 		screen.contentCards.clear();
 		screen.searchState.resetForInit();
 		screen.rowActionTargets.clear();
-		screen.stylistLeftScrollWidgets.clear();
-		screen.stylistLeftScrollBaseYByWidget.clear();
-		screen.stylistLeftScrollDesiredVisible.clear();
-		screen.stylistLeftScrollDesiredActive.clear();
 		screen.composerPropsScrollWidgets.clear();
 		screen.composerPropsScrollBaseYByWidget.clear();
 		screen.composerPropsScrollDesiredVisible.clear();
@@ -95,8 +89,6 @@ final class SettingsInitCoordinator {
 		screen.height = layout.height();
 		if (screen.prevScreenW != screen.width || screen.prevScreenH != screen.height) {
 			screen.sidebarIndicator.reset();
-			screen.primaryTabIndicator.reset();
-			screen.secondaryTabIndicator.reset();
 		}
 		screen.prevScreenW = screen.width;
 		screen.prevScreenH = screen.height;
@@ -156,20 +148,6 @@ final class SettingsInitCoordinator {
 		}
 		addSettingsSearchBox(screen);
 		buildSidebarRows(screen, headerHeight, headerGap);
-		if (SettingsExtensions.active(screen) != null && !screen.isSearchActive()) {
-			screen.tabStripRows.clear();
-			screen.secondaryTabStripRows.clear();
-		} else {
-			screen.contentTop = SettingsNavigationModel.layoutTabStrips(
-				screen.tabStripRows,
-				screen.secondaryTabStripRows,
-				screen.page,
-				screen.isSearchActive(),
-				screen.contentTop,
-				screen.panelLeft,
-				screen.panelRight
-			);
-		}
 		SettingsPresetInvitation.add(screen);
 		SettingsPageRouter.buildContent(screen, screen.contentTop, btnH, rowGap);
 		addTopButtons(screen);

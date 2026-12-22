@@ -1,31 +1,12 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.ColorUtil;
-import com.wwaypoints.client.HsvPickerMath;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
 import net.minecraft.client.gui.components.EditBox;
 
 final class SettingsComposerPreviewColorModel {
 	private SettingsComposerPreviewColorModel() {
-	}
-
-	static boolean hitSv(double mouseX, double mouseY, int x, int y, int size) {
-		return mouseX >= x && mouseX < x + size && mouseY >= y && mouseY < y + size;
-	}
-
-	static boolean hitHue(double mouseX, double mouseY, int x, int y, int size, int width) {
-		int w = Math.max(10, width);
-		return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + size;
-	}
-
-	static Hsv updateSv(double mouseX, double mouseY, int x, int y, int size, float hueDeg) {
-		HsvPickerMath.SaturationValue point = HsvPickerMath.saturationValue(mouseX, mouseY, x, y, size - 1.0);
-		return new Hsv(hueDeg, point.saturation(), point.value());
-	}
-
-	static Hsv updateHue(double mouseY, int y, int size, float saturation, float value) {
-		return new Hsv(HsvPickerMath.hueDegrees(mouseY, y, size - 1.0), saturation, value);
 	}
 
 	static Hsv restoredColor(ModConfig cfg, boolean detachedActive, Waypoint detachedWaypoint, Hsv fallback) {

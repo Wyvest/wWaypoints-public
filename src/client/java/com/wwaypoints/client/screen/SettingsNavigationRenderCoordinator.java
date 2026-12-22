@@ -60,8 +60,6 @@ final class SettingsNavigationRenderCoordinator {
 		);
 		screen.sidebarViewport.end(screen, guiGraphics);
 		renderPageHeading(screen, guiGraphics);
-		renderTabStrip(screen, guiGraphics, mx, my, screen.tabStripRows, true);
-		renderTabStrip(screen, guiGraphics, mx, my, screen.secondaryTabStripRows, false);
 		SettingsContentRows.applyContentScroll(screen);
 	}
 
@@ -82,28 +80,11 @@ final class SettingsNavigationRenderCoordinator {
 			screen.panelLeft + 14, UiRenderUtil.centeredTextY(screen.frameTop, SettingsTopControlsFactory.HEADER_HEIGHT, screen.screenFont().lineHeight), 0xFFE8E9EC, false);
 	}
 
-	static void renderTabStrip(SettingsScreen screen, GuiGraphics g, int mx, int my, java.util.List<SettingsTabStripRow> rows, boolean primary) {
-		SettingsNavigationRenderer.renderTabStrip(
-			g,
-			screen.screenFont(),
-			mx,
-			my,
-			rows,
-			primary,
-			primary ? screen.primaryTabIndicator : screen.secondaryTabIndicator,
-			screen.pillPressGroup,
-			screen.pillPressHoverIdx,
-			row -> SettingsNavigationModel.isTabActive(screen.page, screen.importSubTab, row, primary)
-		);
-	}
-
 	static void tickPillIndicators(SettingsScreen screen) {
 		long now = System.currentTimeMillis();
 		long dt = screen.pillLastTickMs == 0L ? 0L : now - screen.pillLastTickMs;
 		screen.pillLastTickMs = now;
 		screen.sidebarIndicator.tick(dt);
-		screen.primaryTabIndicator.tick(dt);
-		screen.secondaryTabIndicator.tick(dt);
 	}
 }
 

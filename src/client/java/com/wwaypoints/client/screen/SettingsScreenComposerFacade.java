@@ -502,28 +502,6 @@ abstract class SettingsScreenComposerFacade extends com.wwaypoints.client.compat
       SettingsComposerTransformModel.commitMarquee(s());
    }
 
-   void updateStylistLeftScrollPositions() {
-      SettingsStylistLeftScrollModel.UpdateResult result = SettingsStylistLeftScrollModel.updatePositions(
-         s().stylistLeftScrollWidgets,
-         s().stylistLeftScrollBaseYByWidget,
-         s().stylistLeftScrollDesiredVisible,
-         s().stylistLeftScrollDesiredActive,
-         s().stylistLeftScroll,
-         s().stylistLeftScrollTop,
-         s().stylistLeftScrollBottom,
-         s().stylistLeftScrollContentBottom,
-         s().stylistHsvSquareBaseY,
-         s().stylistHsvHueBaseY
-      );
-      s().stylistLeftScroll = result.scroll();
-      s().stylistHsvSquareY = result.hsvSquareY();
-      s().stylistHsvHueY = result.hsvHueY();
-   }
-
-   boolean isMouseOverStylistLeftPanel(double mouseX, double mouseY) {
-      return SettingsComposerPanelGeometry.paddedPanelContains(s().stylistLeftX, s().stylistLeftY, s().stylistLeftW, s().stylistLeftH, 6, 6, 0, mouseX, mouseY);
-   }
-
    boolean isMouseOverComposerPropsPanel(double mouseX, double mouseY) {
       return SettingsComposerPanelGeometry.paddedPanelContains(
          s().composerPropsPanelX, s().composerPropsPanelY, s().composerPropsPanelW, s().composerPropsPanelH, 6, 6, 0, mouseX, mouseY

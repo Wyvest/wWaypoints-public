@@ -97,24 +97,6 @@ final class SettingsNavigationModel {
 		}
 	}
 
-	static int layoutTabStrips(
-		List<SettingsTabStripRow> primaryRows,
-		List<SettingsTabStripRow> secondaryRows,
-		SettingsScreen.Page page,
-		boolean searchActive,
-		int contentTop,
-		int panelLeft,
-		int panelRight
-	) {
-		primaryRows.clear();
-		secondaryRows.clear();
-		if (searchActive) {
-			return contentTop;
-		}
-
-		return contentTop;
-	}
-
 
 	static int sidebarIndexAt(List<SettingsSidebarRow> rows, double mouseX, double mouseY) {
 		for (int i = 0; i < rows.size(); i++) {
@@ -136,27 +118,6 @@ final class SettingsNavigationModel {
 		}
 
 		return -1;
-	}
-
-	static String stripSignature(List<SettingsTabStripRow> rows) {
-		StringBuilder sb = new StringBuilder();
-
-		for (SettingsTabStripRow row : rows) {
-			sb.append(row.label).append('|');
-		}
-
-		return sb.toString();
-	}
-
-	static boolean isTabActive(SettingsScreen.Page page, int importSubTab, SettingsTabStripRow row, boolean primary) {
-		if (!primary) {
-			return page == row.target;
-		} else if (sidebarOf(page) == SettingsScreen.Page.IMPORT && row.target == SettingsScreen.Page.IMPORT) {
-			return importSubTab == row.subTab;
-		} else {
-
-			return page == row.target;
-		}
 	}
 
 	static String sidebarLabelFor(SettingsScreen.Page page) {
@@ -206,10 +167,6 @@ final class SettingsNavigationModel {
 
 	static SettingsScreen.Page sidebarOf(SettingsScreen.Page page) {
 		return page;
-	}
-
-	static List<SettingsTabDef> tabsFor(SettingsScreen.Page sidebarPage) {
-		return List.of();
 	}
 }
 

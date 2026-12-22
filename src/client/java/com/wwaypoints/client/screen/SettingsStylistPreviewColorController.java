@@ -10,39 +10,6 @@ final class SettingsStylistPreviewColorController {
 	private SettingsStylistPreviewColorController() {
 	}
 
-	static boolean hitSv(SettingsScreen screen, double mouseX, double mouseY) {
-		return SettingsComposerPreviewColorModel.hitSv(mouseX, mouseY, screen.stylistHsvSquareX, screen.stylistHsvSquareY, screen.stylistHsvSquareSize);
-	}
-
-	static boolean hitHue(SettingsScreen screen, double mouseX, double mouseY) {
-		return SettingsComposerPreviewColorModel.hitHue(mouseX, mouseY, screen.stylistHsvHueX, screen.stylistHsvHueY, screen.stylistHsvSquareSize, screen.stylistHsvHueW);
-	}
-
-	static void updateSv(SettingsScreen screen, double mouseX, double mouseY) {
-		SettingsComposerPreviewColorModel.Hsv hsv = SettingsComposerPreviewColorModel.updateSv(
-			mouseX,
-			mouseY,
-			screen.stylistHsvSquareX,
-			screen.stylistHsvSquareY,
-			screen.stylistHsvSquareSize,
-			screen.stylistPreviewHueDeg
-		);
-		applyHsv(screen, hsv);
-		onPreviewColorChanged(screen);
-	}
-
-	static void updateHue(SettingsScreen screen, double mouseY) {
-		SettingsComposerPreviewColorModel.Hsv hsv = SettingsComposerPreviewColorModel.updateHue(
-			mouseY,
-			screen.stylistHsvHueY,
-			screen.stylistHsvSquareSize,
-			screen.stylistPreviewS,
-			screen.stylistPreviewV
-		);
-		applyHsv(screen, hsv);
-		onPreviewColorChanged(screen);
-	}
-
 	static void saveAfterStylistChange(SettingsScreen screen) {
 		if (!screen.detachedStylistActive()) {
 			WaypointsClient.saveConfig();

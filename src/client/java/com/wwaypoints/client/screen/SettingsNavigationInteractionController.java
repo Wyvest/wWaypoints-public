@@ -2,7 +2,7 @@ package com.wwaypoints.client.screen;
 
 import net.minecraft.client.input.MouseButtonEvent;
 
-import java.util.List;
+
 
 final class SettingsNavigationInteractionController {
 	private SettingsNavigationInteractionController() {
@@ -30,13 +30,7 @@ final class SettingsNavigationInteractionController {
 			SettingsSearchCoordinator.clearAndOpenPage(screen, headerLink.targetPage());
 			return true;
 		}
-		if (handleSidebarClick(screen, scaled)) {
-			return true;
-		}
-		if (handleTabStripClick(screen, scaled, screen.tabStripRows, SettingsPillGroup.PRIMARY_TAB)) {
-			return true;
-		}
-		return handleTabStripClick(screen, scaled, screen.secondaryTabStripRows, SettingsPillGroup.SECONDARY_TAB);
+		return handleSidebarClick(screen, scaled);
 	}
 
 	private static boolean handleSidebarClick(SettingsScreen screen, MouseButtonEvent scaled) {
@@ -45,24 +39,8 @@ final class SettingsNavigationInteractionController {
 			SettingsSidebarRow row = screen.sidebarRows.get(i);
 			if (screen.sidebarViewport.rowVisible(row) && scaled.x() >= row.x && scaled.x() <= row.x + row.w && scaled.y() >= row.y && scaled.y() <= row.y + row.h) {
 				UiDropdown.closeAnyMenu();
-				SettingsTemplatesPage.closeContextMenu(screen);
 				SettingsKeybindCaptureController.cancel(screen, false);
 				screen.pillPressGroup = SettingsPillGroup.SIDEBAR;
-				screen.pillPressHoverIdx = i;
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private static boolean handleTabStripClick(SettingsScreen screen, MouseButtonEvent scaled, List<SettingsTabStripRow> rows, SettingsPillGroup group) {
-		for (int i = 0; i < rows.size(); i++) {
-			SettingsTabStripRow tab = rows.get(i);
-			if (scaled.x() >= tab.x && scaled.x() <= tab.x + tab.w && scaled.y() >= tab.y && scaled.y() <= tab.y + tab.h) {
-				UiDropdown.closeAnyMenu();
-				SettingsTemplatesPage.closeContextMenu(screen);
-				SettingsKeybindCaptureController.cancel(screen, false);
-				screen.pillPressGroup = group;
 				screen.pillPressHoverIdx = i;
 				return true;
 			}
@@ -104,32 +82,6 @@ final class SettingsNavigationInteractionController {
 			}
 
 			return true;
-		} else if (group == SettingsPillGroup.PRIMARY_TAB && idx >= 0 && idx < screen.tabStripRows.size()) {
-			int hit = SettingsNavigationModel.tabStripIndexAt(screen.tabStripRows, scaled.x(), scaled.y());
-			if (hit >= 0) {
-				SettingsTabStripRow tab = screen.tabStripRows.get(hit);
-				if (tab.target == SettingsScreen.Page.IMPORT) {
-					boolean changed = screen.importSubTab != tab.subTab || screen.page != SettingsScreen.Page.IMPORT || screen.isSearchActive();
-					screen.importSubTab = tab.subTab;
-					if (changed) {
-						SettingsSearchCoordinator.clearAndOpenPage(screen, SettingsScreen.Page.IMPORT);
-					}
-				} else if (screen.isSearchActive() || screen.page != tab.target) {
-					SettingsSearchCoordinator.clearAndOpenPage(screen, tab.target);
-				}
-			}
-
-			return true;
-		} else if (group == SettingsPillGroup.SECONDARY_TAB && idx >= 0 && idx < screen.secondaryTabStripRows.size()) {
-			int hit = SettingsNavigationModel.tabStripIndexAt(screen.secondaryTabStripRows, scaled.x(), scaled.y());
-			if (hit >= 0) {
-				SettingsTabStripRow tab = screen.secondaryTabStripRows.get(hit);
-				if (screen.isSearchActive() || screen.page != tab.target) {
-					SettingsSearchCoordinator.clearAndOpenPage(screen, tab.target);
-				}
-			}
-
-			return true;
 		} else {
 			return true;
 		}
@@ -142,10 +94,6 @@ final class SettingsNavigationInteractionController {
 		int hit = -1;
 		if (screen.pillPressGroup == SettingsPillGroup.SIDEBAR) {
 			hit = SettingsNavigationModel.sidebarIndexAt(screen.sidebarRows, scaled.x(), scaled.y());
-		} else if (screen.pillPressGroup == SettingsPillGroup.PRIMARY_TAB) {
-			hit = SettingsNavigationModel.tabStripIndexAt(screen.tabStripRows, scaled.x(), scaled.y());
-		} else if (screen.pillPressGroup == SettingsPillGroup.SECONDARY_TAB) {
-			hit = SettingsNavigationModel.tabStripIndexAt(screen.secondaryTabStripRows, scaled.x(), scaled.y());
 		}
 
 		if (hit >= 0) {

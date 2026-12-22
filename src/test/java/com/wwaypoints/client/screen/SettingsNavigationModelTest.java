@@ -25,7 +25,6 @@ class SettingsNavigationModelTest {
             SettingsScreen.Page.TEMPLATES, SettingsScreen.Page.HOPLITE, SettingsScreen.Page.HOPLITE_EXTRAS)) {
             assertTrue(entries.stream().anyMatch(e -> e.page == page && !e.group.isBlank()), page.name());
             assertTrue(SettingsSearchCoordinator.searchablePages().contains(page), page.name());
-            assertTrue(SettingsNavigationModel.tabsFor(page).isEmpty());
         }
         assertEquals(List.of(0), entries.stream().filter(e -> e.page == SettingsScreen.Page.IMPORT).map(e -> e.subTab).toList());
     }

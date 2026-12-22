@@ -48,7 +48,6 @@ final class SettingsTemplatesPage {
 		screen.templatesRowWidgets.clear();
 		String renameDraft = screen.templatesRenameBox != null ? screen.templatesRenameBox.getValue() : null;
 		screen.templatesRenameBox = null;
-		closeContextMenu(screen);
 
 		int footerH = PresetLibraryScreen.MY_PRESET_FOOTER_BUTTON_H;
 		int listY = y + 28;
@@ -359,16 +358,6 @@ final class SettingsTemplatesPage {
 			}
 		}
 		return true;
-	}
-
-	static void openContextMenu(SettingsScreen screen, int x, int y) {
-		closeContextMenu(screen);
-	}
-
-	static void closeContextMenu(SettingsScreen screen) {
-	}
-
-	static void renderContextMenu(SettingsScreen screen, GuiGraphics guiGraphics, int mouseX, int mouseY) {
 	}
 
 	static void renderImportModal(SettingsScreen screen, GuiGraphics graphics, int mouseX, int mouseY) {

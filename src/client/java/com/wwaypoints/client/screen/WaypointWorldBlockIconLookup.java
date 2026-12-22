@@ -4,10 +4,8 @@ import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.Waypoint;
 import net.minecraft.core.BlockPos;
-import net.minecraft.client.Minecraft;
 
 import java.util.function.Function;
-import java.util.function.IntUnaryOperator;
 import java.util.function.Supplier;
 
 final class WaypointWorldBlockIconLookup {
@@ -50,30 +48,6 @@ final class WaypointWorldBlockIconLookup {
 		return ClumpBlockIconService.majorityIconId(
 			data.getMembersByPos().values(),
 			worldBlockIconIgnoringAir
-		);
-	}
-
-	static ClumpIconChoice mostCommonBlockIconForClump(
-		String clumpId,
-		String currentIconId,
-		String defaultIconId,
-		Minecraft minecraft,
-		Function<BlockPos, String> worldBlockIconIgnoringAir,
-		IntUnaryOperator randomIndex
-	) {
-		if (clumpId == null || minecraft == null || minecraft.level == null) {
-			return null;
-		}
-		ClumpData data = WaypointsClient.waypointManager.getClumpData(clumpId);
-		if (data == null || data.size() <= 0) {
-			return null;
-		}
-		return ClumpBlockIconService.mostCommonIcon(
-			data.getMembersByPos().values(),
-			currentIconId,
-			worldBlockIconIgnoringAir,
-			defaultIconId,
-			randomIndex
 		);
 	}
 }

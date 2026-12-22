@@ -181,16 +181,4 @@ public final class UiStyle {
 		int oB = aB + Math.round((bB - aB) * t);
 		return (oA << 24) | (oR << 16) | (oG << 8) | oB;
 	}
-
-	public static void drawDropdownCaret(GuiGraphics guiGraphics, int x, int y, int w, int h, boolean active) {
-		if (guiGraphics == null || w <= 0 || h <= 0) {
-			return;
-		}
-		int cx = x + (w - 6) / 2;
-		int cy = y + h / 2;
-		int caret = active ? 0xCCFFFFFF : 0x55FFFFFF;
-		guiGraphics.fill(cx, cy - 1, cx + 6, cy, caret);
-		guiGraphics.fill(cx + 1, cy, cx + 5, cy + 1, caret);
-		guiGraphics.fill(cx + 2, cy + 1, cx + 4, cy + 2, caret);
-	}
 }

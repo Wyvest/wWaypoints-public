@@ -56,7 +56,6 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	static final Identifier SHARE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/sharing_sent.png");
 	static final Identifier IMPORT_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/import.png");
 	static final Identifier IMPORT_DROP_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/dragndrop.png");
-	static final Identifier FOLDER_OPEN_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_open.png");
 	static final Identifier EDIT_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/pencil2.png");
 	static final Identifier COPY_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/copy.png");
 	static final Identifier DELETE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/trash16.png");
@@ -80,7 +79,6 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	int panelH;
 	int listX;
 	int listW;
-	int contentTop;
 	float screenScale = 1.0f;
 	EditBox renameBox;
 	EditBox createNameBox;
@@ -155,7 +153,6 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 		}
 		listX = panelX + PAD;
 		listW = panelW - PAD * 2;
-		contentTop = panelY + HEADER_H + PAD;
 	}
 
 	int createNameFieldW() {

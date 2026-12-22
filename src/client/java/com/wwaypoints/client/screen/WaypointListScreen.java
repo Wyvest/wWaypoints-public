@@ -661,17 +661,6 @@ public class WaypointListScreen extends WaypointListScreenState {
 		return WorldBlockIconService.iconIdForWorldBlockIgnoringAir(pos);
 	}
 
-	ClumpIconChoice mostCommonBlockIconForClump(String clumpId, String currentIconId) {
-		return WaypointWorldBlockIconLookup.mostCommonBlockIconForClump(
-			clumpId,
-			currentIconId,
-			DEFAULT_ICON_ID,
-			this.minecraft,
-			this::iconIdForWorldBlockIgnoringAir,
-			bound -> net.minecraft.util.RandomSource.create().nextInt(bound)
-		);
-	}
-
 	void createWaypoint() {
 		WaypointListCreateActions.createWaypoint(this);
 	}

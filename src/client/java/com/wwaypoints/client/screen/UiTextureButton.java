@@ -74,11 +74,6 @@ public final class UiTextureButton extends com.wwaypoints.client.compat.CompatAb
       this.clipBottom = bottom;
    }
 
-   public void clearVerticalClip() {
-      this.clipTop = Integer.MIN_VALUE;
-      this.clipBottom = Integer.MAX_VALUE;
-   }
-
    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
       if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y()) && event.y() >= this.clipTop && event.y() <= this.clipBottom) {
          this.pressedVisual = true;

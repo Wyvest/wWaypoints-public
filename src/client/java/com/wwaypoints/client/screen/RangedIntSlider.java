@@ -59,10 +59,6 @@ final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderBut
       this.updateMessage();
    }
 
-   void refreshFromConfig() {
-      this.updateMessage();
-   }
-
    public boolean differsFromDefault() { return getter != null && getter.getAsInt() != defaultValue; }
 
    public void revertToDefault() {
@@ -298,10 +294,5 @@ final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderBut
 		if (!inlineEditing) return;
 		inlineText = text != null ? text : "";
 		commitInlineEdit();
-	}
-	@Override public void nativeCancelInline() {
-		inlineEditing = false;
-		inlineSelectionAll = false;
-		setFocused(false);
 	}
 }

@@ -208,7 +208,6 @@ final class WaypointListCreateActions {
 		screen.clearMultiSelection();
 		WaypointListSelectionController.setPassiveSelectedId(screen, null);
 		screen.selected = null;
-		screen.selectedSnapshot = null;
 		if (!screen.searchEditIds.isEmpty()) {
 			screen.searchEditIds.clear();
 			screen.rebuildList();

@@ -26,7 +26,7 @@ final class WaypointListScaleAnimation {
 			reset(screen);
 			return;
 		}
-		screen.scaleSurfaceTransition.start(from, captureFrame(screen), WaypointListScreen.SCALE_ANIM_DURATION_MS, actualGuiWidth(screen), actualGuiHeight(screen));
+		screen.scaleSurfaceTransition.start(from, captureFrame(screen), WaypointListScreen.SCALE_ANIM_DURATION_MS);
 	}
 
 	static UiSurfaceScaleTransition.FrameSnapshot currentFrame(WaypointListScreen screen) {
@@ -56,14 +56,6 @@ final class WaypointListScaleAnimation {
 
 	static float renderScaleY(WaypointListScreen screen) {
 		return screen.screenScale;
-	}
-
-	static float translateX(WaypointListScreen screen) {
-		return renderTransform(screen).translateX();
-	}
-
-	static float translateY(WaypointListScreen screen) {
-		return renderTransform(screen).translateY();
 	}
 
 	static MouseButtonEvent scaleMouseEvent(WaypointListScreen screen, MouseButtonEvent event) {

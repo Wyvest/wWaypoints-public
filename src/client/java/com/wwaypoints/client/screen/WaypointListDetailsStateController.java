@@ -128,7 +128,6 @@ final class WaypointListDetailsStateController {
 			screen.createButton,
 			screen.deleteButton,
 			screen.shareButton,
-			screen.stopSharingButton,
 			screen.closeButton,
 			screen.detailsLeft,
 			screen.detailsWidth,

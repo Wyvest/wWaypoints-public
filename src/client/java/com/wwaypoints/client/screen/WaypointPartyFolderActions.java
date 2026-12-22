@@ -1,6 +1,5 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.client.compat.WidgetVisibility;
 
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.compat.CompatId;
@@ -46,10 +45,6 @@ final class WaypointPartyFolderActions {
 		if (sharedFolder) button.active = !shared.remoteId().equals(pendingSharedFolderId);
 		if (partyFolder) button.active = !party.partyId().equals(pendingPartyId);
 		if ((sharedFolder || partyFolder) && com.wwaypoints.client.sharing.SharingAvailability.blocked()) button.active = false;
-		if (sharedFolder && shared.owned() && screen.stopSharingButton != null) {
-			WidgetVisibility.set(screen.stopSharingButton, false);
-			screen.stopSharingButton.active = false;
-		}
 	}
 
 	static boolean handleDeletion(WaypointListScreen screen, List<Waypoint> selection) {

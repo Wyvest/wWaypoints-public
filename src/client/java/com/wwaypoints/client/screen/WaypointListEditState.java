@@ -31,19 +31,6 @@ final class WaypointListEditState {
 		return screen.createDraftStyle;
 	}
 
-	static String getCurrentEditIconId(WaypointListScreen screen) {
-		Waypoint anchor = screen.currentEditAnchor();
-		if (anchor != null) {
-			String id = anchor.getIconId();
-			return (id == null || id.isBlank()) ? WaypointListScreen.DEFAULT_ICON_ID : id;
-		}
-		WaypointCreationStyle d = screen.createDraftStyle();
-		if (d == null || d.iconId == null || d.iconId.isBlank()) {
-			return WaypointListScreen.DEFAULT_ICON_ID;
-		}
-		return d.iconId;
-	}
-
 	static List<Waypoint> currentBulkEditSelection(WaypointListScreen screen) {
 		if (screen.multiSelectedIds.size() <= 1) {
 			return List.of();

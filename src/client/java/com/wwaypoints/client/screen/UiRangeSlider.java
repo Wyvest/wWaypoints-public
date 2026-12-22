@@ -28,7 +28,6 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 	private final Supplier<Float> defaultStartGetter;
 	private final Supplier<Float> defaultEndGetter;
 
-	private boolean pressedVisual;
 	private Handle draggingHandle;
 	private Handle editingHandle;
 	private String inlineText = "";
@@ -209,7 +208,6 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 			if (editingHandle != null) {
 				return commitInlineEdit();
 			}
-			pressedVisual = true;
 			draggingHandle = pickHandle(event.x());
 			applyDrag(event.x(), draggingHandle);
 			return true;
@@ -220,7 +218,6 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
 		if (event != null && event.button() == 0) {
-			pressedVisual = false;
 			draggingHandle = null;
 		}
 		return super.mouseReleased(event);
@@ -528,11 +525,6 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 		if (editingHandle == null) return;
 		inlineText = text != null ? text : "";
 		commitInlineEdit();
-	}
-	@Override public void nativeCancelInline() {
-		editingHandle = null;
-		inlineSelectionAll = false;
-		setFocused(false);
 	}
 	/** Native front ends: true while the start value is typed, false for the end value, null otherwise. */
 	public Boolean nativeEditingStart() { return editingHandle == null ? null : editingHandle == Handle.START; }

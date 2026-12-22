@@ -17,15 +17,13 @@ final class SettingsScaleAnimation {
 		UiSurfaceScaleTransition.FrameSnapshot from = active(screen)
 			? screen.scaleSurfaceTransition.currentVisualFrame()
 			: captureFrame(screen);
-		int actualW = actualGuiWidth(screen);
-		int actualH = actualGuiHeight(screen);
 		UiDropdown.closeAnyMenu();
 		cancelActiveDrags(screen);
 		cfg.ignoreMinecraftGuiScale = true;
 		cfg.waypointMenuGuiScale = UiScale.normalizeMenuReferenceScale(selectedScale);
 		WaypointsClient.saveConfig();
 		screen.init();
-		screen.scaleSurfaceTransition.start(from, captureFrame(screen), SettingsScreen.SCALE_ANIM_DURATION_MS, actualW, actualH);
+		screen.scaleSurfaceTransition.start(from, captureFrame(screen), SettingsScreen.SCALE_ANIM_DURATION_MS);
 		screen.deferredRefreshAtMs = 0L;
 	}
 
@@ -49,14 +47,6 @@ final class SettingsScaleAnimation {
 
 	static float renderScaleY(SettingsScreen screen) {
 		return screen.screenScale;
-	}
-
-	static float translateX(SettingsScreen screen) {
-		return renderTransform(screen).translateX();
-	}
-
-	static float translateY(SettingsScreen screen) {
-		return renderTransform(screen).translateY();
 	}
 
 	static UiSurfaceScaleTransition.Transform renderTransform(SettingsScreen screen) {

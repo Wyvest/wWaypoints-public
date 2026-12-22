@@ -74,8 +74,6 @@ public class WaypointListScreen extends WaypointListScreenState {
 	static final Identifier FOLDER_OPEN_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_open.png");
 	private static final Identifier FOLDER_HALF_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_half.png");
 	private static final Identifier FOLDER_CLOSED_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_closed.png");
-	static final boolean DEBUG_FOLDER_TOP_DROP = false;
-	static final boolean DEBUG_DROP_TARGET = false;
 	public WaypointListScreen() {
 		this(null);
 	}
@@ -320,10 +318,6 @@ public class WaypointListScreen extends WaypointListScreenState {
 
 	UndoState captureUndoState() {
 		return WaypointListUndoController.captureUndoState(this);
-	}
-
-	void restoreUndoState(UndoState state) {
-		WaypointListUndoController.restoreUndoState(this, state);
 	}
 
 	void toggleLockSelection(List<Waypoint> selection) {
@@ -910,7 +904,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	void createTemplateFromGroup(Waypoint group) {
-		WaypointListTemplateActions.createTemplateFromGroup(this.minecraft, this, group, contextMenuX, contextMenuY);
+		WaypointListTemplateActions.createTemplateFromGroup(this.minecraft, this, group);
 	}
 
 	boolean canCreateTemplateFromGroup(Waypoint group) {

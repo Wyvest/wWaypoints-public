@@ -22,15 +22,11 @@ final class WaypointListTemplateActions {
 	static void createTemplateFromGroup(
 		Minecraft minecraft,
 		WaypointListScreen parent,
-		Waypoint group,
-		int contextMenuX,
-		int contextMenuY
+		Waypoint group
 	) {
 		if (minecraft == null || group == null) {
 			return;
 		}
-		final int mx = contextMenuX;
-		final int my = contextMenuY;
 		String base = group.getName() != null ? WaypointListRules.stripTrailingCountSuffix(group.getName().trim()) : "";
 		if (base.isBlank()) {
 			base = "Group";
@@ -38,7 +34,7 @@ final class WaypointListTemplateActions {
 		ScreenPopupHost.open(parent, new TemplateCreateScreen(parent, base, entered -> {
 			String name = WaypointsClient.createTemplateFromGroup(group, entered);
 			if (name != null && !name.isBlank()) {
-				parent.showStatusToastAtMouse("Template saved: " + name, mx, my);
+				parent.showStatusToast("Template saved: " + name);
 			}
 		}));
 	}

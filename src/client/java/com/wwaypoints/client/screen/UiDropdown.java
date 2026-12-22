@@ -212,12 +212,6 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		return s != null ? s : "";
 	}
 
-	/** Uses an existing GUI texture for option and header icons when item icons are not appropriate. */
-	public UiDropdown<T> withTextureIcons(Function<T, Identifier> iconer) {
-		this.textureIconer = iconer;
-		return this;
-	}
-
 	/** Uses the supplied native texture size so pixel icons are not cropped or distorted. */
 	public UiDropdown<T> withTextureIcons(Function<T, Identifier> iconer,
 		java.util.function.ToIntFunction<T> textureIconSizer) {

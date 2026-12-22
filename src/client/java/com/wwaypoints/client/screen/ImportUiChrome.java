@@ -43,10 +43,6 @@ public final class ImportUiChrome {
 		return bottom - (footerHeight + actionHeight) / 2;
 	}
 
-	public static void section(GuiGraphics g, Font font, String title, int x, int y) {
-		g.drawString(font, Component.literal(title), x, y, UiTheme.TEXT, false);
-	}
-
 	public static void listScrollbar(GuiGraphics g, int x, int y, int w, int h, int contentH, int scroll) {
 		if (contentH <= h) return;
 		var thumb = UiListViewport.scrollbarThumb(y, h, h, contentH, scroll, 18);

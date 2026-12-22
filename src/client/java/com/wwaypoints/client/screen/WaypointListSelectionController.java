@@ -79,7 +79,6 @@ final class WaypointListSelectionController {
 		if (screen.multiSelectedIds.isEmpty()) {
 			if (wasPrimary) {
 				screen.selected = null;
-				screen.selectedSnapshot = null;
 				screen.enterCreateMode(false);
 			}
 			screen.updateActionButtons();

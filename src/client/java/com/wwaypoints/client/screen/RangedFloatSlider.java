@@ -364,9 +364,4 @@ final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderB
 		inlineText = text != null ? text : "";
 		commitInlineEdit();
 	}
-	@Override public void nativeCancelInline() {
-		inlineEditing = false;
-		inlineSelectionAll = false;
-		setFocused(false);
-	}
 }

@@ -86,7 +86,6 @@ final class WaypointListNavigationActions {
 		if (screen.selected != null && (n == null || !n.allowsWaypoint(WaypointsClient.waypointManager, screen.selected.getId()))) {
 			screen.clearMultiSelection();
 			screen.selected = null;
-			screen.selectedSnapshot = null;
 			clearedSelection = true;
 		}
 		if (clearedSelection && priorSelected != null && (priorSelected.getType() == Waypoint.Type.FOLDER || priorSelected.getType() == Waypoint.Type.GROUP)) {

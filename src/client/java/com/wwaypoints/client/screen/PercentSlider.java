@@ -254,9 +254,4 @@ final class PercentSlider extends com.wwaypoints.client.compat.CompatSliderButto
 		inlineText = text != null ? text : "";
 		commitInlineEdit();
 	}
-	@Override public void nativeCancelInline() {
-		inlineEditing = false;
-		inlineSelectionAll = false;
-		setFocused(false);
-	}
 }

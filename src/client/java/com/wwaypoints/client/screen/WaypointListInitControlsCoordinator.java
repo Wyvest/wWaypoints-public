@@ -277,8 +277,6 @@ final class WaypointListInitControlsCoordinator {
 		screen.addWaypointWidget(shareButton);
 		screen.shareButton = shareButton;
 
-		screen.stopSharingButton = null;
-
 		UiButton closeButton = new UiButton(
 			screen.windowLeft + screen.windowWidth - panelPadding - 80,
 			footerActionY,
@@ -416,7 +414,6 @@ final class WaypointListInitControlsCoordinator {
 		}
 		screen.addWaypointWidget(screen.copyCoordsButton);
 		int y = layout.nextY();
-		screen.customizeHeaderY = y + rowGap;
 
 		int visibilityToggleRight = screen.detailsLeft + screen.detailsWidth - 6;
 		int visibilityToggleWidth = Math.max(112, ToggleRowWidget.minimumWidthForFullLabel("Visible", true));
@@ -454,8 +451,6 @@ final class WaypointListInitControlsCoordinator {
 		screen.hsvSquareX = labelCardX + cardPad;
 		screen.hsvSquareY = cardTop + com.wwaypoints.client.UiScale.s(compact ? 96 : 110, screen.uiScale, 70);
 		screen.hsvHueX = screen.hsvSquareX + screen.hsvSquareSize + pickerGap;
-		screen.hsvHueY = screen.hsvSquareY;
-		screen.customizePickerTotalW = screen.hsvSquareSize + extrasW;
 
 		screen.propertiesPanelLeft = screen.detailsLeft;
 		screen.propertiesPanelTop = cardTop + com.wwaypoints.client.UiScale.s(compact ? 235 : 244, screen.uiScale, 182);
@@ -629,7 +624,6 @@ final class WaypointListInitControlsCoordinator {
 		if (restoreCreate) {
 			screen.clearMultiSelection();
 			screen.selected = null;
-			screen.selectedSnapshot = null;
 			screen.suppressFieldUpdates = true;
 			screen.nameField.setValue(prevName != null ? prevName : "");
 			screen.xField.setValue(prevX != null ? prevX : "");

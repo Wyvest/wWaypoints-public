@@ -646,10 +646,6 @@ public class WaypointsClient
 		}
 	}
 
-	public static String createTemplateFromGroup(Waypoint group) {
-		return createTemplateFromGroup(group, null);
-	}
-
 	public static String createTemplateFromGroup(Waypoint group, String desiredNameRaw) {
 		Minecraft client = Minecraft.getInstance();
 		if (client == null || client.player == null) {

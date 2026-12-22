@@ -213,14 +213,6 @@ final class WaypointListColorPickerRenderer {
 		return Math.max(1, Math.min(maxSize, (availableWidth - (count + 1) * gap) / (count + 2)));
 	}
 
-	static int swatchStripWidth(int count, int size) {
-		return swatchStripWidth(count, size, false, true);
-	}
-
-	static int swatchGap(boolean wideEditor) {
-		return swatchGap(wideEditor, true);
-	}
-
 	static int swatchGap(boolean wideEditor, boolean largeLayout) {
 		return largeLayout ? (wideEditor ? 6 : 2) : 5;
 	}
@@ -369,10 +361,6 @@ final class WaypointListColorPickerRenderer {
 	static boolean isMouseOverHue(double mouseX, double mouseY, boolean expanded, int x, int y, int squareSize, int hsvHueWidth) {
 		int hueX = x + squareSize + 8;
 		return expanded && mouseX >= hueX && mouseX <= hueX + hsvHueWidth && mouseY >= y && mouseY <= y + squareSize;
-	}
-
-	static boolean isMouseOverRect(double mouseX, double mouseY, int x, int y, int w, int h) {
-		return WaypointListRules.isMouseOverRect(mouseX, mouseY, x, y, w, h);
 	}
 
 	record OpacityRowLayout(int headerX, int headerY, int headerW, int headerH, int valueX, int valueY, int valueW, int valueH, int percentX, int percentW, int rowRight) {

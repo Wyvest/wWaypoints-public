@@ -228,8 +228,7 @@ into logical menu coordinates. Keep logical hit tests separate from screen-space
 `UiDropdownPointer` retains logical menu coordinates while hiding the pointer from background
 rendering. `UiDropdown` captures input through its closing animation; screen controllers route
 clicks/scrolls before field commits or navigation, and cancel background drags on release.
-`PresetLibraryDropdownInput` applies the same policy to legacy remapping menus. Tooltip queues
-suppress background tooltips during capture while retaining vanilla placement and appearance.
+Tooltip queues suppress background tooltips during capture while retaining vanilla placement and appearance.
 
 `LegacyGuiTextureBlit` scopes blending/tint for older native blits; scissor compatibility
 accounts for pose transforms and loader module boundaries. Use existing wrappers.

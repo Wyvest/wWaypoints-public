@@ -82,7 +82,6 @@ abstract class WaypointListScreenState extends com.wwaypoints.client.compat.Comp
 	final BlockPos initialCreatePos;
 	final WaypointCreatePreset initialCreatePreset;
 	final boolean mapEditorOnly;
-	SelectedSnapshot selectedSnapshot;
 	WaypointListTickController.PendingEdit pendingEdit;
 	boolean partyPersonalFolderColorDirty;
 	boolean createDraftTextTouched;
@@ -96,8 +95,6 @@ LabelGlobals createDraftGlobals;
 	int detailsLeft;
 	int detailsTop;
 	int detailsWidth;
-	int customizeHeaderY;
-	int customizePickerTotalW;
 	int customizeSettingsX;
 	int customizeSettingsW;
 	// Scroll only the waypoint settings section in the right panel, so it never goes off-screen.
@@ -171,7 +168,6 @@ LabelGlobals createDraftGlobals;
 	AbstractWidget createButton;
 	AbstractWidget deleteButton;
 	AbstractWidget shareButton;
-	AbstractWidget stopSharingButton;
 	AbstractWidget closeButton;
 	UiTextureButton windowCloseButton;
 	UiTextureButton windowSettingsButton;
@@ -220,7 +216,6 @@ LabelGlobals createDraftGlobals;
 	int hsvSquareY;
 	int hsvSquareSize;
 	int hsvHueX;
-	int hsvHueY;
 	int hsvHueWidth;
 	int baseHsvSquareX;
 	int baseHsvHueX;
@@ -242,14 +237,6 @@ LabelGlobals createDraftGlobals;
 	int fillOpacityHeaderY;
 	int fillOpacityHeaderW;
 	int fillOpacityHeaderH;
-	int outlineOpacityValueX;
-	int outlineOpacityValueY;
-	int outlineOpacityValueW;
-	int outlineOpacityValueH;
-	int fillOpacityValueX;
-	int fillOpacityValueY;
-	int fillOpacityValueW;
-	int fillOpacityValueH;
 	long lastFillOpacitySaveAtMs;
 	boolean suppressOpacityFieldUpdate;
 	boolean suppressColorHexFieldUpdate;
@@ -282,7 +269,6 @@ LabelGlobals createDraftGlobals;
 	boolean dragSelectionHasFolder;
 	boolean dragSelectionHasGroup;
 	boolean dragSelectionHasLeaf;
-	boolean dragSelectionMixedContainers;
 	String dragSelectionGroupId;
 	String dragSelectionFolderId;
 	int dragSelectionMinIndent;
@@ -310,7 +296,6 @@ LabelGlobals createDraftGlobals;
 	boolean contextMenuOpen;
 	int contextMenuX;
 	int contextMenuY;
-	ListEntry contextMenuEntry;
 	final List<ContextAction> contextMenuActions = new ArrayList<>();
 	boolean marqueeActive;
 	boolean marqueeDragging;
@@ -322,26 +307,12 @@ LabelGlobals createDraftGlobals;
 	// Small in-menu status toast (for actions like templates).
 	String statusToastText;
 	long statusToastUntilMs;
-	private boolean statusToastAnchoredToMouse;
-	private int statusToastMouseX;
-	private int statusToastMouseY;
 	void showStatusToast(String text) {
 		if (text == null || text.isBlank()) {
 			return;
 		}
 		this.statusToastText = text;
 		this.statusToastUntilMs = System.currentTimeMillis() + 2800L;
-		this.statusToastAnchoredToMouse = false;
-	}
-	void showStatusToastAtMouse(String text, int mouseX, int mouseY) {
-		if (text == null || text.isBlank()) {
-			return;
-		}
-		this.statusToastText = text;
-		this.statusToastUntilMs = System.currentTimeMillis() + 2800L;
-		this.statusToastAnchoredToMouse = true;
-		this.statusToastMouseX = mouseX;
-		this.statusToastMouseY = mouseY;
 	}
 	Minecraft minecraftClient() {
 		return this.minecraft;
@@ -411,10 +382,6 @@ LabelGlobals createDraftGlobals;
 
 	Component screenTitle() {
 		return this.title;
-	}
-
-	String getCurrentEditIconId() {
-		return WaypointListEditState.getCurrentEditIconId(owner());
 	}
 
 	List<Waypoint> currentBulkEditSelection() {

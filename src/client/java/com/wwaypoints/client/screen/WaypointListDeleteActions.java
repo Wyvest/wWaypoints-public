@@ -82,20 +82,6 @@ final class WaypointListDeleteActions {
 		beginDeleteAnimation(screen, expanded);
 	}
 
-	static void clearUnlocked(WaypointListScreen screen, Supplier<Minecraft> minecraft) {
-		Minecraft client = minecraft.get();
-		if (client == null) {
-			return;
-		}
-		Component title = Component.literal("Delete all unlocked waypoints?");
-		Component desc = Component.literal("You can undo with Ctrl+Z.");
-		WaypointUndoHistoryStore.Context context = WaypointUndoHistoryStore.currentContext();
-		StyledConfirmPopupScreen confirm = new StyledConfirmPopupScreen(screen, title, desc, confirmed -> {
-			if (confirmed && context.isCurrent()) clearUnlockedNow(screen);
-		});
-		ScreenPopupHost.open(screen, confirm);
-	}
-
 	static void clearUnlockedNow(WaypointListScreen screen) {
 		if (screen == null || WaypointListNavigationActions.resetIfContextChanged(screen)) {
 			return;

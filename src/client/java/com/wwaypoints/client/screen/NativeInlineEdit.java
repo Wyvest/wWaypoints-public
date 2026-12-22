@@ -19,6 +19,4 @@ interface NativeInlineEdit {
 	}
 
 	void nativeCommitInline(String text);
-
-	void nativeCancelInline();
 }

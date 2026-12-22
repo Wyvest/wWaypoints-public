@@ -9,8 +9,6 @@ final class UiSurfaceScaleTransition {
 	private FrameSnapshot to = FrameSnapshot.empty();
 	private long startMs;
 	private long durationMs;
-	private int actualGuiWidth = -1;
-	private int actualGuiHeight = -1;
 	private boolean active;
 
 	boolean active() {
@@ -25,7 +23,7 @@ final class UiSurfaceScaleTransition {
 		return true;
 	}
 
-	void start(FrameSnapshot from, FrameSnapshot to, long durationMs, int actualGuiWidth, int actualGuiHeight) {
+	void start(FrameSnapshot from, FrameSnapshot to, long durationMs) {
 		if (!UiAnimations.enabled()
 			|| from == null
 			|| to == null
@@ -38,8 +36,6 @@ final class UiSurfaceScaleTransition {
 		this.from = from;
 		this.to = to;
 		this.durationMs = Math.max(1L, durationMs);
-		this.actualGuiWidth = actualGuiWidth;
-		this.actualGuiHeight = actualGuiHeight;
 		this.startMs = System.currentTimeMillis();
 		this.active = true;
 	}
@@ -48,8 +44,6 @@ final class UiSurfaceScaleTransition {
 		active = false;
 		startMs = 0L;
 		durationMs = 0L;
-		actualGuiWidth = -1;
-		actualGuiHeight = -1;
 		from = FrameSnapshot.empty();
 		to = FrameSnapshot.empty();
 	}

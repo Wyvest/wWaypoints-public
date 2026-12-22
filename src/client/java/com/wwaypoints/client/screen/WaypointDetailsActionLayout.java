@@ -56,14 +56,6 @@ final class WaypointDetailsActionLayout {
 			controls.deleteButton().setY(state.windowTop() + state.windowHeight() - 30);
 			controls.deleteButton().setWidth(layout.deleteWidth());
 			CompatWidget.setHeight(controls.deleteButton(), btnH);
-			if (controls.stopSharingButton() != null) {
-				WidgetVisibility.set(controls.stopSharingButton(), state.ownedSharedFolder());
-				controls.stopSharingButton().active = state.ownedSharedFolder();
-				controls.stopSharingButton().setX(layout.shareX());
-				controls.stopSharingButton().setY(state.windowTop() + state.windowHeight() - 30);
-				controls.stopSharingButton().setWidth(layout.shareWidth());
-				CompatWidget.setHeight(controls.stopSharingButton(), btnH);
-			}
 			if (controls.shareButton() != null) {
 				boolean shareable = state.sharedFolder() || state.shareableSelection();
 				WidgetVisibility.set(controls.shareButton(), shareable);
@@ -83,10 +75,6 @@ final class WaypointDetailsActionLayout {
 			if (controls.shareButton() != null) {
 				WidgetVisibility.set(controls.shareButton(), false);
 				controls.shareButton().active = false;
-			}
-			if (controls.stopSharingButton() != null) {
-				WidgetVisibility.set(controls.stopSharingButton(), false);
-				controls.stopSharingButton().active = false;
 			}
 			// Share the footer row with Cancel, like Delete/Done in edit mode.
 			ActionButtonLayout layout = actionButtonLayout(state.windowLeft() + state.windowWidth() - 16, false);
@@ -200,7 +188,6 @@ final class WaypointDetailsActionLayout {
 		AbstractWidget createButton,
 		AbstractWidget deleteButton,
 		AbstractWidget shareButton,
-		AbstractWidget stopSharingButton,
 		AbstractWidget closeButton,
 		int detailsLeft,
 		int detailsWidth,

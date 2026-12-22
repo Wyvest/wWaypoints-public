@@ -15,7 +15,6 @@ final class WaypointListDragCollapseController {
 		screen.dragSelectionHasFolder = false;
 		screen.dragSelectionHasGroup = false;
 		screen.dragSelectionHasLeaf = false;
-		screen.dragSelectionMixedContainers = false;
 		screen.dragSelectionGroupId = null;
 		screen.dragSelectionFolderId = null;
 		screen.dragSelectionMinIndent = 0;
@@ -118,7 +117,6 @@ final class WaypointListDragCollapseController {
 		screen.dragSelectionHasFolder = selection.hasFolder();
 		screen.dragSelectionHasGroup = selection.hasGroup();
 		screen.dragSelectionHasLeaf = selection.hasLeaf();
-		screen.dragSelectionMixedContainers = selection.mixedContainers();
 		screen.dragSelectionGroupId = selection.groupId();
 		screen.dragSelectionFolderId = selection.folderId();
 		screen.dragSelectionMinIndent = selection.minIndent();

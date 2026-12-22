@@ -48,17 +48,6 @@ final class WaypointListBlockOpacityControls {
 			screen.fillOpacityHeaderW = layout.headerW();
 			screen.fillOpacityHeaderH = layout.headerH();
 		}
-		if (outline) {
-			screen.outlineOpacityValueX = layout.valueX();
-			screen.outlineOpacityValueY = layout.valueY();
-			screen.outlineOpacityValueW = layout.valueW();
-			screen.outlineOpacityValueH = layout.valueH();
-		} else {
-			screen.fillOpacityValueX = layout.valueX();
-			screen.fillOpacityValueY = layout.valueY();
-			screen.fillOpacityValueW = layout.valueW();
-			screen.fillOpacityValueH = layout.valueH();
-		}
 		if (field != null) {
 			WaypointListBlockOpacityController.syncOpacityPercentField(screen, field, pct);
 			field.setX(layout.valueX());

@@ -13,7 +13,6 @@ final class WaypointListContextMenuController {
 	static void open(WaypointListScreen screen, ListEntry entry, int mouseX, int mouseY) {
 		List<Waypoint> selection = getContextSelection(screen, entry);
 		screen.contextMenuActions.clear();
-		screen.contextMenuEntry = entry;
 		boolean hasSelection = !selection.isEmpty();
 
 		if (entry == null && !hasSelection) {
@@ -121,7 +120,6 @@ final class WaypointListContextMenuController {
 
 	static void close(WaypointListScreen screen) {
 		screen.contextMenuOpen = false;
-		screen.contextMenuEntry = null;
 		screen.contextMenuActions.clear();
 	}
 

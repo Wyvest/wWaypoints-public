@@ -49,22 +49,6 @@ final class BackupFileDialog {
 		}
 	}
 
-	static void persistLastImportExportDir(Path pickedFile) {
-		if (pickedFile == null) {
-			return;
-		}
-		Path dir = pickedFile.toAbsolutePath().getParent();
-		if (dir == null) {
-			return;
-		}
-		lastNativeDialogDir = dir;
-		ModConfig cfg = WaypointsClient.getConfig();
-		if (cfg != null) {
-			cfg.importExportLastFolder = dir.toString();
-			WaypointsClient.saveConfig();
-		}
-	}
-
 	private static FileDialogPick openTinySettingsFileDialog(String title, int mode, String defaultFile) {
 		try {
 			String initialDir = null;

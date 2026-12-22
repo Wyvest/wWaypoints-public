@@ -1,8 +1,6 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.sharing.WaypointSharingService;
-import com.wwaypoints.client.Waypoint;
-import com.wwaypoints.client.WaypointSharingCodec;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -25,16 +23,6 @@ final class WaypointSendBatch {
 			if (result.successful()) batch.latestReceipt = result.value();
 			if (batch.accept(username, result)) callback.accept(batch);
 		});
-	}
-
-	static void send(List<Waypoint> waypoints, List<String> recipients, Consumer<WaypointSendBatch> callback) {
-		WaypointSendBatch batch = new WaypointSendBatch(recipients.size());
-		for (String username : recipients) {
-			WaypointSharingService.get().sendOneTime(waypoints, username,
-				WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE, result -> {
-					if (batch.accept(username, result)) callback.accept(batch);
-				});
-		}
 	}
 
 	boolean accept(String username, WaypointSharingService.Result<String> result) {

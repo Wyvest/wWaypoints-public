@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
@@ -245,41 +244,6 @@ public final class WaypointSharingService {
 		presence.clear();
 		lookup.clear();
 		discoveryRevision++;
-	}
-
-	public void sendOneTime(
-		Waypoint waypoint,
-		String username,
-		WaypointSharingCodec.AppearancePolicy appearancePolicy,
-		Consumer<Result<String>> callback
-	) {
-		sendOneTime(waypoint != null ? List.of(waypoint) : List.of(), username, appearancePolicy, callback);
-	}
-
-	public void sendOneTime(
-		List<Waypoint> waypoints,
-		String username,
-		WaypointSharingCodec.AppearancePolicy appearancePolicy,
-		Consumer<Result<String>> callback
-	) {
-		Minecraft client = Minecraft.getInstance();
-		SharingWorldContext context = context(client);
-		String token = auth.sessionToken();
-		if (isLocalUsername(username)) {
-			complete(client, callback, Result.failure("You cannot send waypoints to yourself."));
-			return;
-		}
-		if (waypoints == null || waypoints.isEmpty() || context == null || token.isBlank()) {
-			complete(client, callback, Result.failure("Sending is unavailable right now."));
-			return;
-		}
-		JsonObject payload = WaypointSharingCodec.snapshotSelection(WaypointsClient.waypointManager, waypoints, appearancePolicy);
-		api.sendOneTime(token, context, username, payload).whenComplete((delivery, error) -> {
-			if (error == null) resourceRefresh.request(SharingLiveConnection.ALL);
-			complete(client, callback, error == null
-				? Result.success((waypoints.size() == 1 ? "Waypoint" : "Selection") + " sent to " + username + ".")
-				: Result.failure(message(error), errorCode(error)));
-		});
 	}
 
 	public void createSharedFolder(
@@ -902,11 +866,6 @@ public final class WaypointSharingService {
 
 	static String message(Throwable error) { return SharingFailureMessages.message(error); }
 
-	private static String errorCode(Throwable error) {
-		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
-		return cause instanceof SharingApiClient.SharingApiException apiError ? apiError.errorCode() : "";
-	}
-
 	static <T> void complete(Minecraft client, Consumer<Result<T>> callback, Result<T> result) {
 		if (callback == null) return;
 		if (client != null) client.execute(() -> callback.accept(result));
@@ -914,9 +873,6 @@ public final class WaypointSharingService {
 	}
 
 	public record Player(String username, String uuid, boolean paid, boolean canOneTimeShare) {
-		private static Player fromApi(SharingApiClient.Player player) {
-			return new Player(player.username(), player.uuid(), player.paid(), player.canOneTimeShare());
-		}
 	}
 
 	public record SharedFolderInfo(String remoteId, String localFolderId, boolean owned) {

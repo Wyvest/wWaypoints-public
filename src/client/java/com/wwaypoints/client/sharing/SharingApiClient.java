@@ -80,11 +80,6 @@ final class SharingApiClient {
 
 	record PlayerPresence(List<Player> players, java.util.Map<String, Long> observedAt) { }
 
-	CompletableFuture<String> sendOneTime(String token, SharingWorldContext context, String username, JsonObject waypoint) {
-		return sendOneTime(token, oneTimeBody(context, username, waypoint), java.util.UUID.randomUUID().toString(), false, 0)
-			.thenApply(SendReceipt::deliveryId);
-	}
-
 	static JsonObject oneTimeBody(SharingWorldContext context, String username, JsonObject waypoint) {
 		JsonObject body = contextJson(context);
 		body.addProperty("target_username", username);

@@ -66,10 +66,6 @@ final class SharingHttpTransport {
 			+ (development ? ",\"development\":true" : "") + "}";
 	}
 
-	static CompletableFuture<Integer> reportActivity(String token, String version, String minecraftVersion, String loader) {
-		return reportActivity(token, version, minecraftVersion, loader, false);
-	}
-
 	static CompletableFuture<Integer> reportActivity(String token, String version, String minecraftVersion, String loader, boolean development) {
 		return production(SharingBackend.endpoint("/api/v1/sharing/"))
 			.registerActivity(token, version, minecraftVersion, loader, development);

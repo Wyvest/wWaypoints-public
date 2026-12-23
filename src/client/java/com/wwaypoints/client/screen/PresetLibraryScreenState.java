@@ -78,7 +78,10 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	int panelW;
 	int panelH;
 	int listX;
+	/** Read by name in dev/settings-review, as is listH. */
+	int listY;
 	int listW;
+	int listH;
 	float screenScale = 1.0f;
 	EditBox renameBox;
 	EditBox createNameBox;
@@ -153,6 +156,8 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 		}
 		listX = panelX + PAD;
 		listW = panelW - PAD * 2;
+		listY = panelY + HEADER_H + PAD;
+		listH = panelH - HEADER_H - PAD * 3 - BUTTON_H - 8;
 	}
 
 	int createNameFieldW() {

@@ -251,6 +251,7 @@ private fun setExtras(cfg: ModConfig, enabled: Boolean) {
     }
     saved {
         cfg.extrasEnabled = enabled
+        cfg.extrasRechecked = true
         if (!enabled) ToggleSneakService.forceDisable(client)
     }
 }

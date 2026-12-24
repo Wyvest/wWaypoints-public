@@ -31,6 +31,7 @@ final class SettingsExtrasPage {
                         }
                     }
                     cfg.extrasEnabled = enabled;
+                    cfg.extrasRechecked = true;
                     if (!enabled) com.wwaypoints.client.ToggleSneakService.forceDisable(screen.minecraftClient());
                     WaypointsClient.saveConfig();
                     screen.refreshPage();

@@ -50,6 +50,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to get started and the [architecture guid
 
 ## License
 
-wWaypoints is licensed under the [GNU Affero General Public License v3.0](LICENSE), with an additional permission for combining it with Minecraft, mod loaders and other mods. Forks need their own name and icon. See [NOTICE.md](NOTICE.md).
+wWaypoints is licensed under the [GNU Affero General Public License v3.0](LICENSE), with an additional permission for combining it with Minecraft, mod loaders and other mods. That permission does not cover closed-source clients. Forks need their own name and icon, and must keep the wWaypoints attribution. See [NOTICE.md](NOTICE.md).
 
-The online sharing service is hosted separately and is not part of this repository.
+The online sharing service is hosted separately and is not part of this repository. Only official wWaypoints releases may connect to it without written permission.

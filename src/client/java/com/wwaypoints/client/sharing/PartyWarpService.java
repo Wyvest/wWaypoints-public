@@ -5,6 +5,7 @@ import com.wwaypoints.client.ServerFeaturePolicy;
 import com.wwaypoints.client.hoplite.HoplitePartyIntegration;
 import net.minecraft.client.Minecraft;
 
+import java.lang.ref.WeakReference;
 import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 
@@ -13,7 +14,8 @@ public final class PartyWarpService {
 	private static final PartyWarpService INSTANCE = new PartyWarpService();
 	private final SharingApiClient api = new SharingApiClient();
 	private Session session;
-	private Object connection;
+	// Weak because a server connection keeps its whole world loaded.
+	private WeakReference<Object> connection = new WeakReference<>(null);
 	private SharingApiClient.WaypointParty observed;
 	private PartyWarpState state = PartyWarpState.NONE;
 	private Boolean publishedAllow;
@@ -33,7 +35,7 @@ public final class PartyWarpService {
 		var latest = party.latestParty();
 		Session next = latest == null || info.localOnly() || !info.present() || !integrationAvailable() ? null
 			: new Session(token, info.partyId(), info.owner(), latest.contextEpoch(), context.serverKey(), context.instanceKey());
-		if (!java.util.Objects.equals(session, next) || connection != client.getConnection()) {
+		if (!java.util.Objects.equals(session, next) || connection.get() != client.getConnection()) {
 			reset(next, client.getConnection());
 		}
 		if (session == null || !party.onCurrentNetwork() || !HoplitePartyIntegration.managesLinkedParty()) return;
@@ -88,7 +90,7 @@ public final class PartyWarpService {
 		Minecraft client = Minecraft.getInstance();
 		SharingWorldContext context = SharingContextResolver.resolve(client);
 		Session expected = session;
-		Object expectedConnection = connection;
+		Object expectedConnection = connection.get();
 		requestPending = true;
 		trace("request started");
 		api.partyWarp(expected.token(), context, expected.partyId()).whenComplete((value, error) -> client.execute(() -> {
@@ -106,7 +108,7 @@ public final class PartyWarpService {
 
 	private void publishPolicy(Minecraft client, SharingWorldContext context, boolean allow) {
 		Session expected = session;
-		Object expectedConnection = connection;
+		Object expectedConnection = connection.get();
 		policyPending = true;
 		api.partyWarpPolicy(expected.token(), context, expected.partyId(), allow).whenComplete((value, error) -> client.execute(() -> {
 			if (!acceptCallback(expected, expectedConnection)) return;
@@ -120,7 +122,7 @@ public final class PartyWarpService {
 
 	private void claim(Minecraft client, SharingWorldContext context) {
 		Session expected = session;
-		Object expectedConnection = connection;
+		Object expectedConnection = connection.get();
 		String requestId = state.requestId();
 		long expiresAt = state.requestExpiresAt();
 		claimPending = true;
@@ -143,19 +145,19 @@ public final class PartyWarpService {
 		}));
 	}
 
-	private boolean currentSession() { return session != null && valid(session, connection); }
+	private boolean currentSession() { return session != null && valid(session, connection.get()); }
 
 	private boolean acceptCallback(Session expected, Object expectedConnection) {
 		if (valid(expected, expectedConnection)) return true;
 		// Invalidate the whole operation lifecycle, including pending flags, when integration
 		// is disabled between ticks. An older callback must not reset a newer session.
-		if (session == expected) reset(null, connection);
+		if (session == expected) reset(null, connection.get());
 		trace("callback discarded after session or connection change");
 		return false;
 	}
 
 	private boolean valid(Session expected, Object expectedConnection) {
-		if (expected == null || expected != session || connection != expectedConnection) return false;
+		if (expected == null || expected != session || connection.get() != expectedConnection) return false;
 		Minecraft client = Minecraft.getInstance();
 		SharingWorldContext current = SharingContextResolver.resolve(client);
 		var info = PartySyncService.get().snapshot();
@@ -173,7 +175,7 @@ public final class PartyWarpService {
 	}
 
 	private void reset(Session next, Object nextConnection) {
-		session = next; connection = nextConnection; observed = null; state = PartyWarpState.NONE;
+		session = next; connection = new WeakReference<>(nextConnection); observed = null; state = PartyWarpState.NONE;
 		publishedAllow = null; policyPending = false; requestPending = false; claimPending = false;
 		attemptedAllow = null; policyFailures = 0;
 		policyRetryAt = 0; claimRetryAt = 0; consumedRequest = "";

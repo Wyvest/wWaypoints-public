@@ -7,11 +7,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.material.Fluids;
 
+import java.lang.ref.WeakReference;
 import java.util.function.Function;
 
 public final class WorldBlockIconService {
 	private static final int REMEMBERED_ICON_REFRESH_INTERVAL_TICKS = 10;
-	private static Object rememberedIconLevel;
+	// Weak so a world the player already left can be freed.
+	private static WeakReference<Object> rememberedIconLevel = new WeakReference<>(null);
 	private static long nextRememberedIconRefreshTick;
 
 	private WorldBlockIconService() {
@@ -116,8 +118,8 @@ public final class WorldBlockIconService {
 			return false;
 		}
 		long gameTime = mc.level.getGameTime();
-		if (rememberedIconLevel != mc.level) {
-			rememberedIconLevel = mc.level;
+		if (rememberedIconLevel.get() != mc.level) {
+			rememberedIconLevel = new WeakReference<>(mc.level);
 			nextRememberedIconRefreshTick = gameTime;
 		}
 		if (gameTime < nextRememberedIconRefreshTick) {

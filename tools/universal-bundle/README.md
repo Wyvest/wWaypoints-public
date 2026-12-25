@@ -15,7 +15,7 @@ explicit dedicated 1.20.4 input instead.
 
 ```powershell
 .\scripts\build-compact-bundles.ps1 `
-  -ReportDirectory '../reports/wWaypoints/compact-review'
+  -ReportDirectory '../wwaypoints-reports/compact-review'
 ```
 
 `-BuildPayloads` refreshes the generated `build/cohorts` collection first, then

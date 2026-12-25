@@ -1,8 +1,8 @@
 # Sharing and Hoplite architecture
 
 Read this for account delivery, recipient discovery, one-time sends, durable shared
-folders, or Hoplite Party synchronization. Use [the root index](../../CODEBASE.md)
-for other domains and [developer tooling](../../dev/README.md) for diagnostics.
+folders, or Hoplite Party synchronization. Use [the architecture map](README.md)
+for other domains.
 Paths below are relative to `src/client/java/com/wwaypoints/client` unless linked.
 This describes the client contract; backend deployment, policy values, lease
 expiry, and cross-instance delivery require separate backend/live verification.
@@ -251,10 +251,5 @@ Focused tests live in [sharing](../../src/test/java/com/wwaypoints/client/sharin
 auth/stream/backpressure, credit journals, durable paging/permissions/limits,
 Party rebase/dimensions/cleanup/warp or Hoplite roster/transition sequences.
 Then run relevant broader checks; existing tests are not evidence of a passing run.
-[Developer tooling](../../dev/README.md) documents timing/capture, the isolated
-backend selector, LAN protocol/durable-folder harnesses and bounded Hoplite
-scenarios. Use distinct authenticated A+B accounts for sharing tests. Live Hoplite
-commands, UI control, production mutations and infrastructure operations retain
-their separate authorization requirements from `CONTRIBUTING.md`. Save evidence outside
-repositories and distinguish unit tests, launch, observed state, visual inspection
-and hands-on multiplayer verification.
+Use distinct authenticated accounts for sharing tests, and check both the sender
+and the recipient. Do not run load or destructive tests against the hosted service.

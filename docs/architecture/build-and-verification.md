@@ -1,7 +1,7 @@
 # Build, compatibility, and verification
 
 Use this guide for target selection, loader integration, packaging, and test tooling.
-Start with the [root map](../../CODEBASE.md) and [working rules](../../CONTRIBUTING.md).
+Start with the [architecture map](README.md) and [contributing guide](../../CONTRIBUTING.md).
 The checked-in scripts define the matrix; a listed target or passing compilation
 does not establish that its runtime behavior was verified.
 
@@ -15,9 +15,7 @@ does not establish that its runtime behavior was verified.
 | Compatibility groups and archive/metadata ranges | [compatibility-cohorts.gradle.kts](../../gradle/compatibility-cohorts.gradle.kts) |
 | Gradle version and JVM defaults | [wrapper properties](../../gradle/wrapper/gradle-wrapper.properties), [gradle.properties](../../gradle.properties) |
 | Runtime mixin registration and packaged release version | [build.mixin-resources.gradle.kts](../../build.mixin-resources.gradle.kts) |
-| Launch profiles, authentication, cache refresh | [fast-run-client.ps1](../../scripts/fast-run-client.ps1), [dev/README.md](../../dev/README.md) |
 | Push/PR checks | [build.yml](../../.github/workflows/build.yml) |
-| Guide budgets/index/file links | [check-codebase-guide.ps1](../../scripts/check-codebase-guide.ps1), [documentation.yml](../../.github/workflows/documentation.yml) |
 
 The active and version-control node is `1.21.11-fabric`. Shared handwritten source
 is under `src/`; `versions/<target>/` contains target-generated source/build output.
@@ -29,12 +27,8 @@ Fabric targets with `deps.oneconfig` in `stonecutter.properties.toml` apply
 against the oldest supported OneConfig, PolyCompose and design-ui. Shared-jar anchors borrow
 their cohort's OneConfig build (1.21 uses 1.21.1). These are compile-only copies without their
 newer Loom stamp; neither is shipped or on the runtime classpath. OneConfig needs Fabric Loader
-0.19.5 or newer: the fast launcher detects OneConfig, PolyPlus or PolyCompose jars in the
-profile's mods folder and sets `-PwwaypointsOneClientDev=true` for those launches only.
-
-The isolated fast launcher also accepts explicit `1.21.1-fabric` for native legacy
-input verification. The opt-in sneak probe and server scenario live in
-[development tooling](../../dev/README.md); its input calls require task authorization.
+0.19.5 or newer: pass `-PwwaypointsOneClientDev=true` when launching a development client
+with OneConfig, PolyPlus or PolyCompose in its mods folder.
 
 Java toolchains are 17 before Minecraft 1.20.5, 21 from 1.20.5 through 1.21.11,
 and 25 from 26.1 onward. Gradle uses the checked-in wrapper. Current defaults
@@ -172,9 +166,7 @@ existing implementation gaps, not verified active hooks or corrections made by t
 
 ## Verification layers
 
-For guide/rule-only edits, run `.\scripts\check-codebase-guide.ps1`; the documentation
-workflow enforces those checks on relevant pushes/PRs. Review factual claims against
-source separately. No Gradle build or client launch is needed for prose changes.
+Documentation-only changes need no Gradle build or client launch.
 
 Unit tests under `src/test/java` cover models, storage/migrations, UI state/math,
 sharing logic, and compatibility contracts. Metadata checks inspect processed
@@ -198,19 +190,10 @@ It packages a separate development mod under `build/native-render-test/mods`;
 release source sets exclude it. GUI scenarios reset the selected profile, so use
 disposable isolated profiles. The `snow` scenario checks initialized native block
 states at the title screen. Scenario assertions, pixel analysis, and visual review
-are separate gates. [dev/README.md](../../dev/README.md) owns activation and fixtures.
+are separate gates.
 
-The read-only startup probe in `dev/smoke/StartupProbe.java` records title-screen
-reachability and native loading issues without input or game-state changes.
-Require a reached title screen and zero available native loading issues;
-sound initialization alone is insufficient. Startup does not verify world/HUD
-mixin execution, widget behavior, or multiplayer synchronization.
-
-The opt-in installed-authentication probe in `dev/auth-test` tests the supplied
-0.8.1 Fabric 26.2 JAR's live Minecraft proof and Patreon launch-ticket creation.
-It uses an isolated profile with B's full settings and DevAuth identity, verifies
-the loaded artifact, and records safe stage timings. It does not exercise Lunar
-screens, browser OAuth, or multiplayer delivery; see [dev/README.md](../../dev/README.md).
+Reaching the title screen does not verify world/HUD mixin execution, widget
+behavior, or multiplayer synchronization.
 
 CI currently builds nineteen targets: the six native boundaries `1.20.1-forge`,
 `1.20.1-neoforge`, `1.20.3-neoforge`, `1.20.4-neoforge`, `26.3-forge`, and
@@ -218,41 +201,20 @@ CI currently builds nineteen targets: the six native boundaries `1.20.1-forge`,
 `26.3-fabric`, `26.3-quilt`, and all four targets each for 26.4 and 26.4.1. It runs target `build` tasks and captures JARs;
 it is neither a full-matrix build nor a real-client smoke test.
 
-## Runtime launch workflow
+## Running a development client
 
-For one-player checks, name the established authenticated profile explicitly:
+Launch a target with its Gradle run task:
 
 ```powershell
-.\runClient.bat sharing-client-b -NoWindowLayout
+.\gradlew.bat '-Pwwaypoints.targets=1.21.11-fabric' ':1.21.11-fabric:runClient'
 ```
 
-For sharing checks requiring simultaneous distinct accounts, launch A and B in
-separate processes. They use `sharing-client-a` (MemberOne) and `sharing-client-b`
-(wSmoothie), both on 1.21.11 Fabric. Bare `runClient.bat` instead defaults to the
-`1.21.11-fabric` profile; it does not select the established wSmoothie profile.
-The fast launcher also supports listed 26.x Fabric targets and explicit `-Target`;
-it is not a Forge/NeoForge launcher. Those targets use matching Gradle `runClient`.
+Sharing needs a signed-in Minecraft account. Sharing changes need two clients with
+different accounts and separate game directories.
 
-The launcher compiles stale inputs via `prepareFastClient`, caches a local
-classpath, then starts Java directly. Profile mutexes reject duplicate clients;
-a shared mutex serializes cache refresh. `-Refresh` forces regeneration, including
-after changing Stonecutter configuration, which is outside its timestamp scan.
-`fast-client-snapshot.ps1` copies target classes/resources into a per-launch directory
-under the profile's ignored `.launch` folder before starting Java. The classpath,
-Fabric discovery groups and remapping file all point at that snapshot, so subsequent
-builds cannot remove classes needed by a running client. Normal launcher exit removes
-only its own snapshot. `scripts/test-fast-client-snapshot.ps1` exercises rebuild isolation
-and scoped cleanup with external fixtures.
-`-AuthProfile` reuses an established DevAuth directory without copying credentials;
-with window layout enabled, that account profile also selects the A/B docking side.
-Keep complete configured `options.txt` files when creating profiles; the generic
-fast launcher does not seed options automatically. Preserve existing game data.
-`-WindowTitle` labels the test window with the fix/thread and account independently
-of docking; the launcher maintains that label across world/server transitions.
+`gradle/development-tools.gradle.kts` reads optional launch-only system properties
+from `dev/client.properties`. That file is not part of the repository and never
+affects packaged jars. For example, `wwaypoints.devCommands=true` enables `/dev`.
 
-`dev/client.properties` configures launch-only diagnostics. The development
-backend, destructive fixtures, authenticated LAN suites, restart helpers, and
-scenario limits are documented in [dev/README.md](../../dev/README.md).
-Save generated evidence under the external report directory specified by `CONTRIBUTING.md`.
-Report compilation, tests, launch success, visual checks, and hands-on behavior
-separately. Do not claim runtime parity from archive collection or title reachability.
+Compilation, tests, startup, visual checks and hands-on behavior are separate results.
+Passing one does not establish the others.

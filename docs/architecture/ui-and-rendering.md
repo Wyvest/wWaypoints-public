@@ -1,6 +1,6 @@
 # UI, labels, rendering, and input
 
-See the [root map](../../CODEBASE.md), [working rules](../../CONTRIBUTING.md) and [data and storage](data-and-storage.md).
+See the [architecture map](README.md), [contributing guide](../../CONTRIBUTING.md) and [data and storage](data-and-storage.md).
 
 ## Screen ownership
 
@@ -78,8 +78,8 @@ Search routes all data results to the combined Data page; Waypoint Presets and i
 Settings use a centered, permanently windowed frame with sidebar search, a fixed breadcrumb,
 one pane divider, and accent section titles close to their row cards. Option labels are bold
 with separately spaced, subdued descriptions; measurement and rendering share the same text gap. Sidebar icons reuse the
-established native 16-pixel gear, keyboard and import textures, with the existing paper airplane for Sharing and a monochrome Hoplite helmet
-(asset provenance under `dev/assets/settings-icons`). Templates skip search indexing and initial
+established native 16-pixel gear, keyboard and import textures, with the existing paper airplane for Sharing and a monochrome Hoplite helmet.
+Templates skip search indexing and initial
 row movement. The main waypoint window has its own title-bar close action.
 
 Settings search collection must be read-only: `SettingsComposerPanelBuilder` indexes static
@@ -122,7 +122,7 @@ library cards retain their generic samples. Preset names remain separate from sa
 `TemplateStructureLabels` projects up to four cached member label styles over the expanded
 structure, including block-only members without changing saved visibility. The group label
 belongs only to an explicitly collapsed preview. Camera experiments use launch-only
-`TemplatePreviewDevState`; the command reference is in `dev/README.md`.
+`TemplatePreviewDevState`.
 
 ## Label model and resolution
 
@@ -204,7 +204,6 @@ Version glue belongs in `compat`, native loader adapters, and narrow mixins:
 
 Check native adapters and focused compatibility tests before moving a render callback or
 changing matrices, pipelines, batching, or descriptors. Rendering bugs can be silent.
-The opt-in `dev/bug-reports/WWP-BR116` fixture documents one 26.2 comparison workflow; it is not production behavior or a mandatory step for every rendering change.
 
 ## OneClient native windows
 
@@ -255,5 +254,5 @@ Focused tests under `src/test/java/com/wwaypoints` include:
 - `client/compat/LegacyGuiTooltipCompatibilityTest`, `client/compat/SdlInputCompatibilityTest`,
   `client/KeybindModifierGuardTest`, `client/ToggleSneakUseItemMixinCompatibilityTest`.
 
-Automated contracts/compilation do not prove visual appearance. Follow the runtime workflow
-in `CONTRIBUTING.md`, and report launches separately from actual visual/hands-on checks.
+Automated contracts/compilation do not prove visual appearance. Inspect changes in game,
+including a non-default UI scale, before calling them finished.

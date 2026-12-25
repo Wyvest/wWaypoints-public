@@ -119,7 +119,7 @@ if (quiltTarget) {
 
 tasks.register("prepareFastClient") {
     group = "fabric"
-    description = "Compiles the client and writes a local direct-launch cache for runClient.bat."
+    description = "Compiles the client and writes a local direct-launch cache for local launch scripts."
     dependsOn(tasks.named("clientClasses"), tasks.named("configureClientLaunch"))
 
     doLast {

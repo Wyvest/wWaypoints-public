@@ -1,7 +1,7 @@
 # Data and storage
 
 Read this for waypoint fields, hierarchy, defaults, saved data, and import/export.
-Start with the [root map](../../CODEBASE.md) and [working rules](../../CONTRIBUTING.md).
+Start with the [architecture map](README.md) and [contributing guide](../../CONTRIBUTING.md).
 Paths below are relative to the repository root; class names identify owners, not a complete file inventory.
 
 ## In-memory model

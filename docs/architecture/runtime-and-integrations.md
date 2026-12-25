@@ -1,7 +1,7 @@
 # Runtime and integrations
 
 Use this guide for creation, keybindings, automatic markers, server restrictions
-and optional integrations. Start at the [root map](../../CODEBASE.md); editor/data
+and optional integrations. Start at the [architecture map](README.md); editor/data
 rules live in [data and storage](data-and-storage.md) and
 [UI and rendering](ui-and-rendering.md). Party membership is covered separately in
 [sharing and Hoplite](sharing-and-hoplite.md).
@@ -29,7 +29,7 @@ be released before it can edit the new save. Painting retires menu undo on mutat
 Grounded, non-sneaking block-model creation uses collision support within the
 player's block column; unsupported positions/other modes retain their height fallback.
 `StandingWaypointSupportTest` checks geometry; native snow-state parity requires
-the real-client scenario in [development tooling](../../dev/README.md).
+the `snow` scenario in the [native rendering harness](build-and-verification.md#verification-layers).
 
 Sneaking quick-create first checks `FloatingWaypointRemoval` for a visible, in-scope
 normal waypoint or open-clump member before the world block hit. Successful removal
@@ -224,7 +224,6 @@ gaps and target-specific bridges.
 ## Verification
 
 Run focused unit/source-contract tests before the affected target's broader checks.
-Use the established single wSmoothie client for creation, input and policy behavior.
-Check non-default UI scale for changed input/hover coordinates. Multiplayer scenarios
-need distinct A+B accounts; see [build and verification](build-and-verification.md)
-and `CONTRIBUTING.md`. Compilation, startup and hands-on behavior prove different things.
+One client is sufficient for creation, input and policy checks. Test changed
+input and hover coordinates at a non-default UI scale. For multiplayer checks,
+use distinct accounts as described in [build and verification](build-and-verification.md).

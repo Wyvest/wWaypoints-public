@@ -1,6 +1,6 @@
 modLoader="javafml"
 loaderVersion="[${javafml_version},)"
-license="All Rights Reserved"
+license="AGPL-3.0-only"
 issueTrackerURL="https://discord.gg/xpWYbftpgk"
 clientSideOnly=true
 

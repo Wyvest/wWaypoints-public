@@ -39,11 +39,7 @@ run/
 # local exports / logs
 downloads/
 logs/
-runClient_fail.log
 runClient*.log
-cmdstart-test.txt
-err-test.txt
-out-test.txt
 
 # java
 

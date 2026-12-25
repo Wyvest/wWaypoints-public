@@ -1,10 +1,9 @@
 # Client sharing availability
 
-This is the development 0.9.0 client contract. It does not add these handlers to
-already-installed 0.8.x clients. Backend rules select exact reported release
-strings; a new or unlisted release remains available. Player files/formats do not change.
+The sharing service can turn online sharing off for specific client releases.
+This describes how the client (0.9.0 and newer) reacts. Player files and formats do not change.
 
-## Operator states
+## States
 
 | State | Online sharing | Client explanation |
 | --- | --- | --- |
@@ -12,11 +11,8 @@ strings; a new or unlisted release remains available. Player files/formats do no
 | Update required | Blocked | Update guidance and a Get update action |
 | Service unavailable | Blocked | No update is available; restart Minecraft to check again. No download action. |
 
-The owner website's Client access controls select exact releases, a state and a
-private audit reason, then review/apply the change. The audit reason is not player
-popup text. Restoring Available clears the selected rules; it does not affect
-unselected versions. The client holds an explicit block for its current process,
-so restore requires restarting Minecraft. There is no background status polling.
+The client holds an explicit block until Minecraft restarts. There is no background
+status polling.
 
 ## Wire contract
 
@@ -68,11 +64,6 @@ Focused regressions include `SharingBlockReasonTest`, `SharingCutoffTest`,
 `SharingLiveCutoffTest`, `SharingLaunchGateTest`, `SharingHttpTransportTest`,
 `SharingAuthServiceTest` and `SharingUnavailableUiTest`. They cover reason parsing,
 late callbacks, notification silence, transient outages and disabled input.
-
-The opt-in [native review harness](../dev/settings-review/README.md#outdated-sharing-review)
-captures the actual screens without changing production policy. Its
-`sharing_cutoff` command accepts either wire reason; `sharing_surface` opens
-bounded sharing edge-case fixtures. Restart the review client to clear the block.
 
 `hosting_loss_preview` is a separate folder-localization popup preview. Those
 drafts distinguish trial expiry, membership loss and an administrator restriction,

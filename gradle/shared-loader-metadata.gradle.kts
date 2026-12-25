@@ -31,14 +31,6 @@ fun quiltDescriptor(fabric: Map<String, Any?>, group: String, loaderVersion: Str
     for (key in listOf("name", "description", "license", "icon", "contact")) {
         fabric[key]?.let { metadata[key] = it }
     }
-    // Quilt accepts string licenses only for SPDX IDs; preserve our existing proprietary license.
-    if (fabric["license"] == "All Rights Reserved") {
-        metadata["license"] = mapOf(
-            "id" to "LicenseRef-All-Rights-Reserved",
-            "name" to fabric["license"],
-            "url" to "https://github.com/wSmoothie/wwaypoints/blob/HEAD/LICENSE"
-        )
-    }
     val dependencies = objectValue(fabric["depends"]).map { (id, range) ->
         mapOf("id" to id, "versions" to quiltVersionRange(range))
     } + mapOf("id" to "quilt_loader", "versions" to ">=$loaderVersion")

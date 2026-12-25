@@ -1,9 +1,10 @@
 import java.util.Properties
 
-// Apply to launch tasks only, never resource processing, compilation or packaging.
+// Optional local launch settings. Applied to launch tasks only, never to resource processing,
+// compilation or packaging.
 val developmentPropertiesFile = rootProject.file("dev/client.properties")
 val developmentProperties = Properties().apply {
-    developmentPropertiesFile.inputStream().use { load(it) }
+    if (developmentPropertiesFile.isFile) developmentPropertiesFile.inputStream().use { load(it) }
 }
 
 tasks.withType<JavaExec>().configureEach {

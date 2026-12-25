@@ -69,6 +69,8 @@ fun compareVersion(left: String, right: String): Int {
 }
 
 tasks.named<ProcessResources>("processResources") {
+	// Every distributed jar carries its license terms.
+	from(rootProject.files("LICENSE", "NOTICE.md")) { into("META-INF/wwaypoints") }
 	inputs.property("generatedMixinMinecraftVersion", generatedMixinMinecraftVersion)
 	inputs.property("generatedMixinLoader", generatedMixinLoader)
 	inputs.property("activityReleaseVersion", project.property("mod.version"))

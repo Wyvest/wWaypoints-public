@@ -73,7 +73,7 @@ def root_metadata(version, targets, stub_paths, loader_group=None):
         if loader not in selected_loaders:
             continue
         ranges = ",".join("[" + exact_game(game) + "]" for game in games[loader])
-        descriptor = (f'modLoader="javafml"\nloaderVersion="[1,)"\nlicense="All Rights Reserved"\n'
+        descriptor = (f'modLoader="javafml"\nloaderVersion="[1,)"\nlicense="AGPL-3.0-only"\n'
                       f'[[mods]]\nmodId="{WRAPPER_ID}"\nversion="{version}"\n'
                       'displayName="wWaypoints Compact Prototype"\n'
                       f'[[dependencies.{WRAPPER_ID}]]\nmodId="minecraft"\nmandatory=true\n'

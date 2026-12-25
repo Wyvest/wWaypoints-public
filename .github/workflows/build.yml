@@ -1,8 +1,3 @@
-# Automatically build the project and run any configured tests for every push
-# and submitted pull request. This can help catch issues that only occur on
-# certain platforms or Java versions, and provides a first line of defence
-# against bad commits.
-
 name: build
 on: [pull_request, push]
 
@@ -71,9 +66,6 @@ jobs:
       - name: build
         run: |
           # Retry once, and only when the failure was dependency resolution.
-          # Two separate pushes on 2026-11-17 failed during project configuration --
-          # once on org.lwjgl:lwjgl:3.3.1, once on com.terraformersmc:modmenu:17.0.0 --
-          # before a line of this mod was compiled, and both passed on a plain re-run.
           # A compile or test failure is never retried: it would double the time to
           # learn about a real break and hide a flaky test.
           set -o pipefail
@@ -81,9 +73,7 @@ jobs:
             grep -qE 'Could not resolve|Could not get resource|ModuleVersionNotFoundException|ArtifactNotFoundException|Failed to setup Minecraft' "$1"
           }
           log="$(mktemp)"
-          # Wait before retrying. The first version of this retried instantly and
-          # both attempts landed inside the same half-minute outage, which taught us
-          # nothing; an unreachable repository needs time to come back.
+          # Wait before retrying so an unreachable repository has time to come back.
           for wait in 0 30 90; do
             [ "$wait" -gt 0 ] && { echo "::warning::dependency resolution failed; retrying in ${wait}s"; sleep "$wait"; }
             if ./gradlew --no-daemon --stacktrace --warning-mode all ":${STONECUTTER_CI_TARGET}:build" 2>&1 | tee "$log"; then

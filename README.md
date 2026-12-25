@@ -40,17 +40,16 @@ This project uses a unified [Stonecutter](https://stonecutter.kikugie.dev/) matr
 .\gradlew.bat buildCohorts
 ```
 
-On Windows, launch the default `1.21.11-fabric` dev client with `runClient.bat`:
+Launch the default development client:
 
 ```powershell
-.\runClient.bat test-a
-.\runClient.bat test-a -Refresh
+.\gradlew.bat '-Pwwaypoints.targets=1.21.11-fabric' ':1.21.11-fabric:runClient'
 ```
 
-Profiles keep worlds, configs, and DevAuth credentials isolated under `run/`. Subsequent runs reuse a cached launch classpath until source/build files change or `-Refresh` is passed.
-
-See [CODEBASE.md](CODEBASE.md) for architecture and build details, and [dev/README.md](dev/README.md) for local developer diagnostics.
+See [CONTRIBUTING.md](CONTRIBUTING.md) to get started and the [architecture guide](docs/architecture/README.md) for how the code is organized.
 
 ## License
 
-All Rights Reserved. See [LICENSE](LICENSE).
+wWaypoints is licensed under the [GNU Affero General Public License v3.0](LICENSE), with an additional permission for combining it with Minecraft, mod loaders and other mods. Forks need their own name and icon. See [NOTICE.md](NOTICE.md).
+
+The online sharing service is hosted separately and is not part of this repository.

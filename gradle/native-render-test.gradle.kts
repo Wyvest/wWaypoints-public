@@ -46,7 +46,7 @@ if (providers.gradleProperty("wwaypointsNativeRenderTest").map(String::toBoolean
 				descriptor.writeText("""
 					modLoader="javafml"
 					loaderVersion="[1,)"
-					license="All Rights Reserved"
+					license="AGPL-3.0-only"
 					[[mods]]
 					modId="wwaypoints_native_render_test"
 					version="1.0.0"

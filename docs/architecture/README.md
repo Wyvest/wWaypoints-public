@@ -1,13 +1,10 @@
-# wWaypoints codebase guide
+# wWaypoints architecture
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for working rules. This file is the architecture map;
-read only linked subsystem guides relevant to your task. Verify descriptions against
-the current source before editing. Code and build configuration establish implemented
-behavior; the guide helps locate them and records important constraints.
+This is the map of the codebase. It explains which part owns what and links to a
+guide for each subsystem. Read the guide for the area you are changing, then check
+it against the source, which is always authoritative.
 
-Last broad architecture audit: 2026-10-03. Detailed guides live under
-[`docs/codebase/`](docs/codebase). Keep this root within 200 lines / 18,000 characters;
-maintenance rules and the validation command live in `CONTRIBUTING.md`.
+See [CONTRIBUTING.md](../../CONTRIBUTING.md) for build steps and project rules.
 
 ## Scope and source layout
 
@@ -18,15 +15,15 @@ integrations. `wwaypoints` is the stable mod ID and saved-data root.
 
 | Location | Responsibility |
 | --- | --- |
-| [`src/main/java/com/wwaypoints/`](src/main/java/com/wwaypoints) | Common initialization, native loader adapters, policy protocol, render bridges |
-| [`src/client/java/com/wwaypoints/`](src/client/java/com/wwaypoints) | Client composition root and shared feature implementation |
-| [`client/screen/`](src/client/java/com/wwaypoints/client/screen) | Screens, page builders, input/layout models, editor actions and widgets |
-| [`client/label/`](src/client/java/com/wwaypoints/client/label) | Compositions, presets, HUD projection and label rendering |
-| [`client/sharing/`](src/client/java/com/wwaypoints/client/sharing) and [`client/hoplite/`](src/client/java/com/wwaypoints/client/hoplite) | Backend transport/sync and native Hoplite party evidence |
-| [`client/compat/`](src/client/java/com/wwaypoints/client/compat), [`client/mixin/`](src/client/java/com/wwaypoints/client/mixin) | Narrow Minecraft-version and optional-mod adaptations |
-| [`src/oneclient/kotlin/`](src/oneclient/kotlin) | Optional OneClient (design-ui/Compose) windows that replace classic screens while Match OneClient is on |
-| [`src/test/java/`](src/test/java), [`src/nativeRenderTest/`](src/nativeRenderTest) | Unit/source-contract tests and opt-in native-client parity fixtures |
-| [`dev/`](dev), [`scripts/`](scripts), [`gradle/`](gradle) | Isolated diagnostics/launch tools and shared build configuration |
+| [`src/main/java/com/wwaypoints/`](../../src/main/java/com/wwaypoints) | Common initialization, native loader adapters, policy protocol, render bridges |
+| [`src/client/java/com/wwaypoints/`](../../src/client/java/com/wwaypoints) | Client composition root and shared feature implementation |
+| [`client/screen/`](../../src/client/java/com/wwaypoints/client/screen) | Screens, page builders, input/layout models, editor actions and widgets |
+| [`client/label/`](../../src/client/java/com/wwaypoints/client/label) | Compositions, presets, HUD projection and label rendering |
+| [`client/sharing/`](../../src/client/java/com/wwaypoints/client/sharing) and [`client/hoplite/`](../../src/client/java/com/wwaypoints/client/hoplite) | Backend transport/sync and native Hoplite party evidence |
+| [`client/compat/`](../../src/client/java/com/wwaypoints/client/compat), [`client/mixin/`](../../src/client/java/com/wwaypoints/client/mixin) | Narrow Minecraft-version and optional-mod adaptations |
+| [`src/oneclient/kotlin/`](../../src/oneclient/kotlin) | Optional OneClient (design-ui/Compose) windows that replace classic screens while Match OneClient is on |
+| [`src/test/java/`](../../src/test/java), [`src/nativeRenderTest/`](../../src/nativeRenderTest) | Unit/source-contract tests and opt-in native-client parity fixtures |
+| [`scripts/`](../../scripts), [`gradle/`](../../gradle), [`tools/`](../../tools) | Release packaging and shared build configuration |
 
 The shared client package also contains focused model, storage, geometry, creation,
 input, policy and lifecycle owners. Search their filenames/classes as needed;
@@ -34,8 +31,8 @@ the guide deliberately does not inventory every helper.
 
 ## Runtime lifecycle
 
-[`WaypointsMod`](src/main/java/com/wwaypoints/WaypointsMod.java) owns common
-initialization and logging. [`WaypointsClient`](src/client/java/com/wwaypoints/WaypointsClient.java)
+[`WaypointsMod`](../../src/main/java/com/wwaypoints/WaypointsMod.java) owns common
+initialization and logging. [`WaypointsClient`](../../src/client/java/com/wwaypoints/WaypointsClient.java)
 is the runtime facade/composition root used by each native loader entrypoint.
 
 1. Startup loads/migrates config, presets, templates and icons through
@@ -52,7 +49,7 @@ is the runtime facade/composition root used by each native loader entrypoint.
 6. Disconnect/shutdown flush local saves and reset world-scoped services. Menu account
    connectivity has its own tick path; the sharing guide explains reset boundaries.
 
-[`GuiWarmup`](src/client/java/com/wwaypoints/client/GuiWarmup.java) runs off that same
+[`GuiWarmup`](../../src/client/java/com/wwaypoints/client/GuiWarmup.java) runs off that same
 tick, two seconds in, so the first screen open does not define several hundred classes at
 once. A background daemon thread loads them with initialization disabled; the client
 thread then runs static initializers for the UI packages only, in sub-millisecond slices,
@@ -72,9 +69,9 @@ stable IDs and serialized fields; clumps contain blocks, groups contain logical
 members, and folders provide a two-level hierarchy. Storage, import normalization,
 backup recovery, world identity and configuration have dedicated owners.
 
-Read [Data and storage](docs/codebase/data-and-storage.md) for save paths,
+Read [Data and storage](data-and-storage.md) for save paths,
 V10/V11 migration, backups, templates, clipboard/import/export and tests.
-The [V11 specification](docs/waypoint-format-v11.md) owns detailed file/wire examples
+The [V11 specification](../waypoint-format-v11.md) owns detailed file/wire examples
 and compression limits.
 
 ### Screens, labels and rendering
@@ -84,7 +81,7 @@ Primary and detached Label Stylist flows share composition/preset rules. Project
 visibility, world geometry and native rendering bridges remain separate from layout.
 Vanilla tooltip anchoring uses screen coordinates after custom scaling.
 
-Read [UI and rendering](docs/codebase/ui-and-rendering.md) for editor ownership,
+Read [UI and rendering](ui-and-rendering.md) for editor ownership,
 resolved label state, highlight passes, assets and compatibility tests.
 
 ### Creation, input and integrations
@@ -94,7 +91,7 @@ templates, death markers, chat coordinates and temporary Hoplite markers have
 separate owners. Input guards preserve modifier/text-capture semantics; server
 policy gates effective behavior without rewriting saved preferences.
 
-Read [Runtime and integrations](docs/codebase/runtime-and-integrations.md) for
+Read [Runtime and integrations](runtime-and-integrations.md) for
 these flows, optional wWorld Map/Flashback integration, policy and mixin boundaries.
 
 ### Sharing and Hoplite parties
@@ -105,20 +102,18 @@ authoritative data/writes; event revisions request scoped refreshes. Native Hopl
 membership evidence and backend membership must be reconciled. Local Party copies
 are excluded from ordinary waypoint persistence.
 
-Read [Sharing and Hoplite](docs/codebase/sharing-and-hoplite.md) for lifecycle,
-permissions, consent, retry/revision rules and tests. Read
-[integrated verification](docs/integrated-sharing-verification.md) and
-[development tooling](dev/README.md) only when running their scenarios.
+Read [Sharing and Hoplite](sharing-and-hoplite.md) for lifecycle,
+permissions, consent, retry/revision rules and tests.
 
 ### Build, loaders and verification
 
 This checkout uses one Stonecutter matrix, with `1.21.11-fabric` as the default
-development target. [`settings.gradle.kts`](settings.gradle.kts) declares nodes/build
-scripts; [`stonecutter.properties.toml`](stonecutter.properties.toml) declares target
-properties; [`stonecutter.gradle.kts`](stonecutter.gradle.kts) owns swaps/release anchors.
+development target. [`settings.gradle.kts`](../../settings.gradle.kts) declares nodes/build
+scripts; [`stonecutter.properties.toml`](../../stonecutter.properties.toml) declares target
+properties; [`stonecutter.gradle.kts`](../../stonecutter.gradle.kts) owns swaps/release anchors.
 Use explicit, filtered target tasks.
 
-Read [Build and verification](docs/codebase/build-and-verification.md) for native
+Read [Build and verification](build-and-verification.md) for native
 loader/resource/mixin contracts, collection, test limitations and launches.
 Compilation, automated tests, startup, visual inspection and hands-on behavior are
 separate results. Documentation-only edits need documentation checks.

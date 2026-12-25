@@ -180,7 +180,7 @@ Texture source regions and output dimensions remain distinct in the GUI compatib
 ## World highlight pipeline
 
 [`WaypointWorldRenderer`](../../src/client/java/com/wwaypoints/client/WaypointWorldRenderer.java)
-renders block fills, outlines, and connections through loader/version world callbacks.
+renders block fills, outlines, and connections through loader/version world callbacks. Outlines are sorted by render type to limit draw calls.
 Only split passes inspect transparent hosts after distance and group culling. `GameRendererPostCompositeFillMixin` supplies post-Iris fills.
 `WaypointSettingsResolver` combines defaults and overrides. World and HUD passes share
 projected navigation but compute group distances separately. Check both for visibility changes.

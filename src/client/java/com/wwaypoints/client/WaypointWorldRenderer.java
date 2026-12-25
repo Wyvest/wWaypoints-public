@@ -38,6 +38,7 @@ import com.wwaypoints.WaypointsClient;
 
 import it.unimi.dsi.fastutil.objects.Object2DoubleOpenHashMap;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -475,6 +476,7 @@ public final class WaypointWorldRenderer {
 				}
 			}
 			if (renderOutlines) {
+				blockRenderEntries.sort(BlockRenderEntry.OUTLINE_BATCH_ORDER);
 				for (BlockRenderEntry entry : blockRenderEntries) {
 					if (entry.waypoint().getType() == Waypoint.Type.NORMAL) {
 						renderNormalWaypointOutline(matrices, consumers, entry.waypoint(), cameraPos, entry.throughWalls(), entry.useBlockModel(), entry.outlineAlpha(), entry.outlineThickness(), pass);
@@ -775,7 +777,7 @@ public final class WaypointWorldRenderer {
 		WaypointBoxDrawing.line(pose, consumer, x1, y1, z1, x2, y2, z2, r, g, b, a, lineWidth);
 	}
 
-	private record BlockRenderEntry(
+	record BlockRenderEntry(
 		Waypoint waypoint,
 		boolean throughWalls,
 		boolean useBlockModel,
@@ -783,6 +785,11 @@ public final class WaypointWorldRenderer {
 		int fillAlpha,
 		float outlineThickness
 	) {
+		// Every render type change flushes a draw call, and line width is part of the type before 1.21.11.
+		// Through-wall outlines go last so they stay on top, and thin ones after thick so they stay visible.
+		static final Comparator<BlockRenderEntry> OUTLINE_BATCH_ORDER = Comparator
+			.comparing(BlockRenderEntry::throughWalls)
+			.thenComparing(BlockRenderEntry::outlineThickness, Comparator.reverseOrder());
 	}
 
 	private enum BlockRenderPass {

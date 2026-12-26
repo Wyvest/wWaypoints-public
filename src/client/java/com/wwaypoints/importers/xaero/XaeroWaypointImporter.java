@@ -543,7 +543,7 @@ public final class XaeroWaypointImporter {
 
 	static ImportResult importDimension(List<XaeroWaypointParser.Parsed> sourceList, ImportOptions options,
 		XaeroImportTarget target, WaypointStorage.DimensionKey dim) {
-		boolean active = dim.id.equals(WaypointsClient.getActiveDimensionId());
+		boolean active = dim.id.equals(WaypointsClient.getCurrentDimensionId());
 		var input = target.load(dim);
 		var loaded = input.data();
 		WaypointManager manager = new WaypointManager();

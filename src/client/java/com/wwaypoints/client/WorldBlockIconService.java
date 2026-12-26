@@ -2,6 +2,7 @@ package com.wwaypoints.client;
 
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.wwaypoints.client.util.ClientDimensionUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -72,9 +73,27 @@ public final class WorldBlockIconService {
 		return id != null ? id.toString() : null;
 	}
 
-	public static boolean resolvePendingBlockIconImports(WaypointManager waypointManager) {
+	public static boolean resolvePendingBlockIconImports(WaypointManager waypointManager, String dimensionId) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc == null || mc.level == null || waypointManager == null) {
+		if (mc == null || mc.level == null) {
+			return false;
+		}
+		return resolvePendingBlockIconImports(
+			waypointManager,
+			dimensionId,
+			ClientDimensionUtils.resolve(mc),
+			WorldBlockIconService::iconIdForWorldBlock
+		);
+	}
+
+	static boolean resolvePendingBlockIconImports(
+		WaypointManager waypointManager,
+		String dimensionId,
+		String loadedDimensionId,
+		Function<BlockPos, String> loadedBlockIconResolver
+	) {
+		// The list can show another dimension, whose blocks are not the ones loaded around the player.
+		if (waypointManager == null || !loadedDimensionId.equals(dimensionId)) {
 			return false;
 		}
 		boolean changed = false;
@@ -82,10 +101,7 @@ public final class WorldBlockIconService {
 			if (waypoint == null || !waypoint.hasPendingBlockIconResolution() || waypoint.getPosition() == null) {
 				continue;
 			}
-			if (!mc.level.hasChunkAt(waypoint.getPosition())) {
-				continue;
-			}
-			String iconId = iconIdForWorldBlock(waypoint.getPosition());
+			String iconId = loadedBlockIconResolver.apply(waypoint.getPosition());
 			if (iconId == null || iconId.isBlank()) {
 				continue;
 			}

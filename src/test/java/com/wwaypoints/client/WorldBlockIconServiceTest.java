@@ -75,4 +75,21 @@ class WorldBlockIconServiceTest {
 		composition.icon.iconId = iconId;
 		return composition;
 	}
+
+	@Test
+	void pendingImportsOnlyReadBlocksFromTheirOwnDimension() {
+		Waypoint waypoint = waypoint("minecraft:grass_block", null);
+		waypoint.setPendingBlockIconResolution(true);
+		WaypointManager manager = managerWith(waypoint);
+
+		assertFalse(WorldBlockIconService.resolvePendingBlockIconImports(
+			manager, "minecraft:the_nether", "minecraft:overworld", pos -> "minecraft:dirt"));
+		assertEquals("minecraft:grass_block", waypoint.getIconId());
+		assertTrue(waypoint.hasPendingBlockIconResolution());
+
+		assertTrue(WorldBlockIconService.resolvePendingBlockIconImports(
+			manager, "minecraft:the_nether", "minecraft:the_nether", pos -> "minecraft:netherrack"));
+		assertEquals("minecraft:netherrack", waypoint.getIconId());
+		assertFalse(waypoint.hasPendingBlockIconResolution());
+	}
 }

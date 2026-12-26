@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -88,7 +89,7 @@ private val UPDATE_BODY = "A newer version of wWaypoints is available. Download 
 
 /**
  * Classic `ClientMessageScreen`: a scrolling Markdown body and Acknowledge (plus Get update for an
- * update notice). Only Acknowledge and Enter acknowledge; Escape or being replaced defers the
+ * update notice). Only Acknowledge and Enter (unless Get update has focus) acknowledge; Escape or being replaced defers the
  * message so it returns later, exactly as classic.
  */
 internal class OneClientPartyMessageWindow(
@@ -97,6 +98,7 @@ internal class OneClientPartyMessageWindow(
     private val onDismissed: Runnable?,
 ) : OneClientPartyWindow(messageTitle(message), previousScreen) {
     private var acknowledged = false
+    private var updateFocused = false
 
     override fun classicSize(layoutWidth: Int, layoutHeight: Int): Pair<Int, Int> {
         val frame = partyModalFrame()
@@ -113,7 +115,7 @@ internal class OneClientPartyMessageWindow(
 
     override fun handleKeyPressed(key: Int, modifiers: Int): Boolean {
         if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-            acknowledge()
+            if (updateFocused) SharingUnavailableUi.openUpdate() else acknowledge()
             return true
         }
         return super.handleKeyPressed(key, modifiers)
@@ -137,7 +139,8 @@ internal class OneClientPartyMessageWindow(
             Text(body, Modifier.fillMaxWidth(), color = theme.mutedText)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.m), verticalAlignment = Alignment.CenterVertically) {
-            if (message.kind() == ClientMessage.Kind.UPDATE) TextButton("Get update", { SharingUnavailableUi.openUpdate() })
+            if (message.kind() == ClientMessage.Kind.UPDATE) TextButton("Get update", { SharingUnavailableUi.openUpdate() },
+                Modifier.onFocusChanged { updateFocused = it.isFocused })
             Box(Modifier.weight(1f))
             TextButton("Acknowledge", ::acknowledge, style = ControlStyle.Primary)
         }

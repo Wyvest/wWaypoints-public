@@ -20,6 +20,14 @@ class UiButtonKeyboardTest {
 		assertEquals(3, presses.get());
 	}
 
+	@Test void enterLeavesAMessageButtonInChargeOfItsOwnAction() {
+		UiButton update = new UiButton(0, 0, 80, 20, Component.literal("Get update"), () -> { });
+		assertTrue(ClientMessageScreen.enterAcknowledges(null));
+		assertFalse(ClientMessageScreen.enterAcknowledges(update));
+		update.active = false;
+		assertTrue(ClientMessageScreen.enterAcknowledges(update));
+	}
+
 	@Test void hiddenDisabledOrUnfocusedActionsDoNotActivate() {
 		AtomicInteger presses = new AtomicInteger();
 		UiButton button = new UiButton(0, 0, 80, 20, Component.literal("Import"), presses::incrementAndGet);

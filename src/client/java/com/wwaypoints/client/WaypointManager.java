@@ -712,6 +712,10 @@ public class WaypointManager {
 	}
 
 	/** Read-only shared waypoints are not marked as locked, so callers supply the sharing rule. */
+	public boolean hasUnlocked(Predicate<Waypoint> editable) {
+		return !cleanup.unlocked(editable).isEmpty();
+	}
+
 	public void clearUnlocked(Predicate<Waypoint> editable) {
 		cleanup.clearUnlocked(editable);
 	}

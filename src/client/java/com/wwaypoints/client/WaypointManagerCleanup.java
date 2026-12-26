@@ -83,6 +83,12 @@ final class WaypointManagerCleanup {
 	}
 
 	void clearUnlocked(Predicate<Waypoint> editable) {
+		for (Waypoint waypoint : unlocked(editable)) {
+			remove(waypoint);
+		}
+	}
+
+	List<Waypoint> unlocked(Predicate<Waypoint> editable) {
 		Set<String> protectedIds = lockedIdsIncludingContainerContents();
 		List<Waypoint> toRemove = new ArrayList<>();
 		for (Waypoint waypoint : waypoints) {
@@ -93,9 +99,7 @@ final class WaypointManagerCleanup {
 				toRemove.add(waypoint);
 			}
 		}
-		for (Waypoint waypoint : toRemove) {
-			remove(waypoint);
-		}
+		return toRemove;
 	}
 
 	private Set<String> lockedIdsIncludingContainerContents() {

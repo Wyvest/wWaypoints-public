@@ -7,8 +7,10 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaypointManagerClearUnlockedTest {
 	@Test
@@ -105,7 +107,9 @@ class WaypointManagerClearUnlockedTest {
 		folderData.addMember(readOnly.getId());
 		WaypointManager manager = manager(List.of(folder, readOnly, local), Map.of(folder.getId(), folderData));
 
+		assertTrue(manager.hasUnlocked(waypoint -> waypoint != readOnly));
 		manager.clearUnlocked(waypoint -> waypoint != readOnly);
+		assertFalse(manager.hasUnlocked(waypoint -> waypoint != readOnly));
 
 		assertNotNull(manager.getById("read-only"));
 		assertNull(manager.getById("local"));

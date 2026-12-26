@@ -23,11 +23,14 @@ final class WaypointListScreenActions {
 	}
 
 	static void deleteSelected(WaypointListScreen screen) {
-		screen.deleteSelection(deleteTargets(
-			screen.selected, screen.multiSelectedIds, WaypointsClient.waypointManager, screen.listEntries));
+		screen.deleteSelection(deleteTargets(screen));
 	}
 
-	/** The Delete button and the Delete key share this rule: marked rows win over the primary row. */
+	static List<Waypoint> deleteTargets(WaypointListScreen screen) {
+		return deleteTargets(screen.selected, screen.multiSelectedIds, WaypointsClient.waypointManager, screen.listEntries);
+	}
+
+	/** The footer label, the Delete button and the Delete key share this rule: marked rows win over the primary row. */
 	static List<Waypoint> deleteTargets(Waypoint primary, Set<String> selectedIds, WaypointManager manager, List<ListEntry> entries) {
 		return WaypointMultiActionService.sharingSelection(primary, selectedIds, manager, entries);
 	}

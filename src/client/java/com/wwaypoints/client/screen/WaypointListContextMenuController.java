@@ -96,7 +96,8 @@ final class WaypointListContextMenuController {
 				deleteLabel = WaypointPartyFolderActions.actionLabel(selection.get(0), party) + " Party";
 			}
 			if (selection.size() == 1) {
-				var shared = com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(selection.get(0));
+				var shared = WaypointPartyFolderActions.sharedFolderToEnd(
+					selection, com.wwaypoints.client.sharing.WaypointSharingService.get()::sharedFolderFor);
 				if (shared != null) {
 					lifecycleAction = true;
 					deleteLabel = shared.owned() ? WaypointPartyFolderActions.sharedActionLabel(shared) : "Leave Shared Folder";

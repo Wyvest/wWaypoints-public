@@ -91,12 +91,10 @@ final class SettingsSharingPage {
 
 	/** Watches the local account snapshot updated by backend events; sends no requests. */
 	static void tick(SettingsScreen screen) {
-		if (screen.sharingAccount.renderedOutdated != SharingAvailability.outdated()
-			|| screen.sharingAccount.renderedUpdate != SharingAvailability.updateAvailable()) refreshIfVisible(screen);
         if (!SharingAvailability.outdated()) screen.sharingAccount.invitePolicy.tick(screen);
-		if (screen.page != SettingsScreen.Page.GENERAL && screen.page != SettingsScreen.Page.SHARING && !screen.isSearchActive()) return;
+		if (!visible(screen)) return;
 		var state = com.wwaypoints.client.dev.DeveloperPreviewState.membershipPreview(SharingAuthService.get().snapshot());
-		if (screen.sharingAccount.changed(state, com.wwaypoints.client.sharing.SharingCreditPolicy.trialDescription())) refreshIfVisible(screen);
+		if (screen.sharingAccount.acknowledge(state, com.wwaypoints.client.sharing.SharingCreditPolicy.trialDescription())) screen.refreshPage();
 	}
 
 	static final class SnapshotObserver {
@@ -110,6 +108,13 @@ final class SettingsSharingPage {
 		void shown(SharingAuthService.Snapshot state, String trial) {
 			rendered = state; renderedTrial = trial; renderedOutdated = SharingAvailability.outdated();
 			renderedUpdate = SharingAvailability.updateAvailable();
+		}
+		/** True once per change. General and search never call {@link #shown}, so the change is recorded here. */
+		boolean acknowledge(SharingAuthService.Snapshot state, String trial) {
+			boolean refresh = changed(state, trial) || renderedOutdated != SharingAvailability.outdated()
+				|| renderedUpdate != SharingAvailability.updateAvailable();
+			if (refresh) shown(state, trial);
+			return refresh;
 		}
 		boolean changed(SharingAuthService.Snapshot state) { return changed(state, ""); }
 		boolean changed(SharingAuthService.Snapshot state, String trial) {
@@ -160,10 +165,12 @@ final class SettingsSharingPage {
 	}
 
 	private static void refreshIfVisible(SettingsScreen screen) {
+		if (visible(screen)) screen.refreshPage();
+	}
+
+	private static boolean visible(SettingsScreen screen) {
 		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) == screen
-			&& (screen.page == SettingsScreen.Page.GENERAL || screen.page == SettingsScreen.Page.SHARING || screen.isSearchActive())) {
-			screen.refreshPage();
-		}
+		return minecraft != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) == screen
+			&& (screen.page == SettingsScreen.Page.GENERAL || screen.page == SettingsScreen.Page.SHARING || screen.isSearchActive());
 	}
 }

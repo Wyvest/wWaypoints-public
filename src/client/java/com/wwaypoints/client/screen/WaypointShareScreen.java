@@ -365,8 +365,11 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			notice = result.successful() ? result.value() : result.error();
 			if (result.successful()) {
 				availableInvites.remove(target);
-				inviteUsernameValue = "";
-				restoreInviteFocus = false;
+				if (inviteUsernameValue.trim().equalsIgnoreCase(target)) {
+					inviteUsernameValue = "";
+					restoreInviteFocus = false;
+					inviteUsername = null; // Otherwise refresh() copies the sent name back.
+				}
 				peopleLoaded = false;
 				page = 0;
 			} else {

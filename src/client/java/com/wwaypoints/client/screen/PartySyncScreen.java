@@ -694,7 +694,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 			if (UiDropdown.handleGlobalClick(scaled, doubleClick)) return true;
 		}
 		if (event != null && event.button() == 0 && availablePlayersExpanded
-			&& availableInvites.click(event.x() / screenScale, event.y() / screenScale)) return true;
+			&& availableInvites.click(event.x() / screenScale, event.y() / screenScale)) { refresh(); return true; }
 		if (event != null && event.button() == 0 && peopleClick(event.x() / screenScale, event.y() / screenScale)) return true;
 		if (event != null && event.button() == 0 && mode == Mode.CREATE
 			&& recipients.click(event.x() / screenScale, event.y() / screenScale)) return true;

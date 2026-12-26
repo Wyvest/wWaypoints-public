@@ -40,6 +40,11 @@ final class WaypointListUndoController {
 	}
 
 	static void undo(WaypointListScreen screen) {
+		// A delete still animating has no snapshot yet, so taking it back means not committing it.
+		if (screen.pendingDeleteCommitAtMs > 0L) {
+			WaypointListDeleteActions.cancelPendingDelete(screen);
+			return;
+		}
 		moveThroughHistory(screen, false);
 	}
 

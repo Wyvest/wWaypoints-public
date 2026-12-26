@@ -28,8 +28,6 @@ final class SettingsSearchCoordinator {
 			screen.init();
 			if (wasFocused && screen.settingsSearchBox != null) {
 				screen.settingsSearchBox.setFocused(true);
-				screen.settingsSearchBox.setCursorPosition(screen.settingsSearchBox.getValue().length());
-				screen.settingsSearchBox.setHighlightPos(screen.settingsSearchBox.getCursorPosition());
 			}
 		}
 	}

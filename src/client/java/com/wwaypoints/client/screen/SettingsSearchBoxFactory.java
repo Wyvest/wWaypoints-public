@@ -9,6 +9,13 @@ final class SettingsSearchBoxFactory {
 	private SettingsSearchBoxFactory() {
 	}
 
+	/** Results rebuild the field on every keystroke; keep typing where the player left the caret. */
+	static void keepCaret(EditBox current, EditBox previous) {
+		if (previous != null && previous.getValue().equals(current.getValue())) {
+			SearchEditBoxFactory.restore(current, previous);
+		}
+	}
+
 	static EditBox create(Font font, int panelLeft, int panelTop, int panelWidth, String query, Consumer<String> responder) {
 		int searchW = Math.max(60, panelWidth - 20);
 		int searchX = panelLeft + 10;

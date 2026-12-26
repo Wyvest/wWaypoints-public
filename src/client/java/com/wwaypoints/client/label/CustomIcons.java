@@ -271,7 +271,7 @@ public final class CustomIcons {
 	}
 
 	private static Frame registerFrame(Minecraft mc, String filename, int frameIdx, NativeImage image, int delayMs) {
-		Identifier id = idForFilenameAndFrame(filename, frameIdx);
+		Identifier id = com.wwaypoints.client.compat.CompatId.of(NAMESPACE, CustomIconFiles.texturePath(filename, frameIdx));
 		int width = image.getWidth(), height = image.getHeight();
 		TextureCompat.register(mc.getTextureManager(), id, () -> "wwaypoints custom icon: " + filename + "#" + frameIdx, image);
 		return new Frame(id, width, height, delayMs);
@@ -367,19 +367,6 @@ public final class CustomIcons {
 			}
 		}
 		return out;
-	}
-
-	private static Identifier idForFilenameAndFrame(String filename, int frameIdx) {
-		StringBuilder sb = new StringBuilder(filename.length() + 8);
-		String lower = filename.toLowerCase(Locale.ROOT);
-		for (int i = 0; i < lower.length(); i++) {
-			char c = lower.charAt(i);
-			boolean ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.' || c == '/';
-			sb.append(ok ? c : '_');
-		}
-		if (sb.length() == 0) sb.append("icon");
-		if (frameIdx > 0) sb.append('_').append(frameIdx);
-		return com.wwaypoints.client.compat.CompatId.of(NAMESPACE, sb.toString());
 	}
 
 	private static void closeEntry(Entry e) {

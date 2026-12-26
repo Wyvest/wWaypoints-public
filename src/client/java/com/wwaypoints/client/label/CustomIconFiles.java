@@ -49,6 +49,16 @@ public final class CustomIconFiles {
 		}
 	}
 
+	/** A texture path of its own for every file name and frame; escaping keeps "a b.png" and "a_b.png" apart. */
+	static String texturePath(String filename, int frame) {
+		StringBuilder path = new StringBuilder(filename.length() + 8);
+		for (char c : filename.toCharArray()) {
+			if (c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '.') path.append(c);
+			else path.append(String.format(Locale.ROOT, "_%04x", (int)c));
+		}
+		return path.append('/').append(frame).toString();
+	}
+
 	static String extension(String name) {
 		if (name == null) {
 			return "";

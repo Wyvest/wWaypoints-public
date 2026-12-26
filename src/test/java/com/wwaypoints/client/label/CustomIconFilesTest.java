@@ -31,6 +31,17 @@ class CustomIconFilesTest {
 	}
 
 	@Test
+	void everyFileNameAndFrameHasItsOwnValidTexture() {
+		var names = java.util.List.of("team flag.png", "team_flag.png", "Team flag.png", "team_0020flag.png", "图标.png", "图示.png", "a.gif");
+		var paths = new java.util.HashSet<String>();
+		for (String name : names) for (int frame : new int[]{0, 1, 11}) {
+			String path = CustomIconFiles.texturePath(name, frame);
+			assertTrue(path.matches("[a-z0-9_./-]+"), path);
+			assertTrue(paths.add(path), path);
+		}
+	}
+
+	@Test
 	void importingATakenNameKeepsTheOldIconAndSavesTheNewOneUnderAFreeName(@TempDir Path root) throws IOException {
 		Path icons = Files.createDirectory(root.resolve("icons"));
 		Path downloads = Files.createDirectory(root.resolve("downloads"));

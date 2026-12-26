@@ -245,7 +245,7 @@ public final class XaeroWaypointImporter {
 			walk.filter(Files::isRegularFile).forEach(p -> {
 				String fn = p.getFileName() != null ? p.getFileName().toString().toLowerCase(Locale.ROOT) : "";
 				if (!fn.endsWith(".txt")) return;
-				WaypointStorage.DimensionKey dim = dimensionFromPath(p);
+				WaypointStorage.DimensionKey dim = dimensionFromPath(p, profile.worldDir);
 				try (BufferedReader reader = Files.newBufferedReader(p)) {
 					String line;
 					while ((line = reader.readLine()) != null) {
@@ -266,6 +266,11 @@ public final class XaeroWaypointImporter {
 							// Ignore death waypoints entirely (per user request).
 							continue;
 						}
+						if (dim == null) {
+							// Its coordinates belong to a dimension this import cannot target.
+							failed[0]++;
+							continue;
+						}
 						byDim.get(dim).add(parsed);
 					}
 				} catch (IOException e) {
@@ -279,10 +284,12 @@ public final class XaeroWaypointImporter {
 		return new ProfileScan(byDim, failed[0]);
 	}
 
-	private static WaypointStorage.DimensionKey dimensionFromPath(Path file) {
+	/** Returns null when the source folder names a dimension that has no import destination. */
+	static WaypointStorage.DimensionKey dimensionFromPath(Path file, Path worldDir) {
 		if (file == null) return WaypointStorage.DimensionKey.OVERWORLD;
 		Path p = file.toAbsolutePath().normalize();
 		// Xaero commonly stores per-dimension folders like "dim%0", "dim%-1", "DIM1", etc.
+		Path world = worldDir.toAbsolutePath().normalize();
 		Path cur = p.getParent();
 		for (int i = 0; i < 10 && cur != null; i++) {
 			Path name = cur.getFileName();
@@ -291,9 +298,17 @@ public final class XaeroWaypointImporter {
 			if (dim != null) {
 				return dim;
 			}
+			if (!cur.equals(world) && cur.startsWith(world) && namesOtherDimension(seg)) {
+				return null;
+			}
 			cur = cur.getParent();
 		}
 		return WaypointStorage.DimensionKey.OVERWORLD;
+	}
+
+	/** Matches "dim%example$mines", "dim%7" and "DIM7", but not a folder that merely starts with "dim". */
+	private static boolean namesOtherDimension(String segment) {
+		return segment.trim().toLowerCase(Locale.ROOT).matches("dim%?-?\\d+|dim%.*[$:].*");
 	}
 
 	private static WaypointStorage.DimensionKey parseDimFolderSegment(String segment) {

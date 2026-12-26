@@ -145,9 +145,9 @@ public final class PartySyncService {
 			refreshBeforeUpload && now >= nextSyncAt);
 	}
 
-	public synchronized Set<String> transientWaypointIds() {
-		return Set.copyOf(transientIds);
-	}
+	public synchronized Set<String> transientWaypointIds() { return Set.copyOf(transientIds); }
+
+	synchronized boolean isTransientWaypoint(String waypointId) { return transientIds.contains(waypointId); }
 
 	public synchronized boolean isReceivedWaypoint(String waypointId) {
 		return !info.owned() && transientIds.contains(waypointId);

@@ -426,7 +426,7 @@ public final class WaypointSharingService {
 		var party = PartySyncService.get();
 		var info = party.snapshot();
 		return waypoint == null || !info.present() || info.canEdit()
-			|| !party.transientWaypointIds().contains(waypoint.getId());
+			|| !party.isTransientWaypoint(waypoint.getId());
 	}
 
 	public FolderPeople folderPeopleSnapshot(SharedFolderInfo folder) {

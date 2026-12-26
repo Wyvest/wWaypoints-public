@@ -62,7 +62,7 @@ final class WaypointClipboardCoordinateActions {
 		EditBox zField,
 		WaypointManager manager,
 		Consumer<Boolean> setSuppressFieldUpdates,
-		Runnable updateActionButtons,
+		Runnable onCoordsChanged,
 		Consumer<String> showStatusToast
 	) {
 		if (minecraft == null || selected != null) {
@@ -105,7 +105,7 @@ final class WaypointClipboardCoordinateActions {
 		zField.setValue(Integer.toString(newPos.getZ()));
 		setSuppressFieldUpdates.accept(false);
 
-		updateActionButtons.run();
+		onCoordsChanged.run();
 		showStatusToast.accept("Pasted coords.");
 		return true;
 	}

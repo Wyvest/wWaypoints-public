@@ -88,7 +88,7 @@ final class WaypointListClipboardDimensionActions {
 			screen.zField,
 			WaypointsClient.waypointManager,
 			value -> screen.suppressFieldUpdates = value,
-			screen::updateActionButtons,
+			screen::onCoordsChanged,
 			screen::showStatusToast
 		);
 	}

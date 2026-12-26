@@ -44,6 +44,7 @@ class XaeroSourceMatchingTest {
 		var scan = XaeroWaypointImporter.scan(directory).scansByProfile().values().iterator().next();
 		assertEquals(1, scan.total());
 		assertEquals(1, scan.failedLines());
+		assertTrue(scan.hasUnsupportedDimensions());
 	}
 
 	@Test

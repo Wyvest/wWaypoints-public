@@ -16,6 +16,11 @@ final class XaeroImportSession {
 
 	boolean busy() { return phase == Phase.SCANNING || phase == Phase.IMPORTING; }
 	boolean hasSource() { return selected != null && count(selected) > 0; }
+	/** Waypoints were found, but only in dimensions the import cannot target. */
+	boolean onlyUnsupportedDimensions() {
+		return scan != null && sources.isEmpty()
+			&& scan.scansByProfile().values().stream().anyMatch(XaeroWaypointImporter.ProfileScan::hasUnsupportedDimensions);
+	}
 	int count(XaeroWaypointImporter.Profile source) {
 		var parsed = scan == null || source == null ? null : scan.scansByProfile().get(source);
 		return parsed == null ? 0 : parsed.total();

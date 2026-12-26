@@ -252,6 +252,9 @@ public final class XaeroImportScreen extends com.wwaypoints.client.compat.Compat
         } else if (session.phase == XaeroImportSession.Phase.SCANNING || session.phase == XaeroImportSession.Phase.IDLE) {
             heading = "Looking for Xaero waypoints...";
             help = "Checking this Minecraft profile for saved waypoints.";
+        } else if (session.onlyUnsupportedDimensions()) {
+            heading = "These Xaero waypoints can't be imported";
+            help = "They are all in custom dimensions. Only Overworld, Nether and End waypoints can be imported.";
         } else {
             heading = "No Xaero waypoints found";
             help = "Place Xaero saves in xaero/minimap or mods/XaeroWaypoints in this Minecraft profile, then choose Rescan.";

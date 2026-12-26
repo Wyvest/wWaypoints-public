@@ -102,7 +102,8 @@ public final class XaeroWaypointImporter {
 
 	public record ProfileScan(
 		Map<WaypointStorage.DimensionKey, List<XaeroWaypointParser.Parsed>> byDimension,
-		int failedLines
+		int failedLines,
+		boolean hasUnsupportedDimensions
 	) {
 		public int total() {
 			int n = 0;
@@ -239,8 +240,9 @@ public final class XaeroWaypointImporter {
 			byDim.put(k, new ArrayList<>());
 		}
 		int[] failed = {0};
+		boolean[] unsupported = {false};
 		if (profile == null || profile.worldDir == null || !Files.isDirectory(profile.worldDir)) {
-			return new ProfileScan(byDim, failed[0]);
+			return new ProfileScan(byDim, failed[0], unsupported[0]);
 		}
 		try (var walk = Files.walk(profile.worldDir, 16)) {
 			walk.filter(Files::isRegularFile).forEach(p -> {
@@ -270,6 +272,7 @@ public final class XaeroWaypointImporter {
 						if (dim == null) {
 							// Its coordinates belong to a dimension this import cannot target.
 							failed[0]++;
+							unsupported[0] = true;
 							continue;
 						}
 						byDim.get(dim).add(parsed);
@@ -282,7 +285,7 @@ public final class XaeroWaypointImporter {
 			});
 		} catch (IOException ignored) {
 		}
-		return new ProfileScan(byDim, failed[0]);
+		return new ProfileScan(byDim, failed[0], unsupported[0]);
 	}
 
 	/** Returns null when the source folder names a dimension that has no import destination. */

@@ -359,10 +359,10 @@ public final class XaeroWaypointImporter {
 		return uniqueProfileMatch(scan.profiles, currentXaeroFolderKeyCandidates());
 	}
 
-	/** A similar or ambiguous name is another save until the player picks it. */
-	static Profile uniqueProfileMatch(List<Profile> profiles, List<String> candidates) {
-		List<String> keys = candidates.stream().map(XaeroWaypointImporter::normalizeKey).filter(key -> !key.isEmpty()).toList();
-		List<Profile> matches = profiles.stream().filter(p -> p != null && keys.contains(normalizeKey(p.folderKey))).toList();
+	/** Folder names are compared whole. A similar or ambiguous one is another save until the player picks it. */
+	static Profile uniqueProfileMatch(List<Profile> profiles, List<String> folderNames) {
+		List<Profile> matches = profiles.stream()
+			.filter(p -> p != null && folderNames.stream().anyMatch(name -> name.equalsIgnoreCase(p.folderKey))).toList();
 		return matches.size() == 1 ? matches.get(0) : null;
 	}
 
@@ -372,61 +372,31 @@ public final class XaeroWaypointImporter {
 			return List.of();
 		}
 		if (mc.getCurrentServer() != null) {
-			String raw = mc.getCurrentServer().ip != null ? mc.getCurrentServer().ip.trim() : "";
-			if (raw.isEmpty()) return List.of();
-			String hostNoPort = stripPort(raw);
-			String safeHost = hostNoPort.replaceAll("[^a-zA-Z0-9_.-]", "_");
-			String safeRaw = raw.replaceAll("[^a-zA-Z0-9_.-]", "_");
-			return List.of(
-				"Multiplayer_" + hostNoPort,
-				"Multiplayer_" + safeHost,
-				"Multiplayer_" + raw,
-				"Multiplayer_" + safeRaw
-			);
+			return serverFolderNames(mc.getCurrentServer().ip);
 		}
-		if (mc.getSingleplayerServer() != null) {
-			String folder = resolveSingleplayerSaveFolderName(mc);
-			if (folder != null && !folder.isBlank()) {
-				String safeFolder = folder.replaceAll("[^a-zA-Z0-9_.-]", "_");
-				return List.of(folder, safeFolder);
-			}
-			try {
-				if (mc.getSingleplayerServer().getWorldData() != null) {
-					String name = mc.getSingleplayerServer().getWorldData().getLevelName();
-					name = name != null ? name.trim() : "";
-					if (!name.isBlank()) {
-						return List.of(name, name.replaceAll("[^a-zA-Z0-9_.-]", "_"));
-					}
-				}
-			} catch (Throwable ignored) {
-			}
-		}
-		return List.of();
+		return worldFolderNames(resolveSingleplayerSaveFolderName(mc));
 	}
 
-	private static String stripPort(String ip) {
-		if (ip == null) return "";
-		String s = ip.trim();
-		if (s.isEmpty()) return s;
-		if (s.startsWith("[") && s.contains("]")) {
-			int end = s.indexOf(']');
-			if (end > 1) {
-				return s.substring(1, end);
-			}
-		}
-		int colon = s.lastIndexOf(':');
-		if (colon > 0 && colon < s.length() - 1) {
-			String tail = s.substring(colon + 1);
-			if (tail.matches("\\d+") && s.indexOf(':') == colon) {
-				return s.substring(0, colon);
-			}
-		}
-		return s;
+	/** Xaero drops the port, trailing dots and IPv6 brackets. Older versions wrote the IPv6 colons differently. */
+	static List<String> serverFolderNames(String address) {
+		String host = address != null ? address.trim() : "";
+		int port = host.indexOf(':') != host.lastIndexOf(':') ? host.lastIndexOf("]:") + 1 : host.indexOf(':');
+		if (port > 0) host = host.substring(0, port);
+		host = host.replaceAll("\\.+$", "").replace("[", "").replace("]", "");
+		if (host.isEmpty()) return List.of();
+		return List.of("Multiplayer_" + escapeFolderName(host.replace(':', '.')),
+			"Multiplayer_" + escapeFolderName(host.replace(':', '\u00a7')));
 	}
 
-	private static String normalizeKey(String s) {
-		if (s == null) return "";
-		return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "");
+	/** Older Xaero versions left square brackets as they are. */
+	static List<String> worldFolderNames(String saveFolder) {
+		if (saveFolder == null || saveFolder.isBlank()) return List.of();
+		String name = escapeFolderName(saveFolder);
+		return List.of(name, name.replace("[", "%lb%").replace("]", "%rb%"));
+	}
+
+	private static String escapeFolderName(String name) {
+		return name.replace("_", "%us%").replace("/", "%fs%").replace("\\", "%bs%");
 	}
 
 	private static String resolveSingleplayerSaveFolderName(Minecraft client) {

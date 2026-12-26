@@ -9,6 +9,7 @@ import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointColors;
 import com.wwaypoints.client.WaypointManager;
+import com.wwaypoints.client.WaypointMenuNavigation;
 import com.wwaypoints.client.sharing.SharedFolderDraftService;
 import com.wwaypoints.client.sharing.SharingAuthService;
 import com.wwaypoints.client.label.compose.IconElement;
@@ -32,6 +33,18 @@ final class WaypointListCreateActions {
 	private WaypointListCreateActions() {
 	}
 
+	/** New Folder is available at the top level and in folders that are not already nested. */
+	static boolean canCreateFolder(WaypointListScreen screen) {
+		WaypointMenuNavigation.State nav = screen.nav();
+		return canCreateFolder(nav == null ? WaypointMenuNavigation.ScopeType.ROOT : nav.activeType(),
+			nav == null ? null : nav.activeId(), WaypointsClient.waypointManager);
+	}
+
+	static boolean canCreateFolder(WaypointMenuNavigation.ScopeType scope, String scopeId, WaypointManager manager) {
+		return scope == WaypointMenuNavigation.ScopeType.ROOT
+			|| scope == WaypointMenuNavigation.ScopeType.FOLDER && manager.canHoldNewFolder(scopeId);
+	}
+
 	static void createFolderFromContext(
 		WaypointManager manager,
 		String folderName,
@@ -46,6 +59,10 @@ final class WaypointListCreateActions {
 		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canCreateIn(parent);
 		if (!permission.allowed()) {
 			showStatusToast.accept(permission.reason());
+			return;
+		}
+		if (parentFolderId != null && !manager.canHoldNewFolder(parentFolderId)) {
+			showStatusToast.accept("You can't create another folder inside this one.");
 			return;
 		}
 		pushUndoState.run();

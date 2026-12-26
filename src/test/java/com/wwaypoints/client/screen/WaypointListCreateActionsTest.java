@@ -6,6 +6,7 @@ import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointCreationStyle;
 import com.wwaypoints.client.WaypointLabelPresetService;
 import com.wwaypoints.client.WaypointManager;
+import com.wwaypoints.client.WaypointMenuNavigation;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
@@ -16,8 +17,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaypointListCreateActionsTest {
+	@Test
+	void newFolderIsNotOfferedInsideASubfolder() {
+		WaypointManager manager = new WaypointManager();
+		Waypoint outer = manager.createEmptyFolder("Outer", 0xFFFFFF);
+		Waypoint inner = manager.createEmptyFolder("Inner", 0xFFFFFF);
+		manager.addMemberToFolder(outer, inner);
+
+		assertTrue(WaypointListCreateActions.canCreateFolder(WaypointMenuNavigation.ScopeType.ROOT, null, manager));
+		assertTrue(WaypointListCreateActions.canCreateFolder(WaypointMenuNavigation.ScopeType.FOLDER, outer.getId(), manager));
+		assertFalse(WaypointListCreateActions.canCreateFolder(WaypointMenuNavigation.ScopeType.FOLDER, inner.getId(), manager));
+		assertFalse(WaypointListCreateActions.canCreateFolder(WaypointMenuNavigation.ScopeType.GROUP, "group", manager));
+	}
+
 	@Test
 	void draftSetBackToGlobalValuesRemovesThePresetOverrides() {
 		ModConfig config = new ModConfig();

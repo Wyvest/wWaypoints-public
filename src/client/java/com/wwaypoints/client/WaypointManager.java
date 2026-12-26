@@ -253,6 +253,11 @@ public class WaypointManager {
 		return folderHierarchy.canNest(parentFolderId, childFolderId);
 	}
 
+	/** Whether a new, empty folder may be created inside this folder. */
+	public boolean canHoldNewFolder(String parentFolderId) {
+		return folderHierarchy.canHoldNewFolder(parentFolderId);
+	}
+
 	public List<Waypoint> getGroupMembers(String groupId) {
 		return containerOperations.groupMembers(groupId);
 	}

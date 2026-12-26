@@ -2,7 +2,6 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.WaypointsClient;
-import com.wwaypoints.client.WaypointMenuNavigation;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -16,11 +15,9 @@ final class WaypointListContextMenuController {
 		boolean hasSelection = !selection.isEmpty();
 
 		if (entry == null && !hasSelection) {
-			boolean root = screen.nav() == null || screen.nav().activeType() == WaypointMenuNavigation.ScopeType.ROOT;
-			boolean folder = screen.nav() != null && screen.nav().activeType() == WaypointMenuNavigation.ScopeType.FOLDER;
 			if (WaypointListMutationPolicy.canCreateInActiveScope(screen).allowed()) {
 				screen.contextMenuActions.add(new ContextAction("Create Waypoint", false, screen::createQuickWaypointFromContext));
-				if (root || folder) {
+				if (WaypointListCreateActions.canCreateFolder(screen)) {
 					screen.contextMenuActions.add(new ContextAction("New Folder", false, screen::createFolderFromContext));
 				}
 			}

@@ -394,10 +394,14 @@ final class WaypointListDropController {
 			if (!changed) registerDropRejected(screen, null, null, multiDragging);
 			return changed;
 		}
-		return applyUntargetedDrop(screen, multiDragging, screen.isMouseOverList(event.x(), event.y()));
+		return applyUntargetedDrop(screen, event.x(), event.y(), multiDragging);
 	}
 
-	private static boolean applyUntargetedDrop(WaypointListScreen screen, boolean multiDragging, boolean overList) {
+	private static boolean applyUntargetedDrop(WaypointListScreen screen, double mouseX, double mouseY, boolean multiDragging) {
+		boolean overList = screen.isMouseOverList(mouseX, mouseY);
+		boolean pulledOut = screen.isDragOutOfContainer(mouseX, screen.dragSelectionMinIndent,
+			screen.dragSelectionGroupId != null || screen.dragSelectionFolderId != null);
+		if (!acceptsUntargetedDrop(overList, pulledOut, mouseX, mouseY, screen.listLeft, screen.listTop, screen.listHeight)) return false;
 		DropTarget target = screen.resolveEmptySpaceDropTargetForDrag();
 		if (target == null) {
 			return false;
@@ -408,6 +412,15 @@ final class WaypointListDropController {
 		warnForReorderIfNeeded(screen, state);
 		return state.intent != DragIntent.INVALID && state.intent != DragIntent.NONE
 			&& screen.handleDropMulti(screen.draggingEntry, target.entry, target.dropAfter, 0.0, screen.listTop + screen.listHeight, state.intent == DragIntent.DROP_INTO);
+	}
+
+	/**
+	 * A drop without a target goes after the last root row, so it must start from a deliberate place:
+	 * blank list space, or a row pulled out of its folder past the list's left edge.
+	 */
+	static boolean acceptsUntargetedDrop(boolean overList, boolean pulledOut, double mouseX, double mouseY,
+		int listLeft, int listTop, int listHeight) {
+		return overList || pulledOut && mouseX < listLeft && mouseY >= listTop && mouseY <= listTop + listHeight;
 	}
 
 	static void warnForReorderIfNeeded(WaypointListScreen screen, DragIntentState state) {

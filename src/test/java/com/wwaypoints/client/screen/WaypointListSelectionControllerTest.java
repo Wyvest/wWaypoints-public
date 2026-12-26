@@ -98,6 +98,15 @@ class WaypointListSelectionControllerTest {
 		assertEquals(entries, WaypointListSelectionController.rowsOutsideClosed(entries, Set.of()));
 	}
 
+	@Test
+	void shiftBoxStartsFromTheRowTheFirstBoxSelected() {
+		Waypoint first = waypoint("first", Waypoint.Type.NORMAL);
+
+		assertEquals(Set.of("first"), WaypointListMarqueeController.additiveBase(Set.of(), first));
+		assertEquals(Set.of("second", "third"), WaypointListMarqueeController.additiveBase(Set.of("second", "third"), first));
+		assertEquals(Set.of(), WaypointListMarqueeController.additiveBase(Set.of(), null));
+	}
+
 	private static ListEntry entry(Waypoint waypoint, boolean folderHeader, boolean groupHeader, int indent) {
 		return new ListEntry(waypoint, null, folderHeader ? waypoint.getId() : null, indent, groupHeader, folderHeader);
 	}

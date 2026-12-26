@@ -490,7 +490,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 					if (result.successful()) {
 						sharedFolder = null;
 						if (parent instanceof WaypointListScreen list) list.requestRefresh();
-						closeToParent();
+						if (ScreenPopupHost.isShowing(this)) closeToParent();
 					}
 				});
 			},
@@ -663,6 +663,8 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		Minecraft client = Minecraft.getInstance();
 		if (client == null) return;
 		client.execute(() -> {
+			// Late results keep their data; returning to this screen rebuilds it.
+			if (!ScreenPopupHost.isActive(this)) return;
 			UiDropdown.closeAnyMenu();
 			focusedFolderChoice = FolderShareModeControls.focusedChoice(this);
 			recipients.rememberFocus();

@@ -471,7 +471,7 @@ internal class ShareController(
             if (result.successful()) {
                 sharedFolder = null
                 (classicParent as? WaypointListScreen)?.requestRefresh()
-                close()
+                if (active()) close()
             }
         } }
     }

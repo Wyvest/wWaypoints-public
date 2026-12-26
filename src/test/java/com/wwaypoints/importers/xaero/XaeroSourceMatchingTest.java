@@ -41,7 +41,29 @@ class XaeroSourceMatchingTest {
 		assertEquals(1, scan.failedLines());
 	}
 
+	@Test
+	void onlyOneExactServerNameIsPreselected() {
+		var other = profile("Multiplayer_play.example.net.au");
+		var current = profile("Multiplayer_play.example.net");
+		var candidates = List.of("Multiplayer_play.example.net", "Multiplayer_play.example.net:25565");
+		assertSame(current, XaeroWaypointImporter.uniqueProfileMatch(List.of(other, current), candidates));
+		assertNull(XaeroWaypointImporter.uniqueProfileMatch(List.of(other), candidates));
+		assertNull(XaeroWaypointImporter.uniqueProfileMatch(List.of(current, profile("multiplayer_play_example_net")), candidates));
+		assertNull(XaeroWaypointImporter.uniqueProfileMatch(List.of(current), List.of()));
+	}
+
+	@Test
+	void worldNamesOutsideAsciiStayDistinct() {
+		var first = profile("\u4e16\u754c1");
+		assertSame(first, XaeroWaypointImporter.uniqueProfileMatch(List.of(first), List.of("\u4e16\u754c1")));
+		assertNull(XaeroWaypointImporter.uniqueProfileMatch(List.of(first), List.of("\u65b01")));
+	}
+
 	private static DimensionKey dimension(String folder) {
 		return XaeroWaypointImporter.dimensionFromPath(WORLD.resolve(folder).resolve("mw$default_1.txt"), WORLD);
+	}
+
+	private static XaeroWaypointImporter.Profile profile(String key) {
+		return new XaeroWaypointImporter.Profile(Path.of("saves"), key, key);
 	}
 }

@@ -357,29 +357,14 @@ public final class XaeroWaypointImporter {
 		if (scan == null || scan.profiles == null || scan.profiles.isEmpty()) {
 			return null;
 		}
-		List<String> candidates = currentXaeroFolderKeyCandidates();
-		if (candidates.isEmpty()) {
-			return null;
-		}
-		int bestScore = 0;
-		Profile best = null;
-		for (Profile p : scan.profiles) {
-			if (p == null) continue;
-			String key = p.folderKey != null ? p.folderKey : "";
-			String normKey = normalizeKey(key);
-			for (String c : candidates) {
-				String normCand = normalizeKey(c);
-				if (normCand.isEmpty()) continue;
-				if (normKey.contains(normCand)) {
-					int score = normCand.length();
-					if (score > bestScore) {
-						bestScore = score;
-						best = p;
-					}
-				}
-			}
-		}
-		return best;
+		return uniqueProfileMatch(scan.profiles, currentXaeroFolderKeyCandidates());
+	}
+
+	/** A similar or ambiguous name is another save until the player picks it. */
+	static Profile uniqueProfileMatch(List<Profile> profiles, List<String> candidates) {
+		List<String> keys = candidates.stream().map(XaeroWaypointImporter::normalizeKey).filter(key -> !key.isEmpty()).toList();
+		List<Profile> matches = profiles.stream().filter(p -> p != null && keys.contains(normalizeKey(p.folderKey))).toList();
+		return matches.size() == 1 ? matches.get(0) : null;
 	}
 
 	private static List<String> currentXaeroFolderKeyCandidates() {
@@ -442,7 +427,7 @@ public final class XaeroWaypointImporter {
 
 	private static String normalizeKey(String s) {
 		if (s == null) return "";
-		return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "");
+		return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "");
 	}
 
 	private static String resolveSingleplayerSaveFolderName(Minecraft client) {

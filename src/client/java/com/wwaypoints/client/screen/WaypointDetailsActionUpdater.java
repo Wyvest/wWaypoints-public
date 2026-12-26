@@ -2,7 +2,9 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.ServerWaypointRuntime;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.compat.WidgetVisibility;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.sharing.WaypointSharingService;
 
@@ -82,6 +84,12 @@ final class WaypointDetailsActionUpdater {
 		}
 		WaypointSharingAttributionPresenter.applyNameLayout(screen);
 		WaypointDetailsActionLayout.applyActionButtons(actionControls, actionState);
+		// Server waypoints are always locked, but the server decides whether they may be deleted.
+		if (!bulkEditing && hasSelection && ServerWaypointRuntime.get().isManaged(screen.selected)
+			&& WidgetVisibility.get(actionControls.deleteButton())) {
+			actionControls.deleteButton().active = ServerWaypointRuntime.get()
+				.deletionDeniedReason(screen.selected) == null;
+		}
 		WaypointPartyFolderActions.updateButton(screen);
 
 		if (multiEditing && !bulkEditing) {

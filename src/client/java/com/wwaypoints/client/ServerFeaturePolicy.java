@@ -4,12 +4,23 @@ import com.wwaypoints.WaypointsMod;
 import com.wwaypoints.protocol.WaypointsFeature;
 import com.wwaypoints.protocol.WaypointsPolicyPayload;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
 
 /** Connection-scoped policy received from the current multiplayer server. */
 public final class ServerFeaturePolicy {
 	private static final CopyOnWriteArrayList<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
 	private static volatile int disabledMask;
 	private static volatile int developerDisabledMask;
+	// set through com.wwaypoints.api.ServerRestrictions by another client mod speaking for the server
+	private static volatile int integrationDisabledMask;
+	private static volatile Boolean deathWaypointsOverride;
+	private static volatile Boolean chatCoordinatesOverride;
+	private static volatile Integer deathWaypointLimitOverride;
+	static Supplier<Object> connections = ServerWaypointRuntime::liveConnection;
+	/** Whether anything was sent since the last reset, and the connection it came from (null until one is known). */
+	private static boolean received;
+	private static Object owner;
+	private static Object joined;
 
 	private ServerFeaturePolicy() {}
 
@@ -24,6 +35,7 @@ public final class ServerFeaturePolicy {
 				payload.protocolVersion(), WaypointsPolicyPayload.PROTOCOL_VERSION);
 			return false;
 		}
+		claim();
 		int previous = disabledMask();
 		disabledMask = payload.disabledMask();
 		ServerPolicyFeedback.policyChanged(previous, disabledMask());
@@ -32,11 +44,50 @@ public final class ServerFeaturePolicy {
 		return true;
 	}
 
-	public static void reset() {
+	/** Ties the restrictions to the calling server, dropping what an earlier connection left. */
+	private static synchronized void claim() {
+		Object connection = connections.get();
+		if (connection != null) {
+			if (owner != null && !owner.equals(connection)) reset();
+			owner = connection;
+		}
+		received = true;
+	}
+
+	/**
+	 * Join: starts unrestricted, except for what this connection already sent. On 1.8.9 a server's packets can arrive
+	 * before the tick that sees the join. A repeated join on one connection is a proxy switching servers, so it clears; 1.8.9 only joins once per connection.
+	 */
+	public static synchronized void onJoin() {
+		Object connection = connections.get();
+		boolean early = received && (owner == null || owner.equals(connection) && !owner.equals(joined));
+		joined = connection;
+		if (early) owner = connection;
+		else reset();
+	}
+
+	/** The world reloads on the same connection: the join that follows keeps its restrictions. */
+	public static synchronized void onWorldReload() {
+		joined = null;
+	}
+
+	/** Disconnect: clears the restrictions unless they came from a connection other than {@code departing}. */
+	public static synchronized void onDisconnect(Object departing) {
+		joined = null;
+		if (owner == null || departing == null || owner.equals(departing)) reset();
+	}
+
+	public static synchronized void reset() {
+		received = false;
+		owner = null;
 		int previous = disabledMask();
 		boolean changed = previous != 0;
 		disabledMask = 0;
 		developerDisabledMask = 0;
+		integrationDisabledMask = 0;
+		deathWaypointsOverride = null;
+		chatCoordinatesOverride = null;
+		deathWaypointLimitOverride = null;
 		ServerPolicyFeedback.policyChanged(previous, 0);
 		if (changed) notifyListeners();
 	}
@@ -61,7 +112,69 @@ public final class ServerFeaturePolicy {
 	}
 
 	public static int disabledMask() {
-		return disabledMask | developerDisabledMask();
+		return disabledMask | integrationDisabledMask | developerDisabledMask();
+	}
+
+	/**
+	 * Switches the whole mod off (or back on) for the current server on another client mod's behalf. It adds to the
+	 * server's own policy and can't lift it; {@link #onDisconnect} clears it when the player leaves.
+	 */
+	public static void setIntegrationModDisabled(boolean disabled) {
+		claim();
+		int previous = disabledMask();
+		int mask = WaypointsFeature.ENTIRE_MOD.mask();
+		integrationDisabledMask = disabled ? integrationDisabledMask | mask : integrationDisabledMask & ~mask;
+		if (previous == disabledMask()) return;
+		ServerPolicyFeedback.policyChanged(previous, disabledMask());
+		notifyListeners();
+	}
+
+	public static boolean integrationDisablesMod() {
+		return (integrationDisabledMask & WaypointsFeature.ENTIRE_MOD.mask()) != 0;
+	}
+
+	/** Death waypoints for the current server: null follows the player's setting. Only creation of new ones follows it. */
+	public static void setDeathWaypointsOverride(Boolean enabled) {
+		claim();
+		deathWaypointsOverride = enabled;
+	}
+
+	public static Boolean deathWaypointsOverride() {
+		return deathWaypointsOverride;
+	}
+
+	/** Whether a death creates a waypoint: the server's override when there is one, else the player's setting. */
+	public static boolean createsDeathWaypoints(ModConfig config) {
+		if (config == null) return false;
+		Boolean override = deathWaypointsOverride;
+		return override != null ? override : config.deathWaypoints;
+	}
+
+	/** Clickable chat coordinates for the current server: null (or true) leaves them on. */
+	public static void setChatCoordinatesOverride(Boolean enabled) {
+		claim();
+		chatCoordinatesOverride = enabled;
+	}
+
+	/** Whether coordinates in chat become links that create a waypoint. */
+	public static boolean allowsChatCoordinates() {
+		return allowsMod() && !Boolean.FALSE.equals(chatCoordinatesOverride);
+	}
+
+	/**
+	 * The most death waypoints from this visit the current server wants kept when a death there creates one, or null for
+	 * the player's limit. It only lowers the limit, and never removes deaths saved before the visit.
+	 */
+	public static void setDeathWaypointLimitOverride(Integer limit) {
+		claim();
+		deathWaypointLimitOverride = limit;
+	}
+
+	/** The limit a death on this server trims this visit's deaths to: the lower of the server's and the player's. */
+	public static int deathWaypointLimitOnCreate(ModConfig config) {
+		int own = DeathWaypointService.limit(config);
+		Integer override = deathWaypointLimitOverride;
+		return override == null ? own : Math.min(own, Math.max(1, override));
 	}
 
 	public static int developerDisabledMask() {

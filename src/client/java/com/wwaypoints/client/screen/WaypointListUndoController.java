@@ -82,7 +82,7 @@ final class WaypointListUndoController {
 		screen.closeContextMenu();
 		UiDropdown.closeAnyMenu();
 
-		WaypointsClient.waypointManager.replaceAll(state.waypoints, state.clumpsById, state.groupsById, state.foldersById);
+		WaypointUndoSnapshotService.restore(WaypointsClient.waypointManager, state);
 		WaypointsClient.saveWaypoints();
 
 		screen.listScroll = state.listScroll;

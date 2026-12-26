@@ -606,6 +606,9 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	Component lockedEditTooltip() {
+		if (com.wwaypoints.client.ServerWaypointRuntime.get().isManaged(selected)) {
+			return Component.literal(com.wwaypoints.client.ServerWaypointRuntime.MANAGED_MESSAGE);
+		}
 		if (!com.wwaypoints.client.sharing.PartyPersonalFolderService.canEditCurrentFolderMetadata(
 			WaypointsClient.waypointManager, selected)) {
 			return Component.literal(com.wwaypoints.client.sharing.PartyPersonalFolderService.READ_ONLY_MESSAGE);

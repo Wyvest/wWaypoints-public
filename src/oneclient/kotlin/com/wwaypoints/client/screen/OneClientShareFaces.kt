@@ -90,11 +90,22 @@ internal fun rememberPlayerFace(username: String, uuid: String?): ImageBitmap? {
     val image by produceState(source?.let(::cachedFace), source) {
         val texture = source ?: return@produceState
         value = cachedFace(texture) ?: withContext(Dispatchers.IO) { loadFace(texture) }
+        // A download can fail briefly; the row may stay visible long after it would work again.
+        while (value == null) {
+            delay(retryDelay(texture))
+            value = withContext(Dispatchers.IO) { loadFace(texture) }
+        }
     }
     return image
 }
 
 private fun cachedFace(texture: SharePlayerFace.FaceSource): ImageBitmap? = faces[texture]?.second
+
+/** Time until [loadFace] tries a failed skin again. */
+private fun retryDelay(texture: SharePlayerFace.FaceSource): Long {
+    val failedAt = faces[texture]?.first ?: return RETRY_FAILED_MS
+    return (failedAt + RETRY_FAILED_MS - System.currentTimeMillis()).coerceIn(1L, RETRY_FAILED_MS)
+}
 
 private fun loadFace(texture: SharePlayerFace.FaceSource): ImageBitmap? {
     faces[texture]?.let { (stamp, image) ->

@@ -60,6 +60,8 @@ final class WaypointClipboardImportService {
 				if (waypoint == null) continue;
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) continue;
 				if (manager.getGroupIdForWaypoint(waypoint.getId()) != null) continue;
+				// Joining a group leaves the folder, so waypoints inside a pasted folder stay there.
+				if (manager.getFolderIdForWaypoint(waypoint.getId()) != null) continue;
 				manager.addMemberToGroup(targetGroup, waypoint);
 			}
 		}

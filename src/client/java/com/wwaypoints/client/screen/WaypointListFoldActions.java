@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
+import java.util.HashSet;
 import java.util.Set;
 
 final class WaypointListFoldActions {
@@ -41,6 +42,11 @@ final class WaypointListFoldActions {
 			screen.applySearchFilter();
 			screen.rebuildList();
 			screen.updateActionButtons();
+		}
+		if (!open) {
+			Set<String> closed = new HashSet<>(folders);
+			closed.addAll(groups);
+			WaypointListSelectionController.reconcileAfterFold(screen, closed);
 		}
 		WaypointsClient.saveWaypoints();
 	}

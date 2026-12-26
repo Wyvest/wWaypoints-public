@@ -154,11 +154,32 @@ final class WaypointListSelectionController {
 		return visible;
 	}
 
+	/** Closing rows stay in the list while they animate, so they are left out here instead of waiting. */
+	static void reconcileAfterFold(WaypointListScreen screen, Set<String> closedIds) {
+		reconcileVisibleSelection(screen, rowsOutsideClosed(screen.listEntries, closedIds));
+	}
+
+	static List<ListEntry> rowsOutsideClosed(List<ListEntry> entries, Set<String> closedIds) {
+		List<ListEntry> visible = new ArrayList<>();
+		int closedIndent = Integer.MAX_VALUE;
+		for (ListEntry entry : entries) {
+			if (entry.indent > closedIndent) continue;
+			boolean closed = (entry.folderHeader || entry.groupHeader) && closedIds.contains(entry.waypoint.getId());
+			closedIndent = closed ? entry.indent : Integer.MAX_VALUE;
+			visible.add(entry);
+		}
+		return visible;
+	}
+
 	static void reconcileVisibleSelection(WaypointListScreen screen) {
+		reconcileVisibleSelection(screen, screen.listEntries);
+	}
+
+	private static void reconcileVisibleSelection(WaypointListScreen screen, List<ListEntry> entries) {
 		if (screen.selected == null && screen.multiSelectedIds.isEmpty()) return;
 		boolean searchActive = screen.isSearchActive();
 		List<String> visibleMulti = visibleSelectedIdsInListOrder(
-			screen.multiSelectedIds, screen.listEntries, searchActive, screen.filteredIds);
+			screen.multiSelectedIds, entries, searchActive, screen.filteredIds);
 		boolean multiChanged = visibleMulti.size() != screen.multiSelectedIds.size();
 		if (multiChanged) {
 			screen.multiSelectedIds.clear();
@@ -166,7 +187,7 @@ final class WaypointListSelectionController {
 		}
 
 		String selectedId = screen.selected != null ? screen.selected.getId() : null;
-		if (selectedId != null && !isSelectable(screen, selectedId, searchActive)) {
+		if (selectedId != null && !isSelectable(screen, entries, selectedId, searchActive)) {
 			if (visibleMulti.isEmpty()) {
 				screen.enterCreateMode(false);
 				return;
@@ -201,9 +222,9 @@ final class WaypointListSelectionController {
 		if (!WaypointListCreateActions.searchWouldDiscardDraft(screen)) promoteSingleSelection(screen);
 	}
 
-	private static boolean isSelectable(WaypointListScreen screen, String id, boolean searchActive) {
+	private static boolean isSelectable(WaypointListScreen screen, List<ListEntry> entries, String id, boolean searchActive) {
 		if (searchActive && !screen.filteredIds.contains(id)) return false;
-		for (ListEntry entry : screen.listEntries) {
+		for (ListEntry entry : entries) {
 			if (entry.waypoint != null && id.equals(entry.waypoint.getId())) return true;
 		}
 		return false;

@@ -32,6 +32,7 @@ import org.polyfrost.design.ui.components.Text
 import org.polyfrost.design.ui.components.TextButton
 import org.polyfrost.design.ui.components.popupSurface
 import org.polyfrost.design.ui.theme.PolyTheme
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
 import org.lwjgl.glfw.GLFW
@@ -184,12 +185,14 @@ internal class TemplateEditorUi(
                     say("Export canceled.")
                     return@execute
                 }
-                val out = ExportFileUtil.ensureExtension(chosen, TemplateImportExportService.EXTENSION)
+                val target = ExportFileUtil.saveTarget(chosen, TemplateImportExportService.EXTENSION)
+                val out = target.path()
                 TemplateImportExportService.persistLastImportExportDir(out)
                 try {
-                    out.toAbsolutePath().parent?.let { Files.createDirectories(it) }
-                    Files.writeString(out, json ?: "")
+                    ExportFileUtil.writeText(target, json ?: "")
                     say("Saved: ${out.fileName}", TemplateStatusTone.SUCCESS)
+                } catch (_: FileAlreadyExistsException) {
+                    say(ExportFileUtil.alreadyExistsMessage(out), TemplateStatusTone.ERROR)
                 } catch (_: Exception) {
                     say("Template export failed.", TemplateStatusTone.ERROR)
                 }

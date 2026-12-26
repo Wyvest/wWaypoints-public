@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.compat.WidgetVisibility;
 
 import com.wwaypoints.client.WaypointTemplates;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -238,15 +239,14 @@ final class SettingsTemplatesPage {
 					screen.showStatus(Component.literal("Export canceled."), ChatFormatting.GRAY);
 					return;
 				}
-				Path out = ExportFileUtil.ensureExtension(chosen, TemplateImportExportService.EXTENSION);
+				ExportFileUtil.Target target = ExportFileUtil.saveTarget(chosen, TemplateImportExportService.EXTENSION);
+				Path out = target.path();
 				TemplateImportExportService.persistLastImportExportDir(out);
 				try {
-					Path parentDir = out.toAbsolutePath().getParent();
-					if (parentDir != null) {
-						Files.createDirectories(parentDir);
-					}
-					Files.writeString(out, json != null ? json : "");
+					ExportFileUtil.writeText(target, json != null ? json : "");
 					screen.showStatus(Component.literal("Saved: " + out.getFileName()), ChatFormatting.GREEN);
+				} catch (FileAlreadyExistsException exists) {
+					screen.showStatus(Component.literal(ExportFileUtil.alreadyExistsMessage(out)), ChatFormatting.RED);
 				} catch (Exception ignored) {
 					screen.showStatus(Component.literal("Template export failed."), ChatFormatting.RED);
 				}

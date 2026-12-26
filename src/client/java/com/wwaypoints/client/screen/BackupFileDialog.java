@@ -189,7 +189,7 @@ final class BackupFileDialog {
 			if (GraphicsEnvironment.isHeadless()) {
 				return null;
 			}
-			JFileChooser chooser = new JFileChooser();
+			JFileChooser chooser = new SaveFileChooser(".zip");
 			Path initialDir = lastNativeDialogDir;
 			if (initialDir != null) {
 				chooser.setCurrentDirectory(initialDir.toFile());

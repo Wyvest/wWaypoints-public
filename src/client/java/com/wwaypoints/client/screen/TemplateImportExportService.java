@@ -243,7 +243,7 @@ final class TemplateImportExportService {
 	private static Path openSwingTemplateFileDialog(String title, int mode, String defaultFile) {
 		try {
 			if (GraphicsEnvironment.isHeadless()) return null;
-			JFileChooser chooser = new JFileChooser();
+			JFileChooser chooser = new SaveFileChooser(EXTENSION);
 			if (lastNativeDialogDir != null) {
 				chooser.setCurrentDirectory(lastNativeDialogDir.toFile());
 			}

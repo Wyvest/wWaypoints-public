@@ -7,6 +7,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Path;
 import java.time.LocalDate;
 
@@ -59,7 +60,7 @@ final class SettingsBackupActions {
                 if (restore) {
                     mc.execute(() -> restoreSelectedBackup(restored, chosen));
                 } else {
-                    Path output = ExportFileUtil.ensureExtension(chosen, ".zip");
+                    ExportFileUtil.Target output = ExportFileUtil.saveTarget(chosen, ".zip");
                     // Take a coherent explicit snapshot while client-thread mutations are paused.
                     mc.execute(() -> {
                         try {
@@ -68,8 +69,10 @@ final class SettingsBackupActions {
                             WaypointStorage.flushPendingSaves();
                             LabelPresetStore.save();
                             WaypointTemplates.save();
-                            FullBackupArchive.create(ModPaths.baseDir(), output);
-                            status.show(Component.literal("Complete backup saved: " + output.getFileName()), ChatFormatting.GREEN);
+                            FullBackupArchive.create(ModPaths.baseDir(), output.path(), output.mayReplace());
+                            status.show(Component.literal("Complete backup saved: " + output.path().getFileName()), ChatFormatting.GREEN);
+                        } catch (FileAlreadyExistsException error) {
+                            status.show(Component.literal(ExportFileUtil.alreadyExistsMessage(output.path())), ChatFormatting.RED);
                         } catch (Exception error) {
                             LOGGER.warn("Could not save the waypoint backup", error);
                             status.show(Component.literal("Backup failed. Check that the destination is writable and try again."), ChatFormatting.RED);

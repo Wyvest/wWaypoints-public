@@ -112,10 +112,19 @@ final class WaypointListCreateActions {
 		if (waypoint == null || defaults == null) {
 			return;
 		}
+		// The preset was applied first, so a draft set back to the global value must remove the preset's override.
 		if (defaults.outlineOpacityPercent >= 0) waypoint.setOutlineOpacityPercentOverride(defaults.outlineOpacityPercent);
+		else waypoint.clearOutlineOpacityPercentOverride();
 		if (defaults.fillOpacityPercent >= 0) waypoint.setFillOpacityPercentOverride(defaults.fillOpacityPercent);
+		else waypoint.clearFillOpacityPercentOverride();
 		if (defaults.outlineThickness != null && Float.isFinite(defaults.outlineThickness)) waypoint.setOutlineThicknessOverride(defaults.outlineThickness);
-		if (config != null && defaults.blockThroughWalls != config.renderThroughWalls) waypoint.setRenderThroughWallsOverride(defaults.blockThroughWalls);
+		if (config == null) return;
+		if (defaults.blockThroughWalls != config.renderThroughWalls) {
+			waypoint.setRenderThroughWallsOverride(defaults.blockThroughWalls);
+		} else if (waypoint.hasRenderThroughWallsOverride()
+			&& !Boolean.valueOf(defaults.blockThroughWalls).equals(waypoint.getRenderThroughWallsOverride())) {
+			waypoint.clearRenderThroughWallsOverride();
+		}
 	}
 
 	static void applyDraftLabelFadeOverride(Waypoint waypoint, WaypointCreationStyle defaults, float defaultStart, float defaultEnd) {

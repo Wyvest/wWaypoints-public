@@ -154,11 +154,15 @@ final class WaypointListSelectionController {
 		return visible;
 	}
 
-	/** Closing rows stay in the list while they animate, so they are left out here instead of waiting. */
-	static void reconcileAfterFold(WaypointListScreen screen, Set<String> closedIds) {
-		reconcileVisibleSelection(screen, rowsOutsideClosed(screen.listEntries, closedIds));
+	/** Runs when a player's fold starts, without the closing rows, and again when those rows are gone. */
+	static void reconcileAfterFold(WaypointListScreen screen, List<ListEntry> remaining) {
+		if (screen.selected != null && !isSelectable(screen, remaining, screen.selected.getId(), screen.isSearchActive())) {
+			UiInlineNumberInput.finishFocused(screen);
+		}
+		reconcileVisibleSelection(screen, remaining);
 	}
 
+	/** Closing rows stay in the list while they animate. */
 	static List<ListEntry> rowsOutsideClosed(List<ListEntry> entries, Set<String> closedIds) {
 		List<ListEntry> visible = new ArrayList<>();
 		int closedIndent = Integer.MAX_VALUE;

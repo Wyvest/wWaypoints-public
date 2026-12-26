@@ -22,6 +22,8 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -97,6 +99,18 @@ public final class CustomIcons {
 		if (entry == null) return null;
 		Frame f = entry.frameAt(System.currentTimeMillis());
 		return new int[]{f.width, f.height};
+	}
+
+	/** Location of the image file, for code that cannot use the registered texture; null if missing/unsupported. */
+	public static URI uri(String filename) {
+		if (!CustomIconFiles.isLocalImageFilename(filename)) return null;
+		String bundledPath = BUNDLED_CUSTOM_ICONS.get(filename.toLowerCase(Locale.ROOT));
+		if (bundledPath != null) {
+			URL resource = CustomIcons.class.getClassLoader().getResource(bundledPath);
+			return resource == null ? null : URI.create(resource.toString());
+		}
+		Path file = ModPaths.customIconsDir().resolve(filename);
+		return Files.isRegularFile(file) ? file.toUri() : null;
 	}
 
 	public static void invalidate(String filename) {

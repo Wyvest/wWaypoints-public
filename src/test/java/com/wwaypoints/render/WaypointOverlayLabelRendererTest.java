@@ -1,8 +1,17 @@
 package com.wwaypoints.render;
 
+import com.wwaypoints.api.VisibleWaypoint;
+import com.wwaypoints.client.ServerFeaturePolicy;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.label.compose.IconElement;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.protocol.WaypointsFeature;
+import com.wwaypoints.protocol.WaypointsPolicyPayload;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -83,6 +92,77 @@ class WaypointOverlayLabelRendererTest {
 		assertEquals(125, focus.screenY[0], 0.0001F);
 		assertEquals(1, dots[0], 0.0001F);
 		for (int i = 1; i < 4; i++) assertFalse(focus.screenVisible[i]);
+	}
+
+	@Test
+	void visibleWaypointsCopyOnlyTheGatheredLabels() {
+		Waypoint[] points = {
+			new Waypoint("near", BlockPos.ZERO, null, 0xFF8800, "", false, Waypoint.Type.NORMAL),
+			new Waypoint("far", BlockPos.ZERO, "Base", 0x00FF00, "", false, Waypoint.Type.GROUP),
+			new Waypoint("stale", BlockPos.ZERO, "Old", 0, "", false, Waypoint.Type.NORMAL)
+		};
+		var visible = WaypointOverlayLabelRenderer.snapshot(points, new double[] {0.5, -10, 1}, new double[] {65, 70, 1},
+			new double[] {2.5, 40, 1}, new float[] {1.0F, 0.4F, 1.0F}, 2, null);
+		assertEquals(List.of(
+			new VisibleWaypoint("near", "", 0.5, 65, 2.5, 0xFF8800, 1.0F, "W", null, null),
+			new VisibleWaypoint("far", "Base", -10, 70, 40, 0x00FF00, 0.4F, "B", null, null)
+		), visible);
+	}
+
+	@Test
+	void visibleWaypointsPointToTheLabelsCustomImage() throws Exception {
+		LabelComposition composition = new LabelComposition();
+		composition.icon = new IconElement();
+		composition.icon.source = IconElement.Source.CUSTOM;
+		composition.icon.customIconFile = "supply_drop.png";
+		Waypoint drop = new Waypoint("drop", BlockPos.ZERO, "Drop", 0, "", false, Waypoint.Type.NORMAL);
+		drop.setLabelComposition(composition);
+		double[] zero = {0};
+		var image = WaypointOverlayLabelRenderer.snapshot(new Waypoint[] {drop}, zero, zero, zero, new float[] {1}, 1, null)
+			.get(0).image();
+		try (var stream = image.toURL().openStream()) {
+			assertEquals(0x89, stream.read());
+		}
+		composition.icon.customIconFile = "../outside.png";
+		assertEquals(new WaypointLabelIcon("?", null, null), WaypointLabelIcon.of(drop, null, new HashMap<>()));
+	}
+
+	@Test
+	void visibleWaypointsFollowTheLabelsCapitalization() {
+		LabelComposition composition = new LabelComposition();
+		composition.icon = new IconElement();
+		Waypoint base = new Waypoint("base", BlockPos.ZERO, "base", 0, "", false, Waypoint.Type.NORMAL);
+		base.setLabelComposition(composition);
+		assertEquals("B", WaypointLabelIcon.of(base, null, new HashMap<>()).letter());
+		composition.icon.capitalizeInitial = false;
+		assertEquals("b", WaypointLabelIcon.of(base, null, new HashMap<>()).letter());
+	}
+
+	@Test
+	void visibleWaypointsSkipLabelsWithEveryPartHidden() {
+		LabelComposition composition = new LabelComposition();
+		composition.icon = new IconElement();
+		Waypoint base = new Waypoint("base", BlockPos.ZERO, "Base", 0, "", false, Waypoint.Type.NORMAL);
+		base.setLabelComposition(composition);
+		double[] zero = {0};
+		assertEquals(1, WaypointOverlayLabelRenderer.snapshot(new Waypoint[] {base}, zero, zero, zero, new float[] {1}, 1, null).size());
+		composition.icon.visible = false;
+		assertEquals(List.of(), WaypointOverlayLabelRenderer.snapshot(new Waypoint[] {base}, zero, zero, zero, new float[] {1}, 1, null));
+	}
+
+	@Test
+	void visibleWaypointsAreDroppedInAnotherLevelOrWhenTheServerDisablesTheMod() {
+		Object overworld = new Object();
+		assertTrue(WaypointOverlayLabelRenderer.isCurrent(overworld, overworld));
+		assertFalse(WaypointOverlayLabelRenderer.isCurrent(overworld, new Object()));
+		assertFalse(WaypointOverlayLabelRenderer.isCurrent(null, null));
+		try {
+			ServerFeaturePolicy.apply(new WaypointsPolicyPayload(
+				WaypointsPolicyPayload.PROTOCOL_VERSION, WaypointsFeature.ENTIRE_MOD.mask(), true));
+			assertFalse(WaypointOverlayLabelRenderer.isCurrent(overworld, overworld));
+		} finally {
+			ServerFeaturePolicy.reset();
+		}
 	}
 
 	@Test

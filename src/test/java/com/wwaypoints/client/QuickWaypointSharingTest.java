@@ -155,4 +155,18 @@ class QuickWaypointSharingTest {
 		controller.paintAt(pos.asLong());
 		assertEquals(1, manager.getClumpData(clump.getId()).size());
 	}
+
+	@Test
+	void theHoldTimeoutWaitsForRelease() throws Exception {
+		var controller = controller(new WaypointManager(), new AtomicInteger(), new AtomicInteger(), () -> {});
+		set(controller, "down", true);
+		set(controller, "tapPerformed", true);
+		set(controller, "pressedAtMs", 1L);
+		var tick = QuickWaypointController.class.getDeclaredMethod("continuePress", net.minecraft.client.Minecraft.class);
+		tick.setAccessible(true);
+		tick.invoke(controller, (Object) null);
+		assertTrue(controller.cancelStalePress(true), "the held key must not start another tap");
+		assertTrue(controller.cancelStalePress(false));
+		assertFalse(controller.cancelStalePress(true));
+	}
 }

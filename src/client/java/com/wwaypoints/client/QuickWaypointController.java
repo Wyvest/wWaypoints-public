@@ -211,6 +211,8 @@ public final class QuickWaypointController {
 		if (System.currentTimeMillis() - pressedAtMs > 15000L) {
 			safeFinishHoldSession(client);
 			resetHoldState();
+			// The key is still down; without this the next tick would count it as a new tap.
+			waitForRelease = true;
 		}
 	}
 

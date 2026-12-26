@@ -169,4 +169,18 @@ class QuickWaypointSharingTest {
 		assertTrue(controller.cancelStalePress(false));
 		assertFalse(controller.cancelStalePress(true));
 	}
+
+	@Test
+	void paintingCanStartAtTheWorldOrigin() throws Exception {
+		WaypointManager manager = new WaypointManager();
+		Waypoint clump = manager.createWaypoint(BlockPos.ZERO, "", 0, "", false, Waypoint.Type.CLUMP);
+		manager.setClumpOpen(clump.getId(), true);
+		manager.addMemberToClump(clump, BlockPos.ZERO, "");
+		manager.addMemberToClump(clump, new BlockPos(1, 0, 0), "");
+		var controller = controller(manager, new AtomicInteger(), new AtomicInteger(), () -> {});
+		set(controller, "tapPerformed", true);
+		controller.enterPaintMode(false, false);
+		assertFalse(manager.getClumpData(clump.getId()).contains(BlockPos.ZERO));
+		assertTrue(manager.getClumpData(clump.getId()).contains(new BlockPos(1, 0, 0)));
+	}
 }

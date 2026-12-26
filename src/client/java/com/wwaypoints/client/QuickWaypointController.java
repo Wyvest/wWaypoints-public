@@ -502,27 +502,29 @@ public final class QuickWaypointController {
 		if (client == null || client.player == null || client.level == null) {
 			return;
 		}
+		enterPaintMode(forceAddMode, paintCurrentImmediately);
+	}
+
+	void enterPaintMode(boolean forceAddMode, boolean paintCurrentImmediately) {
 		if (!hoverValid && !tapPerformed) {
 			return;
 		}
 
-		long seedPosLong = tapPerformed ? tapPosLong : (hoverValid ? hoverPosLong : 0L);
-		if (seedPosLong == 0L) {
-			return;
-		}
+		// Zero is a real position: the block at the world origin.
+		long seedPosLong = tapPerformed ? tapPosLong : hoverPosLong;
 		long currentPosLong = hoverValid ? hoverPosLong : seedPosLong;
 
 		held = true;
-		startPaintSessionAt(client, seedPosLong, forceAddMode);
+		startPaintSessionAt(seedPosLong, forceAddMode);
 
 		// Seed the paint session by ensuring the starting position is included.
 		hasLastPaintPos = true;
 		lastPaintPosLong = seedPosLong;
-		paintAt(client, seedPosLong);
+		paintAt(seedPosLong);
 
 		if (paintCurrentImmediately && currentPosLong != seedPosLong) {
 			lastPaintPosLong = currentPosLong;
-			paintAt(client, currentPosLong);
+			paintAt(currentPosLong);
 		}
 	}
 
@@ -539,7 +541,7 @@ public final class QuickWaypointController {
 		paintAt(client, posLong);
 	}
 
-	private void startPaintSessionAt(Minecraft client, long seedPosLong, boolean forceAddMode) {
+	private void startPaintSessionAt(long seedPosLong, boolean forceAddMode) {
 		WaypointManager waypointManager = context.waypointManager();
 		paintSubtractMode = false;
 		paintSubtractSinglesOnly = false;
@@ -550,10 +552,6 @@ public final class QuickWaypointController {
 		paintContainer = resolveQuickCreateContainer(nav);
 		paintAllowClumpInteraction = nav == null || nav.stack().isEmpty() || nav.activeType() != WaypointMenuNavigation.ScopeType.ITEM;
 
-		if (client == null || client.player == null || client.level == null) {
-			return;
-		}
-		if (seedPosLong == 0L) return;
 		tmpQuickPos.set(BlockPos.getX(seedPosLong), BlockPos.getY(seedPosLong), BlockPos.getZ(seedPosLong));
 		if (forceAddMode) {
 			return;

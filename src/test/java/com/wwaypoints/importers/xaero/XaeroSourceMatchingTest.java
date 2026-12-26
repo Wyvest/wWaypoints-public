@@ -68,6 +68,7 @@ class XaeroSourceMatchingTest {
 		var world = profile("My%us%World %lb%1%rb%");
 		assertSame(world, world("My_World [1]", world));
 		assertNull(world("My World 1", world));
+		assertNull(world("Base", profile("base")));
 		assertNull(world("\u4e16\u754c1", profile("\u65b01")));
 		assertNull(world(null, world));
 	}

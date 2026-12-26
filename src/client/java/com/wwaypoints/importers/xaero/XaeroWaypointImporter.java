@@ -363,10 +363,14 @@ public final class XaeroWaypointImporter {
 		return uniqueProfileMatch(scan.profiles, currentXaeroFolderKeyCandidates());
 	}
 
-	/** Folder names are compared whole. A similar or ambiguous one is another save until the player picks it. */
+	/**
+	 * Folder names are compared whole. A similar or ambiguous one is another save until the player picks it.
+	 * Case only matters for worlds: "Base" and "base" can be two saves, but never two servers.
+	 */
 	static Profile uniqueProfileMatch(List<Profile> profiles, List<String> folderNames) {
 		List<Profile> matches = profiles.stream()
-			.filter(p -> p != null && folderNames.stream().anyMatch(name -> name.equalsIgnoreCase(p.folderKey))).toList();
+			.filter(p -> p != null && folderNames.stream().anyMatch(name ->
+				name.startsWith("Multiplayer_") ? name.equalsIgnoreCase(p.folderKey) : name.equals(p.folderKey))).toList();
 		return matches.size() == 1 ? matches.get(0) : null;
 	}
 

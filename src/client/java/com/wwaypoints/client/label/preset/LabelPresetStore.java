@@ -748,16 +748,19 @@ public final class LabelPresetStore {
 	}
 
 
+	/** One regular preset must always remain; Block Only does not count and cannot be deleted. */
+	public static synchronized boolean canDeletePreset(String presetId) {
+		LabelPreset target = findById(presetId);
+		return target != null && !isBlockOnlyPreset(target) && normalPresetCountExcept(presetId) > 0;
+	}
+
 	/**
 	 * Removes a preset from My Presets. Caller is responsible for handling waypoints that reference it.
 	 * Returns {@code true} if a preset was removed.
 	 */
 	public static synchronized boolean deletePreset(String presetId) {
 		ensureLoaded();
-		LabelPreset target = findById(presetId);
-		if (target == null) return false;
-		if (isBlockOnlyPreset(target)) return false;
-		if (normalPresetCountExcept(presetId) <= 0) return false;
+		if (!canDeletePreset(presetId)) return false;
 		MY_PRESETS.removeIf(p -> presetId.equals(p.id));
 		ensureAtLeastOneVisible();
 		save();

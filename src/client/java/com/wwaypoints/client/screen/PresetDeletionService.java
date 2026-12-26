@@ -157,6 +157,11 @@ final class PresetDeletionService {
 
 	static void applyDeletion(LabelPreset preset, LabelPreset replacement) {
 		if (preset == null || preset.id == null) return;
+		// Check before touching waypoints, saves or settings; a refused deletion must change nothing.
+		if (!LabelPresetStore.canDeletePreset(preset.id)) {
+			WaypointsClient.toast("At least one label preset must exist.");
+			return;
+		}
 		String replacementId = replacement != null ? replacement.id : "";
 		try {
 			if (WaypointsClient.waypointManager != null) {
@@ -200,9 +205,7 @@ final class PresetDeletionService {
 				WaypointsClient.saveConfig();
 			}
 		}
-		if (!LabelPresetStore.deletePreset(preset.id)) {
-			WaypointsClient.toast("At least one label preset must exist.");
-		}
+		LabelPresetStore.deletePreset(preset.id);
 	}
 
 	static PresetDeleteConfirmScreen.AffectCounts countAffectedWaypoints(LabelPreset preset) {

@@ -3,6 +3,8 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointDataRevision;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 final class WaypointListUndoController {
 	private WaypointListUndoController() {
@@ -16,6 +18,14 @@ final class WaypointListUndoController {
 		if (!belongsToCurrentContext(state)) return;
 		UndoHistory history = WaypointUndoHistoryStore.current();
 		WaypointUndoStackModel.push(history.undoStack, history.redoStack, state, WaypointListScreen.UNDO_LIMIT);
+	}
+
+	/** Takes the snapshot before the action and keeps it only when the action produced a waypoint. */
+	static Waypoint recordAction(Supplier<UndoState> capture, Supplier<Waypoint> action, Consumer<UndoState> push) {
+		UndoState before = capture.get();
+		Waypoint result = action.get();
+		if (result != null) push.accept(before);
+		return result;
 	}
 
 	static void pushUndoStateForEditIfNeeded(WaypointListScreen screen, String key) {

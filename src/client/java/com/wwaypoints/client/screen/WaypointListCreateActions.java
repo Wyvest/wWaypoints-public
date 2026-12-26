@@ -342,8 +342,12 @@ final class WaypointListCreateActions {
 	}
 
 	static boolean isCreateDraftInProgress(WaypointListScreen screen) {
-		return screen.selected == null && (screen.createDraftTextTouched || screen.createDraftStyleTouched)
-			&& hasDraftInput(screen, false);
+		return screen.selected == null && isDraftInProgress(screen.createDraftTextTouched, screen.createDraftStyleTouched,
+			value(screen.nameField), value(screen.xField), value(screen.yField), value(screen.zField));
+	}
+
+	static boolean isDraftInProgress(boolean textEdited, boolean styleEdited, String name, String x, String y, String z) {
+		return (textEdited || styleEdited) && hasDraftInput(styleEdited, name, x, y, z);
 	}
 
 	// A chat preset can fill fields without triggering a text edit. Style changes can stand alone.

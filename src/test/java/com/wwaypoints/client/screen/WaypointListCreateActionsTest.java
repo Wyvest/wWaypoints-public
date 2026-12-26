@@ -48,6 +48,14 @@ class WaypointListCreateActionsTest {
 		}
 	}
 
+	@Test
+	void appearanceOnlyDraftCountsAsInProgress() {
+		assertTrue(WaypointListCreateActions.isDraftInProgress(false, true, "", "", "", ""));
+		assertTrue(WaypointListCreateActions.isDraftInProgress(true, false, "Base", "", "", ""));
+		assertFalse(WaypointListCreateActions.isDraftInProgress(true, false, "", "", "", ""));
+		assertFalse(WaypointListCreateActions.isDraftInProgress(false, false, "", "", "", ""));
+	}
+
 	private static LabelPreset preset(boolean throughWalls) {
 		LabelPreset preset = new LabelPreset();
 		preset.fillOpacityPercent = 50;

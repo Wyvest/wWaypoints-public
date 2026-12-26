@@ -160,7 +160,7 @@ internal class OneClientPartySyncWindow(previousScreen: Screen?) :
                 notice = if (result.successful()) result.value() else result.error()
                 if (result.successful()) {
                     discoveredPlayers = discoveredPlayers.filterNot { it.equals(target, ignoreCase = true) }
-                    inviteValue = ""
+                    if (inviteValue.trim().equals(target, ignoreCase = true)) inviteValue = ""
                     sharing.requestSync()
                 }
                 refreshFromServices()

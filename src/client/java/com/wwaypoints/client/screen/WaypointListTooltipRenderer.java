@@ -125,7 +125,7 @@ final class WaypointListTooltipRenderer {
 				continue;
 			}
 			if (UiSliderTooltip.isSliderWidget(widget)) {
-				UiSliderTooltip.setHintTooltipForNextFrame(guiGraphics, tooltipMouseX, tooltipMouseY);
+				UiSliderTooltip.setHintTooltipForNextFrame(guiGraphics, widget, tooltipMouseX, tooltipMouseY);
 				return;
 			}
 		}

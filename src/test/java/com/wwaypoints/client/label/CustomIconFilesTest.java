@@ -56,6 +56,17 @@ class CustomIconFilesTest {
 	}
 
 	@Test
+	void builtInIconNamesCountAsTaken(@TempDir Path root) throws IOException {
+		Path icons = Files.createDirectory(root.resolve("icons"));
+		Path source = Files.writeString(root.resolve("AutoPick.PNG"), "mine");
+
+		assertEquals("AutoPick (2).PNG", CustomIconFiles.importImage(source, icons));
+		assertFalse(Files.exists(icons.resolve("AutoPick.PNG")));
+		assertNull(CustomIconFiles.bundledPath("AutoPick (2).PNG"));
+		assertEquals(CustomIconFiles.bundledPath("supply_drop.png"), CustomIconFiles.bundledPath("Supply_Drop.png"));
+	}
+
+	@Test
 	void importKeepsAFreeNameAndIgnoresFilesThatAreNotImages(@TempDir Path root) throws IOException {
 		Path icons = Files.createDirectory(root.resolve("icons"));
 		Path source = Files.writeString(root.resolve("team.flag.gif"), "image");

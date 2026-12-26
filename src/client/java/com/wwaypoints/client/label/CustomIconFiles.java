@@ -6,12 +6,23 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 public final class CustomIconFiles {
 	private static final Set<String> SUPPORTED_EXTENSIONS = Set.of("png", "jpg", "jpeg", "bmp", "gif", "tga");
 
+	private static final Map<String, String> BUNDLED_CUSTOM_ICONS = Map.of(
+		"autopick.png", "assets/wwaypoints/textures/gui/icons/autopick.png",
+		"supply_drop.png", "assets/wwaypoints/textures/gui/icons/supply_drop.png"
+	);
+
 	private CustomIconFiles() {
+	}
+
+	/** The built-in image that a name shows instead of a file in the icon folder, or null. */
+	static String bundledPath(String name) {
+		return BUNDLED_CUSTOM_ICONS.get(name.toLowerCase(Locale.ROOT));
 	}
 
 	public static boolean isSupportedImageName(String name) {
@@ -25,26 +36,28 @@ public final class CustomIconFiles {
 	}
 
 	/**
-	 * Copies an image into the icon folder without touching the files already there: a taken name
-	 * gets the next free one, such as "marker (2).png". Returns the saved name, or null when
+	 * Copies an image into the icon folder without touching the files already there: a taken name,
+	 * including a built-in icon's, gets the next free one, such as "marker (2).png". Returns the saved name, or null when
 	 * {@code source} is not a supported image file.
 	 */
 	public static String importImage(Path source, Path directory) throws IOException {
 		if (source == null || !Files.isRegularFile(source)) return null;
 		String name = source.getFileName().toString();
 		if (!isSupportedImageName(name)) return null;
-		Path target = directory.resolve(name);
+		boolean bundled = bundledPath(name) != null;
+		Path existing = directory.resolve(name);
 		// Picking a file that is already in the folder needs no second copy.
-		if (Files.exists(target) && Files.isSameFile(source, target)) {
-			return target.toRealPath(LinkOption.NOFOLLOW_LINKS).getFileName().toString();
+		if (!bundled && Files.exists(existing) && Files.isSameFile(source, existing)) {
+			return existing.toRealPath(LinkOption.NOFOLLOW_LINKS).getFileName().toString();
 		}
 		int dot = name.lastIndexOf('.');
-		for (int copy = 2; ; copy++) {
+		for (int copy = bundled ? 2 : 1; ; copy++) {
+			String free = copy == 1 ? name : name.substring(0, dot) + " (" + copy + ")" + name.substring(dot);
 			try {
-				Files.copy(source, target);
-				return target.getFileName().toString();
+				Files.copy(source, directory.resolve(free));
+				return free;
 			} catch (FileAlreadyExistsException taken) {
-				target = directory.resolve(name.substring(0, dot) + " (" + copy + ")" + name.substring(dot));
+				// Try the next number.
 			}
 		}
 	}

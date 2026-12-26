@@ -24,7 +24,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -40,10 +39,6 @@ public final class CustomIcons {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wwaypoints");
 	private static final String NAMESPACE = "wwaypoints-custom";
 	private static final int CACHE_MAX = 64;
-	private static final Map<String, String> BUNDLED_CUSTOM_ICONS = Map.of(
-		"autopick.png", "assets/wwaypoints/textures/gui/icons/autopick.png",
-		"supply_drop.png", "assets/wwaypoints/textures/gui/icons/supply_drop.png"
-	);
 
 	private static final Map<String, CustomIcons.Entry> CACHE = new LinkedHashMap<>(CACHE_MAX, 0.75F, true) {
 		@Override
@@ -116,7 +111,7 @@ public final class CustomIcons {
 			return null;
 		}
 		String cacheKey = filename;
-		String bundledPath = BUNDLED_CUSTOM_ICONS.get(filename.toLowerCase(Locale.ROOT));
+		String bundledPath = CustomIconFiles.bundledPath(filename);
 		if (bundledPath != null) {
 			Entry cached = CACHE.get(cacheKey);
 			if (cached != null && cached.lastModified == -1L) {

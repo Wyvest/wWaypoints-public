@@ -9,6 +9,7 @@ import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
+import com.wwaypoints.client.util.ClientDimensionUtils;
 import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -341,16 +342,14 @@ public final class XaeroWaypointImporter {
 		// Xaero sometimes uses a registry id in the folder name, e.g. "dim%minecraft$overworld".
 		// The "$" commonly stands in for ":".
 		String id = t.replace('$', ':');
-		if (id.endsWith(":the_nether") || id.equals("minecraft:the_nether") || id.endsWith(":nether") || id.equals("minecraft:nether")) {
-			return WaypointStorage.DimensionKey.NETHER;
-		}
-		if (id.endsWith(":the_end") || id.equals("minecraft:the_end") || id.endsWith(":end") || id.equals("minecraft:end")) {
-			return WaypointStorage.DimensionKey.END;
-		}
-		if (id.endsWith(":overworld") || id.equals("minecraft:overworld") || id.endsWith(":game_world") || id.equals("minecraft:game_world")) {
-			return WaypointStorage.DimensionKey.OVERWORLD;
-		}
-		return null;
+		// Another namespace is a custom dimension, even when its path ends like a vanilla one.
+		if (!id.startsWith("minecraft:")) return null;
+		return switch (ClientDimensionUtils.canonicalize(id)) {
+			case "minecraft:the_nether" -> WaypointStorage.DimensionKey.NETHER;
+			case "minecraft:the_end" -> WaypointStorage.DimensionKey.END;
+			case "minecraft:overworld" -> WaypointStorage.DimensionKey.OVERWORLD;
+			default -> null;
+		};
 	}
 
 	public static Profile resolveCurrentSessionProfile(ScanResult scan) {

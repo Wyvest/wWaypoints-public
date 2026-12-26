@@ -18,10 +18,15 @@ class XaeroSourceMatchingTest {
 	@Test
 	void customDimensionsAreNotImportedAsTheOverworld() {
 		assertNull(dimension("dim%example$mines"));
+		for (String path : List.of("the_nether", "nether", "the_end", "end", "overworld", "game_world", "game_nether")) {
+			assertNull(dimension("dim%example$" + path), path);
+		}
+		assertNull(dimension("dim%minecraft$arena_the_end"));
 		assertNull(dimension("dim%7"));
 		assertNull(dimension("DIM7"));
 		assertEquals(DimensionKey.NETHER, dimension("dim%-1"));
 		assertEquals(DimensionKey.END, dimension("dim%minecraft$the_end"));
+		assertEquals(DimensionKey.NETHER, dimension("dim%minecraft$game_nether"));
 		assertEquals(DimensionKey.OVERWORLD, dimension("dim%0"));
 		assertEquals(DimensionKey.OVERWORLD, dimension("dimension notes"));
 		assertEquals(DimensionKey.OVERWORLD, XaeroWaypointImporter.dimensionFromPath(WORLD.resolve("waypoints.txt"), WORLD));

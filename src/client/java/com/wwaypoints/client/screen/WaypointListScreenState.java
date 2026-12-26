@@ -194,7 +194,7 @@ LabelGlobals createDraftGlobals;
 	AbstractWidget labelIconValueButton;
 	AbstractWidget labelCustomizeButton;
 	ToggleRowWidget lockedToggleRow;
-	FolderKeybindRowWidget folderKeybindRow; boolean folderKeybindCaptureActive;
+	FolderKeybindRowWidget folderKeybindRow; String folderKeybindCaptureId;
 	AbstractWidget settingsGroupSpacer;
 	AbstractWidget openClumpToggleButton;
 	WaypointRangedFloatSlider groupCollapseDistanceSlider;

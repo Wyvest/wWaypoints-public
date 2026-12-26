@@ -645,6 +645,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	void updateActionButtons() {
+		WaypointFolderKeybindCaptureController.cancelIfTargetChanged(this);
 		WaypointDetailsActionUpdater.update(this);
 	}
 

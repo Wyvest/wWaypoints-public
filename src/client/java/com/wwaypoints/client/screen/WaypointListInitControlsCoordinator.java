@@ -566,7 +566,7 @@ final class WaypointListInitControlsCoordinator {
 				screen.detailsScrollWidth,
 				btnH,
 				() -> screen.selected != null ? screen.selected.getFolderNavigationKeybind() : null,
-				() -> screen.folderKeybindCaptureActive,
+				() -> WaypointFolderKeybindCaptureController.active(screen),
 				() -> WaypointFolderKeybindCaptureController.begin(screen)
 			),
 			screen::isCurrentLockEnabled,

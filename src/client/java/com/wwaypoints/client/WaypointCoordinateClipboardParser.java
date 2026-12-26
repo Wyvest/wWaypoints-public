@@ -7,7 +7,12 @@ import java.util.regex.Pattern;
 
 public final class WaypointCoordinateClipboardParser {
 	private static final Pattern COORDINATE_TRIPLE = Pattern.compile(
-		"([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+|~(?:[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))?)\\s*[ ,/|;]+\\s*([+-]?\\d+)"
+		"([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)"
+	);
+	// Copy Coords can write small offsets as "~2.5E-4". Only whole numbers count, so "120 ~ 14.5" is not a match.
+	private static final Pattern DYNAMIC_Y_TRIPLE = Pattern.compile(
+		"(?<![\\w.~+-])([+-]?\\d+)\\s*[ ,/|;]+\\s*(~(?:[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)?)"
+			+ "\\s*[ ,/|;]+\\s*([+-]?\\d+)(?![\\w.~+-])"
 	);
 
 	private WaypointCoordinateClipboardParser() {
@@ -23,7 +28,11 @@ public final class WaypointCoordinateClipboardParser {
 		}
 		Matcher matcher = COORDINATE_TRIPLE.matcher(raw);
 		if (!matcher.find()) {
-			return null;
+			// Fixed coordinates anywhere in the text win over a dynamic height.
+			matcher = DYNAMIC_Y_TRIPLE.matcher(raw);
+			if (!matcher.find()) {
+				return null;
+			}
 		}
 		try {
 			Double dynamicYOffset = parseDynamicYOffset(matcher.group(2));

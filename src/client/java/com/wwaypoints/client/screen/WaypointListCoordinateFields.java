@@ -284,13 +284,14 @@ final class WaypointListCoordinateFields {
 		return null;
 	}
 
-	private static boolean isCoordinatePasteText(String value) {
+	static boolean isCoordinatePasteText(String value) {
 		if (value == null) {
 			return false;
 		}
 		for (int i = 0; i < value.length(); i++) {
 			char c = value.charAt(i);
-			if (c != ' ' && c != '-' && c != '+' && c != '.' && c != '~' && (c < '0' || c > '9')) {
+			// Copy Coords writes a very small or large dynamic height with an exponent, such as "~2.5E-4".
+			if (c != ' ' && c != '-' && c != '+' && c != '.' && c != '~' && c != 'e' && c != 'E' && (c < '0' || c > '9')) {
 				return false;
 			}
 		}

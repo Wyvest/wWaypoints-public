@@ -53,8 +53,8 @@ public final class SharingEditAttribution {
 			if (id.isBlank()) return;
 			BASELINES.put(id, canonical(item));
 			JsonObject metadata = object(item, METADATA);
-			String editor = string(metadata, EDITOR);
-			String action = string(metadata, ACTION);
+			String editor = text(metadata, EDITOR);
+			String action = text(metadata, ACTION);
 			if (MINECRAFT_USERNAME.matcher(editor).matches() && ACTIONS.contains(action)) {
 				ATTRIBUTIONS.put(id, new Attribution(editor, action));
 			}
@@ -139,6 +139,11 @@ public final class SharingEditAttribution {
 
 	private static String string(JsonObject parent, String key) {
 		return parent != null && parent.has(key) && parent.get(key).isJsonPrimitive() ? parent.get(key).getAsString() : "";
+	}
+
+	private static String text(JsonObject parent, String key) {
+		return parent != null && parent.has(key) && parent.get(key).isJsonPrimitive()
+			&& parent.getAsJsonPrimitive(key).isString() ? parent.get(key).getAsString() : "";
 	}
 
 	private static void forEachItem(JsonObject payload, java.util.function.Consumer<JsonObject> consumer) {

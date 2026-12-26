@@ -159,6 +159,18 @@ class SharingEditAttributionTest {
 		}
 	}
 
+	@Test
+	void aNumberIsNotAnEditorName() {
+		String id = "attribution-numeric-editor";
+		JsonObject remote = payload(id, "Village", 0.4F);
+		remote.getAsJsonArray("items").get(0).getAsJsonObject()
+			.add("sharingEdit", JsonParser.parseString("{\"editor\":1234,\"action\":\"Changed Name\"}"));
+
+		SharingEditAttribution.accept(remote);
+
+		assertNull(SharingEditAttribution.get(id));
+	}
+
 	private static JsonObject payload(String id, String name, float hue) {
 		JsonObject item = new JsonObject();
 		item.addProperty("id", id);

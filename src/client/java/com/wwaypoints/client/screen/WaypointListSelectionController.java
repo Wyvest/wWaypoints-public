@@ -159,7 +159,7 @@ final class WaypointListSelectionController {
 		if (screen.selected != null && !isSelectable(screen, remaining, screen.selected.getId(), screen.isSearchActive())) {
 			UiInlineNumberInput.finishFocused(screen);
 		}
-		reconcileVisibleSelection(screen, remaining);
+		reconcileVisibleSelection(screen, remaining, true);
 	}
 
 	/** Closing rows stay in the list while they animate. */
@@ -176,10 +176,11 @@ final class WaypointListSelectionController {
 	}
 
 	static void reconcileVisibleSelection(WaypointListScreen screen) {
-		reconcileVisibleSelection(screen, screen.listEntries);
+		reconcileVisibleSelection(screen, screen.listEntries, false);
 	}
 
-	private static void reconcileVisibleSelection(WaypointListScreen screen, List<ListEntry> entries) {
+	/** With {@code keepDraft}, a row marked beside an unfinished new waypoint does not replace it. */
+	private static void reconcileVisibleSelection(WaypointListScreen screen, List<ListEntry> entries, boolean keepDraft) {
 		if (screen.selected == null && screen.multiSelectedIds.isEmpty()) return;
 		boolean searchActive = screen.isSearchActive();
 		List<String> visibleMulti = visibleSelectedIdsInListOrder(
@@ -203,7 +204,7 @@ final class WaypointListSelectionController {
 			if (live != screen.selected) screen.selectWaypoint(live);
 		}
 
-		if (screen.multiSelectedIds.size() == 1) {
+		if (screen.multiSelectedIds.size() == 1 && !(keepDraft && WaypointListCreateActions.searchWouldDiscardDraft(screen))) {
 			if (promoteSingleSelection(screen)) return;
 			multiChanged = true;
 		}

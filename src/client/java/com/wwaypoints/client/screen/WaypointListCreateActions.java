@@ -21,7 +21,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.BlockPos;
 
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 final class WaypointListCreateActions {
 	private static final int DEFAULT_FOLDER_PALETTE_INDEX = 4;
@@ -153,15 +156,21 @@ final class WaypointListCreateActions {
 			return;
 		}
 
+		ClumpJoin join = dynamicY ? ClumpJoin.NONE : adjacentClumpJoin(WaypointsClient.waypointManager, pos,
+			WaypointsClient::allowsWaypointInWaypointMenuNavigationScope, WaypointListCreateActions::clumpEditDenial);
+		if (join.denial() != null) {
+			screen.showStatusToast(join.denial());
+			return;
+		}
+
 		screen.pushUndoState();
-		Waypoint absorbed = dynamicY ? null : WaypointsClient.waypointManager.tryAbsorbIntoAdjacentOpenClump(pos, screen.nameField.getValue() != null ? screen.nameField.getValue().trim() : "");
-		if (absorbed != null) {
+		String name = screen.nameField.getValue() != null ? screen.nameField.getValue().trim() : "";
+		if (join.clump() != null && WaypointsClient.waypointManager.addMemberToClump(join.clump(), pos, name)) {
 			WaypointsClient.saveWaypoints();
 			screen.closeAfterCreate();
 			return;
 		}
 
-		String name = screen.nameField.getValue() != null ? screen.nameField.getValue().trim() : "";
 		Waypoint.DisplayMode dm = d != null && d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH;
 		Waypoint.LabelType lt = d != null ? WaypointListRules.normalizeLabelType(d.labelType) : Waypoint.LabelType.STYLIST;
 		String iconId = d != null ? d.iconId : WaypointListScreen.DEFAULT_ICON_ID;
@@ -202,6 +211,28 @@ final class WaypointListCreateActions {
 
 		WaypointsClient.saveWaypoints();
 		screen.closeAfterCreate();
+	}
+
+	/** The open clump a new block would join. A denial means that clump cannot be edited. */
+	record ClumpJoin(Waypoint clump, String denial) {
+		static final ClumpJoin NONE = new ClumpJoin(null, null);
+	}
+
+	/** As with the create keybind, a clump outside the open folder or group is left alone. */
+	static ClumpJoin adjacentClumpJoin(
+		WaypointManager manager, BlockPos pos, Predicate<String> inActiveScope, Function<Waypoint, String> editDenial
+	) {
+		Waypoint clump = manager.getSingleAdjacentOpenClump(pos);
+		if (clump == null || !inActiveScope.test(clump.getId())) return ClumpJoin.NONE;
+		return new ClumpJoin(clump, editDenial.apply(clump));
+	}
+
+	private static String clumpEditDenial(Waypoint clump) {
+		WaypointManager manager = WaypointsClient.waypointManager;
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(manager, List.of(clump), true);
+		if (!permission.allowed()) return permission.reason();
+		return WaypointListLockActions.isLockedIncludingContainers(clump, manager)
+			? "The clump next to this block is locked." : null;
 	}
 
 	static void enterCreateMode(WaypointListScreen screen, boolean fillFromPlayer) {

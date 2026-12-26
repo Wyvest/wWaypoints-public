@@ -472,22 +472,6 @@ public class WaypointManager {
 		return folderId;
 	}
 
-	public Waypoint tryAbsorbIntoAdjacentOpenClump(BlockPos pos, String name) {
-		if (pos == null || isOccupied(pos)) {
-			return null;
-		}
-
-		Waypoint clump = getSingleAdjacentOpenClump(pos);
-		if (clump == null) {
-			return null;
-		}
-
-		if (!addMemberToClump(clump, pos, name)) {
-			return null;
-		}
-		return clump;
-	}
-
 	/**
 	 * @return the single adjacent open clump, or null if there are 0 open clumps adjacent,
 	 * or if there are 2+ adjacent open clumps (in which case the block should remain standalone).

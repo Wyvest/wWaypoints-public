@@ -21,6 +21,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaypointListCreateActionsTest {
 	@Test
+	void newFolderIsNotOfferedInsideASystemFolder() {
+		WaypointManager manager = new WaypointManager();
+		Waypoint deaths = manager.createEmptyFolder("Deaths", 0xFFFFFF);
+		Waypoint hoplite = manager.createEmptyFolder("Hoplite", 0xFFFFFF);
+		deaths.setIconId("minecraft:structure_void");
+		hoplite.setIconId("wwaypoints:autopick");
+
+		assertFalse(WaypointListCreateActions.canCreateFolder(WaypointMenuNavigation.ScopeType.FOLDER, deaths.getId(), manager));
+		assertFalse(WaypointListCreateActions.canCreateFolder(WaypointMenuNavigation.ScopeType.FOLDER, hoplite.getId(), manager));
+	}
+
+	@Test
 	void newFolderIsNotOfferedInsideASubfolder() {
 		WaypointManager manager = new WaypointManager();
 		Waypoint outer = manager.createEmptyFolder("Outer", 0xFFFFFF);

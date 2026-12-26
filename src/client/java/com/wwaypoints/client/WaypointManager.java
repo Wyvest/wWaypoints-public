@@ -255,7 +255,7 @@ public class WaypointManager {
 
 	/** Whether a new, empty folder may be created inside this folder. */
 	public boolean canHoldNewFolder(String parentFolderId) {
-		return folderHierarchy.canHoldNewFolder(parentFolderId);
+		return !FolderNestingPolicy.isSystemFolder(getById(parentFolderId)) && folderHierarchy.canHoldNewFolder(parentFolderId);
 	}
 
 	public List<Waypoint> getGroupMembers(String groupId) {

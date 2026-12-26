@@ -7,8 +7,11 @@ import com.wwaypoints.client.WaypointManager;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -40,6 +43,22 @@ class WaypointClipboardImportTest {
 
 		assertMember(pasted, FIRST, 0xFF0000, "minecraft:stone");
 		assertMember(pasted, SECOND, 0x0000FF, "minecraft:stone");
+	}
+
+	@Test
+	void pasteThatAddsNothingRecordsNoUndoStep() {
+		WaypointManager manager = new WaypointManager();
+		manager.createWaypoint(FIRST, "Here", 0xFFFFFF, "minecraft:stone", false, Waypoint.Type.NORMAL);
+		WaypointClipboard.Parsed parsed = new WaypointClipboard.Parsed(List.of(
+			new Waypoint("copy", FIRST, "Here", 0xFFFFFF, "minecraft:stone", false, Waypoint.Type.NORMAL)),
+			Map.of(), Map.of(), Map.of());
+		List<String> calls = new ArrayList<>();
+
+		int imported = WaypointClipboardImportActions.importParsed(parsed, false, manager, () -> null, null, Set.of(),
+			() -> { }, () -> calls.add("undo"), () -> { }, new HashSet<>(), () -> { }, () -> { }, () -> { }, calls::add);
+
+		assertEquals(0, imported);
+		assertEquals(List.of("Skipped 1 overlapping waypoint."), calls);
 	}
 
 	private static ClumpData paste(String json) {

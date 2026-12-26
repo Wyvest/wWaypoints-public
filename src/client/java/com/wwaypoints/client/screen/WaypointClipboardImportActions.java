@@ -33,8 +33,6 @@ final class WaypointClipboardImportActions {
 		if (parsed == null || parsed.waypoints() == null || parsed.waypoints().isEmpty()) {
 			return 0;
 		}
-		pushUndoState.run();
-
 		ClipboardImportBatch batch = WaypointClipboardImportService.prepareBatch(parsed, manager);
 		if (batch.imported.isEmpty()) {
 			if (batch.skippedOverlapCount > 0) {
@@ -43,6 +41,8 @@ final class WaypointClipboardImportActions {
 			return 0;
 		}
 
+		// Recording an undo step clears Redo, so only do it once something will be pasted.
+		pushUndoState.run();
 		manager.replaceAll(batch.newWaypoints, batch.newClumps, batch.newGroups, batch.newFolders);
 		attachImportedWaypointsToActiveScope(manager, batch.imported, nav);
 		if (WaypointClipboardImportService.removePendingCutSources(manager, applyCut, pendingCutClipboard, pendingCutIds)) {

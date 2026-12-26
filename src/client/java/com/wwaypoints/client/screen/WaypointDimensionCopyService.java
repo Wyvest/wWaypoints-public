@@ -1,10 +1,12 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointFileEdit;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WaypointStorage;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -95,7 +97,7 @@ final class WaypointDimensionCopyService {
 			return null;
 		}
 		List<Waypoint> targetWaypoints = loaded.waypoints();
-		if (hasWaypointAtPosition(targetWaypoints, targetPos)) {
+		if (hasWaypointAtPosition(targetWaypoints, loaded.clumpsById(), targetPos)) {
 			status(statusSink, "That location already has a waypoint.");
 			return null;
 		}
@@ -169,7 +171,7 @@ final class WaypointDimensionCopyService {
 		return sourcePos;
 	}
 
-	private static boolean hasWaypointAtPosition(List<Waypoint> waypoints, BlockPos pos) {
+	static boolean hasWaypointAtPosition(List<Waypoint> waypoints, Map<String, ClumpData> clumpsById, BlockPos pos) {
 		if (waypoints == null || pos == null) {
 			return false;
 		}
@@ -181,6 +183,11 @@ final class WaypointDimensionCopyService {
 				continue;
 			}
 			if (pos.equals(waypoint.getPosition())) {
+				return true;
+			}
+			ClumpData clump = waypoint.getType() == Waypoint.Type.CLUMP && clumpsById != null
+				? clumpsById.get(waypoint.getId()) : null;
+			if (clump != null && clump.contains(pos)) {
 				return true;
 			}
 		}

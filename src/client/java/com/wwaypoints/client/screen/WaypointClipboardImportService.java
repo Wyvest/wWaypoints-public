@@ -174,11 +174,6 @@ final class WaypointClipboardImportService {
 				copy.putMember(new ClumpData.Member(position, member.name(), member.color(), member.iconId(), member.blockModelShape()));
 			}
 		}
-		Waypoint copiedWaypoint = batch.newWaypointById.get(newId);
-		if (copiedWaypoint != null) {
-			copy.setAllColor(copiedWaypoint.getColor());
-			copy.setAllIcon(copiedWaypoint.getIconId());
-		}
 		batch.newClumps.put(newId, copy);
 	}
 

@@ -248,4 +248,20 @@ class XaeroImportTargetTest {
 				.filter(w -> w.getId().equals("w")).findFirst().orElseThrow().isHidden());
 		}
 	}
+
+	@Test
+	void aFolderNamedHopliteNeverMeansTheAutomaticOne() {
+		var automatic = new Waypoint("auto", BlockPos.ZERO, "Hoplite", 0xFF8A00, "wwaypoints:autopick", false, Waypoint.Type.FOLDER);
+		WaypointStorage.save(target.worldId(), DIM, List.of(automatic), Map.of(), Map.of(), Map.of("auto", new FolderData("auto")),
+			Set.of(), Set.of(), List.of());
+		var options = new ImportOptions(DuplicateMode.SKIP, true, "Hoplite", false, null, null, null, null, null, null).normalized();
+		for (int x : new int[]{10, 20}) {
+			XaeroWaypointImporter.importDimension(List.of(new XaeroWaypointParser.Parsed("Home", x, 65, 2, 1, false)), options, target, DIM);
+		}
+		var saved = target.load(DIM).data();
+		assertEquals(2, saved.waypoints().stream().filter(w -> w.getType() == Waypoint.Type.FOLDER).count());
+		assertTrue(saved.foldersById().get("auto").getMemberIds().isEmpty());
+		assertEquals(2, saved.foldersById().entrySet().stream().filter(e -> !e.getKey().equals("auto"))
+			.findFirst().orElseThrow().getValue().getMemberIds().size());
+	}
 }

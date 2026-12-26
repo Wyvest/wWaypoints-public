@@ -1,5 +1,6 @@
 package com.wwaypoints.importers.xaero;
 
+import com.wwaypoints.client.SystemFolderService;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WaypointStorage;
@@ -564,7 +565,7 @@ public final class XaeroWaypointImporter {
 		String n = name != null ? name.trim() : "";
 		if (n.isEmpty()) n = "Xaero Import";
 		for (Waypoint wp : mgr.getWaypoints()) {
-			if (wp == null || wp.getType() != Waypoint.Type.FOLDER) continue;
+			if (wp == null || wp.getType() != Waypoint.Type.FOLDER || SystemFolderService.isHopliteFolder(wp)) continue;
 			String wn = wp.getName() != null ? wp.getName().trim() : "";
 			if (!wn.isEmpty() && wn.equalsIgnoreCase(n)) {
 				return wp;

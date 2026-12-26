@@ -71,6 +71,23 @@ class PresetDeletionServiceTest {
 		assertEquals(before, Files.readString(save));
 	}
 
+	@Test
+	void archivedSavesAreNeitherCountedNorRewritten() throws Exception {
+		LabelPreset deleted = LabelPresetStore.createFromBuiltIn("builtin.text", "Old");
+		LabelPreset replacement = LabelPresetStore.createFromBuiltIn("builtin.text", "New");
+		Path live = writeSave("Worlds/Singleplayer/Other/minecraft_overworld.json", deleted.id);
+		Path archived = writeSave("Deleted Saves/Singleplayer/id/Other/minecraft_overworld.json", deleted.id);
+		Path backup = Files.writeString(archived.resolveSibling(archived.getFileName() + ".bak"), "recovery copy");
+		String before = Files.readString(archived);
+
+		assertEquals(List.of(live.toAbsolutePath().normalize()), PresetDeletionService.waypointSaveFiles());
+		PresetDeletionService.replacePresetReferencesInAllSaves(deleted, replacement);
+
+		assertTrue(Files.readString(live).contains(replacement.id));
+		assertEquals(before, Files.readString(archived));
+		assertEquals("recovery copy", Files.readString(backup));
+	}
+
 	private static LabelPreset keepOneRegularPreset() {
 		List<LabelPreset> regular = LabelPresetStore.myPresets().stream().filter(p -> !LabelPresetStore.isBlockOnlyPreset(p)).toList();
 		for (LabelPreset preset : regular.subList(1, regular.size())) {

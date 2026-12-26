@@ -9,6 +9,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointSaveManagement;
 import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelComposition;
@@ -322,6 +323,7 @@ final class PresetDeletionService {
 				stream
 					.filter(Files::isRegularFile)
 					.filter(PresetDeletionService::isWaypointJsonFile)
+					.filter(path -> !WaypointSaveManagement.isArchived(path))
 					.forEach(path -> {
 						Path normalized = path.toAbsolutePath().normalize();
 						if (seen.add(normalized)) out.add(normalized);

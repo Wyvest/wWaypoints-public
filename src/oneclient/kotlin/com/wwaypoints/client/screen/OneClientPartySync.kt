@@ -215,7 +215,7 @@ internal class OneClientPartySyncWindow(previousScreen: Screen?) :
                 partyOnClient {
                     loading = false
                     notice = if (result.successful()) result.value() else result.error()
-                    if (result.successful()) close() else refreshFromServices()
+                    if (result.successful() && ScreenPopupHost.isActive(this)) close() else refreshFromServices()
                 }
             }
             if (disband) party.disband(done) else party.leave(done)

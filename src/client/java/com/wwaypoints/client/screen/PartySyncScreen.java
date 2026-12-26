@@ -467,8 +467,8 @@ final class PartySyncScreen extends ScaledModalScreen {
 				ConsumerResult action = result -> {
 					loading = false;
 					notice = result.successful() ? result.value() : result.error();
-					if (result.successful()) closeToParent();
-					else refresh();
+					if (!result.successful()) refresh();
+					else if (ScreenPopupHost.isShowing(this)) closeToParent();
 				};
 				if (disband) party.disband(action::accept);
 				else party.leave(action::accept);
@@ -746,6 +746,8 @@ final class PartySyncScreen extends ScaledModalScreen {
 		Minecraft client = Minecraft.getInstance();
 		if (client == null) return;
 		client.execute(() -> {
+			// Late results keep their data; returning to this screen rebuilds it.
+			if (!ScreenPopupHost.isActive(this)) return;
 			UiDropdown.closeAnyMenu();
 			recipients.rememberFocus();
 			if (inviteUsername != null) {

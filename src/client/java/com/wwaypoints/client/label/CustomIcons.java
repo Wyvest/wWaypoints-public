@@ -56,6 +56,8 @@ public final class CustomIcons {
 		}
 	};
 
+	private static final FailedIcons FAILED = new FailedIcons();
+
 	private CustomIcons() {
 	}
 
@@ -94,6 +96,7 @@ public final class CustomIcons {
 
 	public static void invalidate(String filename) {
 		if (filename == null) return;
+		FAILED.remove(filename);
 		Entry e = CACHE.remove(filename);
 		if (e != null) {
 			closeEntry(e);
@@ -105,6 +108,7 @@ public final class CustomIcons {
 			closeEntry(e);
 		}
 		CACHE.clear();
+		FAILED.clear();
 	}
 
 	private static Entry entryFor(String filename) {
@@ -141,18 +145,21 @@ public final class CustomIcons {
 		}
 		Entry cached = CACHE.get(cacheKey);
 		if (cached != null && cached.lastModified == lastModified) {
-			return cached.usable();
+			return cached;
 		}
 		if (cached != null) {
 			closeEntry(cached);
 			CACHE.remove(cacheKey);
+		}
+		if (FAILED.contains(cacheKey, lastModified)) {
+			return null;
 		}
 		Entry loaded = load(cacheKey, file, lastModified);
 		if (loaded == null) {
 			return null;
 		}
 		CACHE.put(cacheKey, loaded);
-		return loaded.usable();
+		return loaded;
 	}
 
 	private static Entry loadBundled(String filename, String resourcePath) {
@@ -173,7 +180,7 @@ public final class CustomIcons {
 		}
 	}
 
-	/** An unreadable file yields an entry without frames, so it is not decoded again until it changes or Refresh. */
+	/** Null when unreadable; that is remembered, so the file is not decoded again until it changes or Refresh. */
 	private static Entry load(String filename, Path file, long lastModified) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null || mc.getTextureManager() == null) {
@@ -182,7 +189,10 @@ public final class CustomIcons {
 		String ext = CustomIconFiles.extension(filename);
 		try {
 			if ("gif".equals(ext)) {
-				return new Entry(loadGif(mc, filename, file), lastModified);
+				List<Frame> frames = loadGif(mc, filename, file);
+				if (!frames.isEmpty()) {
+					return new Entry(frames, lastModified);
+				}
 			} else {
 				try (InputStream in = Files.newInputStream(file)) {
 					NativeImage image = NativeImage.read(in);
@@ -201,7 +211,8 @@ public final class CustomIcons {
 			// ImageIO reports some damaged files with unchecked exceptions.
 			LOGGER.warn("Failed to load custom icon {}", filename, e);
 		}
-		return new Entry(List.of(), lastModified);
+		FAILED.add(filename, lastModified);
+		return null;
 	}
 
 	private static List<Frame> loadGif(Minecraft mc, String filename, Path file) throws IOException {
@@ -274,11 +285,6 @@ public final class CustomIcons {
 			for (Frame f : frames) total += Math.max(MIN_FRAME_DELAY_MS, f.delayMs);
 			this.totalDurationMs = Math.max(MIN_FRAME_DELAY_MS, total);
 			this.lastModified = lastModified;
-		}
-
-		/** Null for a remembered failure. */
-		Entry usable() {
-			return frames.isEmpty() ? null : this;
 		}
 
 		Frame frameAt(long now) {

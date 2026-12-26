@@ -167,7 +167,7 @@ final class SettingsInitCoordinator {
 			screen.searchState.query(),
 			screen::onSearchQueryChanged
 		);
-		SettingsSearchBoxFactory.keepCaret(screen.settingsSearchBox, previousSearch);
+		SettingsSearchBoxFactory.carryOver(screen, screen.settingsSearchBox, previousSearch);
 		screen.addSettingsWidget(screen.settingsSearchBox);
 		screen.fixedWidgets.add(screen.settingsSearchBox);
 	}

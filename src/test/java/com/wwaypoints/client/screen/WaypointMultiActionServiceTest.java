@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.wwaypoints.client.FolderData;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import java.util.HashSet;
@@ -63,6 +64,24 @@ class WaypointMultiActionServiceTest {
 			new HashSet<>(List.of("second")), manager, List.of()));
 		assertTrue(WaypointMultiActionService.sharingSelection(first,
 			new HashSet<>(List.of("removed")), manager, List.of()).isEmpty());
+	}
+
+	@Test
+	void deleteUsesTheOneFoundWaypointInsteadOfTheFolderSelectedBefore() {
+		Waypoint folder = new Waypoint("folder", BlockPos.ZERO, "folder", 0xFFFFFF, "minecraft:stone", false, Waypoint.Type.FOLDER);
+		Waypoint match = waypoint("match", 1, 0, 0);
+		Waypoint sibling = waypoint("sibling", 2, 0, 0);
+		FolderData members = new FolderData("folder");
+		members.addMember("match");
+		members.addMember("sibling");
+		WaypointManager manager = new WaypointManager();
+		manager.replaceAll(List.of(folder, match, sibling), Map.of(), Map.of(), Map.of("folder", members));
+		List<ListEntry> entries = List.of(new ListEntry(folder, null, "folder", 0, false, true), entry(match));
+		HashSet<String> found = new HashSet<>(WaypointListSelectionController.selectAllIds(entries, true, java.util.Set.of("match")));
+
+		assertEquals(List.of(match), WaypointListScreenActions.deleteTargets(folder, found, manager, entries));
+		assertEquals(List.of(folder), WaypointListScreenActions.deleteTargets(folder, java.util.Set.of(), manager, entries));
+		assertTrue(WaypointListScreenActions.deleteTargets(null, java.util.Set.of(), manager, entries).isEmpty());
 	}
 
 	@Test

@@ -2,10 +2,12 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointManager;
 import net.minecraft.client.input.MouseButtonEvent;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
+import java.util.Set;
 
 final class WaypointListScreenActions {
 	private WaypointListScreenActions() {
@@ -21,15 +23,13 @@ final class WaypointListScreenActions {
 	}
 
 	static void deleteSelected(WaypointListScreen screen) {
-		List<Waypoint> bulkSelection = screen.currentBulkEditSelection();
-		if (!bulkSelection.isEmpty() && screen.currentBulkEditCollection() != null) {
-			screen.deleteSelection(bulkSelection);
-			return;
-		}
-		if (screen.selected == null) {
-			return;
-		}
-		screen.deleteSelection(List.of(screen.selected));
+		screen.deleteSelection(deleteTargets(
+			screen.selected, screen.multiSelectedIds, WaypointsClient.waypointManager, screen.listEntries));
+	}
+
+	/** The Delete button and the Delete key share this rule: marked rows win over the primary row. */
+	static List<Waypoint> deleteTargets(Waypoint primary, Set<String> selectedIds, WaypointManager manager, List<ListEntry> entries) {
+		return WaypointMultiActionService.sharingSelection(primary, selectedIds, manager, entries);
 	}
 
 	static void refreshWaypointsList(WaypointListScreen screen) {

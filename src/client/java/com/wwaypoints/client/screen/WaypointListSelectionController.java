@@ -118,6 +118,7 @@ final class WaypointListSelectionController {
 		screen.multiSelectedIds.clear();
 		screen.multiSelectedIds.addAll(selectAllIds(
 			screen.listEntries, screen.isSearchActive(), screen.filteredIds));
+		promoteSingleSelectionUnlessDrafting(screen);
 		screen.updateActionButtons();
 		screen.rebuildList();
 	}
@@ -178,16 +179,26 @@ final class WaypointListSelectionController {
 		}
 
 		if (screen.multiSelectedIds.size() == 1) {
-			String onlyId = screen.multiSelectedIds.iterator().next();
-			Waypoint only = WaypointsClient.waypointManager.getById(onlyId);
-			screen.multiSelectedIds.clear();
-			if (only != null && (screen.selected == null || !onlyId.equals(screen.selected.getId()))) {
-				screen.selectWaypoint(only);
-				return;
-			}
+			if (promoteSingleSelection(screen)) return;
 			multiChanged = true;
 		}
 		if (multiChanged) screen.updateActionButtons();
+	}
+
+	/** One marked row is an ordinary selection, so the editor shows the row that actions will use. */
+	private static boolean promoteSingleSelection(WaypointListScreen screen) {
+		if (screen.multiSelectedIds.size() != 1) return false;
+		String onlyId = screen.multiSelectedIds.iterator().next();
+		Waypoint only = WaypointsClient.waypointManager.getById(onlyId);
+		screen.multiSelectedIds.clear();
+		if (only == null || screen.selected != null && onlyId.equals(screen.selected.getId())) return false;
+		screen.selectWaypoint(only);
+		return true;
+	}
+
+	/** An unfinished new waypoint keeps its text. The row stays marked beside it. */
+	static void promoteSingleSelectionUnlessDrafting(WaypointListScreen screen) {
+		if (!WaypointListCreateActions.searchWouldDiscardDraft(screen)) promoteSingleSelection(screen);
 	}
 
 	private static boolean isSelectable(WaypointListScreen screen, String id, boolean searchActive) {

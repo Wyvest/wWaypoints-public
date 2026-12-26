@@ -45,6 +45,7 @@ final class WaypointListMarqueeController {
 			}
 		} else {
 			apply(screen);
+			WaypointListSelectionController.promoteSingleSelectionUnlessDrafting(screen);
 		}
 		screen.marqueeActive = false;
 		screen.marqueeDragging = false;

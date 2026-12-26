@@ -26,6 +26,16 @@ class WaypointPartyFolderActionsTest {
 	}
 
 	@Test
+	void folderRemovalOnlyClosesTheEditorStillShowingThatFolder() {
+		var manager = new WaypointManager();
+		var removed = manager.createEmptyFolder("Shared", 0xB15AE9);
+		var other = manager.createEmptyFolder("Other", 0xB15AE9);
+		assertTrue(WaypointPartyFolderActions.showsFolder(removed, removed.getId()));
+		assertFalse(WaypointPartyFolderActions.showsFolder(other, removed.getId()));
+		assertFalse(WaypointPartyFolderActions.showsFolder(null, removed.getId()), "a new waypoint draft has no selection");
+	}
+
+	@Test
 	void durableFolderOwnerStopsSharingWhileRecipientLeaves() {
 		assertEquals("Stop Sharing", WaypointPartyFolderActions.sharedActionLabel(
 			new WaypointSharingService.SharedFolderInfo("remote", "local", true)));

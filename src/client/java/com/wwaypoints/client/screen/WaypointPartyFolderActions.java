@@ -80,7 +80,7 @@ final class WaypointPartyFolderActions {
 				Consumer<WaypointSharingService.Result<String>> done = result -> {
 					pendingPartyId = null;
 					screen.showStatusToast(result.successful() ? result.value() : result.error());
-					if (result.successful()) screen.enterCreateMode(true);
+					if (result.successful()) leaveEditor(screen, party.localFolderId());
 					screen.requestRefresh();
 					screen.updateActionButtons();
 				};
@@ -89,6 +89,16 @@ final class WaypointPartyFolderActions {
 			}, Component.literal(action + " Party"), Component.literal("Cancel")));
 		return true;
 	}
+
+	/** The reply can arrive after the player has moved on, so only a folder still being shown is closed. */
+	private static void leaveEditor(WaypointListScreen screen, String folderId) {
+		if (showsFolder(screen.selected, folderId)) screen.enterCreateMode(true);
+	}
+
+	static boolean showsFolder(Waypoint selected, String folderId) {
+		return selected != null && selected.getId().equals(folderId);
+	}
+
 	private static boolean handleSharedFolderLifecycle(WaypointListScreen screen, List<Waypoint> selection) {
 		if (selection == null || selection.isEmpty()) return false;
 		var sharing = WaypointSharingService.get();
@@ -110,7 +120,7 @@ final class WaypointPartyFolderActions {
 		}
 		if (sharedFolder.owned()) {
 			WaypointShareScreen.confirmStopSharing(screen, selection.get(0), () -> {
-				screen.enterCreateMode(true);
+				leaveEditor(screen, sharedFolder.localFolderId());
 				screen.requestRefresh();
 				screen.updateActionButtons();
 			});
@@ -124,7 +134,7 @@ final class WaypointPartyFolderActions {
 				sharing.leaveFolder(sharedFolder, result -> {
 					pendingSharedFolderId = null;
 					screen.showStatusToast(result.successful() ? result.value() : result.error());
-					if (result.successful()) screen.enterCreateMode(true);
+					if (result.successful()) leaveEditor(screen, sharedFolder.localFolderId());
 					screen.requestRefresh();
 				});
 			}, Component.literal("Leave"), Component.literal("Cancel")));

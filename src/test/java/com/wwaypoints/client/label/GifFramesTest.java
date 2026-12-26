@@ -42,6 +42,28 @@ class GifFramesTest {
 		assertEquals(List.of(), released);
 	}
 
+	@Test
+	void laterFramesMayDrawOutsideAPartialFirstFrame() throws IOException {
+		byte[] gif = gif(4, 3, new int[]{0, 0, 2, 2, 0}, new int[]{3, 2, 1, 1, 1});
+
+		List<BufferedImage> frames = GifFrames.load(stream(gif), (index, image, delay) -> image, image -> { });
+
+		assertEquals(4, frames.get(0).getWidth());
+		assertEquals(3, frames.get(0).getHeight());
+		assertEquals(RED, frames.get(1).getRGB(1, 1));
+		assertEquals(BLUE, frames.get(1).getRGB(3, 2));
+	}
+
+	@Test
+	void anAbsurdDeclaredSizeFallsBackToTheFirstFrame() throws IOException {
+		byte[] gif = gif(65_535, 65_535, new int[]{0, 0, 2, 2, 0});
+
+		List<BufferedImage> frames = GifFrames.load(stream(gif), (index, image, delay) -> image, image -> { });
+
+		assertEquals(2, frames.get(0).getWidth());
+		assertEquals(2, frames.get(0).getHeight());
+	}
+
 	private static MemoryCacheImageInputStream stream(byte[] gif) {
 		return new MemoryCacheImageInputStream(new ByteArrayInputStream(gif));
 	}

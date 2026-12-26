@@ -21,6 +21,7 @@ final class GifFrames {
 	/** Some encoders write a 0 ms delay; browsers normalise tiny delays to 100 ms. */
 	static final int MIN_FRAME_DELAY_MS = 20;
 	static final int DEFAULT_GIF_DELAY_MS = 100;
+	private static final long MAX_SCREEN_PIXELS = 4096L * 4096L;
 
 	private GifFrames() {
 	}
@@ -56,14 +57,7 @@ final class GifFrames {
 			IIOMetadata meta = reader.getImageMetadata(i);
 			GifFrameMeta gm = parseGifFrameMeta(meta);
 			if (canvas == null) {
-				int cw = Math.max(frameImg.getWidth() + gm.left, frameImg.getWidth());
-				int ch = Math.max(frameImg.getHeight() + gm.top, frameImg.getHeight());
-				// Use the logical screen size if smaller than the first frame's bounds.
-				if (i == 0) {
-					cw = Math.max(cw, frameImg.getWidth());
-					ch = Math.max(ch, frameImg.getHeight());
-				}
-				canvas = new BufferedImage(cw, ch, BufferedImage.TYPE_INT_ARGB);
+				canvas = canvas(reader.getStreamMetadata(), frameImg.getWidth() + gm.left, frameImg.getHeight() + gm.top);
 			}
 			// Snapshot before painting if the next disposal might restore-previous.
 			if ("restoreToPrevious".equalsIgnoreCase(gm.disposal)) {
@@ -89,6 +83,21 @@ final class GifFrames {
 				default -> { /* none / doNotDispose: keep canvas as-is */ }
 			}
 		}
+	}
+
+	/** The GIF's declared size, because the first frame may cover only part of it, but never less than that frame. */
+	private static BufferedImage canvas(IIOMetadata meta, int width, int height) {
+		if (meta != null) {
+			Node root = meta.getAsTree("javax_imageio_gif_stream_1.0");
+			int screenWidth = Math.max(width, intAttr(root, "LogicalScreenDescriptor", "logicalScreenWidth", 0));
+			int screenHeight = Math.max(height, intAttr(root, "LogicalScreenDescriptor", "logicalScreenHeight", 0));
+			// A damaged header can declare up to 65535 x 65535 pixels.
+			if ((long)screenWidth * screenHeight <= MAX_SCREEN_PIXELS) {
+				width = screenWidth;
+				height = screenHeight;
+			}
+		}
+		return new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
 	}
 
 	private static GifFrameMeta parseGifFrameMeta(IIOMetadata meta) {

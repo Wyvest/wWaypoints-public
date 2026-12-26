@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import java.util.Collection;
 import java.util.Map;
@@ -51,7 +52,7 @@ final class SettingsComposerChangeCoordinator {
 	}
 
 	static void save(SettingsScreen screen, ModConfig cfg, LabelComposition comp) {
-		screen.composerUndoModel.recordIfChanged(comp);
+		history(screen, cfg).recordIfChanged(comp);
 		if (screen.detachedStylistActive()) {
 			screen.persistDetachedWaypointStyle(cfg, comp);
 		} else if (screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
@@ -61,21 +62,35 @@ final class SettingsComposerChangeCoordinator {
 		SettingsStylistPreviewColorController.saveAfterStylistChange(screen);
 	}
 
+	private static SettingsComposerUndoModel history(SettingsScreen screen, ModConfig cfg) {
+		if (screen.specialStylistActive()) {
+			return screen.composerUndoModel.forTarget("special:" + screen.specialStylistKind);
+		}
+		Waypoint waypoint = screen.detachedStylistWaypoint;
+		if (screen.detachedStylistActive() && waypoint != null) {
+			return screen.composerUndoModel.forTarget("waypoint:" + waypoint.getId() + ":" + waypoint.getSourcePresetId());
+		}
+		// The same preset that persistActiveLabelPreset would write to.
+		String presetId = screen.activeLabelPreset != null ? screen.activeLabelPreset.id
+			: cfg != null ? cfg.activeLabelPresetId : null;
+		return screen.composerUndoModel.forTarget("preset:" + presetId);
+	}
+
 	static void beginUndoTransaction(SettingsScreen screen, ModConfig cfg) {
 		LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
-		screen.composerUndoModel.beginTransaction(comp);
+		history(screen, cfg).beginTransaction(comp);
 	}
 
 	static void endUndoTransaction(SettingsScreen screen, ModConfig cfg) {
 		LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
-		screen.composerUndoModel.endTransaction(comp);
+		history(screen, cfg).endTransaction(comp);
 	}
 
 	static boolean undo(SettingsScreen screen, ModConfig cfg) {
 		if (cfg == null || cfg.defaultLabelComposition == null) {
 			return false;
 		}
-		LabelComposition previous = screen.composerUndoModel.undo(cfg.defaultLabelComposition);
+		LabelComposition previous = history(screen, cfg).undo(cfg.defaultLabelComposition);
 		if (previous == null) {
 			return false;
 		}
@@ -94,7 +109,7 @@ final class SettingsComposerChangeCoordinator {
 		if (cfg == null || cfg.defaultLabelComposition == null) {
 			return false;
 		}
-		LabelComposition next = screen.composerUndoModel.redo(cfg.defaultLabelComposition);
+		LabelComposition next = history(screen, cfg).redo(cfg.defaultLabelComposition);
 		if (next == null) {
 			return false;
 		}

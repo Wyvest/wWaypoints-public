@@ -23,6 +23,29 @@ class WaypointCoordinateClipboardParserTest {
 	}
 
 	@Test
+	void readsAHeightThatFollowsThePlayerAsCopyCoordsWritesIt() {
+		Waypoint waypoint = new Waypoint("id", new BlockPos(120, 70, -45), "", 0xFFFFFF, "", false, Waypoint.Type.NORMAL);
+		waypoint.setDynamicY(true);
+		for (double offset : new double[] {0.0, 2.0, -3.0, -1.5}) {
+			waypoint.setDynamicYOffset(offset);
+
+			WaypointCoordinateClipboardParser.Parsed parsed =
+				WaypointCoordinateClipboardParser.parse("120 " + waypoint.getDynamicYLabel() + " -45");
+
+			assertEquals(offset, parsed.dynamicYOffset());
+			assertEquals(new BlockPos(120, 70, -45), parsed.positionAt(70));
+		}
+	}
+
+	@Test
+	void fixedHeightHasNoDynamicOffset() {
+		WaypointCoordinateClipboardParser.Parsed parsed = WaypointCoordinateClipboardParser.parse("120 64 -45");
+
+		assertNull(parsed.dynamicYOffset());
+		assertEquals(new BlockPos(120, 64, -45), parsed.positionAt(70));
+	}
+
+	@Test
 	void parsesSignedCommaSeparatedCoordinates() {
 		WaypointCoordinateClipboardParser.Parsed parsed =
 			WaypointCoordinateClipboardParser.parse("+8, 70, -12");

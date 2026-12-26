@@ -86,7 +86,8 @@ final class WaypointClipboardCoordinateActions {
 			return false;
 		}
 		BlockPos newPos = parsed.position();
-		Waypoint occupied = manager.getWaypointAt(newPos);
+		// A height that follows the player has no fixed block yet, and Create checks the final one.
+		Waypoint occupied = parsed.dynamicY() ? null : manager.getWaypointAt(newPos);
 		if (occupied != null && occupied.getId() != null) {
 			showStatusToast.accept("That location already has a waypoint.");
 			return true;
@@ -100,13 +101,19 @@ final class WaypointClipboardCoordinateActions {
 		setSuppressFieldUpdates.accept(true);
 		nameField.setValue(nameCandidate);
 		xField.setValue(Integer.toString(newPos.getX()));
-		yField.setValue(Integer.toString(newPos.getY()));
+		yField.setValue(yFieldValue(parsed));
 		zField.setValue(Integer.toString(newPos.getZ()));
 		setSuppressFieldUpdates.accept(false);
 
 		updateActionButtons.run();
 		showStatusToast.accept("Pasted coords.");
 		return true;
+	}
+
+	private static String yFieldValue(WaypointCoordinateClipboardParser.Parsed parsed) {
+		return parsed.dynamicY()
+			? WaypointListCoordinateFields.formatDynamicYValue(parsed.dynamicYOffset())
+			: Integer.toString(parsed.position().getY());
 	}
 
 	static boolean pasteIntoSelectedNormal(
@@ -151,7 +158,7 @@ final class WaypointClipboardCoordinateActions {
 		if (parsed == null) {
 			return false;
 		}
-		BlockPos newPos = parsed.position();
+		BlockPos newPos = parsed.positionAt(selected.getY());
 		Waypoint occupied = manager.getWaypointAt(newPos);
 		if (occupied != null && occupied.getId() != null && !occupied.getId().equals(selected.getId())) {
 			showStatusToast.accept("That location already has a waypoint.");
@@ -162,7 +169,9 @@ final class WaypointClipboardCoordinateActions {
 		String priorName = selected.getName() != null ? selected.getName().trim() : "";
 		boolean changeName = !nameCandidate.isEmpty() && !nameCandidate.equals(priorName);
 		boolean changePos = !newPos.equals(selected.getPosition());
-		boolean changeDynamicY = selected.isDynamicY();
+		double dynamicYOffset = parsed.dynamicY() ? parsed.dynamicYOffset() : 0.0;
+		boolean changeDynamicY = selected.isDynamicY() != parsed.dynamicY()
+			|| parsed.dynamicY() && Double.compare(selected.getDynamicYOffset(), dynamicYOffset) != 0;
 
 		if (changeName || changePos || changeDynamicY) {
 			pushUndoStateForEdit.run();
@@ -173,8 +182,8 @@ final class WaypointClipboardCoordinateActions {
 				selected.setPosition(newPos);
 			}
 			if (changeDynamicY) {
-				selected.setDynamicY(false);
-				selected.setDynamicYOffset(0.0);
+				selected.setDynamicY(parsed.dynamicY());
+				selected.setDynamicYOffset(dynamicYOffset);
 			}
 			markDirty.run();
 		}
@@ -184,7 +193,7 @@ final class WaypointClipboardCoordinateActions {
 			nameField.setValue(nameCandidate);
 		}
 		if (xField != null) xField.setValue(Integer.toString(newPos.getX()));
-		if (yField != null) yField.setValue(Integer.toString(newPos.getY()));
+		if (yField != null) yField.setValue(yFieldValue(parsed));
 		if (zField != null) zField.setValue(Integer.toString(newPos.getZ()));
 		setSuppressFieldUpdates.accept(false);
 

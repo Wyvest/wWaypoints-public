@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.WaypointCoordinateClipboardParser;
 import com.wwaypoints.client.compat.WidgetVisibility;
 
 import net.minecraft.client.gui.Font;
@@ -345,23 +346,7 @@ final class WaypointListCoordinateFields {
 	}
 
 	private static Double parseDynamicYOffset(String value) {
-		if (value == null) {
-			return null;
-		}
-		String raw = value.trim();
-		if (!raw.startsWith("~")) {
-			return null;
-		}
-		String offset = raw.substring(1).trim();
-		if (offset.isEmpty()) {
-			return 0.0;
-		}
-		try {
-			double parsed = Double.parseDouble(offset);
-			return Double.isFinite(parsed) ? parsed : null;
-		} catch (NumberFormatException ignored) {
-			return null;
-		}
+		return WaypointCoordinateClipboardParser.parseDynamicYOffset(value);
 	}
 
 	private static void applyCoordinateFieldPaste(WaypointListScreen screen, CoordinateFieldPaste paste) {

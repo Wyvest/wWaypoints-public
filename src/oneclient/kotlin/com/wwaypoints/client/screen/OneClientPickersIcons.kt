@@ -235,7 +235,7 @@ internal fun CustomIconPickerPopup(currentFilename: String?, onPick: (String) ->
             }
             importNote?.let { Text(it, color = PolyTheme.current.textColorSecondary, style = PolyTheme.typography.caption) }
         },
-    ) { tile, modifier -> PickerCustomIconImage(tile.id, modifier) }
+    ) { tile, modifier -> PickerCustomIconImage(tile.id, revision, modifier) }
 }
 
 /** Copies an image into the custom icons folder like the classic file drop; returns its saved name. */

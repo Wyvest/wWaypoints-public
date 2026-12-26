@@ -237,4 +237,15 @@ class XaeroImportTargetTest {
 	private static WaypointStorage.WorldLocation location(String name) {
 		return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, name);
 	}
+
+	@Test
+	void replacingFollowsTheSourceVisibilityBothWays() {
+		saveHome();
+		for (boolean disabled : new boolean[]{true, false}) {
+			var row = new XaeroWaypointParser.Parsed("Home", 1, 65, 2, 111, disabled);
+			XaeroWaypointImporter.importDimension(List.of(row), options(DuplicateMode.OVERWRITE_EXISTING), target, DIM);
+			assertEquals(disabled, target.load(DIM).data().waypoints().stream()
+				.filter(w -> w.getId().equals("w")).findFirst().orElseThrow().isHidden());
+		}
+	}
 }

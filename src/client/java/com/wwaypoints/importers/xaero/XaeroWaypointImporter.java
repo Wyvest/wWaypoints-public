@@ -623,9 +623,7 @@ public final class XaeroWaypointImporter {
 			waypoint.setColor(wp.rgb());
 		}
 		applyImportStyle(waypoint, options, preset, activeDimensionLoaded);
-		if (wp.disabled()) {
-			waypoint.setHidden(true);
-		}
+		waypoint.setHidden(wp.disabled());
 	}
 
 	private static void applyImportStyle(Waypoint waypoint, ImportOptions o, LabelPreset preset, boolean activeDimensionLoaded) {

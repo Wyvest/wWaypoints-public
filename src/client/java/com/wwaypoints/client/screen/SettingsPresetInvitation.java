@@ -35,11 +35,7 @@ final class SettingsPresetInvitation extends CompatAbstractWidget {
     }
 
     private void open() {
-        screen.searchState.updateQuery("", 0);
-        screen.page = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
-        screen.forceComposerStylist = false;
-        screen.contentScroll = 0;
-        screen.init();
+        SettingsSearchCoordinator.clearAndOpenPage(screen, SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST);
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {

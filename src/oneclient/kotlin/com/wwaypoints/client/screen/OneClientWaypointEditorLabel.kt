@@ -256,10 +256,7 @@ private fun clickSwatch(e: OneClientEditorEngine, pickers: EditorPickers, index:
         editSwatch(pickers, index)
         return
     }
-    OneClientEditor.act {
-        val hsv = com.wwaypoints.client.ColorUtil.rgbToHsv(WaypointListColorPickerController.quickColorSwatchRgb(it, index))
-        WaypointListColorPickerController.setCurrentHsv(it, hsv[0], hsv[1], hsv[2], it.selected != null || it.isBulkEditActive())
-    }
+    OneClientEditor.act { WaypointListColorPickerController.chooseQuickColor(it, index) }
 }
 
 private fun editSwatch(pickers: EditorPickers, index: Int) {

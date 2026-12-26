@@ -36,16 +36,21 @@ final class WaypointListColorPickerController {
 					openColorPresetEditor(screen, i);
 					return true;
 				}
-				float[] hsv = ColorUtil.rgbToHsv(WaypointListColorPickerController.quickColorSwatchRgb(screen, i));
-				setCurrentHsv(screen, hsv[0], hsv[1], hsv[2], screen.selected != null || screen.isBulkEditActive());
-				if (screen.selected == null && !screen.isBulkEditActive()) {
-					screen.createDraftStyleTouched = true;
-				}
-				screen.updateActionButtons();
+				chooseQuickColor(screen, i);
 				return true;
 			}
 		}
 		return false;
+	}
+
+	/** The player picked a swatch. Loading a color without a choice uses setCurrentHsv, which leaves a draft unedited. */
+	static void chooseQuickColor(WaypointListScreen screen, int index) {
+		float[] hsv = ColorUtil.rgbToHsv(quickColorSwatchRgb(screen, index));
+		setCurrentHsv(screen, hsv[0], hsv[1], hsv[2], screen.selected != null || screen.isBulkEditActive());
+		if (screen.selected == null && !screen.isBulkEditActive()) {
+			screen.createDraftStyleTouched = true;
+		}
+		screen.updateActionButtons();
 	}
 
 	static void openColorPresetEditor(WaypointListScreen screen, int index) {

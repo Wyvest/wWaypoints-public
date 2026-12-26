@@ -133,6 +133,7 @@ final class WaypointListMouseClickHandler {
 			if (entry != null) {
 				screen.pendingListBlankClick = false;
 				screen.clearTextInputFocus();
+				WaypointListMouseDragHandler.rememberGrabPoint(screen, entry, event.x(), event.y());
 				boolean startDrag = WaypointListSelectionController.onListEntryClick(screen, entry, event.x());
 				if (doubleClick && !UiInputUtil.isShiftDown() && !screen.isOverFoldControl(entry, event.x())) {
 					screen.draggingEntry = null;

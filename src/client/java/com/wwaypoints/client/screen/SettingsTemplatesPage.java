@@ -233,9 +233,9 @@ final class SettingsTemplatesPage {
 		}
 		new Thread(() -> {
 			TemplateImportExportService.syncLastNativeDialogDirFromConfig();
-			Path chosen = TemplateImportExportService.openTemplateFileDialog("Export Template", TemplateImportExportService.SAVE, defaultFile);
+			FileDialogPick chosen = TemplateImportExportService.openTemplateFileDialog("Export Template", TemplateImportExportService.SAVE, defaultFile);
 			mc.execute(() -> {
-				if (chosen == null) {
+				if (!chosen.isPicked()) {
 					screen.showStatus(Component.literal("Export canceled."), ChatFormatting.GRAY);
 					return;
 				}
@@ -292,7 +292,7 @@ final class SettingsTemplatesPage {
 		}
 		new Thread(() -> {
 			TemplateImportExportService.syncLastNativeDialogDirFromConfig();
-			Path chosen = TemplateImportExportService.openTemplateFileDialog("Import Template", TemplateImportExportService.LOAD, "");
+			Path chosen = TemplateImportExportService.openTemplateFileDialog("Import Template", TemplateImportExportService.LOAD, "").path();
 			mc.execute(() -> {
 				if (chosen == null) {
 					showImportStatus(screen, "Import canceled.", ChatFormatting.GRAY);

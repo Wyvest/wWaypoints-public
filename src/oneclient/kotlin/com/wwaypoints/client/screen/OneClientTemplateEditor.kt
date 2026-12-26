@@ -181,7 +181,7 @@ internal class TemplateEditorUi(
             TemplateImportExportService.syncLastNativeDialogDirFromConfig()
             val chosen = TemplateImportExportService.openTemplateFileDialog("Export Template", TemplateImportExportService.SAVE, defaultFile)
             mc.execute {
-                if (chosen == null) {
+                if (!chosen.isPicked) {
                     say("Export canceled.")
                     return@execute
                 }
@@ -206,7 +206,7 @@ internal class TemplateEditorUi(
         val mc = Minecraft.getInstance()
         Thread({
             TemplateImportExportService.syncLastNativeDialogDirFromConfig()
-            val chosen = TemplateImportExportService.openTemplateFileDialog("Import Template", TemplateImportExportService.LOAD, "")
+            val chosen = TemplateImportExportService.openTemplateFileDialog("Import Template", TemplateImportExportService.LOAD, "").path()
             mc.execute {
                 if (chosen == null) say("Import canceled.") else importPath(chosen)
             }

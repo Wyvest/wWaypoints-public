@@ -11,15 +11,15 @@ final class ExportFileUtil {
 	}
 
 	/**
-	 * The file to write for a save dialog result. The dialog only asked about the name it returned,
-	 * so adding the extension points at a file the player never agreed to replace.
+	 * The file to write for a save dialog result. It may replace an existing file only when the dialog
+	 * asked about that exact name, so not when the extension was added afterwards.
 	 */
 	record Target(Path path, boolean mayReplace) {
 	}
 
-	static Target saveTarget(Path chosen, String ext) {
-		Path output = ensureExtension(chosen, ext);
-		return new Target(output, output != null && output.equals(chosen));
+	static Target saveTarget(FileDialogPick chosen, String ext) {
+		Path output = ensureExtension(chosen.path(), ext);
+		return new Target(output, chosen.replaceConfirmed() && output.equals(chosen.path()));
 	}
 
 	/** Throws {@link java.nio.file.FileAlreadyExistsException} instead of replacing an unapproved file. */
@@ -36,7 +36,7 @@ final class ExportFileUtil {
 	}
 
 	static String alreadyExistsMessage(Path path) {
-		return path.getFileName() + " already exists. Choose another name, or select that file to replace it.";
+		return path.getFileName() + " already exists and was not replaced. Choose another name.";
 	}
 
 	static Path ensureExtension(Path path, String ext) {

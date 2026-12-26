@@ -21,9 +21,9 @@ final class TemplateLibraryImportExport {
 		Minecraft mc = screen.minecraftClient();
 		new Thread(() -> {
 			TemplateImportExportService.syncLastNativeDialogDirFromConfig();
-			Path chosen = TemplateImportExportService.openTemplateFileDialog("Export Template", TemplateImportExportService.SAVE, defaultFile);
+			FileDialogPick chosen = TemplateImportExportService.openTemplateFileDialog("Export Template", TemplateImportExportService.SAVE, defaultFile);
 			mc.execute(() -> {
-				if (chosen == null) {
+				if (!chosen.isPicked()) {
 					screen.setStatus("Export canceled.", UiTheme.TEXT_MUTED);
 					return;
 				}
@@ -48,7 +48,7 @@ final class TemplateLibraryImportExport {
 		Minecraft mc = screen.minecraftClient();
 		new Thread(() -> {
 			TemplateImportExportService.syncLastNativeDialogDirFromConfig();
-			Path chosen = TemplateImportExportService.openTemplateFileDialog("Import Template", TemplateImportExportService.LOAD, "");
+			Path chosen = TemplateImportExportService.openTemplateFileDialog("Import Template", TemplateImportExportService.LOAD, "").path();
 			mc.execute(() -> {
 				importTemplatePath(screen, chosen);
 			});

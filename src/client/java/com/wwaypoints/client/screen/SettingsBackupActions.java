@@ -54,11 +54,11 @@ final class SettingsBackupActions {
         new Thread(() -> {
             try {
                 BackupFileDialog.syncLastNativeDialogDirFromConfig();
-                Path chosen = BackupFileDialog.openSettingsFileDialog(restore ? "Restore complete wWaypoints backup" : "Back up all wWaypoints data",
+                FileDialogPick chosen = BackupFileDialog.openSettingsFileDialog(restore ? "Restore complete wWaypoints backup" : "Back up all wWaypoints data",
                     restore ? 0 : 1, restore ? null : "wwaypoints-backup-" + LocalDate.now() + ".zip");
-                if (chosen == null) { mc.execute(() -> status.show(Component.literal("Canceled."), ChatFormatting.GRAY)); return; }
+                if (!chosen.isPicked()) { mc.execute(() -> status.show(Component.literal("Canceled."), ChatFormatting.GRAY)); return; }
                 if (restore) {
-                    mc.execute(() -> restoreSelectedBackup(restored, chosen));
+                    mc.execute(() -> restoreSelectedBackup(restored, chosen.path()));
                 } else {
                     ExportFileUtil.Target output = ExportFileUtil.saveTarget(chosen, ".zip");
                     // Take a coherent explicit snapshot while client-thread mutations are paused.

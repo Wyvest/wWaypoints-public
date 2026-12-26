@@ -119,11 +119,19 @@ class ChatCoordinateServiceTest {
 	@Test
 	void neverTakesWholeNumbersOutOfDecimalCoordinates() {
 		for (String text : List.of("(12.5, 64, -30)", "12.55 -64 30", "12 64.5 -30", "12, 64, -30.5", "12.5 -30",
-			"-12 30.25", "12.5 64.0 -30.5")) {
+			"-12 30.25", "12.5 64.0 -30.5",
+			".5, 64, -30", "(-.5, 64, -30)", "(12.1234567890123, 64, -30)", "12.1234567890123   ,   64 -30",
+			"x: -12.5 y: 64 z: -30", "x: 12 y: 64.5 z: -30", "x=12 z=-30.5", "x: .5 y: 64 z: -30")) {
 			assertNull(ChatCoordinateService.find(text), text);
 		}
 		assertCoordinates("Meet at 10, 20, 30.", 10, 20, 30);
 		assertCoordinates("Meet at -10 / 30.", -10, null, 30);
 		assertCoordinates("On 1.21 meet at 10 20 30", 10, 20, 30);
+		assertCoordinates("On 1.21.11 meet at 10 20 30", 10, 20, 30);
+		assertCoordinates("Meet at...10 20 30", 10, 20, 30);
+		assertCoordinates("10 20 30 1.5 blocks away", 10, 20, 30);
+		assertCoordinates("Base x: -10 y: 64 z: 30.", -10, 64, 30);
+		assertCoordinates("Base x: -10 z: 30. Bring 2.5 stacks", -10, null, 30);
+		assertCoordinates("Paid 1.5\n10 20 30", 10, 20, 30);
 	}
 }

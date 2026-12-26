@@ -22,6 +22,20 @@ class SettingsSearchUtilTest {
 	}
 
 	@Test
+	void templateTransferSearchesOfferTemplates() {
+		var entries = new java.util.ArrayList<SettingsSearchEntry>();
+		SettingsSearchIndex.addSyntheticEntries(entries);
+		for (String query : List.of("import template", "export template", "export templates", ".wtemplate")) {
+			var results = SettingsSearchIndex.results(entries, query);
+			assertFalse(results.isEmpty(), query);
+			assertEquals("Open Templates", results.get(0).entry().label(), query);
+		}
+		for (String query : List.of("import", "export")) {
+			assertEquals(SettingsScreen.Page.IMPORT, SettingsSearchIndex.results(entries, query).get(0).entry().page(), query);
+		}
+	}
+
+	@Test
 	void normalizeQueryTrimsAndLowercasesOnly() {
 		assertEquals("label style", SettingsSearchUtil.normalizeQuery("  LaBeL Style  "));
 		assertEquals("", SettingsSearchUtil.normalizeQuery(null));

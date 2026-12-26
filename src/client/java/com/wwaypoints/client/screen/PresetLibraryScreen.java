@@ -72,6 +72,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		this.clearWidgets();
 		myPresetRowWidgets.clear();
 		myPresetTooltips.clear();
+		if (renameBox != null && editingPresetId != null) renameDraft.capture(renameBox);
 		renameBox = null;
 		createNameBox = null;
 		duplicateNameBox = null;
@@ -104,14 +105,13 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		if (preset == null || preset.id == null || !preset.id.equals(editingPresetId)) {
 			return;
 		}
-		String renameValue = preset.name != null ? preset.name : "";
+		String savedName = preset.name != null ? preset.name : "";
+		String renameValue = renameDraft.textOr(savedName);
 		int inlineRenameW = Math.min(renameW, Math.max(Math.min(118, renameW), uiFont().width(renameValue) + 34));
 		renameBox = new EditBox(uiFont(), layout.nameX() - 4, rowY + layout.renameYOffset(MY_PRESET_ROW_H, NAME_FIELD_H), inlineRenameW, NAME_FIELD_H, Component.literal("Preset name"));
 		renameBox.setMaxLength(64);
 		renameBox.setBordered(true);
-		renameBox.setValue(renameValue);
-		renameBox.setCursorPosition(renameBox.getValue().length());
-		renameBox.setHighlightPos(renameBox.getCursorPosition());
+		renameDraft.restore(renameBox, savedName);
 		registerMyPresetRowWidget(preset, renameBox);
 		addLibraryWidget(renameBox);
 		this.setFocused(renameBox);
@@ -495,21 +495,24 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 
 	private void beginInlineRename(LabelPreset preset) {
 		if (preset == null || preset.id == null) return;
+		commitInlineRename();
 		draggingPresetId = null;
 		editingPresetId = preset.id;
 		this.init();
 	}
 
 	void commitInlineRename() {
-		if (editingPresetId == null || renameBox == null) {
-			editingPresetId = null;
+		if (editingPresetId == null) {
 			renameBox = null;
 			return;
 		}
-		String value = renameBox.getValue() != null ? renameBox.getValue().trim() : "";
+		// The field does not exist while its row is scrolled out of view.
+		if (renameBox != null) renameDraft.capture(renameBox);
+		String value = renameDraft.textOr("").trim();
 		String id = editingPresetId;
 		editingPresetId = null;
 		renameBox = null;
+		renameDraft.clear();
 		if (!value.isEmpty()) {
 			LabelPresetStore.renamePreset(id, value);
 		}
@@ -519,6 +522,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	private void cancelInlineRename() {
 		editingPresetId = null;
 		renameBox = null;
+		renameDraft.clear();
 		this.init();
 	}
 

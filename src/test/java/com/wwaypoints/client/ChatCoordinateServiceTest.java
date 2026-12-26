@@ -115,4 +115,15 @@ class ChatCoordinateServiceTest {
 		assertEquals(y, coordinates.y());
 		assertEquals(z, coordinates.z());
 	}
+
+	@Test
+	void neverTakesWholeNumbersOutOfDecimalCoordinates() {
+		for (String text : List.of("(12.5, 64, -30)", "12.55 -64 30", "12 64.5 -30", "12, 64, -30.5", "12.5 -30",
+			"-12 30.25", "12.5 64.0 -30.5")) {
+			assertNull(ChatCoordinateService.find(text), text);
+		}
+		assertCoordinates("Meet at 10, 20, 30.", 10, 20, 30);
+		assertCoordinates("Meet at -10 / 30.", -10, null, 30);
+		assertCoordinates("On 1.21 meet at 10 20 30", 10, 20, 30);
+	}
 }

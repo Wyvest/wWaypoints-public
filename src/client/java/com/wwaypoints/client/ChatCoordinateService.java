@@ -20,8 +20,13 @@ public final class ChatCoordinateService {
 	private static final Pattern LABEL_X = Pattern.compile("(?i)\\bx\\s*[:=]\\s*([+-]?\\d+)");
 	private static final Pattern LABEL_Y = Pattern.compile("(?i)\\by\\s*[:=]\\s*([+-]?\\d+)");
 	private static final Pattern LABEL_Z = Pattern.compile("(?i)\\bz\\s*[:=]\\s*([+-]?\\d+)");
-	private static final Pattern TRIPLE_INT = Pattern.compile("([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)");
-	private static final Pattern DOUBLE_INT = Pattern.compile("([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)");
+	// A tuple starts and ends on whole numbers, and never picks integers out of a list with decimals.
+	private static final String TUPLE_START = "(?:(?<![\\d+-])|(?=[+-]))(?<!\\d\\.)(?<!\\d\\.\\d{1,9}[\\s,/|;]{1,4})";
+	private static final String TUPLE_END = "(?!\\.?\\d)";
+	private static final Pattern TRIPLE_INT = Pattern.compile(
+		TUPLE_START + "([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)" + TUPLE_END);
+	private static final Pattern DOUBLE_INT = Pattern.compile(
+		TUPLE_START + "([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)" + TUPLE_END + "(?![\\s,/|;]+[+-]?\\d+\\.\\d)");
 	private static final Pattern GROUPED_NUMBER = Pattern.compile("(?<!\\d)(?<!\\d,)[+-]?\\d{1,3}(?:,\\d{3})+(?!\\d|,\\d)");
 
 	private ChatCoordinateService() {

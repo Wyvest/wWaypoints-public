@@ -638,7 +638,10 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	BlockPos readPosFromFields() {
-		return WaypointListCoordinateFields.readPos(xField, yField, zField, selected == null && createHintsActive, createHintX, createHintY, createHintZ, selected != null ? selected.getY() : null);
+		BlockPos standing = this.minecraft != null && this.minecraft.player != null
+			? WaypointsClient.standingWaypointPos(this.minecraft.player) : null;
+		return WaypointListCoordinateFields.readPos(xField, yField, zField, selected == null && createHintsActive, createHintX, createHintY, createHintZ,
+			WaypointListCoordinateFields.dynamicYFallback(selected, createHintsActive, standing));
 	}
 
 	void updateActionButtons() {

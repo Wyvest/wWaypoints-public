@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointCoordinateClipboardParser;
 import com.wwaypoints.client.compat.WidgetVisibility;
 
@@ -252,6 +253,12 @@ final class WaypointListCoordinateFields {
 			return hint;
 		}
 		return "";
+	}
+
+	/** The height to store while Y follows the player, or null to use the draft's hint. */
+	static Integer dynamicYFallback(Waypoint selected, boolean hintsActive, BlockPos standing) {
+		if (selected != null) return selected.getY();
+		return hintsActive || standing == null ? null : standing.getY();
 	}
 
 	private static int dynamicYOrHintY(Integer dynamicYFallback, String hint) {

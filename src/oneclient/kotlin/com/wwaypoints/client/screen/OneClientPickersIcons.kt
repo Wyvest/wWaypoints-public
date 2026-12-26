@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,9 +55,7 @@ import org.polyfrost.design.ui.components.TooltipBox
 import org.polyfrost.design.ui.components.contextMenu
 import org.polyfrost.design.ui.components.selectableCard
 import org.polyfrost.design.ui.theme.PolyTheme
-import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.util.Locale
 import kotlinx.coroutines.delay
 
@@ -179,11 +178,13 @@ internal fun CustomIconPickerPopup(currentFilename: String?, onPick: (String) ->
     val files = remember(revision) { CustomIcons.listAvailable().map { IconTile(it, it, it.lowercase(Locale.ROOT)) } }
     var importPath by remember { mutableStateOf("") }
     var importNote by remember { mutableStateOf<String?>(null) }
+    var imported by remember { mutableStateOf<String?>(null) }
     fun runImport() {
         val name = importIcon(importPath)
         importNote = if (name != null) "Imported $name" else "Could not import that file"
         if (name != null) {
             importPath = ""
+            imported = name
             revision++
         }
     }
@@ -196,7 +197,8 @@ internal fun CustomIconPickerPopup(currentFilename: String?, onPick: (String) ->
         emptyText = if (files.isEmpty()) "Drag image files into the custom icons folder, or use Import." else "No matches.",
         baseCell = 32,
         tiles = files,
-        current = currentFilename,
+        current = imported ?: currentFilename,
+        reveal = imported,
         pinnedIds = { config().pinnedCustomIcons.orEmpty().map { it.trim() }.filter { it.isNotEmpty() } },
         canPin = { true },
         alwaysFirst = null,
@@ -236,12 +238,10 @@ internal fun CustomIconPickerPopup(currentFilename: String?, onPick: (String) ->
     ) { tile, modifier -> PickerCustomIconImage(tile.id, modifier) }
 }
 
-/** Copies an image into the custom icons folder like the classic file drop; returns its name. */
+/** Copies an image into the custom icons folder like the classic file drop; returns its saved name. */
 private fun importIcon(rawPath: String): String? = runCatching {
     val src = Path.of(rawPath.trim().trim('"'))
-    val name = src.fileName.toString()
-    if (!Files.isRegularFile(src) || !CustomIconFiles.isSupportedImageName(name)) return@runCatching null
-    Files.copy(src, ModPaths.ensureCustomIconsDir().resolve(name), StandardCopyOption.REPLACE_EXISTING)
+    val name = CustomIconFiles.importImage(src, ModPaths.ensureCustomIconsDir()) ?: return@runCatching null
     CustomIcons.invalidate(name)
     invalidateCustomIconImages()
     name
@@ -258,6 +258,7 @@ private fun IconGridDialog(
     baseCell: Int,
     tiles: List<IconTile>,
     current: String?,
+    reveal: String? = null,
     pinnedIds: () -> List<String>,
     canPin: (String) -> Boolean,
     alwaysFirst: IconTile?,
@@ -333,6 +334,11 @@ private fun IconGridDialog(
         } else {
             // Keep the scroll position, but discard CardGrid's placement animations when zoom reflows the rows.
             val gridState = rememberLazyGridState()
+            LaunchedEffect(reveal) {
+                val index = ordered.indexOfFirst { it.id == reveal }
+                // Each group starts with a header, which is a grid entry of its own.
+                if (index >= 0) gridState.scrollToItem(index + ordered.take(index + 1).distinctBy { it.id in topIds }.size)
+            }
             key(tileSize) {
                 CardGrid(
                     items = ordered,

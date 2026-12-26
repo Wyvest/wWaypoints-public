@@ -1,9 +1,15 @@
 package com.wwaypoints.client.label;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CustomIconFilesTest {
@@ -22,5 +28,34 @@ class CustomIconFilesTest {
 		assertTrue(CustomIconFiles.isSupportedImageName("marker.tga"));
 		assertFalse(CustomIconFiles.isSupportedImageName("marker.webp"));
 		assertFalse(CustomIconFiles.isSupportedImageName("marker"));
+	}
+
+	@Test
+	void importingATakenNameKeepsTheOldIconAndSavesTheNewOneUnderAFreeName(@TempDir Path root) throws IOException {
+		Path icons = Files.createDirectory(root.resolve("icons"));
+		Path downloads = Files.createDirectory(root.resolve("downloads"));
+		Files.writeString(icons.resolve("marker.png"), "old");
+		Path source = Files.writeString(downloads.resolve("marker.png"), "new");
+
+		assertEquals("marker (2).png", CustomIconFiles.importImage(source, icons));
+		assertEquals("marker (3).png", CustomIconFiles.importImage(source, icons));
+		assertEquals("old", Files.readString(icons.resolve("marker.png")));
+		assertEquals("new", Files.readString(icons.resolve("marker (2).png")));
+		assertTrue(CustomIconFiles.isLocalImageFilename("marker (2).png"));
+	}
+
+	@Test
+	void importKeepsAFreeNameAndIgnoresFilesThatAreNotImages(@TempDir Path root) throws IOException {
+		Path icons = Files.createDirectory(root.resolve("icons"));
+		Path source = Files.writeString(root.resolve("team.flag.gif"), "image");
+
+		assertEquals("team.flag.gif", CustomIconFiles.importImage(source, icons));
+		assertNull(CustomIconFiles.importImage(Files.writeString(root.resolve("notes.txt"), "text"), icons));
+		assertNull(CustomIconFiles.importImage(root.resolve("missing.png"), icons));
+		assertNull(CustomIconFiles.importImage(null, icons));
+		assertEquals("team.flag.gif", CustomIconFiles.importImage(icons.resolve("team.flag.gif"), icons));
+		try (var saved = Files.list(icons)) {
+			assertEquals(1, saved.count(), "An icon already in the folder is not copied again");
+		}
 	}
 }

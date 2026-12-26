@@ -1,0 +1,32 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.wwaypoints.legacy.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ClientChatMixin",
+    "ClientPayloadMixin",
+    "ControlsExtrasMixin",
+    "GameRendererWorldMixin",
+    "InGameHudMixin",
+    "KeyBindingModifierMixin",
+    "KeyBindingOrderMixin",
+    "KeyBindingStateAccessor",
+    "KeyboardInputToggleSneakMixin",
+    "LegacyGameRendererInvoker",
+    "LocalPlayerChatMixin",
+    "MinecraftStopMixin",
+    "MinecraftSyncMixin",
+    "MinecraftUseMixin",
+    "NickHiderNameMixin",
+    "NickHiderPlayerInfoMixin",
+    "NickHiderTabMixin",
+    "SignEditorMixin",
+    "SignEditScreenPrivacyMixin",
+    "ToastOverlayMixin",
+    "ToggleSneakUseBlockMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

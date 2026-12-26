@@ -56,6 +56,8 @@ final class SettingsExtrasPage {
 					cfg.nickHider = v;
 					WaypointsClient.saveConfig();
 				}, () -> ExtraFeatures.enabled(cfg));
+			// 1.8.9 draws no potion effects on the HUD at all, so there is nothing for this to reveal there.
+			//? if !ornithe {
 			y = SettingsContentRows.addToggleRow(screen,
 				y,
 				btnH,
@@ -69,6 +71,7 @@ final class SettingsExtrasPage {
 				},
 				() -> ExtraFeatures.enabled(cfg)
 			);
+			//?}
 			y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 			SettingsToggleSneakSection.build(screen, cfg, y, btnH, rowGap);
 		}

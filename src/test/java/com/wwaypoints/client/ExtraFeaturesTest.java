@@ -7,7 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+//? if !ornithe {
 import net.minecraft.client.OptionInstance;
+//?}
 import net.minecraft.client.Options;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
@@ -158,7 +160,9 @@ final class ExtraFeaturesTest {
         Unsafe unsafe = (Unsafe) unsafeField.get(null);
         Options options = (Options) unsafe.allocateInstance(Options.class);
         set(options, Options.class, "keyMappings", mappings);
+        //? if !ornithe {
         set(options, Options.class, "toggleCrouch", OptionInstance.createBoolean("key.sneak", true));
+        //?}
         Minecraft client = (Minecraft) unsafe.allocateInstance(Minecraft.class);
         set(client, Minecraft.class, "options", options);
         return client;

@@ -1,5 +1,6 @@
 package com.wwaypoints.client;
 
+//? if !ornithe
 import com.mojang.realmsclient.dto.RealmsServer;
 import net.minecraft.client.multiplayer.ServerData;
 
@@ -9,11 +10,13 @@ public final class RealmConnectionContext {
 
 	private RealmConnectionContext() { }
 
+	//? if !ornithe {
 	public static void remember(RealmsServer server) {
 		if (server != null) {
 			lastRealm = new RealmInfo(server.id, clean(server.name), clean(server.owner));
 		}
 	}
+	//?}
 
 	public static void clear() {
 		lastRealm = null;

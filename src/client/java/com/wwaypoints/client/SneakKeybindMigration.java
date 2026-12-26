@@ -46,6 +46,8 @@ public final class SneakKeybindMigration {
     }
 
     private static boolean isUnbound(String key) {
+        //? if ornithe
+        /*if ("0".equals(key)) return true; // 1.8.9 saves an unbound key as code 0*/
         return key == null || key.isBlank() || UNBOUND.equals(key.split(":", 2)[0]);
     }
 

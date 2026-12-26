@@ -11,7 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GifFramesTest {
 	private static final int RED = 0xFFFF0000;
@@ -62,6 +64,20 @@ class GifFramesTest {
 
 		assertEquals(2, frames.get(0).getWidth());
 		assertEquals(2, frames.get(0).getHeight());
+	}
+
+	@Test
+	void theLimitCountsAllFramesTogether() throws IOException {
+		assertTrue(GifFrames.fitsBudget(512, 512, 128));
+		assertFalse(GifFrames.fitsBudget(512, 512, 129));
+		assertFalse(GifFrames.fitsBudget(65_535, 65_535, Integer.MAX_VALUE));
+
+		int[] patch = {0, 0, 2, 2, 0};
+		List<BufferedImage> frames = GifFrames.load(stream(gif(4096, 4096, patch, patch, patch)),
+			(index, image, delay) -> image, image -> { });
+
+		assertEquals(3, frames.size(), "A larger animation still displays");
+		for (BufferedImage frame : frames) assertEquals(2, frame.getWidth());
 	}
 
 	private static MemoryCacheImageInputStream stream(byte[] gif) {

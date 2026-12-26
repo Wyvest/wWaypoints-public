@@ -21,7 +21,8 @@ final class GifFrames {
 	/** Some encoders write a 0 ms delay; browsers normalise tiny delays to 100 ms. */
 	static final int MIN_FRAME_DELAY_MS = 20;
 	static final int DEFAULT_GIF_DELAY_MS = 100;
-	private static final long MAX_SCREEN_PIXELS = 4096L * 4096L;
+	/** Pixels of all full-size frames together, about 128 MiB per copy. */
+	private static final long MAX_CANVAS_PIXELS = 32L * 1024 * 1024;
 
 	private GifFrames() {
 	}
@@ -57,7 +58,7 @@ final class GifFrames {
 			IIOMetadata meta = reader.getImageMetadata(i);
 			GifFrameMeta gm = parseGifFrameMeta(meta);
 			if (canvas == null) {
-				canvas = canvas(reader.getStreamMetadata(), frameImg.getWidth() + gm.left, frameImg.getHeight() + gm.top);
+				canvas = canvas(reader.getStreamMetadata(), frameImg.getWidth() + gm.left, frameImg.getHeight() + gm.top, n);
 			}
 			// Snapshot before painting if the next disposal might restore-previous.
 			if ("restoreToPrevious".equalsIgnoreCase(gm.disposal)) {
@@ -85,19 +86,25 @@ final class GifFrames {
 		}
 	}
 
-	/** The GIF's declared size, because the first frame may cover only part of it, but never less than that frame. */
-	private static BufferedImage canvas(IIOMetadata meta, int width, int height) {
+	/**
+	 * The GIF's declared size, because the first frame may cover only part of it, but never less than that frame.
+	 * Every frame is kept at this size, so an animation too large in total stays at its first frame's size.
+	 */
+	private static BufferedImage canvas(IIOMetadata meta, int width, int height, int frames) {
 		if (meta != null) {
 			Node root = meta.getAsTree("javax_imageio_gif_stream_1.0");
 			int screenWidth = Math.max(width, intAttr(root, "LogicalScreenDescriptor", "logicalScreenWidth", 0));
 			int screenHeight = Math.max(height, intAttr(root, "LogicalScreenDescriptor", "logicalScreenHeight", 0));
-			// A damaged header can declare up to 65535 x 65535 pixels.
-			if ((long)screenWidth * screenHeight <= MAX_SCREEN_PIXELS) {
+			if (fitsBudget(screenWidth, screenHeight, frames)) {
 				width = screenWidth;
 				height = screenHeight;
 			}
 		}
 		return new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+	}
+
+	static boolean fitsBudget(int width, int height, int frames) {
+		return (long)width * height <= MAX_CANVAS_PIXELS / Math.max(1, frames);
 	}
 
 	private static GifFrameMeta parseGifFrameMeta(IIOMetadata meta) {

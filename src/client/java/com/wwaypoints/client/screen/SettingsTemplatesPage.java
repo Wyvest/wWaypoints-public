@@ -254,6 +254,10 @@ final class SettingsTemplatesPage {
 		}, "wwaypoints-template-settings-export-dialog").start();
 	}
 
+	static boolean importModalOpen(SettingsScreen screen) {
+		return visiblePage(screen) && screen.templatesImportModalOpen;
+	}
+
 	static void openImportModal(SettingsScreen screen) {
 		if (screen == null) {
 			return;

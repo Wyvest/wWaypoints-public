@@ -74,6 +74,7 @@ final class SettingsSearchCoordinator {
 
 	static void openResult(SettingsScreen screen, SettingsSearchEntry entry) {
 		if (entry != null && entry.page() != null) {
+			SettingsExtensions.clearActive(screen);
 			if (entry.page() == SettingsScreen.Page.HOPLITE_EXTRAS
 				&& SettingsToggleSneakSection.isAdvancedResult(entry.section(), entry.label())) {
 				screen.toggleSneakDisclosure.reveal();

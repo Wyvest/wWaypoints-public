@@ -50,6 +50,8 @@ final class WaypointListMouseClickHandler {
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
 			if (screen.isMouseOverList(event.x(), event.y())) {
 				ListEntry entry = screen.entryAt(event.x(), event.y());
+				// Finish a typed value while its own waypoint is still selected, as a left click does.
+				screen.clearTextInputFocus();
 				if (entry == null) {
 					screen.clearMultiSelection();
 					if (screen.selected != null) {

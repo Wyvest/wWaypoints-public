@@ -27,7 +27,7 @@ public final class QuickWaypointController {
 		Logger logger();
 	}
 
-	private enum TapResult {
+	enum TapResult {
 		NONE,
 		CREATED_NORMAL,
 		REMOVED_NORMAL,
@@ -59,6 +59,7 @@ public final class QuickWaypointController {
 	private long hoverPosLong;
 	private boolean hoverValid;
 	private boolean hoverRemovalOnly;
+	/** This press is used up: moving the cursor must not start painting. */
 	private boolean removalOnlyPress;
 	private long lastPaintPosLong;
 	private boolean hasLastPaintPos;
@@ -385,20 +386,8 @@ public final class QuickWaypointController {
 				return TapResult.NONE;
 			}
 			if (existing.getType() == Waypoint.Type.NORMAL) {
-				Waypoint openClump = waypointManager.getSingleAdjacentOpenClump(pos);
-				if (openClump != null && (!allowClumpInteraction || !context.allowsWaypointInWaypointMenuNavigationScope(openClump.getId()))) {
-					openClump = null;
-				}
-				if (openClump != null && !isProtected(openClump)) {
-					String name = existing.getName() != null ? existing.getName() : "";
-					waypointManager.removeWaypoint(existing);
-					waypointManager.addMemberToClump(openClump, pos, name);
-					context.saveWaypoints();
-					return TapResult.MOVED_INTO_CLUMP;
-				}
-				waypointManager.removeWaypoint(existing);
-				context.saveWaypoints();
-				return TapResult.REMOVED_NORMAL;
+				TapResult result = tapNormal(existing, pos, allowClumpInteraction);
+				return result == TapResult.LOCKED ? showLocked(client) : result;
 			}
 			return TapResult.NONE;
 		}
@@ -429,6 +418,27 @@ public final class QuickWaypointController {
 			context.notifyWaypointMenuNavigationChangedIfOpen();
 		}
 		return TapResult.CREATED_NORMAL;
+	}
+
+	TapResult tapNormal(Waypoint existing, BlockPos pos, boolean allowClumpInteraction) {
+		WaypointManager waypointManager = context.waypointManager();
+		Waypoint openClump = waypointManager.getSingleAdjacentOpenClump(pos);
+		if (openClump != null && (!allowClumpInteraction || !context.allowsWaypointInWaypointMenuNavigationScope(openClump.getId()))) {
+			openClump = null;
+		}
+		if (openClump != null && isProtected(openClump)) {
+			if (!openClump.isLocked()) {
+				// The tap meant to move this waypoint into the clump. Dragging on must not erase it either.
+				removalOnlyPress = true;
+				return TapResult.LOCKED;
+			}
+			openClump = null;
+		}
+		String name = existing.getName() != null ? existing.getName() : "";
+		waypointManager.removeWaypoint(existing);
+		if (openClump != null) waypointManager.addMemberToClump(openClump, pos, name);
+		context.saveWaypoints();
+		return openClump != null ? TapResult.MOVED_INTO_CLUMP : TapResult.REMOVED_NORMAL;
 	}
 
 	/** Honors folder and group locks, except for what this press itself just created there. */

@@ -183,4 +183,45 @@ class QuickWaypointSharingTest {
 		assertFalse(manager.getClumpData(clump.getId()).contains(BlockPos.ZERO));
 		assertTrue(manager.getClumpData(clump.getId()).contains(new BlockPos(1, 0, 0)));
 	}
+
+	@Test
+	void tappingBesideAClumpInALockedContainerChangesNothing() throws Exception {
+		for (boolean group : new boolean[]{false, true}) {
+			WaypointManager manager = new WaypointManager();
+			BlockPos clumpPos = new BlockPos(60, 70, 60), pos = clumpPos.east();
+			Waypoint clump = manager.createWaypoint(clumpPos, "", 0, "", false, Waypoint.Type.CLUMP);
+			manager.addMemberToClump(clump, clumpPos, "");
+			Waypoint normal = manager.createWaypoint(pos, "Home", 0, "", false, Waypoint.Type.NORMAL);
+			Waypoint container = group ? manager.createEmptyGroup("Locked", clumpPos, 0) : manager.createEmptyFolder("Locked", 0);
+			assertTrue(group ? manager.addMemberToGroup(container, clump) : manager.addMemberToFolder(container, clump));
+			container.setLocked(true);
+			AtomicInteger saves = new AtomicInteger();
+			var controller = controller(manager, new AtomicInteger(), saves, () -> {});
+
+			assertEquals(QuickWaypointController.TapResult.LOCKED, controller.tapNormal(normal, pos, true));
+			assertSame(normal, manager.getById(normal.getId()));
+			assertSame(clump, manager.getById(clump.getId()));
+			assertEquals(1, manager.getClumpData(clump.getId()).size());
+			assertEquals(0, saves.get());
+
+			// A clump that is itself locked still only loses the waypoint beside it.
+			clump.setLocked(true);
+			assertEquals(QuickWaypointController.TapResult.REMOVED_NORMAL, controller.tapNormal(normal, pos, true));
+			assertNull(manager.getById(normal.getId()));
+			assertEquals(1, manager.getClumpData(clump.getId()).size());
+		}
+	}
+
+	@Test
+	void tappingBesideAnUnlockedClumpStillMovesTheWaypointIn() {
+		WaypointManager manager = new WaypointManager();
+		BlockPos clumpPos = new BlockPos(70, 70, 70), pos = clumpPos.east();
+		Waypoint clump = manager.createWaypoint(clumpPos, "", 0, "", false, Waypoint.Type.CLUMP);
+		manager.addMemberToClump(clump, clumpPos, "");
+		Waypoint normal = manager.createWaypoint(pos, "Home", 0, "", false, Waypoint.Type.NORMAL);
+		var controller = controller(manager, new AtomicInteger(), new AtomicInteger(), () -> {});
+		assertEquals(QuickWaypointController.TapResult.MOVED_INTO_CLUMP, controller.tapNormal(normal, pos, true));
+		assertNull(manager.getById(normal.getId()));
+		assertEquals("Home", manager.getClumpData(clump.getId()).getMembersByPos().get(pos).name());
+	}
 }

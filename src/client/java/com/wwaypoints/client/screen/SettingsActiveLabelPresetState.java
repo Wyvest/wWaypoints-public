@@ -121,6 +121,7 @@ final class SettingsActiveLabelPresetState {
 		SettingsComposerContextMenu.closeImmediate(screen);
 		screen.composerPresetRenameActive = false;
 		screen.composerPresetRenameBox = null;
+		screen.composerPresetRenameDraft = null;
 		screen.composerSelection.clear();
 		screen.composerSelectedKind = "";
 		screen.composerSelectionNeedsInitOnRelease = false;

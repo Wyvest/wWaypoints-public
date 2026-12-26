@@ -36,15 +36,9 @@ final class SettingsComposerPresetActions {
 				.withCompactChrome();
 			screen.composerPresetRenameBox.setMaxLength(64);
 			screen.composerPresetRenameBox.setBordered(false);
-			screen.composerPresetRenameBox.setValue(preset.name != null ? preset.name : "");
-			screen.composerPresetRenameBox.setResponder(v -> {
-				LabelPreset current = screen.activeLabelPreset;
-				String n = v != null ? v.trim() : "";
-				if (current != null && !n.isEmpty() && !n.equals(current.name)) {
-					LabelPresetStore.renamePreset(current.id, n);
-					current.name = n;
-				}
-			});
+			String draft = screen.composerPresetRenameDraft;
+			screen.composerPresetRenameBox.setValue(draft != null ? draft : preset.name != null ? preset.name : "");
+			screen.composerPresetRenameBox.setResponder(v -> screen.composerPresetRenameDraft = v);
 			screen.composerAddRenderableWidget(screen.composerPresetRenameBox);
 			screen.composerPresetRenameBox.setFocused(true);
 			screen.focusSettingsWidget(screen.composerPresetRenameBox);
@@ -70,6 +64,7 @@ final class SettingsComposerPresetActions {
 			if (preset != null) {
 				presetDropdown.onHeaderDoubleClick(() -> {
 					screen.composerPresetRenameActive = true;
+					screen.composerPresetRenameDraft = null;
 					screen.init();
 				});
 			}
@@ -84,6 +79,23 @@ final class SettingsComposerPresetActions {
 		});
 		screen.putTip(library, "Return to Waypoint Presets");
 		screen.composerAddRenderableWidget(library);
+	}
+
+	static void exitPresetRename(SettingsScreen screen, boolean commit) {
+		if (!screen.composerPresetRenameActive) return;
+		LabelPreset preset = screen.activeLabelPreset;
+		String name = commit && preset != null ? changedPresetName(screen.composerPresetRenameDraft, preset.name) : null;
+		if (name != null) LabelPresetStore.renamePreset(preset.id, name);
+		screen.composerPresetRenameActive = false;
+		screen.composerPresetRenameDraft = null;
+		screen.composerPresetRenameBox = null;
+		screen.init();
+	}
+
+	/** The name to save for a typed draft, or null when nothing usable changed. */
+	static String changedPresetName(String draft, String savedName) {
+		String name = LabelPresetStore.normalizePresetName(draft);
+		return name.isEmpty() || name.equals(savedName) ? null : name;
 	}
 
 	static void buildDetachedLabelPresetBar(SettingsScreen screen, int selectorX, int manageX, int right, int y, int h) {

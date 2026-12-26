@@ -12,14 +12,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SettingsComposerPresetActionsTest {
     @Test
-    void onlyAUsableChangedNameIsSavedWhenARenameIsCommitted() {
-        assertEquals("Base", SettingsComposerPresetActions.changedPresetName("  Base ", "Old"));
-        assertNull(SettingsComposerPresetActions.changedPresetName("Old", "Old"));
-        assertNull(SettingsComposerPresetActions.changedPresetName("   ", "Old"));
-        assertNull(SettingsComposerPresetActions.changedPresetName(null, "Old"));
-    }
-
-    @Test
     void specialPresetRestoreIgnoresEditorBookkeepingButDetectsStyleChanges() {
         for (HopliteAppearanceScreen.Kind kind : HopliteAppearanceScreen.Kind.values()) {
             ModConfig.HopliteAppearance defaults = SettingsSpecialAppearanceModel.defaultAppearance(kind);

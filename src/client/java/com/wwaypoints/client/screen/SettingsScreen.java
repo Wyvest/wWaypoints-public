@@ -225,7 +225,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    /** Rename mode for the preset selector header. When ON, the dropdown is replaced by an EditBox. */
    boolean composerPresetRenameActive = false;
    EditBox composerPresetRenameBox = null;
-   String composerPresetRenameDraft = null;
+   final InlineRenameDraft composerPresetRenameDraft = new InlineRenameDraft();
    float composerCanvasZoom = 1.0F;
    float composerCanvasPanX = 0.0F;
    float composerCanvasPanY = 0.0F;

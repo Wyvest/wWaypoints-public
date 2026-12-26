@@ -87,7 +87,7 @@ final class WaypointListDropController {
 				dropTarget = null;
 			}
 		}
-		ListEntry hoveredContainer = resolveHoveredContainerEntry(screen, mouseY);
+		ListEntry hoveredContainer = resolveHoveredContainerEntry(screen, mouseX, mouseY);
 		boolean customSort = screen.isCustomSortOrder();
 		boolean inMoveIntoZone = hoveredContainer != null
 			&& (!customSort || isMouseInContainerMoveIntoZone(screen, hoveredContainer, mouseX));
@@ -290,15 +290,18 @@ final class WaypointListDropController {
 		return WaypointListHitGeometry.containerMoveIntoZone(entry, mouseX, screen.listLeft, screen.listInnerPadding);
 	}
 
-	static ListEntry resolveHoveredContainerEntry(WaypointListScreen screen, double mouseY) {
+	static ListEntry resolveHoveredContainerEntry(WaypointListScreen screen, double mouseX, double mouseY) {
 		return WaypointListHitGeometry.hoveredContainerEntry(
+			mouseX,
 			mouseY,
 			screen.listEntries,
 			screen.layoutRowTops,
 			screen.layoutRowClipTops,
 			screen.layoutRowClipBottoms,
 			screen.layoutRowReveal,
+			screen.listLeft,
 			screen.listTop,
+			screen.listWidth,
 			screen.listHeight,
 			screen.listRowHeight
 		);
@@ -391,15 +394,17 @@ final class WaypointListDropController {
 			if (!changed) registerDropRejected(screen, null, null, multiDragging);
 			return changed;
 		}
-		return applyOutsideListDrop(screen, multiDragging);
+		return applyUntargetedDrop(screen, multiDragging, screen.isMouseOverList(event.x(), event.y()));
 	}
 
-	static boolean applyOutsideListDrop(WaypointListScreen screen, boolean multiDragging) {
+	private static boolean applyUntargetedDrop(WaypointListScreen screen, boolean multiDragging, boolean overList) {
 		DropTarget target = screen.resolveEmptySpaceDropTargetForDrag();
 		if (target == null) {
 			return false;
 		}
 		DragIntentState state = resolveDragIntent(screen, target, 0.0, screen.listTop + screen.listHeight, multiDragging);
+		// Outside the list no folder is under the pointer, so the last row must not receive the drop.
+		if (!overList && state.intent == DragIntent.DROP_INTO) return false;
 		warnForReorderIfNeeded(screen, state);
 		return state.intent != DragIntent.INVALID && state.intent != DragIntent.NONE
 			&& screen.handleDropMulti(screen.draggingEntry, target.entry, target.dropAfter, 0.0, screen.listTop + screen.listHeight, state.intent == DragIntent.DROP_INTO);

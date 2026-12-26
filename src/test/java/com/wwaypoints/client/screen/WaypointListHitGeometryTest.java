@@ -73,6 +73,21 @@ class WaypointListHitGeometryTest {
 	}
 
 	@Test
+	void folderIsOnlyHoveredWhileThePointerIsInsideTheList() {
+		ListEntry folder = folder("folder", 0);
+		List<ListEntry> entries = List.of(folder);
+		double[] tops = {10.0};
+		float[] reveals = {1.0f};
+
+		assertSame(folder, WaypointListHitGeometry.hoveredContainerEntry(
+			150.0, 15.0, entries, tops, null, null, reveals, 100, 0, 200, 100, 20));
+		assertNull(WaypointListHitGeometry.hoveredContainerEntry(
+			301.0, 15.0, entries, tops, null, null, reveals, 100, 0, 200, 100, 20));
+		assertNull(WaypointListHitGeometry.hoveredContainerEntry(
+			99.0, 15.0, entries, tops, null, null, reveals, 100, 0, 200, 100, 20));
+	}
+
+	@Test
 	void fixedDeathsFolderIsExcludedFromFolderReorderAnchors() {
 		ListEntry ordinary = folder("ordinary", 0);
 		ListEntry deaths = folder("deaths", 0);

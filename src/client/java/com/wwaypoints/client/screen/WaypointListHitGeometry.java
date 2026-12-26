@@ -226,20 +226,23 @@ final class WaypointListHitGeometry {
 	}
 
 	static ListEntry hoveredContainerEntry(
+		double mouseX,
 		double mouseY,
 		List<ListEntry> listEntries,
 		double[] rowTops,
 		double[] rowClipTops,
 		double[] rowClipBottoms,
 		float[] rowReveal,
+		int listLeft,
 		int listTop,
+		int listWidth,
 		int listHeight,
 		int listRowHeight
 	) {
 		if (rowTops == null || listEntries == null || listEntries.isEmpty()) {
 			return null;
 		}
-		if (mouseY < listTop || mouseY > listTop + listHeight) {
+		if (!listContains(mouseX, mouseY, listLeft, listTop, listWidth, listHeight)) {
 			return null;
 		}
 		ListEntry best = null;

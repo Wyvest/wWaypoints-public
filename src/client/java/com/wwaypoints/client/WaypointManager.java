@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 public class WaypointManager {
 	private final List<Waypoint> waypoints = new ArrayList<>();
@@ -710,8 +711,9 @@ public class WaypointManager {
 		cleanup.clearAll();
 	}
 
-	public void clearUnlocked() {
-		cleanup.clearUnlocked();
+	/** Read-only shared waypoints are not marked as locked, so callers supply the sharing rule. */
+	public void clearUnlocked(Predicate<Waypoint> editable) {
+		cleanup.clearUnlocked(editable);
 	}
 
 	public void replaceAll(List<Waypoint> newWaypoints, Map<String, ClumpData> newClumpsById) {

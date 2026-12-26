@@ -17,7 +17,7 @@ class WaypointManagerClearUnlockedTest {
 		Waypoint normal = waypoint("normal", Waypoint.Type.NORMAL);
 		WaypointManager manager = manager(List.of(folder, normal), Map.of(folder.getId(), new FolderData(folder.getId())));
 
-		manager.clearUnlocked();
+		manager.clearUnlocked(waypoint -> true);
 
 		assertNotNull(manager.getById("folder"));
 		assertNull(manager.getById("normal"));
@@ -32,7 +32,7 @@ class WaypointManagerClearUnlockedTest {
 		folderData.addMember(member.getId());
 		WaypointManager manager = manager(List.of(folder, member), Map.of(folder.getId(), folderData));
 
-		manager.clearUnlocked();
+		manager.clearUnlocked(waypoint -> true);
 
 		assertNotNull(manager.getById("folder"));
 		assertNull(manager.getById("member"));
@@ -49,7 +49,7 @@ class WaypointManagerClearUnlockedTest {
 		folderData.addMember(member.getId());
 		WaypointManager manager = manager(List.of(folder, member, outside), Map.of(folder.getId(), folderData));
 
-		manager.clearUnlocked();
+		manager.clearUnlocked(waypoint -> true);
 
 		assertNotNull(manager.getById("folder"));
 		assertNotNull(manager.getById("member"));
@@ -74,7 +74,7 @@ class WaypointManagerClearUnlockedTest {
 			Map.of(folder.getId(), folderData)
 		);
 
-		manager.clearUnlocked();
+		manager.clearUnlocked(waypoint -> true);
 
 		assertNotNull(manager.getById("folder"));
 		assertNotNull(manager.getById("group"));
@@ -90,10 +90,26 @@ class WaypointManagerClearUnlockedTest {
 		Waypoint normal = waypoint("normal", Waypoint.Type.NORMAL);
 		WaypointManager manager = manager(List.of(folder, normal), Map.of(folder.getId(), new FolderData(folder.getId())));
 
-		manager.clearUnlocked();
+		manager.clearUnlocked(waypoint -> true);
 
 		assertNotNull(manager.getById("folder"));
 		assertNull(manager.getById("normal"));
+	}
+
+	@Test
+	void clearUnlockedKeepsUnlockedWaypointsThePlayerCannotEdit() {
+		Waypoint folder = waypoint("folder", Waypoint.Type.FOLDER);
+		Waypoint readOnly = waypoint("read-only", Waypoint.Type.NORMAL);
+		Waypoint local = waypoint("local", Waypoint.Type.NORMAL);
+		FolderData folderData = new FolderData(folder.getId());
+		folderData.addMember(readOnly.getId());
+		WaypointManager manager = manager(List.of(folder, readOnly, local), Map.of(folder.getId(), folderData));
+
+		manager.clearUnlocked(waypoint -> waypoint != readOnly);
+
+		assertNotNull(manager.getById("read-only"));
+		assertNull(manager.getById("local"));
+		assertEquals(List.of("read-only"), manager.getFolderData("folder").getMemberIds());
 	}
 
 	private static WaypointManager manager(List<Waypoint> waypoints, Map<String, FolderData> folders) {

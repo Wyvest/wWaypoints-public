@@ -138,6 +138,27 @@ class SharingEditAttributionTest {
 		assertNull(SharingEditAttribution.get(id));
 	}
 
+	@Test
+	void malformedAttributionIsIgnoredWithoutStoppingLaterItems() {
+		for (String malformed : new String[]{"{}", "[]", "[\"a\",\"b\"]", "null"}) {
+			JsonObject remote = payload("attribution-malformed", "Village", 0.4F);
+			JsonObject metadata = new JsonObject();
+			metadata.add("editor", JsonParser.parseString(malformed));
+			metadata.add("action", JsonParser.parseString(malformed));
+			remote.getAsJsonArray("items").get(0).getAsJsonObject().add("sharingEdit", metadata);
+			JsonObject valid = payload("attribution-after-malformed", "Mine", 0.4F).getAsJsonArray("items").get(0).getAsJsonObject();
+			valid.add("sharingEdit", JsonParser.parseString("{\"editor\":\"RemotePlayer\",\"action\":\"Changed Name\"}"));
+			remote.getAsJsonArray("items").add(valid);
+
+			SharingEditAttribution.accept(remote);
+
+			assertNull(SharingEditAttribution.get("attribution-malformed"), malformed);
+			assertEquals(new SharingEditAttribution.Attribution("RemotePlayer", "Changed Name"),
+				SharingEditAttribution.get("attribution-after-malformed"));
+			SharingEditAttribution.remove(java.util.Set.of("attribution-malformed", "attribution-after-malformed"));
+		}
+	}
+
 	private static JsonObject payload(String id, String name, float hue) {
 		JsonObject item = new JsonObject();
 		item.addProperty("id", id);

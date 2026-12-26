@@ -138,7 +138,7 @@ public final class SharingEditAttribution {
 	}
 
 	private static String string(JsonObject parent, String key) {
-		return parent != null && parent.has(key) && !parent.get(key).isJsonNull() ? parent.get(key).getAsString() : "";
+		return parent != null && parent.has(key) && parent.get(key).isJsonPrimitive() ? parent.get(key).getAsString() : "";
 	}
 
 	private static void forEachItem(JsonObject payload, java.util.function.Consumer<JsonObject> consumer) {

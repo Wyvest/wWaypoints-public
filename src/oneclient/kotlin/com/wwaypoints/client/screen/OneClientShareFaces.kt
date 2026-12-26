@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.client.sharing.SharingPlayerIdentities
+import com.wwaypoints.client.skin.SkinResponseBody
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -33,7 +34,6 @@ import java.io.ByteArrayInputStream
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
@@ -144,9 +144,9 @@ private fun readDownloaded(url: String): BufferedImage? {
 private fun fetch(url: String): BufferedImage? = runCatching {
     val response = HTTP.send(
         HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(3)).build(),
-        HttpResponse.BodyHandlers.ofByteArray(),
+        SkinResponseBody.handler(),
     )
-    if (response.statusCode() != 200 || response.body().size > 65_536) null else decode(response.body())
+    if (response.statusCode() != 200) null else decode(response.body())
 }.getOrNull()
 
 private fun readResource(id: Identifier): BufferedImage? = runCatching {

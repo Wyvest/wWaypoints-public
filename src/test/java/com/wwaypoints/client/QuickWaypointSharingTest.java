@@ -118,4 +118,41 @@ class QuickWaypointSharingTest {
 		field.setAccessible(true);
 		field.set(controller, value);
 	}
+
+	@Test
+	void paintingRespectsLockedFoldersAndGroups() throws Exception {
+		for (boolean group : new boolean[]{false, true}) {
+			WaypointManager manager = new WaypointManager();
+			BlockPos pos = new BlockPos(40, 70, 40);
+			Waypoint member = manager.createWaypoint(pos, "", 0, "", false, Waypoint.Type.NORMAL);
+			Waypoint container = group ? manager.createEmptyGroup("Locked", pos, 0) : manager.createEmptyFolder("Locked", 0);
+			assertTrue(group ? manager.addMemberToGroup(container, member) : manager.addMemberToFolder(container, member));
+			container.setLocked(true);
+			AtomicInteger changes = new AtomicInteger();
+			var controller = controller(manager, changes, new AtomicInteger(), () -> {});
+			controller.paintAt(pos.asLong());
+			set(controller, "paintSubtractMode", true);
+			set(controller, "paintSubtractSinglesOnly", true);
+			controller.paintAt(pos.asLong());
+			assertSame(member, manager.getById(member.getId()));
+			assertEquals(0, changes.get());
+		}
+	}
+
+	@Test
+	void aClumpInALockedFolderOnlyGrowsDuringThePressThatCreatedIt() throws Exception {
+		WaypointManager manager = new WaypointManager();
+		BlockPos pos = new BlockPos(50, 70, 50);
+		Waypoint clump = manager.createWaypoint(pos, "", 0, "", false, Waypoint.Type.CLUMP);
+		Waypoint folder = manager.createEmptyFolder("Locked", 0);
+		assertTrue(manager.addMemberToFolder(folder, clump));
+		folder.setLocked(true);
+		var controller = controller(manager, new AtomicInteger(), new AtomicInteger(), () -> {});
+		set(controller, "paintClumpId", clump.getId());
+		controller.paintAt(pos.asLong());
+		assertEquals(0, manager.getClumpData(clump.getId()).size());
+		set(controller, "pressCreatedId", clump.getId());
+		controller.paintAt(pos.asLong());
+		assertEquals(1, manager.getClumpData(clump.getId()).size());
+	}
 }

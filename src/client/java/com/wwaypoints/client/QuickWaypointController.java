@@ -73,6 +73,7 @@ public final class QuickWaypointController {
 	private boolean tapPerformed;
 	private long tapPosLong;
 	private TapResult tapResult = TapResult.NONE;
+	private String pressCreatedId;
 
 	public QuickWaypointController(Context context) {
 		this.context = context;
@@ -155,6 +156,7 @@ public final class QuickWaypointController {
 		removalOnlyPress = false;
 		tapPosLong = 0L;
 		tapResult = TapResult.NONE;
+		pressCreatedId = null;
 		tickHover(client);
 		if (hoverValid) {
 			handleInitialHover(client);
@@ -174,7 +176,7 @@ public final class QuickWaypointController {
 		Waypoint clumpAt = hoverPos != null && waypointManager != null ? waypointManager.getClumpAt(hoverPos) : null;
 		if (clumpAt != null
 			&& clumpAt.getType() == Waypoint.Type.CLUMP
-			&& !clumpAt.isLocked()
+			&& !isProtected(clumpAt)
 			&& waypointManager.isClumpOpen(clumpAt.getId())) {
 			// Holding on an open clump should immediately enter subtract paint mode (no tap-toggle).
 			tapPerformed = true;
@@ -275,6 +277,7 @@ public final class QuickWaypointController {
 		tapPerformed = false;
 		tapPosLong = 0L;
 		tapResult = TapResult.NONE;
+		pressCreatedId = null;
 	}
 
 	private static BlockPos blockPosFromLong(long packed) {
@@ -346,6 +349,7 @@ public final class QuickWaypointController {
 		}
 		if (hoverRemovalOnly) {
 			removalOnlyPress = true;
+			if (isProtected(waypointManager.getWaypointAt(pos))) return showLocked(client);
 			if (FloatingWaypointRemoval.remove(waypointManager, pos, this::allowsFloatingRemoval)) {
 				context.saveWaypoints();
 			}
@@ -361,11 +365,8 @@ public final class QuickWaypointController {
 			if (!context.allowsWaypointInWaypointMenuNavigationScope(existing.getId())) {
 				return TapResult.NONE;
 			}
-			if (existing.isLocked()) {
-				if (client.gui != null && client.gui.getChat() != null) {
-					com.wwaypoints.client.compat.ClientMessageCompat.chat(client, Component.literal("wWaypoints: Waypoint is locked."));
-				}
-				return TapResult.LOCKED;
+			if (isProtected(existing)) {
+				return showLocked(client);
 			}
 			if (existing.getType() == Waypoint.Type.CLUMP) {
 				if (waypointManager.isClumpOpen(existing.getId())) {
@@ -386,7 +387,7 @@ public final class QuickWaypointController {
 				if (openClump != null && (!allowClumpInteraction || !context.allowsWaypointInWaypointMenuNavigationScope(openClump.getId()))) {
 					openClump = null;
 				}
-				if (openClump != null && !openClump.isLocked()) {
+				if (openClump != null && !isProtected(openClump)) {
 					String name = existing.getName() != null ? existing.getName() : "";
 					waypointManager.removeWaypoint(existing);
 					waypointManager.addMemberToClump(openClump, pos, name);
@@ -405,11 +406,8 @@ public final class QuickWaypointController {
 			openClump = null;
 		}
 		if (openClump != null) {
-			if (openClump.isLocked()) {
-				if (client.gui != null && client.gui.getChat() != null) {
-					com.wwaypoints.client.compat.ClientMessageCompat.chat(client, Component.literal("wWaypoints: Waypoint is locked."));
-				}
-				return TapResult.LOCKED;
+			if (isProtected(openClump)) {
+				return showLocked(client);
 			}
 			waypointManager.addMemberToClump(openClump, pos, "");
 			context.saveWaypoints();
@@ -417,6 +415,7 @@ public final class QuickWaypointController {
 		}
 
 		Waypoint created = waypointManager.createWaypoint(pos, "", context.pickNewWaypointColor(Waypoint.Type.NORMAL), context.defaultIconId(), false, Waypoint.Type.NORMAL);
+		pressCreatedId = created.getId();
 		context.initializeNewWaypoint(pos, created);
 		applyQuickCreateContainerToWaypoint(created, container);
 		context.placeNewUserWaypointInParty(created);
@@ -428,6 +427,20 @@ public final class QuickWaypointController {
 			context.notifyWaypointMenuNavigationChangedIfOpen();
 		}
 		return TapResult.CREATED_NORMAL;
+	}
+
+	/** Honors folder and group locks, except for what this press itself just created there. */
+	private boolean isProtected(Waypoint waypoint) {
+		if (waypoint == null) return false;
+		return waypoint.getId().equals(pressCreatedId) ? waypoint.isLocked()
+			: context.waypointManager().isLockedIncludingContainers(waypoint);
+	}
+
+	private static TapResult showLocked(Minecraft client) {
+		if (client.gui != null && client.gui.getChat() != null) {
+			com.wwaypoints.client.compat.ClientMessageCompat.chat(client, Component.literal("wWaypoints: Waypoint is locked."));
+		}
+		return TapResult.LOCKED;
 	}
 
 	private boolean allowsFloatingRemoval(Waypoint waypoint) {
@@ -551,7 +564,7 @@ public final class QuickWaypointController {
 			}
 		}
 		if (clumpAt != null && clumpAt.getType() == Waypoint.Type.CLUMP) {
-			if (!clumpAt.isLocked() && waypointManager.isClumpOpen(clumpAt.getId())) {
+			if (!isProtected(clumpAt) && waypointManager.isClumpOpen(clumpAt.getId())) {
 				paintSubtractMode = true;
 				paintClumpId = clumpAt.getId();
 				return;
@@ -559,7 +572,7 @@ public final class QuickWaypointController {
 		}
 
 		Waypoint normalAt = waypointManager.getNormalAt(tmpQuickPos);
-		if (normalAt != null && normalAt.getType() == Waypoint.Type.NORMAL && !normalAt.isLocked()) {
+		if (normalAt != null && normalAt.getType() == Waypoint.Type.NORMAL && !isProtected(normalAt)) {
 			if (!context.allowsWaypointInWaypointMenuNavigationScope(normalAt.getId())) {
 				return;
 			}
@@ -598,7 +611,7 @@ public final class QuickWaypointController {
 		if (paintSubtractMode) {
 			if (paintSubtractSinglesOnly) {
 				Waypoint normalAt = waypointManager.getNormalAt(tmpQuickPos);
-				if (normalAt == null || normalAt.isLocked()) {
+				if (normalAt == null || isProtected(normalAt)) {
 					return;
 				}
 				if (!context.allowsWaypointInWaypointMenuNavigationScope(normalAt.getId())) {
@@ -616,7 +629,7 @@ public final class QuickWaypointController {
 			if (clump == null || data == null || clump.getType() != Waypoint.Type.CLUMP) {
 				return;
 			}
-			if (!waypointManager.isClumpOpen(paintClumpId) || clump.isLocked()) {
+			if (!waypointManager.isClumpOpen(paintClumpId) || isProtected(clump)) {
 				return;
 			}
 			if (!data.contains(tmpQuickPos)) {
@@ -640,7 +653,7 @@ public final class QuickWaypointController {
 			if (adjacent != null && (!paintAllowClumpInteraction || !context.allowsWaypointInWaypointMenuNavigationScope(adjacent.getId()))) {
 				adjacent = null;
 			}
-			if (adjacent != null && adjacent.getType() == Waypoint.Type.CLUMP && !adjacent.isLocked()) {
+			if (adjacent != null && adjacent.getType() == Waypoint.Type.CLUMP && !isProtected(adjacent)) {
 				paintClumpId = adjacent.getId();
 			} else {
 				Integer seedColor = null;
@@ -649,7 +662,7 @@ public final class QuickWaypointController {
 				float seedValue = 1.0f;
 				if (waypointManager.isOccupied(tmpQuickPos)) {
 					Waypoint normalAt = waypointManager.getNormalAt(tmpQuickPos);
-					if (normalAt == null || normalAt.isLocked()) {
+					if (normalAt == null || isProtected(normalAt)) {
 						return;
 					}
 					if (!context.allowsWaypointInWaypointMenuNavigationScope(normalAt.getId())) {
@@ -665,6 +678,7 @@ public final class QuickWaypointController {
 				BlockPos stablePos = tmpQuickPos.immutable();
 				int clumpColor = seedColor != null ? seedColor : context.pickNewWaypointColor(Waypoint.Type.CLUMP);
 				Waypoint createdClump = waypointManager.createWaypoint(stablePos, "", clumpColor, context.defaultIconId(), false, Waypoint.Type.CLUMP);
+				pressCreatedId = createdClump.getId();
 				context.initializeNewWaypoint(stablePos, createdClump);
 				// A paint session remains editable while it seeds members and after release.
 				waypointManager.setClumpOpen(createdClump.getId(), true);
@@ -692,7 +706,7 @@ public final class QuickWaypointController {
 		if (clump == null || data == null || clump.getType() != Waypoint.Type.CLUMP) {
 			return;
 		}
-		if (!waypointManager.isClumpOpen(paintClumpId) || clump.isLocked()) {
+		if (!waypointManager.isClumpOpen(paintClumpId) || isProtected(clump)) {
 			return;
 		}
 		if (data.contains(tmpQuickPos)) {
@@ -705,7 +719,7 @@ public final class QuickWaypointController {
 				return;
 			}
 			if (existing.getType() == Waypoint.Type.NORMAL) {
-				if (existing.isLocked()) {
+				if (isProtected(existing)) {
 					return;
 				}
 				String name = existing.getName() != null ? existing.getName() : "";

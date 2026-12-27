@@ -94,7 +94,7 @@ public final class CustomIcons {
 	/** Location of the image file, for code that cannot use the registered texture; null if missing/unsupported. */
 	public static URI uri(String filename) {
 		if (!CustomIconFiles.isLocalImageFilename(filename)) return null;
-		String bundledPath = BUNDLED_CUSTOM_ICONS.get(filename.toLowerCase(Locale.ROOT));
+		String bundledPath = CustomIconFiles.bundledPath(filename);
 		if (bundledPath != null) {
 			URL resource = CustomIcons.class.getClassLoader().getResource(bundledPath);
 			return resource == null ? null : URI.create(resource.toString());

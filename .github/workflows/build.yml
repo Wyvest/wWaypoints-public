@@ -13,6 +13,13 @@ jobs:
             java: '21'
           - target: 1.21.11-fabric
             java: '21'
+          # Links the shared jar against every Minecraft version it claims to support.
+          - target: 1.21.6-fabric
+            shared: 1.21.7-fabric,1.21.8-fabric
+            java: '21'
+          # ForgeGradle targets use their own buildscript.
+          - target: 1.21.11-forge
+            java: '21'
           # Native compatibility boundaries: legacy fork identity and split networking payloads.
           - target: 1.20.1-forge
             java: '21'
@@ -49,7 +56,9 @@ jobs:
           - target: 26.4.1-neoforge
             java: '25'
     env:
-      STONECUTTER_CI_TARGET: ${{ matrix.target }}
+      TARGET: ${{ matrix.target }}
+      SHARED_TARGETS: ${{ matrix.shared }}
+      STONECUTTER_CI_TARGET: ${{ matrix.target }}${{ matrix.shared && format(',{0}', matrix.shared) }}
     steps:
       - name: checkout repository
         uses: actions/checkout@v5
@@ -73,10 +82,12 @@ jobs:
             grep -qE 'Could not resolve|Could not get resource|ModuleVersionNotFoundException|ArtifactNotFoundException|Failed to setup Minecraft' "$1"
           }
           log="$(mktemp)"
+          tasks=(":${TARGET}:build")
+          [ -n "$SHARED_TARGETS" ] && tasks+=(":${TARGET}:verifySharedJar")
           # Wait before retrying so an unreachable repository has time to come back.
           for wait in 0 30 90; do
             [ "$wait" -gt 0 ] && { echo "::warning::dependency resolution failed; retrying in ${wait}s"; sleep "$wait"; }
-            if ./gradlew --no-daemon --stacktrace --warning-mode all ":${STONECUTTER_CI_TARGET}:build" 2>&1 | tee "$log"; then
+            if ./gradlew --no-daemon --stacktrace --warning-mode all "${tasks[@]}" 2>&1 | tee "$log"; then
               exit 0
             fi
             resolution_failed "$log" || exit 1

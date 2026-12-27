@@ -46,6 +46,28 @@ class WaypointNestedFolderClipboardTest {
 			manager.getFolderPathForWaypoint(importedItem.getId()));
 	}
 
+	@Test
+	void pasteInsideGroupLeavesFolderMembersInTheirFolder() {
+		FolderData folderData = new FolderData("folder");
+		folderData.addMember("inside");
+		WaypointClipboard.Parsed parsed = new WaypointClipboard.Parsed(
+			List.of(waypoint("folder", Waypoint.Type.FOLDER), waypoint("inside", Waypoint.Type.NORMAL),
+				new Waypoint("loose", new BlockPos(5, 0, 5), "loose", 0xFFFFFF, "minecraft:stone", false, Waypoint.Type.NORMAL)),
+			Map.of(), Map.of(), Map.of("folder", folderData));
+
+		WaypointManager manager = new WaypointManager();
+		Waypoint group = manager.createEmptyGroup("group", BlockPos.ZERO, 0xFFFFFF);
+		ClipboardImportBatch batch = WaypointClipboardImportService.prepareBatch(parsed, manager);
+		manager.replaceAll(batch.newWaypoints, batch.newClumps, batch.newGroups, batch.newFolders);
+		WaypointClipboardImportService.attachImportedToScope(manager, batch.imported,
+			WaypointMenuNavigation.ScopeType.GROUP, group.getId());
+
+		String inside = byName(batch.imported, "inside").getId();
+		assertEquals(byName(batch.imported, "folder").getId(), manager.getFolderIdForWaypoint(inside));
+		assertEquals(null, manager.getGroupIdForWaypoint(inside));
+		assertEquals(group.getId(), manager.getGroupIdForWaypoint(byName(batch.imported, "loose").getId()));
+	}
+
 	private static Waypoint byName(List<Waypoint> waypoints, String name) {
 		return waypoints.stream().filter(waypoint -> name.equals(waypoint.getName())).findFirst().orElseThrow();
 	}

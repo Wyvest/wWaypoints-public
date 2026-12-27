@@ -225,6 +225,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    /** Rename mode for the preset selector header. When ON, the dropdown is replaced by an EditBox. */
    boolean composerPresetRenameActive = false;
    EditBox composerPresetRenameBox = null;
+   final InlineRenameDraft composerPresetRenameDraft = new InlineRenameDraft();
    float composerCanvasZoom = 1.0F;
    float composerCanvasPanX = 0.0F;
    float composerCanvasPanY = 0.0F;
@@ -748,13 +749,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
     * lazy resolution picks up the new preset on next render.
     */
    void composerExitPresetRename(boolean commit) {
-      if (!this.composerPresetRenameActive) return;
-      if (!commit && this.composerPresetRenameBox != null && this.activeLabelPreset != null) {
-         // Cancel: revert to last-committed name. (Responder writes live so we'd need to remember old name; for simplicity, leave whatever was typed.)
-      }
-      this.composerPresetRenameActive = false;
-      this.composerPresetRenameBox = null;
-      this.init();
+      SettingsComposerPresetActions.exitPresetRename(this, commit);
    }
 
 

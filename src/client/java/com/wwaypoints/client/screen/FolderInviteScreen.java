@@ -115,6 +115,8 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		Minecraft client = Minecraft.getInstance();
 		if (client == null) return;
 		client.execute(() -> {
+			// A late result must not close a menu on another screen; reopening rebuilds this one.
+			if (!ScreenPopupHost.isActive(this)) return;
 			UiDropdown.closeAnyMenu();
 			picker.rememberFocus();
 			clearWidgets();

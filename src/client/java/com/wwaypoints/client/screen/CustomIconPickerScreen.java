@@ -17,9 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -40,7 +38,7 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 
 	private final Screen parent;
 	private final Consumer<String> onSelect;
-	private final String currentSelected;
+	private String currentSelected;
 
 	private EditBox searchBox;
 	private final List<String> all = new ArrayList<>();
@@ -667,28 +665,22 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 		}
 		Path destDir = ModPaths.ensureCustomIconsDir();
 		String lastImported = null;
-		int imported = 0;
 		for (Path src : paths) {
-			if (src == null || !Files.isRegularFile(src)) {
-				continue;
-			}
-			String name = src.getFileName().toString();
-			if (!CustomIconFiles.isSupportedImageName(name)) {
-				continue;
-			}
-			Path dest = destDir.resolve(name);
 			try {
-				Files.copy(src, dest, StandardCopyOption.REPLACE_EXISTING);
+				String name = CustomIconFiles.importImage(src, destDir);
+				if (name == null) continue;
 				CustomIcons.invalidate(name);
 				lastImported = name;
-				imported++;
 			} catch (IOException e) {
 				LOGGER.warn("Failed to import dropped image {} into {}", src, destDir, e);
 			}
 		}
-		if (imported > 0) {
+		if (lastImported != null) {
+			currentSelected = lastImported;
 			rebuildList();
 			applyFilter(searchBox != null ? searchBox.getValue() : "");
+			int index = cells.indexOf(lastImported);
+			if (index >= 0) scrollRow = IconGridLayout.revealRow(index / cols, scrollRow, visibleRows, rowsTotal());
 		}
 	}
 

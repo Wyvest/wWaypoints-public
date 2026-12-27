@@ -112,6 +112,7 @@ final class WaypointListDragCollapseController {
 	static void captureDragSelection(WaypointListScreen screen) {
 		clearDragSelection(screen);
 		WaypointDragSelectionModel.Selection selection = WaypointDragSelectionModel.capture(screen.draggingEntry, screen.multiSelectedIds, screen.listEntries);
+		screen.draggingEntry = WaypointDragSelectionModel.effectiveSource(screen.draggingEntry, selection, screen.listEntries);
 		screen.dragSelectionOrderedIds.addAll(selection.orderedIds());
 		screen.dragSelectionIds.addAll(selection.ids());
 		screen.dragSelectionHasFolder = selection.hasFolder();

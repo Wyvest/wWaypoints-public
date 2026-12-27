@@ -204,10 +204,10 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	void applyMultiAction(MultiAction action, List<Waypoint> selection) {
-		Waypoint result = WaypointMultiActionService.applyAction(
+		Waypoint result = WaypointListUndoController.recordAction(this::captureUndoState, () -> WaypointMultiActionService.applyAction(
 			action, selection, WaypointsClient.waypointManager, WaypointsClient.getConfig(),
 			this::applyCreationPreset, this::showStatusToast
-		);
+		), this::pushUndoState);
 		if (result == null) {
 			return;
 		}
@@ -221,8 +221,8 @@ public class WaypointListScreen extends WaypointListScreenState {
 		if (selection == null || selection.size() < 2) {
 			return;
 		}
-		Waypoint result = WaypointMultiActionService.combineClumps(
-			selection, WaypointsClient.waypointManager, this::showStatusToast);
+		Waypoint result = WaypointListUndoController.recordAction(this::captureUndoState, () -> WaypointMultiActionService.combineClumps(
+			selection, WaypointsClient.waypointManager, this::showStatusToast), this::pushUndoState);
 		if (result == null) {
 			return;
 		}
@@ -638,10 +638,14 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	BlockPos readPosFromFields() {
-		return WaypointListCoordinateFields.readPos(xField, yField, zField, selected == null && createHintsActive, createHintX, createHintY, createHintZ, selected != null ? selected.getY() : null);
+		BlockPos standing = this.minecraft != null && this.minecraft.player != null
+			? WaypointsClient.standingWaypointPos(this.minecraft.player) : null;
+		return WaypointListCoordinateFields.readPos(xField, yField, zField, selected == null && createHintsActive, createHintX, createHintY, createHintZ,
+			WaypointListCoordinateFields.dynamicYFallback(selected, createHintsActive, standing));
 	}
 
 	void updateActionButtons() {
+		WaypointFolderKeybindCaptureController.cancelIfTargetChanged(this);
 		WaypointDetailsActionUpdater.update(this);
 	}
 

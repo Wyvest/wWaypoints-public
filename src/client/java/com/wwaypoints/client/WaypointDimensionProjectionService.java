@@ -1,7 +1,5 @@
 package com.wwaypoints.client;
 
-import com.wwaypoints.client.label.compose.LabelCompositions;
-import com.wwaypoints.client.label.preset.LabelGlobals;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -87,32 +85,8 @@ public final class WaypointDimensionProjectionService {
 		if (src == null) {
 			return null;
 		}
-		BlockPos safePos = projectedPos != null ? projectedPos : src.getPosition();
-		Waypoint dst = new Waypoint(src.getId(), safePos, src.getName(), src.getColor(), src.getIconId(), src.isLocked(), src.getType());
-		dst.setColorHsv(src.getHueDeg(), src.getSaturation(), src.getValue());
-		dst.setDisplayMode(src.getDisplayMode());
-		dst.setLabelType(src.getLabelType());
-		dst.setIconLabelMode(src.getIconLabelMode());
-		dst.setHidden(src.isHidden());
-		dst.setSourcePresetId(src.getSourcePresetId());
-		dst.setLabelComposition(LabelCompositions.deepCopy(src.getLabelComposition()));
-		dst.setLabelGlobals(LabelGlobals.copy(src.getLabelGlobals()));
-		dst.setBlockModelShape(src.getBlockModelShape());
-
-		if (src.hasOutlineOpacityPercentOverride()) dst.setOutlineOpacityPercentOverride(src.getOutlineOpacityPercentOverride());
-		if (src.hasFillOpacityPercentOverride()) dst.setFillOpacityPercentOverride(src.getFillOpacityPercentOverride());
-		if (src.hasOutlineThicknessOverride()) dst.setOutlineThicknessOverride(src.getOutlineThicknessOverride());
-		if (src.hasIconScaleOverride()) dst.setIconScaleOverride(src.getIconScaleOverride());
-		if (src.hasShowDistanceOverride()) dst.setShowDistanceOverride(src.getShowDistanceOverride());
-		if (src.hasRenderThroughWallsOverride()) dst.setRenderThroughWallsOverride(src.getRenderThroughWallsOverride());
-		if (src.hasLabelFadeRangeOverride()) dst.setLabelFadeRangeOverride(src.getLabelFadeStartBlocksOverride(), src.getLabelFadeEndBlocksOverride());
-		if (src.getType() == Waypoint.Type.GROUP && src.hasGroupCollapseDistanceOverride()) dst.setGroupCollapseDistanceOverride(src.getGroupCollapseDistanceOverride());
-		if (src.hasDeleteOnArrivalOverride()) dst.setDeleteOnArrivalOverride(src.getDeleteOnArrivalOverride());
-		if (src.hasPendingBlockIconResolution()) dst.setPendingBlockIconResolution(true);
-
-		dst.setAutoSupplyDrop(src.isAutoSupplyDrop());
-		dst.setAutoPickWaypoint(src.isAutoPickWaypoint());
-		dst.setDeathWaypoint(src.isDeathWaypoint());
+		Waypoint dst = new Waypoint(src.getId(), src);
+		if (projectedPos != null) dst.setPosition(projectedPos);
 		return dst;
 	}
 

@@ -42,7 +42,7 @@ final class FloatingWaypointRemoval {
 
 	static boolean remove(WaypointManager manager, BlockPos pos, Predicate<Waypoint> inScope) {
 		Waypoint waypoint = manager.getWaypointAt(pos);
-		if (waypoint == null || waypoint.isLocked() || !inScope.test(waypoint)) return false;
+		if (waypoint == null || manager.isLockedIncludingContainers(waypoint) || !inScope.test(waypoint)) return false;
 		if (waypoint.getType() == Waypoint.Type.NORMAL) {
 			manager.removeWaypoint(waypoint);
 			return true;

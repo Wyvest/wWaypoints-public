@@ -18,6 +18,15 @@ class FullBackupArchiveTest {
         Files.writeString(root.resolve("config/wwaypoints_templates.json"), "{\"formatVersion\":1,\"templates\":[]}");
         return root;
     }
+    @Test void unapprovedBackupNameKeepsTheOlderArchive() throws Exception {
+        Path source = data("source"), zip = Files.writeString(temp.resolve("older.zip"), "older");
+        assertThrows(FileAlreadyExistsException.class, () -> FullBackupArchive.create(source, zip, false));
+        assertEquals("older", Files.readString(zip));
+        FullBackupArchive.create(source, temp.resolve("new.zip"), false);
+        FullBackupArchive.create(source, zip, true);
+        for (String name : List.of("new.zip", "older.zip")) FullBackupArchive.extract(temp.resolve(name), temp.resolve(name + "-stage"));
+        try (var files = Files.list(temp)) { assertTrue(files.noneMatch(file -> file.toString().endsWith(".tmp"))); }
+    }
     @Test void cleanupFailureRetainsCommittedLiveStateAndRecoveryJournal() throws Exception {
         Path source = data("cleanup-source"), original = data("cleanup-game"), game = original.getParent();
         Files.writeString(original.resolve("config/wwaypoints.json"), "{\"showDistance\":false}");

@@ -35,7 +35,8 @@ final class SettingsPageRouter {
 	}
 
 	static void buildRows(SettingsScreen screen, int startY, int btnH, int rowGap) {
-		if (SettingsExtensions.active(screen) != null) {
+		// Search collects the built-in pages, so an open extension page must not stand in for them.
+		if (!screen.searchIndexingMode && SettingsExtensions.active(screen) != null) {
 			SettingsExtensions.buildActive(screen, startY, btnH, rowGap);
 			return;
 		}

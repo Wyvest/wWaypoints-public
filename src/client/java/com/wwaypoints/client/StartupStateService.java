@@ -29,18 +29,8 @@ public final class StartupStateService {
 			config.scaleCurvesTunedV3 = true;
 			ConfigStorage.save(config);
 		}
-		// Install / re-tune anchor arrays on built-in-named presets (Small/Medium/Big).
+		// Install anchor arrays on untouched built-in copies.
 		if (!config.scaleAnchorsInstalledV1 || !config.scaleAnchorsInstalledV2) {
-			// Force re-install by clearing the user's existing anchors so the migration overwrites
-			// them with the new shipping values (otherwise the "don't stomp tuning" guard skips).
-			for (LabelPreset preset : LabelPresetStore.myPresets()) {
-				if (preset == null || preset.globals == null || preset.name == null) continue;
-				String name = preset.name.trim();
-				if (name.equalsIgnoreCase("Small") || name.equalsIgnoreCase("Medium") || name.equalsIgnoreCase("Big")) {
-					preset.globals.scaleAnchorDistances = null;
-					preset.globals.scaleAnchorSizes = null;
-				}
-			}
 			LabelPresetStore.retuneScaleCurvesFromBuiltIns();
 			config.scaleAnchorsInstalledV1 = true;
 			config.scaleAnchorsInstalledV2 = true;

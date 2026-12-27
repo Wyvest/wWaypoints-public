@@ -2,7 +2,6 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.compat.WidgetVisibility;
 
-import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
@@ -57,6 +56,7 @@ final class WaypointListKeyHandler {
 					return true;
 				}
 				if (!screen.isAnyTextInputFocused() && screen.tryPasteImportFromClipboard()) {
+					if (screen.selected != null) WaypointListSelectionController.promoteSingleSelectionUnlessDrafting(screen);
 					return true;
 				}
 			}
@@ -92,10 +92,7 @@ final class WaypointListKeyHandler {
 			return true;
 		}
 		if (event != null && event.key() == GLFW.GLFW_KEY_DELETE && !screen.isAnyTextInputFocused()) {
-			List<Waypoint> sel = !screen.multiSelectedIds.isEmpty()
-				? WaypointMultiActionService.selectedWaypoints(screen.multiSelectedIds, WaypointsClient.waypointManager, screen.listEntries)
-				: (screen.selected != null ? List.of(screen.selected) : List.of());
-			screen.deleteSelection(sel);
+			screen.deleteSelected();
 			return true;
 		}
 		return false;

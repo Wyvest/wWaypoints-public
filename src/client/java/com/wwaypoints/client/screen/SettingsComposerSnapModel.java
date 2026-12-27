@@ -165,7 +165,7 @@ final class SettingsComposerSnapModel {
 
 		t = Float.NaN;
 		d = Float.NaN;
-		for (int other = 0; other < 3; other++) {
+		for (int other = 0; other < screenW.length; other++) {
 			String ok = kindForIndex.apply(other);
 			if (!ok.isEmpty() && !selection.contains(ok) && screenW[other] > 0.0F && screenH[other] > 0.0F) {
 				float tx = screenX[other] + screenW[other] / 2.0F;
@@ -205,7 +205,7 @@ final class SettingsComposerSnapModel {
 		t = Float.NaN;
 		d = Float.NaN;
 		int bestAx = 1;
-		for (int otherx = 0; otherx < 3; otherx++) {
+		for (int otherx = 0; otherx < screenW.length; otherx++) {
 			String ok = kindForIndex.apply(otherx);
 			if (!ok.isEmpty() && !selection.contains(ok) && screenW[otherx] > 0.0F && screenH[otherx] > 0.0F) {
 				bestT = screenX[otherx];
@@ -250,7 +250,7 @@ final class SettingsComposerSnapModel {
 
 		t = Float.NaN;
 		d = Float.NaN;
-		for (int other = 0; other < 3; other++) {
+		for (int other = 0; other < screenW.length; other++) {
 			String ok = kindForIndex.apply(other);
 			if (!ok.isEmpty() && !selection.contains(ok) && screenW[other] > 0.0F && screenH[other] > 0.0F) {
 				float tx = screenY[other] + screenH[other] / 2.0F;
@@ -290,7 +290,7 @@ final class SettingsComposerSnapModel {
 		t = Float.NaN;
 		d = Float.NaN;
 		int bestAx = 1;
-		for (int otherx = 0; otherx < 3; otherx++) {
+		for (int otherx = 0; otherx < screenW.length; otherx++) {
 			String ok = kindForIndex.apply(otherx);
 			if (!ok.isEmpty() && !selection.contains(ok) && screenW[otherx] > 0.0F && screenH[otherx] > 0.0F) {
 				bestT = screenY[otherx];

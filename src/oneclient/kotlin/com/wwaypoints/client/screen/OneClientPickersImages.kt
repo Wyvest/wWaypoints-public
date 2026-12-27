@@ -29,10 +29,10 @@ import java.util.concurrent.ConcurrentHashMap
 private val NONE = Any()
 private val customImages = ConcurrentHashMap<String, Pair<Long, Any>>()
 
-/** A tile showing a file of the custom icon folder (or a bundled custom icon). */
+/** A tile showing a file of the custom icon folder (or a bundled custom icon); a new [revision] reads it again. */
 @Composable
-internal fun PickerCustomIconImage(filename: String, modifier: Modifier = Modifier) {
-    val image by produceState<ImageBitmap?>(null, filename) {
+internal fun PickerCustomIconImage(filename: String, revision: Int, modifier: Modifier = Modifier) {
+    val image by produceState<ImageBitmap?>(null, filename, revision) {
         value = withContext(Dispatchers.IO) { loadCustomImage(filename) }
     }
     PixelImage(image, modifier, filename.take(2).uppercase())

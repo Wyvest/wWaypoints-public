@@ -124,7 +124,9 @@ final class SettingsDetachedStylistState {
 		screen.activeLabelPreset = LabelPresetStore.findById(preset.id);
 		SettingsActiveLabelPresetState.refreshPresetBackedWaypointCopies(preset.id, oldComp, presetComp, oldGlobals);
 		waypoint.setSourcePresetId(preset.id);
-		waypoint.clearLabelComposition();
+		LabelComposition ownContent = ownContentAfterApply(presetComp, comp);
+		if (ownContent != null) waypoint.setLabelComposition(ownContent);
+		else waypoint.clearLabelComposition();
 		waypoint.clearLabelGlobals();
 		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
 		WaypointsClient.saveWaypoints();
@@ -135,6 +137,12 @@ final class SettingsDetachedStylistState {
 		screen.composerUndoModel.reset();
 		SettingsComposerCanvasViewport.resetCanvasView(screen);
 		return true;
+	}
+
+	/** The updated preset with this waypoint's own icon and text, or null when it has none of its own. */
+	static LabelComposition ownContentAfterApply(LabelComposition presetComposition, LabelComposition edited) {
+		LabelComposition own = LabelCompositions.copyWithSourcedFieldsFrom(presetComposition, edited);
+		return LabelCompositions.equals(own, presetComposition) ? null : own;
 	}
 
 	static boolean restoreElementFromPreset(SettingsScreen screen, ModConfig cfg, LabelComposition comp, String kind) {

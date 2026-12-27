@@ -178,12 +178,9 @@ final class LabelPresetMigration {
 				changed = true;
 				continue;
 			}
-			String name = p.name != null ? p.name.trim() : "";
 			String bid = p.builtInId != null ? p.builtInId.trim() : "";
-			if (BuiltInPresets.RETIRED_BUILTIN_IDS.contains(bid)
-				|| name.equalsIgnoreCase("Small")
-				|| name.equalsIgnoreCase("Medium")
-				|| name.equalsIgnoreCase("Big")) {
+			// Only the stored ID proves a retired copy. Players may use the old names for their own presets.
+			if (BuiltInPresets.RETIRED_BUILTIN_IDS.contains(bid)) {
 				presets().remove(i);
 				changed = true;
 			}

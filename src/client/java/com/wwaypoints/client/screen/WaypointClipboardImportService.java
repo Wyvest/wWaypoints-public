@@ -60,6 +60,8 @@ final class WaypointClipboardImportService {
 				if (waypoint == null) continue;
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) continue;
 				if (manager.getGroupIdForWaypoint(waypoint.getId()) != null) continue;
+				// Joining a group leaves the folder, so waypoints inside a pasted folder stay there.
+				if (manager.getFolderIdForWaypoint(waypoint.getId()) != null) continue;
 				manager.addMemberToGroup(targetGroup, waypoint);
 			}
 		}
@@ -173,11 +175,6 @@ final class WaypointClipboardImportService {
 				BlockPos position = new BlockPos(member.pos().getX(), member.pos().getY(), member.pos().getZ());
 				copy.putMember(new ClumpData.Member(position, member.name(), member.color(), member.iconId(), member.blockModelShape()));
 			}
-		}
-		Waypoint copiedWaypoint = batch.newWaypointById.get(newId);
-		if (copiedWaypoint != null) {
-			copy.setAllColor(copiedWaypoint.getColor());
-			copy.setAllIcon(copiedWaypoint.getIconId());
 		}
 		batch.newClumps.put(newId, copy);
 	}

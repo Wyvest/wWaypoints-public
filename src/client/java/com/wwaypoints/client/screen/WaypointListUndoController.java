@@ -3,6 +3,8 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointDataRevision;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 final class WaypointListUndoController {
 	private WaypointListUndoController() {
@@ -18,6 +20,14 @@ final class WaypointListUndoController {
 		WaypointUndoStackModel.push(history.undoStack, history.redoStack, state, WaypointListScreen.UNDO_LIMIT);
 	}
 
+	/** Takes the snapshot before the action and keeps it only when the action produced a waypoint. */
+	static Waypoint recordAction(Supplier<UndoState> capture, Supplier<Waypoint> action, Consumer<UndoState> push) {
+		UndoState before = capture.get();
+		Waypoint result = action.get();
+		if (result != null) push.accept(before);
+		return result;
+	}
+
 	static void pushUndoStateForEditIfNeeded(WaypointListScreen screen, String key) {
 		WaypointUndoStackModel.EditCaptureState capture = WaypointUndoStackModel.updateEditCapture(screen.editUndoKey, screen.editUndoCaptured, key);
 		screen.editUndoKey = capture.key();
@@ -30,6 +40,11 @@ final class WaypointListUndoController {
 	}
 
 	static void undo(WaypointListScreen screen) {
+		// A delete still animating has no snapshot yet, so taking it back means not committing it.
+		if (screen.pendingDeleteCommitAtMs > 0L) {
+			WaypointListDeleteActions.cancelPendingDelete(screen);
+			return;
+		}
 		moveThroughHistory(screen, false);
 	}
 

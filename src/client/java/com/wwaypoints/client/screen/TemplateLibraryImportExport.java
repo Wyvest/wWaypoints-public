@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.WaypointTemplates;
 import net.minecraft.client.Minecraft;
 
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -20,21 +21,20 @@ final class TemplateLibraryImportExport {
 		Minecraft mc = screen.minecraftClient();
 		new Thread(() -> {
 			TemplateImportExportService.syncLastNativeDialogDirFromConfig();
-			Path chosen = TemplateImportExportService.openTemplateFileDialog("Export Template", TemplateImportExportService.SAVE, defaultFile);
+			FileDialogPick chosen = TemplateImportExportService.openTemplateFileDialog("Export Template", TemplateImportExportService.SAVE, defaultFile);
 			mc.execute(() -> {
-				if (chosen == null) {
+				if (!chosen.isPicked()) {
 					screen.setStatus("Export canceled.", UiTheme.TEXT_MUTED);
 					return;
 				}
-				Path out = ExportFileUtil.ensureExtension(chosen, TemplateImportExportService.EXTENSION);
+				ExportFileUtil.Target target = ExportFileUtil.saveTarget(chosen, TemplateImportExportService.EXTENSION);
+				Path out = target.path();
 				TemplateImportExportService.persistLastImportExportDir(out);
 				try {
-					Path parentDir = out.toAbsolutePath().getParent();
-					if (parentDir != null) {
-						Files.createDirectories(parentDir);
-					}
-					Files.writeString(out, json != null ? json : "");
+					ExportFileUtil.writeText(target, json != null ? json : "");
 					screen.setStatus("Saved: " + out.getFileName(), 0xFF8FE88F);
+				} catch (FileAlreadyExistsException exists) {
+					screen.setStatus(ExportFileUtil.alreadyExistsMessage(out), 0xFFFF8A8A);
 				} catch (Exception ignored) {
 					screen.setStatus("Template export failed.", 0xFFFF8A8A);
 				}
@@ -48,7 +48,7 @@ final class TemplateLibraryImportExport {
 		Minecraft mc = screen.minecraftClient();
 		new Thread(() -> {
 			TemplateImportExportService.syncLastNativeDialogDirFromConfig();
-			Path chosen = TemplateImportExportService.openTemplateFileDialog("Import Template", TemplateImportExportService.LOAD, "");
+			Path chosen = TemplateImportExportService.openTemplateFileDialog("Import Template", TemplateImportExportService.LOAD, "").path();
 			mc.execute(() -> {
 				importTemplatePath(screen, chosen);
 			});

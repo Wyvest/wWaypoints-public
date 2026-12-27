@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import org.lwjgl.glfw.GLFW;
@@ -8,6 +9,11 @@ import org.lwjgl.glfw.GLFW;
 interface UiInlineNumberInput {
 	boolean isEditingValue();
 	boolean keyPressed(KeyEvent event);
+
+	/** Saves a typed value now, before its waypoint can stop being the selected one. */
+	static void finishFocused(ContainerEventHandler screen) {
+		if (screen.getFocused() instanceof UiInlineNumberInput input && input.isEditingValue()) screen.setFocused(null);
+	}
 
 	static boolean handleFocusedKey(Screen screen, KeyEvent event) {
 		if (event == null || !(screen.getFocused() instanceof UiInlineNumberInput input) || !input.isEditingValue()) {

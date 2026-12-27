@@ -17,7 +17,8 @@ final class SettingsScreenRenderCoordinator {
 		boolean scaleTransitionActive = SettingsScaleAnimation.active(screen);
 		int mx = scaleTransitionActive ? -99999 : Math.round(mouseX / renderScale);
 		int my = scaleTransitionActive ? -99999 : Math.round(mouseY / renderScale);
-        var pointer = UiDropdownPointer.capture(mx, my);
+        // The import dialog owns the pointer, so nothing behind it may hover or show a tooltip.
+        var pointer = UiDropdownPointer.capture(mx, my, SettingsTemplatesPage.importModalOpen(screen));
         mx = pointer.backgroundX(); my = pointer.backgroundY();
 		boolean detachedStylistOverlay = screen.popupLabelEditor
 			&& SettingsAnimationRenderer.active(screen.stylistOpenAnimStartMs, SettingsScreen.STYLIST_OPEN_ANIM_DURATION_MS)
@@ -130,7 +131,7 @@ final class SettingsScreenRenderCoordinator {
 			SettingsShellRenderer.pageUsesCards(screen.page, screen.isSearchActive())
 		);
 		if (SettingsTemplatesPage.visiblePage(screen)) {
-			SettingsTemplatesPage.renderImportModal(screen, guiGraphics, mx, my);
+			SettingsTemplatesPage.renderImportModal(screen, guiGraphics, pointer.x(), pointer.y());
 		} else {
 			SettingsScreenChromeRenderer.renderStatus(guiGraphics, screen.screenFont(), screen.statusMessage, screen.statusMessageUntilMs, screen.width, screen.height);
 		}

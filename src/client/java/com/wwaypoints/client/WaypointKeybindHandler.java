@@ -4,6 +4,7 @@ import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.screen.ScreenPopupHost;
 import com.wwaypoints.client.screen.StyledConfirmPopupScreen;
 import com.wwaypoints.client.screen.WaypointUndoHistoryStore;
+import com.wwaypoints.client.sharing.WaypointSharingService;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -147,7 +148,7 @@ public final class WaypointKeybindHandler {
 				if (confirmed && originalSave.getAsBoolean() && minecraft != null && minecraft.level != null
 					&& minecraft.player != null && ServerFeaturePolicy.allowsMod()) {
 					int before = context.waypointManager().getWaypoints().size();
-					context.waypointManager().clearUnlocked();
+					context.waypointManager().clearUnlocked(WaypointSharingService.get()::canEditWaypoint);
 					if (context.waypointManager().getWaypoints().size() != before) {
 						WaypointUndoHistoryStore.invalidateDimension(WaypointsClient.getActiveDimensionId());
 					}

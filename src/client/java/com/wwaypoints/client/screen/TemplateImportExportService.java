@@ -84,13 +84,11 @@ final class TemplateImportExportService {
 		return base + EXTENSION;
 	}
 
-	static Path openTemplateFileDialog(String title, int mode, String defaultFile) {
+	static FileDialogPick openTemplateFileDialog(String title, int mode, String defaultFile) {
 		FileDialogPick tiny = openTinyTemplateFileDialog(title, mode, defaultFile);
-		if (tiny.isPicked()) return tiny.path();
-		if (tiny.isCanceled()) return null;
+		if (tiny.isPicked() || tiny.isCanceled()) return tiny;
 		FileDialogPick awt = openAwtTemplateFileDialog(title, mode, defaultFile);
-		if (awt.isPicked()) return awt.path();
-		return awt.isCanceled() ? null : openSwingTemplateFileDialog(title, mode, defaultFile);
+		return awt.isPicked() || awt.isCanceled() ? awt : openSwingTemplateFileDialog(title, mode, defaultFile);
 	}
 
 	static void syncLastNativeDialogDirFromConfig() {
@@ -184,7 +182,7 @@ final class TemplateImportExportService {
 			Path picked = Path.of(chosen);
 			Path parent = picked.toAbsolutePath().getParent();
 			if (parent != null) lastNativeDialogDir = parent;
-			return FileDialogPick.picked(picked);
+			return FileDialogPick.pickedFrom(picked, true);
 		} catch (Throwable ignored) {
 			return FileDialogPick.failed();
 		}
@@ -236,14 +234,14 @@ final class TemplateImportExportService {
 			return FileDialogPick.failed();
 		}
 		Path picked = chosen.get();
-		if (picked != null) return FileDialogPick.picked(picked);
+		if (picked != null) return FileDialogPick.pickedFrom(picked, FileDialogPick.awtAsks(System.getProperty("os.name", "")));
 		return canceled.get() ? FileDialogPick.canceled() : FileDialogPick.failed();
 	}
 
-	private static Path openSwingTemplateFileDialog(String title, int mode, String defaultFile) {
+	private static FileDialogPick openSwingTemplateFileDialog(String title, int mode, String defaultFile) {
 		try {
-			if (GraphicsEnvironment.isHeadless()) return null;
-			JFileChooser chooser = new JFileChooser();
+			if (GraphicsEnvironment.isHeadless()) return FileDialogPick.canceled();
+			SaveFileChooser chooser = new SaveFileChooser(EXTENSION);
 			if (lastNativeDialogDir != null) {
 				chooser.setCurrentDirectory(lastNativeDialogDir.toFile());
 			}
@@ -253,41 +251,13 @@ final class TemplateImportExportService {
 				chooser.setSelectedFile(Path.of(defaultFile).toFile());
 			}
 			int result = mode == FileDialog.SAVE ? chooser.showSaveDialog(null) : chooser.showOpenDialog(null);
-			if (result != JFileChooser.APPROVE_OPTION || chooser.getSelectedFile() == null) return null;
+			if (result != JFileChooser.APPROVE_OPTION || chooser.getSelectedFile() == null) return FileDialogPick.canceled();
 			Path picked = chooser.getSelectedFile().toPath();
 			Path parent = picked.toAbsolutePath().getParent();
 			if (parent != null) lastNativeDialogDir = parent;
-			return picked;
+			return chooser.pick();
 		} catch (Throwable ignored) {
-			return null;
-		}
-	}
-
-	private enum FileDialogPickKind {
-		PICKED,
-		CANCELED,
-		FAILED
-	}
-
-	private record FileDialogPick(FileDialogPickKind kind, Path path) {
-		static FileDialogPick picked(Path path) {
-			return new FileDialogPick(FileDialogPickKind.PICKED, path);
-		}
-
-		static FileDialogPick canceled() {
-			return new FileDialogPick(FileDialogPickKind.CANCELED, null);
-		}
-
-		static FileDialogPick failed() {
-			return new FileDialogPick(FileDialogPickKind.FAILED, null);
-		}
-
-		private boolean isPicked() {
-			return kind == FileDialogPickKind.PICKED && path != null;
-		}
-
-		private boolean isCanceled() {
-			return kind == FileDialogPickKind.CANCELED;
+			return FileDialogPick.canceled();
 		}
 	}
 }

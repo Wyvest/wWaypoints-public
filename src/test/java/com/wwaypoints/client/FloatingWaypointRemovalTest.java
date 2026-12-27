@@ -81,4 +81,16 @@ class FloatingWaypointRemovalTest {
 		assertEquals(negative, FloatingWaypointRemoval.find(manager,
 			new Vec3(-0.5, 70.5, -0.5), new Vec3(-5, 70.5, -5), p -> true, w -> true));
 	}
+
+	@Test
+	void preservesWaypointsInsideALockedFolder() {
+		Waypoint target = waypoint(3);
+		Waypoint folder = manager.createEmptyFolder("Locked", 0);
+		assertTrue(manager.addMemberToFolder(folder, target));
+		folder.setLocked(true);
+		assertFalse(FloatingWaypointRemoval.remove(manager, target.getPosition(), w -> true));
+		assertSame(target, manager.getById(target.getId()));
+		folder.setLocked(false);
+		assertTrue(FloatingWaypointRemoval.remove(manager, target.getPosition(), w -> true));
+	}
 }

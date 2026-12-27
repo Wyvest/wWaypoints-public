@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.compat.WidgetVisibility;
 
 import com.wwaypoints.client.WaypointTemplates;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -232,26 +233,29 @@ final class SettingsTemplatesPage {
 		}
 		new Thread(() -> {
 			TemplateImportExportService.syncLastNativeDialogDirFromConfig();
-			Path chosen = TemplateImportExportService.openTemplateFileDialog("Export Template", TemplateImportExportService.SAVE, defaultFile);
+			FileDialogPick chosen = TemplateImportExportService.openTemplateFileDialog("Export Template", TemplateImportExportService.SAVE, defaultFile);
 			mc.execute(() -> {
-				if (chosen == null) {
+				if (!chosen.isPicked()) {
 					screen.showStatus(Component.literal("Export canceled."), ChatFormatting.GRAY);
 					return;
 				}
-				Path out = ExportFileUtil.ensureExtension(chosen, TemplateImportExportService.EXTENSION);
+				ExportFileUtil.Target target = ExportFileUtil.saveTarget(chosen, TemplateImportExportService.EXTENSION);
+				Path out = target.path();
 				TemplateImportExportService.persistLastImportExportDir(out);
 				try {
-					Path parentDir = out.toAbsolutePath().getParent();
-					if (parentDir != null) {
-						Files.createDirectories(parentDir);
-					}
-					Files.writeString(out, json != null ? json : "");
+					ExportFileUtil.writeText(target, json != null ? json : "");
 					screen.showStatus(Component.literal("Saved: " + out.getFileName()), ChatFormatting.GREEN);
+				} catch (FileAlreadyExistsException exists) {
+					screen.showStatus(Component.literal(ExportFileUtil.alreadyExistsMessage(out)), ChatFormatting.RED);
 				} catch (Exception ignored) {
 					screen.showStatus(Component.literal("Template export failed."), ChatFormatting.RED);
 				}
 			});
 		}, "wwaypoints-template-settings-export-dialog").start();
+	}
+
+	static boolean importModalOpen(SettingsScreen screen) {
+		return visiblePage(screen) && screen.templatesImportModalOpen;
 	}
 
 	static void openImportModal(SettingsScreen screen) {
@@ -288,7 +292,7 @@ final class SettingsTemplatesPage {
 		}
 		new Thread(() -> {
 			TemplateImportExportService.syncLastNativeDialogDirFromConfig();
-			Path chosen = TemplateImportExportService.openTemplateFileDialog("Import Template", TemplateImportExportService.LOAD, "");
+			Path chosen = TemplateImportExportService.openTemplateFileDialog("Import Template", TemplateImportExportService.LOAD, "").path();
 			mc.execute(() -> {
 				if (chosen == null) {
 					showImportStatus(screen, "Import canceled.", ChatFormatting.GRAY);

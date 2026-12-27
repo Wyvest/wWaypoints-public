@@ -156,6 +156,7 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 			if (actions != null && !isWaypointLockedIncludingContainers(entry.waypoint)) actions.edit(entry.waypoint.getId());
 			return true;
 		}
+		WaypointListMouseDragHandler.rememberGrabPoint(this, entry, event.x(), event.y());
 		boolean startDrag = WaypointListSelectionController.onListEntryClick(this, entry, event.x());
 		if (doubleClick && !UiInputUtil.isShiftDown() && !isOverFoldControl(entry, event.x())) {
 			draggingEntry = null;

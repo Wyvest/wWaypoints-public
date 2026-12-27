@@ -260,7 +260,7 @@ public final class WaypointClipboard {
 		waypoint.setAutoPickWaypoint(autoPickWaypoint);
 		waypoint.setDeathWaypoint(deathWaypoint);
 		waypoint.setDeleteOnArrivalOverride(deleteOnArrival);
-		readContainerData(obj, waypoint, type, id, legacyRgb, iconId, clumpsById, groupsById, foldersById);
+		readContainerData(obj, waypoint, type, id, iconId, clumpsById, groupsById, foldersById);
 		return waypoint;
 	}
 
@@ -404,14 +404,13 @@ public final class WaypointClipboard {
 		Waypoint waypoint,
 		Waypoint.Type type,
 		String id,
-		int legacyRgb,
 		String iconId,
 		Map<String, ClumpData> clumpsById,
 		Map<String, GroupData> groupsById,
 		Map<String, FolderData> foldersById
 	) {
 		if (type == Waypoint.Type.CLUMP) {
-			clumpsById.put(id, readClumpData(obj, waypoint, id, legacyRgb, iconId, type));
+			clumpsById.put(id, readClumpData(obj, waypoint, id, iconId, type));
 		}
 		if (type == Waypoint.Type.GROUP) {
 			groupsById.put(id, readGroupData(obj, id));
@@ -421,7 +420,7 @@ public final class WaypointClipboard {
 		}
 	}
 
-	private static ClumpData readClumpData(JsonObject obj, Waypoint waypoint, String id, int legacyRgb, String iconId, Waypoint.Type type) {
+	private static ClumpData readClumpData(JsonObject obj, Waypoint waypoint, String id, String iconId, Waypoint.Type type) {
 		ClumpData clumpData = new ClumpData(id);
 		if (obj.has("open")) {
 			try {
@@ -446,14 +445,13 @@ public final class WaypointClipboard {
 				int y = member.has("y") ? member.get("y").getAsInt() : 0;
 				int z = member.has("z") ? member.get("z").getAsInt() : 0;
 				String name = member.has("name") ? member.get("name").getAsString() : "";
-				int color = member.has("color") ? member.get("color").getAsInt() : legacyRgb;
+				// Older clipboard text can omit the style, so those blocks take the clump's.
+				int color = member.has("color") ? member.get("color").getAsInt() : waypoint.getColor();
 				String memberIcon = member.has("iconId") ? member.get("iconId").getAsString() : iconId;
 				BlockModelShape blockModelShape = member.has("blockModelShape") ? BlockModelShape.fromJson(GSON, member.get("blockModelShape")) : null;
 				clumpData.putMember(new ClumpData.Member(new BlockPos(x, y, z), name, color, memberIcon, blockModelShape));
 			}
 		}
-		clumpData.setAllColor(waypoint.getColor());
-		clumpData.setAllIcon(iconId);
 		return clumpData;
 	}
 

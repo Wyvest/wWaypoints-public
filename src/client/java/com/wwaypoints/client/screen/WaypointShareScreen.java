@@ -365,8 +365,11 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			notice = result.successful() ? result.value() : result.error();
 			if (result.successful()) {
 				availableInvites.remove(target);
-				inviteUsernameValue = "";
-				restoreInviteFocus = false;
+				if (inviteUsernameValue.trim().equalsIgnoreCase(target)) {
+					inviteUsernameValue = "";
+					restoreInviteFocus = false;
+					inviteUsername = null; // Otherwise refresh() copies the sent name back.
+				}
 				peopleLoaded = false;
 				page = 0;
 			} else {
@@ -490,7 +493,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 					if (result.successful()) {
 						sharedFolder = null;
 						if (parent instanceof WaypointListScreen list) list.requestRefresh();
-						closeToParent();
+						if (ScreenPopupHost.isShowing(this)) closeToParent();
 					}
 				});
 			},
@@ -663,6 +666,8 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		Minecraft client = Minecraft.getInstance();
 		if (client == null) return;
 		client.execute(() -> {
+			// Late results keep their data; returning to this screen rebuilds it.
+			if (!ScreenPopupHost.isActive(this)) return;
 			UiDropdown.closeAnyMenu();
 			focusedFolderChoice = FolderShareModeControls.focusedChoice(this);
 			recipients.rememberFocus();

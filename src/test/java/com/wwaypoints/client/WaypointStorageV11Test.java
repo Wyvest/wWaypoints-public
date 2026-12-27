@@ -212,4 +212,14 @@ class WaypointStorageV11Test {
         return WaypointStorageSerializer.buildRoot(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(),
             loaded.foldersById(), Set.of(), Set.of(), List.of());
     }
+
+    @Test void onlyLegacySavesDropNumberedPlaceholderNames() {
+        JsonObject current = legacy();
+        for (var item : current.getAsJsonArray("items")) item.getAsJsonObject().addProperty("name", "WP 12");
+        for (Waypoint waypoint : WaypointStorageV10Reader.loadV10(current).waypoints()) assertEquals("WP 12", waypoint.getName());
+
+        var old = WaypointStorage.readDimension(new java.io.BufferedReader(new java.io.StringReader(
+            "[{\"name\":\"WP 12\",\"x\":1,\"y\":2,\"z\":3}]")));
+        assertEquals("", old.waypoints().get(0).getName());
+    }
 }

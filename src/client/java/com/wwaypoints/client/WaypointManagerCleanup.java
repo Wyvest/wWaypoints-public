@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /** Owns destructive manager mutations and locked-container preservation rules. */
 final class WaypointManagerCleanup {
@@ -81,20 +82,24 @@ final class WaypointManagerCleanup {
 		manager.markClumpDisplayNamesDirty();
 	}
 
-	void clearUnlocked() {
+	void clearUnlocked(Predicate<Waypoint> editable) {
+		for (Waypoint waypoint : unlocked(editable)) {
+			remove(waypoint);
+		}
+	}
+
+	List<Waypoint> unlocked(Predicate<Waypoint> editable) {
 		Set<String> protectedIds = lockedIdsIncludingContainerContents();
 		List<Waypoint> toRemove = new ArrayList<>();
 		for (Waypoint waypoint : waypoints) {
 			if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
 				continue;
 			}
-			if (!protectedIds.contains(waypoint.getId())) {
+			if (!protectedIds.contains(waypoint.getId()) && editable.test(waypoint)) {
 				toRemove.add(waypoint);
 			}
 		}
-		for (Waypoint waypoint : toRemove) {
-			remove(waypoint);
-		}
+		return toRemove;
 	}
 
 	private Set<String> lockedIdsIncludingContainerContents() {

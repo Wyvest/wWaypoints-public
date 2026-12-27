@@ -3,10 +3,20 @@ package com.wwaypoints.client.screen;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.network.chat.Component;
 
 final class SettingsSearchBoxFactory {
 	private SettingsSearchBoxFactory() {
+	}
+
+	/** Results rebuild the field on every keystroke; keep typing where the player left the caret. */
+	static void carryOver(ContainerEventHandler screen, EditBox current, EditBox previous) {
+		// Keys go to the screen's focused widget, which is still the removed field after a rebuild.
+		if (previous != null && screen.getFocused() == previous) screen.setFocused(current);
+		if (previous != null && previous.getValue().equals(current.getValue())) {
+			SearchEditBoxFactory.restore(current, previous);
+		}
 	}
 
 	static EditBox create(Font font, int panelLeft, int panelTop, int panelWidth, String query, Consumer<String> responder) {

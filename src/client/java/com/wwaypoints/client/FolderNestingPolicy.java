@@ -12,14 +12,16 @@ final class FolderNestingPolicy {
 
 	static boolean canNest(WaypointManager manager, Waypoint parent, Waypoint child) {
 		if (manager == null || parent == null || child == null || child.getType() != Waypoint.Type.FOLDER) return false;
-		if (WaypointsClient.isSystemDeathsFolder(parent) || WaypointsClient.isSystemHopliteFolder(parent)
-			|| topLevelOnly(manager, child)) return false;
+		if (isSystemFolder(parent) || topLevelOnly(manager, child)) return false;
 		return manager.canNestFolder(parent.getId(), child.getId());
 	}
 
+	static boolean isSystemFolder(Waypoint folder) {
+		return WaypointsClient.isSystemDeathsFolder(folder) || WaypointsClient.isSystemHopliteFolder(folder);
+	}
+
 	private static boolean topLevelOnly(WaypointManager manager, Waypoint folder) {
-		if (WaypointsClient.isSystemDeathsFolder(folder) || WaypointsClient.isSystemHopliteFolder(folder)
-			|| SharedFolderDraftService.isDraft(folder)) return true;
+		if (isSystemFolder(folder) || SharedFolderDraftService.isDraft(folder)) return true;
 		// Managed-folder state belongs to the live client manager; isolated managers are used by codecs and tests.
 		if (manager != WaypointsClient.waypointManager) return false;
 		String id = folder.getId();

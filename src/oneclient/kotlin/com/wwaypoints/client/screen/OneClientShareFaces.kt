@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.wwaypoints.client.sharing.SharingPlayerIdentities
+import com.wwaypoints.client.skin.SkinResponseBody
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -33,7 +34,6 @@ import java.io.ByteArrayInputStream
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
@@ -90,11 +90,22 @@ internal fun rememberPlayerFace(username: String, uuid: String?): ImageBitmap? {
     val image by produceState(source?.let(::cachedFace), source) {
         val texture = source ?: return@produceState
         value = cachedFace(texture) ?: withContext(Dispatchers.IO) { loadFace(texture) }
+        // A download can fail briefly; the row may stay visible long after it would work again.
+        while (value == null) {
+            delay(retryDelay(texture))
+            value = withContext(Dispatchers.IO) { loadFace(texture) }
+        }
     }
     return image
 }
 
 private fun cachedFace(texture: SharePlayerFace.FaceSource): ImageBitmap? = faces[texture]?.second
+
+/** Time until [loadFace] tries a failed skin again. */
+private fun retryDelay(texture: SharePlayerFace.FaceSource): Long {
+    val failedAt = faces[texture]?.first ?: return RETRY_FAILED_MS
+    return (failedAt + RETRY_FAILED_MS - System.currentTimeMillis()).coerceIn(1L, RETRY_FAILED_MS)
+}
 
 private fun loadFace(texture: SharePlayerFace.FaceSource): ImageBitmap? {
     faces[texture]?.let { (stamp, image) ->
@@ -133,9 +144,9 @@ private fun readDownloaded(url: String): BufferedImage? {
 private fun fetch(url: String): BufferedImage? = runCatching {
     val response = HTTP.send(
         HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(3)).build(),
-        HttpResponse.BodyHandlers.ofByteArray(),
+        SkinResponseBody.handler(),
     )
-    if (response.statusCode() != 200 || response.body().size > 65_536) null else decode(response.body())
+    if (response.statusCode() != 200) null else decode(response.body())
 }.getOrNull()
 
 private fun readResource(id: Identifier): BufferedImage? = runCatching {

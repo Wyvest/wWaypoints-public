@@ -118,6 +118,7 @@ final class WaypointListSelectionController {
 		screen.multiSelectedIds.clear();
 		screen.multiSelectedIds.addAll(selectAllIds(
 			screen.listEntries, screen.isSearchActive(), screen.filteredIds));
+		promoteSingleSelectionUnlessDrafting(screen);
 		screen.updateActionButtons();
 		screen.rebuildList();
 	}
@@ -153,11 +154,37 @@ final class WaypointListSelectionController {
 		return visible;
 	}
 
+	/** Runs when a player's fold starts, without the closing rows, and again when those rows are gone. */
+	static void reconcileAfterFold(WaypointListScreen screen, List<ListEntry> remaining) {
+		if (screen.selected != null && !isSelectable(screen, remaining, screen.selected.getId(), screen.isSearchActive())) {
+			UiInlineNumberInput.finishFocused(screen);
+		}
+		reconcileVisibleSelection(screen, remaining, true);
+	}
+
+	/** Closing rows stay in the list while they animate. */
+	static List<ListEntry> rowsOutsideClosed(List<ListEntry> entries, Set<String> closedIds) {
+		List<ListEntry> visible = new ArrayList<>();
+		int closedIndent = Integer.MAX_VALUE;
+		for (ListEntry entry : entries) {
+			if (entry.indent > closedIndent) continue;
+			boolean closed = (entry.folderHeader || entry.groupHeader) && closedIds.contains(entry.waypoint.getId());
+			closedIndent = closed ? entry.indent : Integer.MAX_VALUE;
+			visible.add(entry);
+		}
+		return visible;
+	}
+
 	static void reconcileVisibleSelection(WaypointListScreen screen) {
+		reconcileVisibleSelection(screen, screen.listEntries, false);
+	}
+
+	/** With {@code keepDraft}, a row marked beside an unfinished new waypoint does not replace it. */
+	private static void reconcileVisibleSelection(WaypointListScreen screen, List<ListEntry> entries, boolean keepDraft) {
 		if (screen.selected == null && screen.multiSelectedIds.isEmpty()) return;
 		boolean searchActive = screen.isSearchActive();
 		List<String> visibleMulti = visibleSelectedIdsInListOrder(
-			screen.multiSelectedIds, screen.listEntries, searchActive, screen.filteredIds);
+			screen.multiSelectedIds, entries, searchActive, screen.filteredIds);
 		boolean multiChanged = visibleMulti.size() != screen.multiSelectedIds.size();
 		if (multiChanged) {
 			screen.multiSelectedIds.clear();
@@ -165,7 +192,7 @@ final class WaypointListSelectionController {
 		}
 
 		String selectedId = screen.selected != null ? screen.selected.getId() : null;
-		if (selectedId != null && !isSelectable(screen, selectedId, searchActive)) {
+		if (selectedId != null && !isSelectable(screen, entries, selectedId, searchActive)) {
 			if (visibleMulti.isEmpty()) {
 				screen.enterCreateMode(false);
 				return;
@@ -177,22 +204,32 @@ final class WaypointListSelectionController {
 			if (live != screen.selected) screen.selectWaypoint(live);
 		}
 
-		if (screen.multiSelectedIds.size() == 1) {
-			String onlyId = screen.multiSelectedIds.iterator().next();
-			Waypoint only = WaypointsClient.waypointManager.getById(onlyId);
-			screen.multiSelectedIds.clear();
-			if (only != null && (screen.selected == null || !onlyId.equals(screen.selected.getId()))) {
-				screen.selectWaypoint(only);
-				return;
-			}
+		if (screen.multiSelectedIds.size() == 1 && !(keepDraft && WaypointListCreateActions.searchWouldDiscardDraft(screen))) {
+			if (promoteSingleSelection(screen)) return;
 			multiChanged = true;
 		}
 		if (multiChanged) screen.updateActionButtons();
 	}
 
-	private static boolean isSelectable(WaypointListScreen screen, String id, boolean searchActive) {
+	/** One marked row is an ordinary selection, so the editor shows the row that actions will use. */
+	private static boolean promoteSingleSelection(WaypointListScreen screen) {
+		if (screen.multiSelectedIds.size() != 1) return false;
+		String onlyId = screen.multiSelectedIds.iterator().next();
+		Waypoint only = WaypointsClient.waypointManager.getById(onlyId);
+		screen.multiSelectedIds.clear();
+		if (only == null || screen.selected != null && onlyId.equals(screen.selected.getId())) return false;
+		screen.selectWaypoint(only);
+		return true;
+	}
+
+	/** An unfinished new waypoint keeps its text. The row stays marked beside it. */
+	static void promoteSingleSelectionUnlessDrafting(WaypointListScreen screen) {
+		if (!WaypointListCreateActions.searchWouldDiscardDraft(screen)) promoteSingleSelection(screen);
+	}
+
+	private static boolean isSelectable(WaypointListScreen screen, List<ListEntry> entries, String id, boolean searchActive) {
 		if (searchActive && !screen.filteredIds.contains(id)) return false;
-		for (ListEntry entry : screen.listEntries) {
+		for (ListEntry entry : entries) {
 			if (entry.waypoint != null && id.equals(entry.waypoint.getId())) return true;
 		}
 		return false;

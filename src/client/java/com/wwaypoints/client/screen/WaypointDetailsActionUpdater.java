@@ -41,9 +41,8 @@ final class WaypointDetailsActionUpdater {
 		List<Waypoint> shareSelection = WaypointMultiActionService.sharingSelection(
 			screen.selected, screen.multiSelectedIds, WaypointsClient.waypointManager, screen.listEntries);
 		Waypoint shareTarget = shareSelection.size() == 1 ? shareSelection.get(0) : null;
-		WaypointSharingService.SharedFolderInfo sharedFolder = shareTarget != null
-			? WaypointSharingService.get().sharedFolderFor(shareTarget)
-			: null;
+		WaypointSharingService.SharedFolderInfo sharedFolder = WaypointPartyFolderActions.sharedFolderToEnd(
+			shareSelection, WaypointSharingService.get()::sharedFolderFor);
 		boolean selectedSharedFolder = shareTarget != null && shareTarget.getType() == Waypoint.Type.FOLDER
 			&& SharedFolderVisuals.isSharedFolder(shareTarget);
 		boolean shareableSelection = !shareSelection.isEmpty()

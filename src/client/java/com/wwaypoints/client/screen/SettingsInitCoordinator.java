@@ -1,11 +1,14 @@
 package com.wwaypoints.client.screen;
 
+import net.minecraft.client.gui.components.EditBox;
+
 final class SettingsInitCoordinator {
 	private SettingsInitCoordinator() {
 	}
 
 	static void init(SettingsScreen screen) {
 		UiDropdown.closeAnyMenu();
+		EditBox previousSearch = screen.settingsSearchBox;
 		resetInitState(screen);
 		computeScaledLayout(screen);
 		float ui = SettingsContentLayout.uiScale(screen.width);
@@ -21,7 +24,7 @@ final class SettingsInitCoordinator {
 			buildPopupLabelEditorInit(screen, margin, btnH, rowGap);
 			return;
 		}
-		buildSettingsInitContent(screen, headerHeight, headerGap, btnH, rowGap);
+		buildSettingsInitContent(screen, previousSearch, headerHeight, headerGap, btnH, rowGap);
 		finalizeInitScroll(screen);
 	}
 
@@ -140,24 +143,22 @@ final class SettingsInitCoordinator {
 		screen.fixedWidgets.add(closeBtn);
 	}
 
-	static void buildSettingsInitContent(SettingsScreen screen, int headerHeight, int headerGap, int btnH, int rowGap) {
+	static void buildSettingsInitContent(SettingsScreen screen, EditBox previousSearch, int headerHeight, int headerGap, int btnH, int rowGap) {
 		screen.searchState.entries().addAll(SettingsSearchCoordinator.buildIndexSnapshot(screen, screen.contentTop, btnH, rowGap));
 		if (!screen.isSearchActive() && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !SettingsPageRouter.showingEmbeddedPresetLibrary(screen)) {
 			screen.syncActiveLabelPresetIntoConfig();
 		}
-		addSettingsSearchBox(screen);
+		addSettingsSearchBox(screen, previousSearch);
 		buildSidebarRows(screen, headerHeight, headerGap);
 		SettingsPresetInvitation.add(screen);
 		SettingsPageRouter.buildContent(screen, screen.contentTop, btnH, rowGap);
 		addTopButtons(screen);
 		if (screen.isSearchActive() && screen.settingsSearchBox != null) {
 			screen.settingsSearchBox.setFocused(true);
-			screen.settingsSearchBox.setCursorPosition(screen.settingsSearchBox.getValue().length());
-			screen.settingsSearchBox.setHighlightPos(screen.settingsSearchBox.getCursorPosition());
 		}
 	}
 
-	static void addSettingsSearchBox(SettingsScreen screen) {
+	static void addSettingsSearchBox(SettingsScreen screen, EditBox previousSearch) {
 		screen.settingsSearchBox = SettingsSearchBoxFactory.create(
 			screen.screenFont(),
 			screen.sidebarLeft,
@@ -166,6 +167,7 @@ final class SettingsInitCoordinator {
 			screen.searchState.query(),
 			screen::onSearchQueryChanged
 		);
+		SettingsSearchBoxFactory.carryOver(screen, screen.settingsSearchBox, previousSearch);
 		screen.addSettingsWidget(screen.settingsSearchBox);
 		screen.fixedWidgets.add(screen.settingsSearchBox);
 	}

@@ -42,18 +42,24 @@ public final class FullBackupArchive {
     }
 
     public static void create(Path data, Path archive) throws IOException {
-        create(data, archive, true);
+        create(data, archive, true, true);
+    }
+
+    /** Fails with {@link FileAlreadyExistsException} unless the player approved replacing this exact file. */
+    public static void create(Path data, Path archive, boolean mayReplace) throws IOException {
+        create(data, archive, true, mayReplace);
     }
 
     static void createRecovery(Path data, Path archive) throws IOException {
-        try { create(data, archive, true); }
-        catch (IOException incomplete) { create(data, archive, false); }
+        try { create(data, archive, true, true); }
+        catch (IOException incomplete) { create(data, archive, false, true); }
     }
 
-    private static void create(Path data, Path archive, boolean complete) throws IOException {
+    private static void create(Path data, Path archive, boolean complete, boolean mayReplace) throws IOException {
         data = data.toAbsolutePath().normalize();
         archive = archive.toAbsolutePath().normalize();
         if (archive.startsWith(data)) throw new IOException("Save the backup outside the wwaypoints data folder.");
+        if (!mayReplace && Files.exists(archive)) throw new FileAlreadyExistsException(archive.toString());
         Files.createDirectories(archive.getParent());
         Path temporary = Files.createTempFile(archive.getParent(), ".wwbackup-", ".tmp");
         JsonObject files = new JsonObject();
@@ -92,7 +98,8 @@ public final class FullBackupArchive {
                 zip.write(manifestBytes);
                 zip.closeEntry();
             }
-            Files.move(temporary, archive, StandardCopyOption.REPLACE_EXISTING);
+            if (mayReplace) Files.move(temporary, archive, StandardCopyOption.REPLACE_EXISTING);
+            else Files.move(temporary, archive);
         } finally { Files.deleteIfExists(temporary); }
     }
 

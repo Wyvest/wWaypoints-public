@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
+import java.util.HashSet;
 import java.util.Set;
 
 final class WaypointListFoldActions {
@@ -28,6 +29,7 @@ final class WaypointListFoldActions {
 	}
 
 	private static void apply(WaypointListScreen screen, Set<String> folders, Set<String> groups, boolean open, boolean trackToggle) {
+		if (!open) UiInlineNumberInput.finishFocused(screen);
 		Set<String> changedFolders = WaypointListFoldAnimationModel.setOpen(
 			folders, open, screen.foldedFolderIds, screen.closingFolderIds, screen::setFolderAnimTarget);
 		Set<String> changedGroups = WaypointListFoldAnimationModel.setOpen(
@@ -41,6 +43,12 @@ final class WaypointListFoldActions {
 			screen.applySearchFilter();
 			screen.rebuildList();
 			screen.updateActionButtons();
+		}
+		if (!open) {
+			Set<String> closed = new HashSet<>(folders);
+			closed.addAll(groups);
+			WaypointListSelectionController.reconcileAfterFold(screen,
+				WaypointListSelectionController.rowsOutsideClosed(screen.listEntries, closed));
 		}
 		WaypointsClient.saveWaypoints();
 	}

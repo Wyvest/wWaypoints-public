@@ -91,7 +91,6 @@ final class PresetLibraryMyPresetRows {
 
 	static void init(PresetLibraryScreen screen) {
 		WaypointsClient.syncPresetCreateKeybindings();
-		int totalPresets = screen.myRows.size();
 		int visiblePresetCount = PresetDeletionService.visiblePresetCount(screen.myRows);
 		int rowsTop = screen.myPresetRowsTop();
 		int rowsBottom = screen.myPresetRowsBottom();
@@ -199,7 +198,7 @@ final class PresetLibraryMyPresetRows {
 				true,
 				true
 			);
-			del.active = !blockOnly && totalPresets > 1;
+			del.active = captured != null && LabelPresetStore.canDeletePreset(captured.id);
 			screen.myPresetTooltips.put(del, "Delete Preset");
 			screen.registerMyPresetRowWidget(captured, del);
 			screen.addLibraryWidget(del);

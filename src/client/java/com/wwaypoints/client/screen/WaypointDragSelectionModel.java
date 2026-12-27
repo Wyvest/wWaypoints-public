@@ -60,6 +60,13 @@ final class WaypointDragSelectionModel {
 		return out.toSelection();
 	}
 
+	/** Dragging a selected folder by its selected child moves the folder, the only item left to move. */
+	static ListEntry effectiveSource(ListEntry draggingEntry, Selection selection, List<ListEntry> listEntries) {
+		if (selection.orderedIds().size() != 1) return draggingEntry;
+		ListEntry source = findEntryById(listEntries, selection.orderedIds().get(0));
+		return source != null ? source : draggingEntry;
+	}
+
 	static List<ListEntry> entriesInListOrder(
 		List<String> dragSelectionOrderedIds,
 		Set<String> multiSelectedIds,

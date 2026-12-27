@@ -17,7 +17,7 @@ class XaeroImportSessionTest {
 		for (var key : WaypointStorage.DimensionKey.values()) dimensions.put(key, List.of());
 		if (usable) dimensions.put(WaypointStorage.DimensionKey.OVERWORLD,
 			List.of(new XaeroWaypointParser.Parsed("Home", 1, 64, 2, 123, false)));
-		return new XaeroWaypointImporter.ProfileScan(dimensions, 0);
+		return new XaeroWaypointImporter.ProfileScan(dimensions, 0, false);
 	}
 	private static XaeroWaypointImporter.ScanResult scan(XaeroWaypointImporter.Profile source, boolean usable) {
 		return new XaeroWaypointImporter.ScanResult(List.of(source), Map.of(source, parsed(usable)));
@@ -85,5 +85,17 @@ class XaeroImportSessionTest {
 		state.finishImport(state.beginImport(), new XaeroWaypointImporter.ImportResult(1, 2, 3, 0), null);
 		assertEquals(XaeroImportSession.Phase.COMPLETE, state.phase);
 		assertEquals("1 imported, 2 skipped, 3 replaced.", state.notice);
+	}
+
+	@Test void aSaveWithOnlyCustomDimensionsIsNotReportedAsMissing() {
+		var source = source("world");
+		var custom = new XaeroWaypointImporter.ProfileScan(parsed(false).byDimension(), 3, true);
+		var state = new XaeroImportSession();
+		state.finishScan(state.beginScan(), new XaeroWaypointImporter.ScanResult(List.of(source), Map.of(source, custom)), source, null);
+		assertTrue(state.onlyUnsupportedDimensions());
+		state.finishScan(state.beginScan(), scan(source, false), source, null);
+		assertFalse(state.onlyUnsupportedDimensions());
+		state.finishScan(state.beginScan(), scan(source, true), source, null);
+		assertFalse(state.onlyUnsupportedDimensions());
 	}
 }

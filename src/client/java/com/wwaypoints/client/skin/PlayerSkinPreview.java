@@ -7,7 +7,6 @@ import com.wwaypoints.client.compat.TextureCompat;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.Locale;
@@ -110,7 +109,7 @@ public final class PlayerSkinPreview {
     private static CompletableFuture<Texture> download(String key) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(SKIN_URL + key))
             .timeout(Duration.ofSeconds(2)).build();
-        return HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray())
+        return HTTP.sendAsync(request, SkinResponseBody.handler())
             .orTimeout(3, java.util.concurrent.TimeUnit.SECONDS).thenApplyAsync(response -> {
             if (response.statusCode() != 200) throw new IllegalStateException("Skin preview unavailable");
             byte[] png = response.body();
@@ -133,7 +132,7 @@ public final class PlayerSkinPreview {
     }
 
     static void validatePng(byte[] png) {
-        if (png == null || png.length < 33 || png.length > 65_536
+        if (png == null || png.length < 33 || png.length > SkinResponseBody.MAX_BYTES
             || ByteBuffer.wrap(png).getLong() != 0x89504E470D0A1A0AL
             || ByteBuffer.wrap(png, 8, 8).getLong() != 0x0000000D49484452L)
             throw new IllegalArgumentException("Invalid skin preview PNG");

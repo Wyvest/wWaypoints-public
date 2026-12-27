@@ -219,7 +219,12 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 
 	@Override
 	protected boolean submitOnEnter() {
-		return true;
+		return enterAcknowledges(getFocused());
+	}
+
+	/** A focused button handles Enter itself, so Get update opens the download page. */
+	static boolean enterAcknowledges(net.minecraft.client.gui.components.events.GuiEventListener focused) {
+		return !(focused instanceof UiButton button && button.active);
 	}
 
 	@Override

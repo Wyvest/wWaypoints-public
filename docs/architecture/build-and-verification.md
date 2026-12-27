@@ -83,7 +83,7 @@ Native loader versions in `stonecutter.properties.toml` are also the players' mi
 Neither runs `test` or `check`; run those separately. [build-cohorts-fast.ps1](../../scripts/build-cohorts-fast.ps1)
 iterates narrowed anchor builds (`-Targets`/`-Loader` limit it) and runs [`verifySharedJar`](../../gradle/shared-jar-references.gradle.kts),
 which links a multi-version jar's Minecraft/loader references and exact mixin targets against every
-cohort member; name all members in `-Pwwaypoints.targets`. CI does not run it. It skips Fabric API,
+cohort member; name all members in `-Pwwaypoints.targets`. CI runs it for `1.21.6-fabric` only. It skips Fabric API,
 bare-name hooks, reflection and behavior, so a pass does not replace launching the shared jar.
 `cleanCohorts` removes collected output; `cleanVersionBuilds` keeps it but removes version builds.
 
@@ -197,9 +197,9 @@ are separate gates.
 Reaching the title screen does not verify world/HUD mixin execution, widget
 behavior, or multiplayer synchronization.
 
-CI currently builds twenty targets: the six native boundaries `1.20.1-forge`,
+CI currently builds twenty-two targets: the six native boundaries `1.20.1-forge`,
 `1.20.1-neoforge`, `1.20.3-neoforge`, `1.20.4-neoforge`, `26.3-forge`, and
-`26.3-neoforge`, plus `1.8.9-ornithe`, `1.20.5-quilt`, `1.21.11-fabric`, `26.2-forge`,
+`26.3-neoforge`, plus `1.8.9-ornithe`, `1.20.5-quilt`, `1.21.6-fabric`, `1.21.11-fabric`, `1.21.11-forge`, `26.2-forge`,
 `26.3-fabric`, `26.3-quilt`, and all four targets each for 26.4 and 26.4.1. It runs target `build` tasks and captures JARs;
 it is neither a full-matrix build nor a real-client smoke test.
 

@@ -379,7 +379,7 @@ public class WaypointStorage {
 		boolean legacyLabelMigration
 	) {
 		String name = obj.has("name") ? obj.get("name").getAsString() : "";
-		if (name != null && LEGACY_NUMBERED_NAME.matcher(name).matches()) {
+		if (legacyLabelMigration && name != null && LEGACY_NUMBERED_NAME.matcher(name).matches()) {
 			name = "";
 		}
 		int x = obj.has("x") ? obj.get("x").getAsInt() : 0;

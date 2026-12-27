@@ -84,6 +84,29 @@ class WaypointListSelectionControllerTest {
 		);
 	}
 
+	@Test
+	void foldingAFolderLeavesOutItsChildrenEvenWhileTheyAreStillClosing() {
+		ListEntry folder = entry(waypoint("folder", Waypoint.Type.FOLDER), true, false, 0);
+		ListEntry group = entry(waypoint("group", Waypoint.Type.GROUP), false, true, 1);
+		ListEntry member = entry(waypoint("member", Waypoint.Type.NORMAL), false, false, 2);
+		ListEntry child = entry(waypoint("child", Waypoint.Type.NORMAL), false, false, 1);
+		ListEntry root = entry(waypoint("root", Waypoint.Type.NORMAL), false, false, 0);
+		List<ListEntry> entries = List.of(folder, group, member, child, root);
+
+		assertEquals(List.of(folder, root), WaypointListSelectionController.rowsOutsideClosed(entries, Set.of("folder")));
+		assertEquals(List.of(folder, group, child, root), WaypointListSelectionController.rowsOutsideClosed(entries, Set.of("group")));
+		assertEquals(entries, WaypointListSelectionController.rowsOutsideClosed(entries, Set.of()));
+	}
+
+	@Test
+	void shiftBoxStartsFromTheRowTheFirstBoxSelected() {
+		Waypoint first = waypoint("first", Waypoint.Type.NORMAL);
+
+		assertEquals(Set.of("first"), WaypointListMarqueeController.additiveBase(Set.of(), first));
+		assertEquals(Set.of("second", "third"), WaypointListMarqueeController.additiveBase(Set.of("second", "third"), first));
+		assertEquals(Set.of(), WaypointListMarqueeController.additiveBase(Set.of(), null));
+	}
+
 	private static ListEntry entry(Waypoint waypoint, boolean folderHeader, boolean groupHeader, int indent) {
 		return new ListEntry(waypoint, null, folderHeader ? waypoint.getId() : null, indent, groupHeader, folderHeader);
 	}

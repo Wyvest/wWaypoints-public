@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.sharing.WaypointSharingService;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -86,8 +87,12 @@ final class WaypointListDeleteActions {
 		if (screen == null || WaypointListNavigationActions.resetIfContextChanged(screen)) {
 			return;
 		}
+		if (!WaypointsClient.waypointManager.hasUnlocked(WaypointSharingService.get()::canEditWaypoint)) {
+			screen.showStatusToast("No unlocked waypoints to delete.");
+			return;
+		}
 		screen.pushUndoState();
-		WaypointsClient.waypointManager.clearUnlocked();
+		WaypointsClient.waypointManager.clearUnlocked(WaypointSharingService.get()::canEditWaypoint);
 		WaypointsClient.saveWaypoints();
 		screen.enterCreateMode(true);
 		screen.applySearchFilter();

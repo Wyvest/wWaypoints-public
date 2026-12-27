@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.Waypoint;
+import java.util.Set;
 
 final class WaypointListMarqueeController {
 	private WaypointListMarqueeController() {
@@ -19,10 +20,15 @@ final class WaypointListMarqueeController {
 
 		screen.marqueeBaseSelectedIds.clear();
 		if (screen.marqueeAdditive) {
-			screen.marqueeBaseSelectedIds.addAll(screen.multiSelectedIds);
+			screen.marqueeBaseSelectedIds.addAll(additiveBase(screen.multiSelectedIds, screen.selected));
 		} else {
 			screen.clearMultiSelection();
 		}
+	}
+
+	/** A single selected row is kept as the primary row only, so a Shift box starts from it, as Shift-click does. */
+	static Set<String> additiveBase(Set<String> markedIds, Waypoint primary) {
+		return markedIds.isEmpty() && primary != null ? Set.of(primary.getId()) : markedIds;
 	}
 
 	static void update(WaypointListScreen screen, double mouseX, double mouseY) {
@@ -45,6 +51,7 @@ final class WaypointListMarqueeController {
 			}
 		} else {
 			apply(screen);
+			WaypointListSelectionController.promoteSingleSelectionUnlessDrafting(screen);
 		}
 		screen.marqueeActive = false;
 		screen.marqueeDragging = false;

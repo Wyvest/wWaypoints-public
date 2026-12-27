@@ -9,6 +9,7 @@ import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointColors;
 import com.wwaypoints.client.WaypointManager;
+import com.wwaypoints.client.WaypointMenuNavigation;
 import com.wwaypoints.client.sharing.SharedFolderDraftService;
 import com.wwaypoints.client.sharing.SharingAuthService;
 import com.wwaypoints.client.label.compose.IconElement;
@@ -21,12 +22,27 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.BlockPos;
 
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 final class WaypointListCreateActions {
 	private static final int DEFAULT_FOLDER_PALETTE_INDEX = 4;
 
 	private WaypointListCreateActions() {
+	}
+
+	/** New Folder is available at the top level and in folders that are not already nested. */
+	static boolean canCreateFolder(WaypointListScreen screen) {
+		WaypointMenuNavigation.State nav = screen.nav();
+		return canCreateFolder(nav == null ? WaypointMenuNavigation.ScopeType.ROOT : nav.activeType(),
+			nav == null ? null : nav.activeId(), WaypointsClient.waypointManager);
+	}
+
+	static boolean canCreateFolder(WaypointMenuNavigation.ScopeType scope, String scopeId, WaypointManager manager) {
+		return scope == WaypointMenuNavigation.ScopeType.ROOT
+			|| scope == WaypointMenuNavigation.ScopeType.FOLDER && manager.canHoldNewFolder(scopeId);
 	}
 
 	static void createFolderFromContext(
@@ -43,6 +59,10 @@ final class WaypointListCreateActions {
 		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canCreateIn(parent);
 		if (!permission.allowed()) {
 			showStatusToast.accept(permission.reason());
+			return;
+		}
+		if (parentFolderId != null && !manager.canHoldNewFolder(parentFolderId)) {
+			showStatusToast.accept("You can't create another folder inside this one.");
 			return;
 		}
 		pushUndoState.run();
@@ -109,10 +129,19 @@ final class WaypointListCreateActions {
 		if (waypoint == null || defaults == null) {
 			return;
 		}
+		// The preset was applied first, so a draft set back to the global value must remove the preset's override.
 		if (defaults.outlineOpacityPercent >= 0) waypoint.setOutlineOpacityPercentOverride(defaults.outlineOpacityPercent);
+		else waypoint.clearOutlineOpacityPercentOverride();
 		if (defaults.fillOpacityPercent >= 0) waypoint.setFillOpacityPercentOverride(defaults.fillOpacityPercent);
+		else waypoint.clearFillOpacityPercentOverride();
 		if (defaults.outlineThickness != null && Float.isFinite(defaults.outlineThickness)) waypoint.setOutlineThicknessOverride(defaults.outlineThickness);
-		if (config != null && defaults.blockThroughWalls != config.renderThroughWalls) waypoint.setRenderThroughWallsOverride(defaults.blockThroughWalls);
+		if (config == null) return;
+		if (defaults.blockThroughWalls != config.renderThroughWalls) {
+			waypoint.setRenderThroughWallsOverride(defaults.blockThroughWalls);
+		} else if (waypoint.hasRenderThroughWallsOverride()
+			&& !Boolean.valueOf(defaults.blockThroughWalls).equals(waypoint.getRenderThroughWallsOverride())) {
+			waypoint.clearRenderThroughWallsOverride();
+		}
 	}
 
 	static void applyDraftLabelFadeOverride(Waypoint waypoint, WaypointCreationStyle defaults, float defaultStart, float defaultEnd) {
@@ -153,15 +182,21 @@ final class WaypointListCreateActions {
 			return;
 		}
 
+		ClumpJoin join = dynamicY ? ClumpJoin.NONE : adjacentClumpJoin(WaypointsClient.waypointManager, pos,
+			WaypointsClient::allowsWaypointInWaypointMenuNavigationScope, WaypointListCreateActions::clumpEditDenial);
+		if (join.denial() != null) {
+			screen.showStatusToast(join.denial());
+			return;
+		}
+
 		screen.pushUndoState();
-		Waypoint absorbed = dynamicY ? null : WaypointsClient.waypointManager.tryAbsorbIntoAdjacentOpenClump(pos, screen.nameField.getValue() != null ? screen.nameField.getValue().trim() : "");
-		if (absorbed != null) {
+		String name = screen.nameField.getValue() != null ? screen.nameField.getValue().trim() : "";
+		if (join.clump() != null && WaypointsClient.waypointManager.addMemberToClump(join.clump(), pos, name)) {
 			WaypointsClient.saveWaypoints();
 			screen.closeAfterCreate();
 			return;
 		}
 
-		String name = screen.nameField.getValue() != null ? screen.nameField.getValue().trim() : "";
 		Waypoint.DisplayMode dm = d != null && d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH;
 		Waypoint.LabelType lt = d != null ? WaypointListRules.normalizeLabelType(d.labelType) : Waypoint.LabelType.STYLIST;
 		String iconId = d != null ? d.iconId : WaypointListScreen.DEFAULT_ICON_ID;
@@ -202,6 +237,28 @@ final class WaypointListCreateActions {
 
 		WaypointsClient.saveWaypoints();
 		screen.closeAfterCreate();
+	}
+
+	/** The open clump a new block would join. A denial means that clump cannot be edited. */
+	record ClumpJoin(Waypoint clump, String denial) {
+		static final ClumpJoin NONE = new ClumpJoin(null, null);
+	}
+
+	/** As with the create keybind, a clump outside the open folder or group is left alone. */
+	static ClumpJoin adjacentClumpJoin(
+		WaypointManager manager, BlockPos pos, Predicate<String> inActiveScope, Function<Waypoint, String> editDenial
+	) {
+		Waypoint clump = manager.getSingleAdjacentOpenClump(pos);
+		if (clump == null || !inActiveScope.test(clump.getId())) return ClumpJoin.NONE;
+		return new ClumpJoin(clump, editDenial.apply(clump));
+	}
+
+	private static String clumpEditDenial(Waypoint clump) {
+		WaypointManager manager = WaypointsClient.waypointManager;
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(manager, List.of(clump), true);
+		if (!permission.allowed()) return permission.reason();
+		return WaypointListLockActions.isLockedIncludingContainers(clump, manager)
+			? "The clump next to this block is locked." : null;
 	}
 
 	static void enterCreateMode(WaypointListScreen screen, boolean fillFromPlayer) {
@@ -302,8 +359,12 @@ final class WaypointListCreateActions {
 	}
 
 	static boolean isCreateDraftInProgress(WaypointListScreen screen) {
-		return screen.selected == null && (screen.createDraftTextTouched || screen.createDraftStyleTouched)
-			&& hasDraftInput(screen, false);
+		return screen.selected == null && isDraftInProgress(screen.createDraftTextTouched, screen.createDraftStyleTouched,
+			value(screen.nameField), value(screen.xField), value(screen.yField), value(screen.zField));
+	}
+
+	static boolean isDraftInProgress(boolean textEdited, boolean styleEdited, String name, String x, String y, String z) {
+		return (textEdited || styleEdited) && hasDraftInput(styleEdited, name, x, y, z);
 	}
 
 	// A chat preset can fill fields without triggering a text edit. Style changes can stand alone.

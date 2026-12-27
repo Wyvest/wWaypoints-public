@@ -21,10 +21,11 @@ public final class SystemFolderService {
 			&& (DEATHS_FOLDER_ICON_ID.equals(waypoint.getIconId()) || DEATHS_FOLDER_ICON_ID_LEGACY.equals(waypoint.getIconId()));
 	}
 
+	/** Only the icon identifies it: every automatic folder has it, and players may name their own folder "Hoplite". */
 	public static boolean isHopliteFolder(Waypoint waypoint) {
 		return waypoint != null
 			&& waypoint.getType() == Waypoint.Type.FOLDER
-			&& (HOPLITE_FOLDER_NAME.equals(waypoint.getName()) || HOPLITE_FOLDER_ICON_ID.equals(waypoint.getIconId()));
+			&& HOPLITE_FOLDER_ICON_ID.equals(waypoint.getIconId());
 	}
 
 	public static boolean isHopliteFolderMemberAllowed(Waypoint waypoint, Predicate<Waypoint> hopliteWaypointMatcher) {
@@ -115,10 +116,6 @@ public final class SystemFolderService {
 		} else {
 			if (!HOPLITE_FOLDER_NAME.equals(folder.getName())) {
 				folder.setName(HOPLITE_FOLDER_NAME);
-				changed = true;
-			}
-			if (!HOPLITE_FOLDER_ICON_ID.equals(folder.getIconId())) {
-				folder.setIconId(HOPLITE_FOLDER_ICON_ID);
 				changed = true;
 			}
 			if ((folder.getColor() & 0xFFFFFF) != (HOPLITE_FOLDER_COLOR & 0xFFFFFF)) {

@@ -1,5 +1,6 @@
 package com.wwaypoints.importers.xaero;
 
+import com.wwaypoints.client.SystemFolderService;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WaypointStorage;
@@ -9,6 +10,7 @@ import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
+import com.wwaypoints.client.util.ClientDimensionUtils;
 import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -101,7 +103,8 @@ public final class XaeroWaypointImporter {
 
 	public record ProfileScan(
 		Map<WaypointStorage.DimensionKey, List<XaeroWaypointParser.Parsed>> byDimension,
-		int failedLines
+		int failedLines,
+		boolean hasUnsupportedDimensions
 	) {
 		public int total() {
 			int n = 0;
@@ -238,14 +241,15 @@ public final class XaeroWaypointImporter {
 			byDim.put(k, new ArrayList<>());
 		}
 		int[] failed = {0};
+		boolean[] unsupported = {false};
 		if (profile == null || profile.worldDir == null || !Files.isDirectory(profile.worldDir)) {
-			return new ProfileScan(byDim, failed[0]);
+			return new ProfileScan(byDim, failed[0], unsupported[0]);
 		}
 		try (var walk = Files.walk(profile.worldDir, 16)) {
 			walk.filter(Files::isRegularFile).forEach(p -> {
 				String fn = p.getFileName() != null ? p.getFileName().toString().toLowerCase(Locale.ROOT) : "";
 				if (!fn.endsWith(".txt")) return;
-				WaypointStorage.DimensionKey dim = dimensionFromPath(p);
+				WaypointStorage.DimensionKey dim = dimensionFromPath(p, profile.worldDir);
 				try (BufferedReader reader = Files.newBufferedReader(p)) {
 					String line;
 					while ((line = reader.readLine()) != null) {
@@ -266,6 +270,12 @@ public final class XaeroWaypointImporter {
 							// Ignore death waypoints entirely (per user request).
 							continue;
 						}
+						if (dim == null) {
+							// Its coordinates belong to a dimension this import cannot target.
+							failed[0]++;
+							unsupported[0] = true;
+							continue;
+						}
 						byDim.get(dim).add(parsed);
 					}
 				} catch (IOException e) {
@@ -276,13 +286,15 @@ public final class XaeroWaypointImporter {
 			});
 		} catch (IOException ignored) {
 		}
-		return new ProfileScan(byDim, failed[0]);
+		return new ProfileScan(byDim, failed[0], unsupported[0]);
 	}
 
-	private static WaypointStorage.DimensionKey dimensionFromPath(Path file) {
+	/** Returns null when the source folder names a dimension that has no import destination. */
+	static WaypointStorage.DimensionKey dimensionFromPath(Path file, Path worldDir) {
 		if (file == null) return WaypointStorage.DimensionKey.OVERWORLD;
 		Path p = file.toAbsolutePath().normalize();
 		// Xaero commonly stores per-dimension folders like "dim%0", "dim%-1", "DIM1", etc.
+		Path world = worldDir.toAbsolutePath().normalize();
 		Path cur = p.getParent();
 		for (int i = 0; i < 10 && cur != null; i++) {
 			Path name = cur.getFileName();
@@ -291,9 +303,17 @@ public final class XaeroWaypointImporter {
 			if (dim != null) {
 				return dim;
 			}
+			if (!cur.equals(world) && cur.startsWith(world) && namesOtherDimension(seg)) {
+				return null;
+			}
 			cur = cur.getParent();
 		}
 		return WaypointStorage.DimensionKey.OVERWORLD;
+	}
+
+	/** Matches "dim%example$mines", "dim%7" and "DIM7", but not a folder that merely starts with "dim". */
+	private static boolean namesOtherDimension(String segment) {
+		return segment.trim().toLowerCase(Locale.ROOT).matches("dim%?-?\\d+|dim%.*[$:].*");
 	}
 
 	private static WaypointStorage.DimensionKey parseDimFolderSegment(String segment) {
@@ -326,45 +346,32 @@ public final class XaeroWaypointImporter {
 		// Xaero sometimes uses a registry id in the folder name, e.g. "dim%minecraft$overworld".
 		// The "$" commonly stands in for ":".
 		String id = t.replace('$', ':');
-		if (id.endsWith(":the_nether") || id.equals("minecraft:the_nether") || id.endsWith(":nether") || id.equals("minecraft:nether")) {
-			return WaypointStorage.DimensionKey.NETHER;
-		}
-		if (id.endsWith(":the_end") || id.equals("minecraft:the_end") || id.endsWith(":end") || id.equals("minecraft:end")) {
-			return WaypointStorage.DimensionKey.END;
-		}
-		if (id.endsWith(":overworld") || id.equals("minecraft:overworld") || id.endsWith(":game_world") || id.equals("minecraft:game_world")) {
-			return WaypointStorage.DimensionKey.OVERWORLD;
-		}
-		return null;
+		// Another namespace is a custom dimension, even when its path ends like a vanilla one.
+		if (!id.startsWith("minecraft:")) return null;
+		return switch (ClientDimensionUtils.canonicalize(id)) {
+			case "minecraft:the_nether" -> WaypointStorage.DimensionKey.NETHER;
+			case "minecraft:the_end" -> WaypointStorage.DimensionKey.END;
+			case "minecraft:overworld" -> WaypointStorage.DimensionKey.OVERWORLD;
+			default -> null;
+		};
 	}
 
 	public static Profile resolveCurrentSessionProfile(ScanResult scan) {
 		if (scan == null || scan.profiles == null || scan.profiles.isEmpty()) {
 			return null;
 		}
-		List<String> candidates = currentXaeroFolderKeyCandidates();
-		if (candidates.isEmpty()) {
-			return null;
-		}
-		int bestScore = 0;
-		Profile best = null;
-		for (Profile p : scan.profiles) {
-			if (p == null) continue;
-			String key = p.folderKey != null ? p.folderKey : "";
-			String normKey = normalizeKey(key);
-			for (String c : candidates) {
-				String normCand = normalizeKey(c);
-				if (normCand.isEmpty()) continue;
-				if (normKey.contains(normCand)) {
-					int score = normCand.length();
-					if (score > bestScore) {
-						bestScore = score;
-						best = p;
-					}
-				}
-			}
-		}
-		return best;
+		return uniqueProfileMatch(scan.profiles, currentXaeroFolderKeyCandidates());
+	}
+
+	/**
+	 * Folder names are compared whole. A similar or ambiguous one is another save until the player picks it.
+	 * Case only matters for worlds: "Base" and "base" can be two saves, but never two servers.
+	 */
+	static Profile uniqueProfileMatch(List<Profile> profiles, List<String> folderNames) {
+		List<Profile> matches = profiles.stream()
+			.filter(p -> p != null && folderNames.stream().anyMatch(name ->
+				name.startsWith("Multiplayer_") ? name.equalsIgnoreCase(p.folderKey) : name.equals(p.folderKey))).toList();
+		return matches.size() == 1 ? matches.get(0) : null;
 	}
 
 	private static List<String> currentXaeroFolderKeyCandidates() {
@@ -373,61 +380,31 @@ public final class XaeroWaypointImporter {
 			return List.of();
 		}
 		if (mc.getCurrentServer() != null) {
-			String raw = mc.getCurrentServer().ip != null ? mc.getCurrentServer().ip.trim() : "";
-			if (raw.isEmpty()) return List.of();
-			String hostNoPort = stripPort(raw);
-			String safeHost = hostNoPort.replaceAll("[^a-zA-Z0-9_.-]", "_");
-			String safeRaw = raw.replaceAll("[^a-zA-Z0-9_.-]", "_");
-			return List.of(
-				"Multiplayer_" + hostNoPort,
-				"Multiplayer_" + safeHost,
-				"Multiplayer_" + raw,
-				"Multiplayer_" + safeRaw
-			);
+			return serverFolderNames(mc.getCurrentServer().ip);
 		}
-		if (mc.getSingleplayerServer() != null) {
-			String folder = resolveSingleplayerSaveFolderName(mc);
-			if (folder != null && !folder.isBlank()) {
-				String safeFolder = folder.replaceAll("[^a-zA-Z0-9_.-]", "_");
-				return List.of(folder, safeFolder);
-			}
-			try {
-				if (mc.getSingleplayerServer().getWorldData() != null) {
-					String name = mc.getSingleplayerServer().getWorldData().getLevelName();
-					name = name != null ? name.trim() : "";
-					if (!name.isBlank()) {
-						return List.of(name, name.replaceAll("[^a-zA-Z0-9_.-]", "_"));
-					}
-				}
-			} catch (Throwable ignored) {
-			}
-		}
-		return List.of();
+		return worldFolderNames(resolveSingleplayerSaveFolderName(mc));
 	}
 
-	private static String stripPort(String ip) {
-		if (ip == null) return "";
-		String s = ip.trim();
-		if (s.isEmpty()) return s;
-		if (s.startsWith("[") && s.contains("]")) {
-			int end = s.indexOf(']');
-			if (end > 1) {
-				return s.substring(1, end);
-			}
-		}
-		int colon = s.lastIndexOf(':');
-		if (colon > 0 && colon < s.length() - 1) {
-			String tail = s.substring(colon + 1);
-			if (tail.matches("\\d+") && s.indexOf(':') == colon) {
-				return s.substring(0, colon);
-			}
-		}
-		return s;
+	/** Xaero drops the port, trailing dots and IPv6 brackets. Older versions wrote the IPv6 colons differently. */
+	static List<String> serverFolderNames(String address) {
+		String host = address != null ? address.trim() : "";
+		int port = host.indexOf(':') != host.lastIndexOf(':') ? host.lastIndexOf("]:") + 1 : host.indexOf(':');
+		if (port > 0) host = host.substring(0, port);
+		host = host.replaceAll("\\.+$", "").replace("[", "").replace("]", "");
+		if (host.isEmpty()) return List.of();
+		return List.of("Multiplayer_" + escapeFolderName(host.replace(':', '.')),
+			"Multiplayer_" + escapeFolderName(host.replace(':', '\u00a7')));
 	}
 
-	private static String normalizeKey(String s) {
-		if (s == null) return "";
-		return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "");
+	/** Older Xaero versions left square brackets as they are. */
+	static List<String> worldFolderNames(String saveFolder) {
+		if (saveFolder == null || saveFolder.isBlank()) return List.of();
+		String name = escapeFolderName(saveFolder);
+		return List.of(name, name.replace("[", "%lb%").replace("]", "%rb%"));
+	}
+
+	private static String escapeFolderName(String name) {
+		return name.replace("_", "%us%").replace("/", "%fs%").replace("\\", "%bs%");
 	}
 
 	private static String resolveSingleplayerSaveFolderName(Minecraft client) {
@@ -543,7 +520,7 @@ public final class XaeroWaypointImporter {
 
 	static ImportResult importDimension(List<XaeroWaypointParser.Parsed> sourceList, ImportOptions options,
 		XaeroImportTarget target, WaypointStorage.DimensionKey dim) {
-		boolean active = dim.id.equals(WaypointsClient.getActiveDimensionId());
+		boolean active = dim.id.equals(WaypointsClient.getCurrentDimensionId());
 		var input = target.load(dim);
 		var loaded = input.data();
 		WaypointManager manager = new WaypointManager();
@@ -592,7 +569,7 @@ public final class XaeroWaypointImporter {
 		String n = name != null ? name.trim() : "";
 		if (n.isEmpty()) n = "Xaero Import";
 		for (Waypoint wp : mgr.getWaypoints()) {
-			if (wp == null || wp.getType() != Waypoint.Type.FOLDER) continue;
+			if (wp == null || wp.getType() != Waypoint.Type.FOLDER || SystemFolderService.isHopliteFolder(wp)) continue;
 			String wn = wp.getName() != null ? wp.getName().trim() : "";
 			if (!wn.isEmpty() && wn.equalsIgnoreCase(n)) {
 				return wp;
@@ -623,9 +600,7 @@ public final class XaeroWaypointImporter {
 			waypoint.setColor(wp.rgb());
 		}
 		applyImportStyle(waypoint, options, preset, activeDimensionLoaded);
-		if (wp.disabled()) {
-			waypoint.setHidden(true);
-		}
+		waypoint.setHidden(wp.disabled());
 	}
 
 	private static void applyImportStyle(Waypoint waypoint, ImportOptions o, LabelPreset preset, boolean activeDimensionLoaded) {

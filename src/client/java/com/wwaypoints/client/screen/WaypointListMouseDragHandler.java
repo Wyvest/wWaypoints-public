@@ -17,6 +17,14 @@ final class WaypointListMouseDragHandler {
 	private WaypointListMouseDragHandler() {
 	}
 
+	/** Call before a click selects the row, because selecting rebuilds the list and replaces its entries. */
+	static void rememberGrabPoint(WaypointListScreen screen, ListEntry entry, double mouseX, double mouseY) {
+		int index = screen.listEntries.indexOf(entry);
+		if (index < 0) return;
+		screen.dragClickOffsetX = (int) Math.round(mouseX - screen.listLeft);
+		screen.dragClickOffsetY = (int) Math.round(mouseY - screen.rowTopForIndex(index));
+	}
+
 	static boolean mouseDragged(
 		WaypointListScreen screen,
 		MouseButtonEvent event,
@@ -98,11 +106,6 @@ final class WaypointListMouseDragHandler {
 					screen.pendingMultiSelectClick = false;
 					screen.pendingMultiSelectId = null;
 					screen.dragSortWarningShown = false;
-					int index = screen.listEntries.indexOf(screen.draggingEntry);
-					int rowY = index >= 0 ? screen.rowTopForIndex(index) : (int) Math.round(event.y() - screen.listRowHeight / 2.0);
-					int rowX = screen.listLeft;
-					screen.dragClickOffsetX = (int) Math.round(event.x() - rowX);
-					screen.dragClickOffsetY = (int) Math.round(event.y() - rowY);
 					screen.captureDragSelection();
 					screen.beginDragCollapseForSelection();
 				}

@@ -74,6 +74,11 @@ final class WaypointFolderHierarchy {
 		return parentDepth > 0 && parentDepth + subtreeDepth(childFolderId, new HashSet<>()) <= MAX_DEPTH;
 	}
 
+	boolean canHoldNewFolder(String parentFolderId) {
+		int parentDepth = pathToFolder(parentFolderId).size();
+		return parentDepth > 0 && parentDepth < MAX_DEPTH;
+	}
+
 	boolean wouldCreateCycle(String parentFolderId, String childFolderId) {
 		if (parentFolderId == null || childFolderId == null || parentFolderId.equals(childFolderId)) return true;
 		Set<String> visited = new HashSet<>();

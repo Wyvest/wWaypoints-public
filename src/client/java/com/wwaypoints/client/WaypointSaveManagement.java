@@ -14,6 +14,15 @@ import java.util.UUID;
 public final class WaypointSaveManagement {
 	private WaypointSaveManagement() { }
 
+	/** Archived saves are recovery copies and must stay exactly as they were deleted. */
+	public static boolean isArchived(Path path) {
+		return path.toAbsolutePath().normalize().startsWith(archiveDir());
+	}
+
+	private static Path archiveDir() {
+		return ModPaths.baseDir().toAbsolutePath().normalize().resolve("Deleted Saves");
+	}
+
 	public static void rename(WaypointSaveCatalog.Save save, String label) throws IOException {
 		validate(save);
 		WaypointSaveLabels.rename(save.directory(), label);
@@ -25,7 +34,7 @@ public final class WaypointSaveManagement {
 		if (activeDirectory != null && source.equals(activeDirectory.toAbsolutePath().normalize())) {
 			throw new IOException("Leave this world before deleting its waypoint save.");
 		}
-		Path destination = ModPaths.baseDir().toAbsolutePath().normalize().resolve("Deleted Saves")
+		Path destination = archiveDir()
 			.resolve(save.kind().folderName()).resolve(UUID.randomUUID().toString());
 		for (Path parent = destination; parent != null; parent = parent.getParent()) {
 			if (Files.isSymbolicLink(parent)) throw new IOException("Invalid deleted-save location.");

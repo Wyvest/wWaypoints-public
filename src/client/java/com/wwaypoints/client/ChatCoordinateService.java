@@ -17,11 +17,16 @@ import net.minecraft.util.StringDecomposer;
 
 public final class ChatCoordinateService {
 	private static final Pattern XYZ_ONLY = Pattern.compile("^\\s*([+-]?\\d+)\\s+([+-]?\\d+)\\s+([+-]?\\d+)\\s*$");
-	private static final Pattern LABEL_X = Pattern.compile("(?i)\\bx\\s*[:=]\\s*([+-]?\\d+)");
-	private static final Pattern LABEL_Y = Pattern.compile("(?i)\\by\\s*[:=]\\s*([+-]?\\d+)");
-	private static final Pattern LABEL_Z = Pattern.compile("(?i)\\bz\\s*[:=]\\s*([+-]?\\d+)");
+	private static final String LABEL_NUMBER = "([+-]?(?:\\d+(?:\\.\\d+)*|\\.\\d+))";
+	private static final Pattern LABEL_X = Pattern.compile("(?i)\\bx\\s*[:=]\\s*" + LABEL_NUMBER);
+	private static final Pattern LABEL_Y = Pattern.compile("(?i)\\by\\s*[:=]\\s*" + LABEL_NUMBER);
+	private static final Pattern LABEL_Z = Pattern.compile("(?i)\\bz\\s*[:=]\\s*" + LABEL_NUMBER);
 	private static final Pattern TRIPLE_INT = Pattern.compile("([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)");
 	private static final Pattern DOUBLE_INT = Pattern.compile("([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)");
+	/** Whole numbers leading up to a decimal, then the decimal and every number listed after it. */
+	private static final Pattern DECIMAL_LIST = Pattern.compile(
+		"((?:[+-]?\\d++[ ,/|;]++)*+)"
+			+ "([+-]?(?:\\d++(?:\\.\\d++)++|(?<![^\\s(\\[,/|;:=+-])\\.\\d++)(?:[ ,/|;]++[+-]?(?:\\d*\\.)?\\d++)*+)");
 	private static final Pattern GROUPED_NUMBER = Pattern.compile("(?<!\\d)(?<!\\d,)[+-]?\\d{1,3}(?:,\\d{3})+(?!\\d|,\\d)");
 
 	private ChatCoordinateService() {
@@ -56,6 +61,9 @@ public final class ChatCoordinateService {
 			return x == null || y == null || z == null ? null : new Coordinates(x, y, z, xyzOnly.start(1), xyzOnly.end(3));
 		}
 
+		if (hasDecimalLabel(text)) {
+			return null;
+		}
 		IntMatch x = findLabeledInteger(text, LABEL_X);
 		IntMatch y = findLabeledInteger(text, LABEL_Y);
 		IntMatch z = findLabeledInteger(text, LABEL_Z);
@@ -71,6 +79,7 @@ public final class ChatCoordinateService {
 			return new Coordinates(x.value, yValue, z.value, start, end);
 		}
 
+		text = maskDecimalLists(text);
 		Matcher triple = TRIPLE_INT.matcher(text);
 		if (findTuple(triple, text)) {
 			Integer tripleX = parseInteger(triple.group(1));
@@ -90,6 +99,36 @@ public final class ChatCoordinateService {
 				: new Coordinates(pairX, null, pairZ, pair.start(), pair.end());
 		}
 		return null;
+	}
+
+	/**
+	 * Hides decimal lists from the whole-number patterns without moving any character, so no tuple can
+	 * be made from their parts. A complete whole-number triple before the decimal stays visible.
+	 */
+	private static String maskDecimalLists(String text) {
+		if (text.indexOf('.') < 0) {
+			return text;
+		}
+		StringBuilder masked = null;
+		Matcher list = DECIMAL_LIST.matcher(text);
+		while (list.find()) {
+			if (masked == null) masked = new StringBuilder(text);
+			boolean tripleBefore = list.group(1).split("[ ,/|;]+").length >= 3;
+			for (int i = tripleBefore ? list.start(2) : list.start(); i < list.end(); i++) masked.setCharAt(i, '#');
+		}
+		return masked != null ? masked.toString() : text;
+	}
+
+	/** Labelled coordinates are taken or refused as a whole. */
+	private static boolean hasDecimalLabel(String text) {
+		if (text.indexOf('.') < 0) {
+			return false;
+		}
+		Matcher x = LABEL_X.matcher(text);
+		Matcher y = LABEL_Y.matcher(text);
+		Matcher z = LABEL_Z.matcher(text);
+		return x.find() && z.find()
+			&& (x.group(1).indexOf('.') >= 0 || z.group(1).indexOf('.') >= 0 || (y.find() && y.group(1).indexOf('.') >= 0));
 	}
 
 	private static boolean findTuple(Matcher tuple, String text) {

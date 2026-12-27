@@ -27,6 +27,18 @@ class SettingsSharingPageTest {
 		assertTrue(observer.changed(free, ""));
 	}
 
+	@Test void aChangeSeenOutsideTheSharingPageRefreshesOnlyOnce() {
+		var observer = new SettingsSharingPage.SnapshotObserver();
+		var waiting = new SharingAuthService.Snapshot(SharingAuthService.Status.WAITING, false, false, "", "", "", "");
+		var linked = new SharingAuthService.Snapshot(SharingAuthService.Status.SIGNED_IN, true, true, "", "", "", "");
+		observer.shown(waiting, "");
+		assertFalse(observer.acknowledge(waiting, ""));
+		assertTrue(observer.acknowledge(linked, ""));
+		for (int tick = 0; tick < 100; tick++) assertFalse(observer.acknowledge(linked, ""));
+		assertTrue(observer.acknowledge(linked, "Trial"));
+		assertFalse(observer.acknowledge(linked, "Trial"));
+	}
+
 	@Test void pushedAccountSnapshotRebuildsOnlyAfterARealChange() {
 		var observer = new SettingsSharingPage.SnapshotObserver();
 		var waiting = new SharingAuthService.Snapshot(SharingAuthService.Status.WAITING, false, false, "", "", "", "");

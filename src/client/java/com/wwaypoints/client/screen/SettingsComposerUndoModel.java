@@ -17,9 +17,20 @@ final class SettingsComposerUndoModel {
 	private boolean transactionActive;
 	private LabelComposition transactionBefore;
 	private String transactionBeforeKey = "";
+	private String target = "";
 
 	SettingsComposerUndoModel(int limit) {
 		this.limit = Math.max(1, limit);
+	}
+
+	/** History belongs to one edited style. Editing another one starts over instead of inheriting its snapshots. */
+	SettingsComposerUndoModel forTarget(String nextTarget) {
+		String next = nextTarget != null ? nextTarget : "";
+		if (!next.equals(target)) {
+			reset();
+			target = next;
+		}
+		return this;
 	}
 
 	void reset() {

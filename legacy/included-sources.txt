@@ -203,6 +203,8 @@ com/wwaypoints/client/hoplite/HoplitePartyState.java
 com/wwaypoints/client/hoplite/HopliteTransferRequest.java
 com/wwaypoints/client/label/CustomIconFiles.java
 com/wwaypoints/client/label/CustomIcons.java
+com/wwaypoints/client/label/FailedIcons.java
+com/wwaypoints/client/label/GifFrames.java
 com/wwaypoints/client/label/compose/AngleVisibility.java
 com/wwaypoints/client/label/compose/DistanceElement.java
 com/wwaypoints/client/label/compose/ElementStyle.java
@@ -291,6 +293,7 @@ com/wwaypoints/client/screen/ImportExportDataService.java
 com/wwaypoints/client/screen/ImportExportTypes.java
 com/wwaypoints/client/screen/ImportFromWorldScreen.java
 com/wwaypoints/client/screen/ImportUiChrome.java
+com/wwaypoints/client/screen/InlineRenameDraft.java
 com/wwaypoints/client/screen/LabelPresetPreviewRenderer.java
 com/wwaypoints/client/screen/ListEntry.java
 com/wwaypoints/client/screen/MembershipCelebrationClock.java
@@ -778,6 +781,7 @@ com/wwaypoints/client/skin/PlayerSkinPreview.java
 com/wwaypoints/client/skin/SkinPreviewCache.java
 com/wwaypoints/client/skin/SkinPreviewFallback.java
 com/wwaypoints/client/skin/SkinPreviewModel.java
+com/wwaypoints/client/skin/SkinResponseBody.java
 com/wwaypoints/client/util/ClientDimensionUtils.java
 com/wwaypoints/client/util/KeyMappingUtils.java
 com/wwaypoints/client/util/LocalPlayerIdentity.java
@@ -838,6 +842,7 @@ com/wwaypoints/client/screen/NativeInlineEdit.java
 com/wwaypoints/client/screen/NativeScreenRoutes.java
 com/wwaypoints/client/screen/OneConfigSettingsEntry.java
 com/wwaypoints/client/screen/PresetLibraryNameDialogs.java
+com/wwaypoints/client/screen/SaveFileChooser.java
 com/wwaypoints/client/screen/SettingsGeneralChanges.java
 com/wwaypoints/client/screen/SettingsResetActions.java
 com/wwaypoints/client/screen/SettingsScrollbarInput.java

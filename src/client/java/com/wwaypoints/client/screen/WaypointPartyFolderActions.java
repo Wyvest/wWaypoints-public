@@ -10,6 +10,7 @@ import net.minecraft.resources.Identifier;
 
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /** Routes shared-folder and party removal through their owner/member lifecycles. */
 final class WaypointPartyFolderActions {
@@ -32,15 +33,21 @@ final class WaypointPartyFolderActions {
 		return shared == null ? "Delete" : shared.owned() ? "Stop Sharing" : "Leave";
 	}
 
+	/** Only the shared folder itself is stopped or left. A waypoint or subfolder inside it is deleted. */
+	static WaypointSharingService.SharedFolderInfo sharedFolderToEnd(
+		List<Waypoint> targets, Function<Waypoint, WaypointSharingService.SharedFolderInfo> lookup) {
+		return targets.size() == 1 && targets.get(0).getType() == Waypoint.Type.FOLDER ? lookup.apply(targets.get(0)) : null;
+	}
+
 	static void updateButton(WaypointListScreen screen) {
 		if (!(screen.deleteButton instanceof UiButton button)) return;
 		var party = PartySyncService.get().snapshot();
-		var shared = WaypointSharingService.get().sharedFolderFor(screen.selected);
-		boolean sharedFolder = !screen.isBulkEditActive() && shared != null;
-		boolean partyFolder = !screen.isBulkEditActive() && isPartyFolder(screen.selected, party);
+		List<Waypoint> targets = WaypointListScreenActions.deleteTargets(screen);
+		var shared = sharedFolderToEnd(targets, WaypointSharingService.get()::sharedFolderFor);
+		boolean sharedFolder = shared != null;
+		boolean partyFolder = targets.size() == 1 && isPartyFolder(targets.get(0), party);
 		button.withSharingGate(sharedFolder || partyFolder);
-		String label = sharedActionLabel(sharedFolder ? shared : null);
-		button.setMessage(Component.literal(partyFolder ? actionLabel(screen.selected, party) : label));
+		button.setMessage(Component.literal(partyFolder ? actionLabel(targets.get(0), party) : sharedActionLabel(shared)));
 		button.withLeadingIcon((partyFolder || sharedFolder) ? DISBAND_ICON : PresetLibraryScreen.DELETE_ICON);
 		if (sharedFolder) button.active = !shared.remoteId().equals(pendingSharedFolderId);
 		if (partyFolder) button.active = !party.partyId().equals(pendingPartyId);
@@ -80,7 +87,7 @@ final class WaypointPartyFolderActions {
 				Consumer<WaypointSharingService.Result<String>> done = result -> {
 					pendingPartyId = null;
 					screen.showStatusToast(result.successful() ? result.value() : result.error());
-					if (result.successful()) screen.enterCreateMode(true);
+					if (result.successful()) leaveEditor(screen, party.localFolderId());
 					screen.requestRefresh();
 					screen.updateActionButtons();
 				};
@@ -89,6 +96,16 @@ final class WaypointPartyFolderActions {
 			}, Component.literal(action + " Party"), Component.literal("Cancel")));
 		return true;
 	}
+
+	/** The reply can arrive after the player has moved on, so only a folder still being shown is closed. */
+	private static void leaveEditor(WaypointListScreen screen, String folderId) {
+		if (showsFolder(screen.selected, folderId)) screen.enterCreateMode(true);
+	}
+
+	static boolean showsFolder(Waypoint selected, String folderId) {
+		return selected != null && selected.getId().equals(folderId);
+	}
+
 	private static boolean handleSharedFolderLifecycle(WaypointListScreen screen, List<Waypoint> selection) {
 		if (selection == null || selection.isEmpty()) return false;
 		var sharing = WaypointSharingService.get();
@@ -110,7 +127,7 @@ final class WaypointPartyFolderActions {
 		}
 		if (sharedFolder.owned()) {
 			WaypointShareScreen.confirmStopSharing(screen, selection.get(0), () -> {
-				screen.enterCreateMode(true);
+				leaveEditor(screen, sharedFolder.localFolderId());
 				screen.requestRefresh();
 				screen.updateActionButtons();
 			});
@@ -124,7 +141,7 @@ final class WaypointPartyFolderActions {
 				sharing.leaveFolder(sharedFolder, result -> {
 					pendingSharedFolderId = null;
 					screen.showStatusToast(result.successful() ? result.value() : result.error());
-					if (result.successful()) screen.enterCreateMode(true);
+					if (result.successful()) leaveEditor(screen, sharedFolder.localFolderId());
 					screen.requestRefresh();
 				});
 			}, Component.literal("Leave"), Component.literal("Cancel")));

@@ -4,6 +4,8 @@ import io
 import json
 from pathlib import Path
 import random
+import re
+import string
 import struct
 import subprocess
 import sys
@@ -20,6 +22,55 @@ import build as packager
 from discover import discover, sha, validate_manifest
 from metadata import declared_targets, fabric_matches, native_matches, payload_metadata, read_jar
 from storage import PREFIX, canonical, index_bytes, make_model, metadata_stub, parse_index, restore_all, zip_write
+
+
+REPOSITORY = Path(__file__).resolve().parents[3]
+
+
+def release_descriptors():
+    """Yield the descriptor files of every release jar from the checked-in build inputs, without Gradle."""
+    def listed(source, pattern):
+        return re.findall(r'"([\d.]+)"', re.search(pattern + r"\((.*?)\)", source, re.S)[1])
+
+    release = (REPOSITORY / "stonecutter.gradle.kts").read_text(encoding="utf-8")
+    cohort_source = (REPOSITORY / "gradle/compatibility-cohorts.gradle.kts").read_text(encoding="utf-8")
+    cohorts = [re.findall(r'"([\d.]+)"', members)
+               for members in re.findall(r'MinecraftCompatibilityCohort\("[^"]+", "[^"]+", listOf\(([^)]*)\)', cohort_source)]
+    properties = (REPOSITORY / "stonecutter.properties.toml").read_text(encoding="utf-8")
+    version = re.search(r'^mod\.version\s*=\s*"([^"]+)"', properties, re.M)[1]
+    fabric = listed(release, "val fabricReleaseAnchors = listOf")
+    neoforge = ["1.20.1"] + [game for anchor in fabric if anchor != "1.20"
+                             for game in ([anchor, "1.20.4"] if anchor == "1.20.3" else [anchor])]
+
+    def expanded(name, minecraft):
+        class Values(dict):
+            def __missing__(self, key):
+                return "logoFile" if key == "mod_icon_key" else "1"
+        template = (REPOSITORY / "src/main/resources" / name).read_text(encoding="utf-8")
+        return string.Template(template).substitute(Values(version=version, minecraft_version=minecraft))
+
+    def members(anchor):
+        return next(cohort for cohort in cohorts if cohort[0] == anchor)
+
+    for anchor in fabric:
+        games = members(anchor)
+        descriptor = expanded("fabric.mod.json", anchor if len(games) == 1 else f">={games[0]} <={games[-1]}")
+        minecraft = json.loads(descriptor)["depends"]["minecraft"]
+        yield version, {"fabric.mod.json": descriptor.encode(), "quilt.mod.json": json.dumps({"quilt_loader": {
+            "id": "wwaypoints", "version": version, "depends": [{"id": "minecraft", "versions": minecraft}]}}).encode()}
+    for anchor in neoforge:
+        if anchor == "1.20.1":
+            yield version, {"META-INF/mods.toml": expanded("META-INF/mods.toml", anchor).encode(),
+                            "META-INF/MANIFEST.MF": b"Manifest-Version: 1.0\r\nWWaypoints-Loader: neoforge\r\n\r\n"}
+            continue
+        games = [anchor] if anchor in ("1.20.3", "1.20.4") else members(anchor)
+        yield version, {"META-INF/neoforge.mods.toml": expanded("META-INF/neoforge.mods.toml",
+                        anchor if len(games) == 1 else f"{games[0]},{games[-1]}").encode()}
+    for game in listed(release, "val forgeVersions = listOf"):
+        # Forge before 26.1 ships one jar per version.
+        games = members(game) if game == "26.1" else [game]
+        yield version, {"META-INF/mods.toml": expanded("META-INF/mods.toml",
+                        game if len(games) == 1 else f"{games[0]},{games[-1]}").encode()}
 
 
 def jar(files, reverse=False, timestamp=(2026, 1, 1, 0, 0, 0)):
@@ -244,6 +295,18 @@ class PackagerTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing target"):
             validate_manifest(discovered, self.root)
         self.assertEqual(declared_targets(settings), ["1.20.3-neoforge", "1.20.4-neoforge"])
+
+    def test_checked_in_release_jars_cover_the_whole_target_matrix(self):
+        cohort = self.root / "release"
+        cohort.mkdir()
+        for index, (version, descriptors) in enumerate(release_descriptors()):
+            contents = {"META-INF/MANIFEST.MF": b"Manifest-Version: 1.0\r\n\r\n",
+                        "assets/wwaypoints/release-version.txt": version.encode(), **descriptors}
+            (cohort / f"{index:03}.jar").write_bytes(jar(contents))
+        settings = REPOSITORY / "settings.gradle.kts"
+        # discover() rejects missing, duplicate and undeclared targets.
+        manifest = discover(cohort, None, settings, version)
+        self.assertEqual(manifest["targets"], declared_targets(settings))
 
     def test_dedicated_neoforge_already_in_cohort_directory_is_included_once(self):
         settings = self.root / "settings.gradle.kts"

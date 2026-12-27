@@ -28,8 +28,6 @@ final class SettingsSearchCoordinator {
 			screen.init();
 			if (wasFocused && screen.settingsSearchBox != null) {
 				screen.settingsSearchBox.setFocused(true);
-				screen.settingsSearchBox.setCursorPosition(screen.settingsSearchBox.getValue().length());
-				screen.settingsSearchBox.setHighlightPos(screen.settingsSearchBox.getCursorPosition());
 			}
 		}
 	}
@@ -74,6 +72,7 @@ final class SettingsSearchCoordinator {
 
 	static void openResult(SettingsScreen screen, SettingsSearchEntry entry) {
 		if (entry != null && entry.page() != null) {
+			SettingsExtensions.clearActive(screen);
 			if (entry.page() == SettingsScreen.Page.HOPLITE_EXTRAS
 				&& SettingsToggleSneakSection.isAdvancedResult(entry.section(), entry.label())) {
 				screen.toggleSneakDisclosure.reveal();

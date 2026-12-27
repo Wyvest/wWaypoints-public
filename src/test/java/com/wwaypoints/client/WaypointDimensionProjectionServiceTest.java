@@ -65,4 +65,21 @@ class WaypointDimensionProjectionServiceTest {
 		assertTrue(projectedData.contains(new BlockPos(82, 65, 163)));
 		assertNull(projectedData.getMembersByPos().get(new BlockPos(96, 65, 184)));
 	}
+
+	@Test
+	void relativeHeightSurvivesProjection() {
+		WaypointManager manager = new WaypointManager();
+		Waypoint source = new Waypoint("relative", new BlockPos(10, 64, 20), "Base", 0x336699, "minecraft:stone", false, Waypoint.Type.NORMAL);
+		source.setDynamicY(true);
+		source.setDynamicYOffset(3.5);
+		manager.replaceAll(List.of(source), Map.of());
+
+		Waypoint projected = WaypointDimensionProjectionService.projectManager(
+			manager, WaypointDimensionProjectionService.NETHER, WaypointDimensionProjectionService.OVERWORLD).getById("relative");
+
+		assertTrue(projected.isDynamicY());
+		assertEquals(3.5, projected.getDynamicYOffset());
+		assertEquals(new BlockPos(80, 64, 160), projected.getPosition());
+		assertEquals(new BlockPos(10, 64, 20), source.getPosition());
+	}
 }

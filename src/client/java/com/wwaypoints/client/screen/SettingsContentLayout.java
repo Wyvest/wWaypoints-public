@@ -102,7 +102,7 @@ final class SettingsContentLayout {
 		int contentBottom,
 		int panelLeft
 	) {
-		if (headers == null || headers.isEmpty() || font == null) {
+		if (headers == null || headers.isEmpty() || font == null || mouseY < contentTop || mouseY >= contentBottom) {
 			return null;
 		}
 		for (SettingsHeader header : headers) {
@@ -130,7 +130,7 @@ final class SettingsContentLayout {
 		int contentTop,
 		int contentBottom
 	) {
-		if (targets == null || targets.isEmpty()) {
+		if (targets == null || targets.isEmpty() || mouseY < contentTop || mouseY >= contentBottom) {
 			return null;
 		}
 		for (RowActionTarget target : targets) {

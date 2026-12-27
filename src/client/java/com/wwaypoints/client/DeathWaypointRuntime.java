@@ -79,9 +79,35 @@ public final class DeathWaypointRuntime {
 		}
 		boolean changed = false;
 		changed |= DeathWaypointService.trimToLimit(manager, DeathWaypointService.limit(config));
-		double px = client.player.getX();
-		double py = client.player.getY();
-		double pz = client.player.getZ();
+		if (allowsArrivalDeletion(isDead(client.player), isDeathScreenOpen(client),
+			context.activeDimensionId(), context.resolveDimensionId(client))) {
+			changed |= removeReachedDeaths(manager, config, client.player.getX(), client.player.getY(), client.player.getZ());
+		}
+		changed |= context.syncDeathsFolder(manager, true);
+		if (changed) {
+			context.saveWaypoints();
+		}
+	}
+
+	/** Lying dead at the marker, or standing at its coordinates in another dimension, is not an arrival. */
+	static boolean allowsArrivalDeletion(boolean dead, boolean deathScreenOpen, String activeDimensionId, String actualDimensionId) {
+		return !dead && !deathScreenOpen && actualDimensionId != null && actualDimensionId.equals(activeDimensionId);
+	}
+
+	private static boolean isDead(net.minecraft.client.player.LocalPlayer player) {
+		try {
+			return player.getHealth() <= 0.0f || player.isDeadOrDying() || !player.isAlive();
+		} catch (Throwable t) {
+			return false;
+		}
+	}
+
+	private static boolean isDeathScreenOpen(Minecraft client) {
+		return com.wwaypoints.client.compat.ClientScreenCompat.screen(client) instanceof net.minecraft.client.gui.screens.DeathScreen;
+	}
+
+	private boolean removeReachedDeaths(WaypointManager manager, ModConfig config, double px, double py, double pz) {
+		boolean changed = false;
 		List<Waypoint> internal = manager.getInternal();
 		for (int i = internal.size() - 1; i >= 0; i--) {
 			Waypoint waypoint = internal.get(i);
@@ -108,10 +134,7 @@ public final class DeathWaypointRuntime {
 				changed = true;
 			}
 		}
-		changed |= context.syncDeathsFolder(manager, true);
-		if (changed) {
-			context.saveWaypoints();
-		}
+		return changed;
 	}
 
 	public void enforceLimitNow() {
@@ -198,17 +221,12 @@ public final class DeathWaypointRuntime {
 		ModConfig config = context.config();
 		boolean enabled = ServerFeaturePolicy.createsDeathWaypoints(config);
 
-		boolean deadNow;
 		net.minecraft.client.player.LocalPlayer player = client.player;
 		if (player == null) {
 			resetObservation();
 			return;
 		}
-		try {
-			deadNow = player.getHealth() <= 0.0f || player.isDeadOrDying() || !player.isAlive();
-		} catch (Throwable t) {
-			deadNow = false;
-		}
+		boolean deadNow = isDead(player);
 
 		GlobalPos deathLoc = null;
 		try {
@@ -223,7 +241,7 @@ public final class DeathWaypointRuntime {
 			lastAlivePos = player.blockPosition();
 		}
 
-		boolean deathScreenNow = com.wwaypoints.client.compat.ClientScreenCompat.screen(client) instanceof net.minecraft.client.gui.screens.DeathScreen;
+		boolean deathScreenNow = isDeathScreenOpen(client);
 		boolean deathEvent = (enabled && !lastPlayerDead && deadNow) || (enabled && !lastDeathScreenOpen && deathScreenNow);
 		long nowMs = System.currentTimeMillis();
 

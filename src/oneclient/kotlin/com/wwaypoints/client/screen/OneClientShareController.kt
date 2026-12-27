@@ -381,7 +381,7 @@ internal class ShareController(
             notice = if (result.successful()) result.value() else result.error()
             if (result.successful()) {
                 availableInvites = availableInvites.filterNot { it.equals(target, ignoreCase = true) }
-                inviteUsername = ""
+                if (inviteUsername.trim().equals(target, ignoreCase = true)) inviteUsername = ""
                 peopleLoaded = false
             }
             refresh()
@@ -471,7 +471,7 @@ internal class ShareController(
             if (result.successful()) {
                 sharedFolder = null
                 (classicParent as? WaypointListScreen)?.requestRefresh()
-                close()
+                if (active()) close()
             }
         } }
     }

@@ -316,8 +316,11 @@ final class PartySyncScreen extends ScaledModalScreen {
 			notice = result.successful() ? result.value() : result.error();
 			if (result.successful()) {
 				availableInvites.remove(target);
-				inviteUsernameValue = "";
-				restoreInviteFocus = false;
+				if (inviteUsernameValue.trim().equalsIgnoreCase(target)) {
+					inviteUsernameValue = "";
+					restoreInviteFocus = false;
+					inviteUsername = null; // Otherwise refresh() copies the sent name back.
+				}
 				page = 0;
 				sharing.requestSync();
 			} else {
@@ -467,8 +470,8 @@ final class PartySyncScreen extends ScaledModalScreen {
 				ConsumerResult action = result -> {
 					loading = false;
 					notice = result.successful() ? result.value() : result.error();
-					if (result.successful()) closeToParent();
-					else refresh();
+					if (!result.successful()) refresh();
+					else if (ScreenPopupHost.isShowing(this)) closeToParent();
 				};
 				if (disband) party.disband(action::accept);
 				else party.leave(action::accept);
@@ -694,7 +697,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 			if (UiDropdown.handleGlobalClick(scaled, doubleClick)) return true;
 		}
 		if (event != null && event.button() == 0 && availablePlayersExpanded
-			&& availableInvites.click(event.x() / screenScale, event.y() / screenScale)) return true;
+			&& availableInvites.click(event.x() / screenScale, event.y() / screenScale)) { refresh(); return true; }
 		if (event != null && event.button() == 0 && peopleClick(event.x() / screenScale, event.y() / screenScale)) return true;
 		if (event != null && event.button() == 0 && mode == Mode.CREATE
 			&& recipients.click(event.x() / screenScale, event.y() / screenScale)) return true;
@@ -746,6 +749,8 @@ final class PartySyncScreen extends ScaledModalScreen {
 		Minecraft client = Minecraft.getInstance();
 		if (client == null) return;
 		client.execute(() -> {
+			// Late results keep their data; returning to this screen rebuilds it.
+			if (!ScreenPopupHost.isActive(this)) return;
 			UiDropdown.closeAnyMenu();
 			recipients.rememberFocus();
 			if (inviteUsername != null) {

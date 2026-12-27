@@ -908,7 +908,7 @@ public class WaypointsClient
 	}
 
 	private static boolean resolvePendingBlockIconImports() {
-		return WorldBlockIconService.resolvePendingBlockIconImports(waypointManager);
+		return WorldBlockIconService.resolvePendingBlockIconImports(waypointManager, activeDimensionId);
 	}
 
 	private static boolean refreshRememberedDefaultBlockIcons() {

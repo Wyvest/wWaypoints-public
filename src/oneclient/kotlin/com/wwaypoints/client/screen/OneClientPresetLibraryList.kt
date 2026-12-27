@@ -219,7 +219,7 @@ private fun PresetRows(ui: PresetLibraryUi, modifier: Modifier) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
             rows.forEachIndexed { index, preset ->
                 androidx.compose.runtime.key(preset.id ?: index) {
-                    PresetRow(ui, preset, index, rows.size, visibleCount, reorder)
+                    PresetRow(ui, preset, index, LabelPresetStore.canDeletePreset(preset.id), visibleCount, reorder)
                 }
             }
         }
@@ -231,7 +231,7 @@ private fun PresetRow(
     ui: PresetLibraryUi,
     preset: LabelPreset,
     index: Int,
-    total: Int,
+    canDelete: Boolean,
     visibleCount: Int,
     reorder: ListReorder,
 ) {
@@ -260,11 +260,11 @@ private fun PresetRow(
             if (twoLine) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     NameCell(ui, preset, blockOnly, visible, editing, Modifier.fillMaxWidth())
-                    RowActions(ui, preset, blockOnly, total, visibleCount, compact = true)
+                    RowActions(ui, preset, blockOnly, canDelete, visibleCount, compact = true)
                 }
             } else {
                 NameCell(ui, preset, blockOnly, visible, editing, Modifier.weight(1f))
-                RowActions(ui, preset, blockOnly, total, visibleCount, compact = false)
+                RowActions(ui, preset, blockOnly, canDelete, visibleCount, compact = false)
             }
         }
     }
@@ -333,7 +333,7 @@ private fun RenameField(ui: PresetLibraryUi, modifier: Modifier) {
 }
 
 @Composable
-private fun RowActions(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Boolean, total: Int, visibleCount: Int, compact: Boolean) {
+private fun RowActions(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Boolean, canDelete: Boolean, visibleCount: Int, compact: Boolean) {
     val spacing = PolyTheme.current.spacing
     val id = preset.id
     val sharingOk = !SharingAvailability.outdated()
@@ -375,7 +375,7 @@ private fun RowActions(ui: PresetLibraryUi, preset: LabelPreset, blockOnly: Bool
                 ui.commitRename()
                 openDeleteConfirmation(ui, preset)
             },
-            enabled = !blockOnly && total > 1, style = IconButtonStyle.Framed, danger = true,
+            enabled = canDelete, style = IconButtonStyle.Framed, danger = true,
             // Classic draws delete red at rest, not only on hover.
             restTint = PolyTheme.current.error,
         )

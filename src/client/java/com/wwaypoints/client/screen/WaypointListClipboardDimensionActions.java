@@ -54,6 +54,7 @@ final class WaypointListClipboardDimensionActions {
 			screen.minecraftClient(),
 			selection,
 			expanded,
+			WaypointListDeleteActions::hasLockedForDeletion,
 			() -> buildClipboardPayload(screen),
 			() -> clearPendingCutClipboard(screen),
 			toDelete -> WaypointListDeleteActions.deleteSelectionInternal(screen, toDelete),
@@ -87,7 +88,7 @@ final class WaypointListClipboardDimensionActions {
 			screen.zField,
 			WaypointsClient.waypointManager,
 			value -> screen.suppressFieldUpdates = value,
-			screen::updateActionButtons,
+			screen::onCoordsChanged,
 			screen::showStatusToast
 		);
 	}

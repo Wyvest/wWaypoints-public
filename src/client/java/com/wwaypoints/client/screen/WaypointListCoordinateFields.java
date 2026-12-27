@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointCoordinateClipboardParser;
 import com.wwaypoints.client.compat.WidgetVisibility;
 
 import net.minecraft.client.gui.Font;
@@ -253,6 +255,12 @@ final class WaypointListCoordinateFields {
 		return "";
 	}
 
+	/** The height to store while Y follows the player, or null to use the draft's hint. */
+	static Integer dynamicYFallback(Waypoint selected, boolean hintsActive, BlockPos standing) {
+		if (selected != null) return selected.getY();
+		return hintsActive || standing == null ? null : standing.getY();
+	}
+
 	private static int dynamicYOrHintY(Integer dynamicYFallback, String hint) {
 		if (dynamicYFallback != null) {
 			return dynamicYFallback;
@@ -276,13 +284,14 @@ final class WaypointListCoordinateFields {
 		return null;
 	}
 
-	private static boolean isCoordinatePasteText(String value) {
+	static boolean isCoordinatePasteText(String value) {
 		if (value == null) {
 			return false;
 		}
 		for (int i = 0; i < value.length(); i++) {
 			char c = value.charAt(i);
-			if (c != ' ' && c != '-' && c != '+' && c != '.' && c != '~' && (c < '0' || c > '9')) {
+			// Copy Coords writes a very small or large dynamic height with an exponent, such as "~2.5E-4".
+			if (c != ' ' && c != '-' && c != '+' && c != '.' && c != '~' && c != 'e' && c != 'E' && (c < '0' || c > '9')) {
 				return false;
 			}
 		}
@@ -345,23 +354,7 @@ final class WaypointListCoordinateFields {
 	}
 
 	private static Double parseDynamicYOffset(String value) {
-		if (value == null) {
-			return null;
-		}
-		String raw = value.trim();
-		if (!raw.startsWith("~")) {
-			return null;
-		}
-		String offset = raw.substring(1).trim();
-		if (offset.isEmpty()) {
-			return 0.0;
-		}
-		try {
-			double parsed = Double.parseDouble(offset);
-			return Double.isFinite(parsed) ? parsed : null;
-		} catch (NumberFormatException ignored) {
-			return null;
-		}
+		return WaypointCoordinateClipboardParser.parseDynamicYOffset(value);
 	}
 
 	private static void applyCoordinateFieldPaste(WaypointListScreen screen, CoordinateFieldPaste paste) {

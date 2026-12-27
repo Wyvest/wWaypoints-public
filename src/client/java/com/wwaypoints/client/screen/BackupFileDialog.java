@@ -24,19 +24,13 @@ final class BackupFileDialog {
 	private BackupFileDialog() {
 	}
 
-	static Path openSettingsFileDialog(String title, int mode, String defaultFile) {
+	static FileDialogPick openSettingsFileDialog(String title, int mode, String defaultFile) {
 		FileDialogPick tiny = openTinySettingsFileDialog(title, mode, defaultFile);
-		if (tiny.isPicked()) {
-			return tiny.path();
-		}
-		if (tiny.isCanceled()) {
-			return null;
+		if (tiny.isPicked() || tiny.isCanceled()) {
+			return tiny;
 		}
 		FileDialogPick awt = openAwtSettingsFileDialog(title, mode, defaultFile);
-		if (awt.isPicked()) {
-			return awt.path();
-		}
-		return awt.isCanceled() ? null : openSwingSettingsFileDialog(title, mode, defaultFile);
+		return awt.isPicked() || awt.isCanceled() ? awt : openSwingSettingsFileDialog(title, mode, defaultFile);
 	}
 
 	static void syncLastNativeDialogDirFromConfig() {
@@ -105,7 +99,7 @@ final class BackupFileDialog {
 				if (parent != null) {
 					lastNativeDialogDir = parent;
 				}
-				return FileDialogPick.picked(picked);
+				return FileDialogPick.pickedFrom(picked, true);
 			}
 			return FileDialogPick.canceled();
 		} catch (Throwable ignored) {
@@ -179,17 +173,17 @@ final class BackupFileDialog {
 
 		Path picked = chosen.get();
 		if (picked != null) {
-			return FileDialogPick.picked(picked);
+			return FileDialogPick.pickedFrom(picked, FileDialogPick.awtAsks(System.getProperty("os.name", "")));
 		}
 		return canceled.get() ? FileDialogPick.canceled() : FileDialogPick.failed();
 	}
 
-	private static Path openSwingSettingsFileDialog(String title, int mode, String defaultFile) {
+	private static FileDialogPick openSwingSettingsFileDialog(String title, int mode, String defaultFile) {
 		try {
 			if (GraphicsEnvironment.isHeadless()) {
-				return null;
+				return FileDialogPick.canceled();
 			}
-			JFileChooser chooser = new JFileChooser();
+			SaveFileChooser chooser = new SaveFileChooser(".zip");
 			Path initialDir = lastNativeDialogDir;
 			if (initialDir != null) {
 				chooser.setCurrentDirectory(initialDir.toFile());
@@ -202,19 +196,19 @@ final class BackupFileDialog {
 
 			int result = mode == FileDialog.SAVE ? chooser.showSaveDialog(null) : chooser.showOpenDialog(null);
 			if (result != JFileChooser.APPROVE_OPTION) {
-				return null;
+				return FileDialogPick.canceled();
 			}
 			Path picked = chooser.getSelectedFile() != null ? chooser.getSelectedFile().toPath() : null;
 			if (picked == null) {
-				return null;
+				return FileDialogPick.canceled();
 			}
 			Path parent = picked.toAbsolutePath().getParent();
 			if (parent != null) {
 				lastNativeDialogDir = parent;
 			}
-			return picked;
+			return chooser.pick();
 		} catch (Throwable ignored) {
-			return null;
+			return FileDialogPick.canceled();
 		}
 	}
 }

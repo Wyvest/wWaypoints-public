@@ -9,6 +9,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointSaveManagement;
 import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelComposition;
@@ -157,6 +158,11 @@ final class PresetDeletionService {
 
 	static void applyDeletion(LabelPreset preset, LabelPreset replacement) {
 		if (preset == null || preset.id == null) return;
+		// Check before touching waypoints, saves or settings; a refused deletion must change nothing.
+		if (!LabelPresetStore.canDeletePreset(preset.id)) {
+			WaypointsClient.toast("At least one label preset must exist.");
+			return;
+		}
 		String replacementId = replacement != null ? replacement.id : "";
 		try {
 			if (WaypointsClient.waypointManager != null) {
@@ -200,9 +206,7 @@ final class PresetDeletionService {
 				WaypointsClient.saveConfig();
 			}
 		}
-		if (!LabelPresetStore.deletePreset(preset.id)) {
-			WaypointsClient.toast("At least one label preset must exist.");
-		}
+		LabelPresetStore.deletePreset(preset.id);
 	}
 
 	static PresetDeleteConfirmScreen.AffectCounts countAffectedWaypoints(LabelPreset preset) {
@@ -319,6 +323,7 @@ final class PresetDeletionService {
 				stream
 					.filter(Files::isRegularFile)
 					.filter(PresetDeletionService::isWaypointJsonFile)
+					.filter(path -> !WaypointSaveManagement.isArchived(path))
 					.forEach(path -> {
 						Path normalized = path.toAbsolutePath().normalize();
 						if (seen.add(normalized)) out.add(normalized);

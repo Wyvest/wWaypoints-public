@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 public class WaypointManager {
 	private final List<Waypoint> waypoints = new ArrayList<>();
@@ -253,6 +254,11 @@ public class WaypointManager {
 		return folderHierarchy.canNest(parentFolderId, childFolderId);
 	}
 
+	/** Whether a new, empty folder may be created inside this folder. */
+	public boolean canHoldNewFolder(String parentFolderId) {
+		return !FolderNestingPolicy.isSystemFolder(getById(parentFolderId)) && folderHierarchy.canHoldNewFolder(parentFolderId);
+	}
+
 	public List<Waypoint> getGroupMembers(String groupId) {
 		return containerOperations.groupMembers(groupId);
 	}
@@ -470,22 +476,6 @@ public class WaypointManager {
 			}
 		}
 		return folderId;
-	}
-
-	public Waypoint tryAbsorbIntoAdjacentOpenClump(BlockPos pos, String name) {
-		if (pos == null || isOccupied(pos)) {
-			return null;
-		}
-
-		Waypoint clump = getSingleAdjacentOpenClump(pos);
-		if (clump == null) {
-			return null;
-		}
-
-		if (!addMemberToClump(clump, pos, name)) {
-			return null;
-		}
-		return clump;
 	}
 
 	/**
@@ -721,8 +711,13 @@ public class WaypointManager {
 		cleanup.clearAll();
 	}
 
-	public void clearUnlocked() {
-		cleanup.clearUnlocked();
+	/** Read-only shared waypoints are not marked as locked, so callers supply the sharing rule. */
+	public boolean hasUnlocked(Predicate<Waypoint> editable) {
+		return !cleanup.unlocked(editable).isEmpty();
+	}
+
+	public void clearUnlocked(Predicate<Waypoint> editable) {
+		cleanup.clearUnlocked(editable);
 	}
 
 	public void replaceAll(List<Waypoint> newWaypoints, Map<String, ClumpData> newClumpsById) {

@@ -50,6 +50,8 @@ final class WaypointListMouseClickHandler {
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
 			if (screen.isMouseOverList(event.x(), event.y())) {
 				ListEntry entry = screen.entryAt(event.x(), event.y());
+				// Finish a typed value while its own waypoint is still selected, as a left click does.
+				screen.clearTextInputFocus();
 				if (entry == null) {
 					screen.clearMultiSelection();
 					if (screen.selected != null) {
@@ -133,6 +135,7 @@ final class WaypointListMouseClickHandler {
 			if (entry != null) {
 				screen.pendingListBlankClick = false;
 				screen.clearTextInputFocus();
+				WaypointListMouseDragHandler.rememberGrabPoint(screen, entry, event.x(), event.y());
 				boolean startDrag = WaypointListSelectionController.onListEntryClick(screen, entry, event.x());
 				if (doubleClick && !UiInputUtil.isShiftDown() && !screen.isOverFoldControl(entry, event.x())) {
 					screen.draggingEntry = null;

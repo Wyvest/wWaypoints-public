@@ -8,6 +8,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 public final class FolderNavigationKeybindService {
@@ -84,12 +85,9 @@ public final class FolderNavigationKeybindService {
 			}
 			String folderId = folder.getId();
 			activeFolderIds.add(folderId);
-			boolean down = isDown(client, folder.getFolderNavigationKeybind());
-			if (!down) {
-				heldFolderIds.remove(folderId);
-				continue;
-			}
-			if (heldFolderIds.add(folderId)) {
+			InputConstants.Key key = KeyInputService.keyFromName(folder.getFolderNavigationKeybind());
+			// Folder keys are raw polls, so they need the same chord guard as the KeyMapping binds.
+			if (freshPress(folderId, isDown(client, key), () -> KeybindModifierGuard.blockingModifierDown(key))) {
 				if (ServerPolicyFeedback.rejectIfDisabled(client)) continue;
 				ToggleResult result = toggleFolderScope(navigation, manager, folderId);
 				if (!result.changed()) {
@@ -110,6 +108,15 @@ public final class FolderNavigationKeybindService {
 				notifyChanged.run();
 			}
 		}
+	}
+
+	/** A press that starts under a blocking modifier stays ineligible until the key is released. */
+	static boolean freshPress(String folderId, boolean down, BooleanSupplier blocked) {
+		if (!down) {
+			heldFolderIds.remove(folderId);
+			return false;
+		}
+		return heldFolderIds.add(folderId) && !blocked.getAsBoolean();
 	}
 
 	private static ToggleResult toggleFolderScope(WaypointMenuNavigation.State navigation, WaypointManager manager, String folderId) {
@@ -142,26 +149,19 @@ public final class FolderNavigationKeybindService {
 		return "\"" + (trimmed.isBlank() ? "Folder" : trimmed) + "\"";
 	}
 
-	private static boolean isDown(Minecraft client, String keyName) {
-		InputConstants.Key key = KeyInputService.keyFromName(keyName);
+	private static boolean isDown(Minecraft client, InputConstants.Key key) {
 		if (!isKeyboardBindable(key)) {
 			return false;
 		}
-		boolean pressed;
 		try {
-			pressed = InputConstants.isKeyDown(client.getWindow(), key.getValue());
+			return InputConstants.isKeyDown(client.getWindow(), key.getValue());
 		} catch (Throwable ignored) {
 			try {
-				pressed = GLFW.glfwGetKey(client.getWindow().handle(), key.getValue()) == GLFW.GLFW_PRESS;
+				return GLFW.glfwGetKey(client.getWindow().handle(), key.getValue()) == GLFW.GLFW_PRESS;
 			} catch (Throwable ignoredToo) {
 				return false;
 			}
 		}
-		if (!pressed) {
-			return false;
-		}
-		// Folder keys are raw polls, so they need the same chord guard as the KeyMapping binds.
-		return !KeybindModifierGuard.blockingModifierDown(key);
 	}
 
 	private record ToggleResult(boolean changed, Component feedback) {

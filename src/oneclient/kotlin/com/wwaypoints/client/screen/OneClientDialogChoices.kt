@@ -205,7 +205,7 @@ internal class OneClientCreateMenuDialog(
         ) {
             Text("Choose what to create", color = theme.textColorSecondary, legacyFormatting = false)
             Action("plus", "Create Waypoint", "Place a waypoint at the selected location.", true) { run({ list.enterCreateMode(true) }, true) }
-            Action("folder", "New Folder", "Organize waypoints inside a folder.", root || folder) { run({ list.createFolderFromContext() }, false) }
+            Action("folder", "New Folder", "Organize waypoints inside a folder.", WaypointListCreateActions.canCreateFolder(list)) { run({ list.createFolderFromContext() }, false) }
             Action("cloud", "New Shared Folder", "Keep a folder live with other players.", root, enchanted = true) {
                 run({ list.createSharedFolderFromContext() }, false)
             }

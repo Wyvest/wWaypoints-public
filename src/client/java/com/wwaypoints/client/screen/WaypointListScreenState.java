@@ -194,7 +194,7 @@ LabelGlobals createDraftGlobals;
 	AbstractWidget labelIconValueButton;
 	AbstractWidget labelCustomizeButton;
 	ToggleRowWidget lockedToggleRow;
-	FolderKeybindRowWidget folderKeybindRow; boolean folderKeybindCaptureActive;
+	FolderKeybindRowWidget folderKeybindRow; String folderKeybindCaptureId;
 	AbstractWidget settingsGroupSpacer;
 	AbstractWidget openClumpToggleButton;
 	WaypointRangedFloatSlider groupCollapseDistanceSlider;
@@ -260,6 +260,7 @@ LabelGlobals createDraftGlobals;
 	int draggingStartX;
 	int draggingStartY;
 	int dragClickOffsetX;
+	boolean foldFinished;
 	int dragClickOffsetY;
 	boolean pendingMultiSelectClick;
 	String pendingMultiSelectId;
@@ -473,6 +474,15 @@ LabelGlobals createDraftGlobals;
 	}
 
 	void updateFoldAnimations() {
+		advanceFoldAnimations();
+		// A row can still be selected while it closes. A drag folds rows only for a moment, so wait for it to end.
+		if (foldFinished && !draggingActive) {
+			foldFinished = false;
+			WaypointListSelectionController.reconcileAfterFold(owner(), listEntries);
+		}
+	}
+
+	private void advanceFoldAnimations() {
 		if (folderAnimTargets.isEmpty() && groupAnimTargets.isEmpty()) return;
 		long now = System.currentTimeMillis();
 		boolean enabled = UiAnimations.enabled();
@@ -486,6 +496,7 @@ LabelGlobals createDraftGlobals;
 		if (closed) {
 			owner().rebuildList();
 			owner().updateActionButtons();
+			foldFinished = true;
 		}
 	}
 

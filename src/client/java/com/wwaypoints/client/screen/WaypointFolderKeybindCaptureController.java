@@ -12,7 +12,7 @@ final class WaypointFolderKeybindCaptureController {
 	}
 
 	static boolean active(WaypointListScreen screen) {
-		return screen != null && screen.folderKeybindCaptureActive;
+		return screen != null && screen.folderKeybindCaptureId != null;
 	}
 
 	static void begin(WaypointListScreen screen) {
@@ -20,7 +20,7 @@ final class WaypointFolderKeybindCaptureController {
 			return;
 		}
 		screen.clearTextInputFocus();
-		screen.folderKeybindCaptureActive = true;
+		screen.folderKeybindCaptureId = screen.selected.getId();
 		refresh(screen);
 	}
 
@@ -28,8 +28,18 @@ final class WaypointFolderKeybindCaptureController {
 		if (screen == null) {
 			return;
 		}
-		screen.folderKeybindCaptureActive = false;
+		screen.folderKeybindCaptureId = null;
 		refresh(screen);
+	}
+
+	/** The next key belongs to the folder whose shortcut was being changed, never to another selection. */
+	static void cancelIfTargetChanged(WaypointListScreen screen) {
+		if (active(screen) && !stillEditing(screen.folderKeybindCaptureId, screen.selected, screen.multiSelectedIds.size(),
+			screen.isSelectedLockedIncludingContainers())) cancel(screen);
+	}
+
+	static boolean stillEditing(String folderId, Waypoint selected, int markedRows, boolean locked) {
+		return selected != null && selected.getId().equals(folderId) && markedRows <= 1 && !locked;
 	}
 
 	static boolean handleKey(WaypointListScreen screen, net.minecraft.client.input.KeyEvent event) {
@@ -69,7 +79,7 @@ final class WaypointFolderKeybindCaptureController {
 		}
 		screen.pushUndoState();
 		boolean changed = FolderNavigationKeybindService.bindFolder(WaypointsClient.waypointManager, screen.selected, key);
-		screen.folderKeybindCaptureActive = false;
+		screen.folderKeybindCaptureId = null;
 		if (changed) {
 			WaypointsClient.saveWaypoints();
 			screen.showStatusToast(key == null ? "Folder keybind cleared." : "Folder keybind set to " + FolderNavigationKeybindService.displayLabel(screen.selected.getFolderNavigationKeybind()).getString() + ".");

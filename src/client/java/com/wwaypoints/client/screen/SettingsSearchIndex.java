@@ -58,7 +58,7 @@ final class SettingsSearchIndex {
 			"Templates",
 			"Open Templates",
 			"Opens saved waypoint templates so you can apply, rename, edit, delete, and reorder them.",
-			"templates template groups saved layouts apply use rename edit delete remove reorder drag organize",
+			"templates template groups saved layouts apply use rename edit delete remove reorder drag organize import export file wtemplate",
 			SettingsSearchAction.OPEN_PAGE
 		);
 		recordSyntheticEntry(

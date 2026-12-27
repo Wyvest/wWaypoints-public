@@ -9,6 +9,7 @@ import com.wwaypoints.client.WaypointManager;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -77,6 +78,7 @@ final class WaypointClipboardActions {
 		Minecraft minecraft,
 		List<Waypoint> selection,
 		List<Waypoint> expandedSelection,
+		Predicate<List<Waypoint>> hasLocked,
 		Supplier<WaypointClipboardSelectionService.Payload> payload,
 		Runnable clearPendingCut,
 		Consumer<List<Waypoint>> deleteSelection,
@@ -85,8 +87,7 @@ final class WaypointClipboardActions {
 		if (selection.isEmpty()) {
 			return false;
 		}
-		boolean hasLocked = expandedSelection.stream().anyMatch(Waypoint::isLocked);
-		if (hasLocked) {
+		if (hasLocked.test(expandedSelection)) {
 			showStatusToast.accept("Cannot cut locked items.");
 			return true;
 		}

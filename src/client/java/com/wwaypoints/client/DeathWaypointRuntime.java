@@ -390,7 +390,9 @@ public final class DeathWaypointRuntime {
 	}
 
 	private void trimAfterCreate(WaypointManager manager) {
-		DeathWaypointService.trimToLimit(manager, DeathWaypointService.limit(context.config()));
+		if (context.config().deathWaypoints) {
+			DeathWaypointService.trimToLimit(manager, DeathWaypointService.limit(context.config()));
+		}
 		DeathWaypointService.trimToLimit(manager, ServerFeaturePolicy.deathWaypointLimitOnCreate(context.config()),
 			waypoint -> DeathWaypointService.isDeathWaypointLike(waypoint) && visitDeathIds.contains(waypoint.getId()));
 	}

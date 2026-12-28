@@ -77,7 +77,8 @@ public final class ServerWaypointRuntime {
 
 	public synchronized boolean display(ServerWaypoint waypoint) {
 		Objects.requireNonNull(waypoint, "waypoint");
-		if (!wanted.containsKey(waypoint.key()) && wanted.size() >= MAX_WAYPOINTS) {
+		Object connection = connections.get();
+		if (!wanted.containsKey(waypoint.key()) && isFull(connection)) {
 			if (!limitLogged) {
 				limitLogged = true;
 				LOGGER.warn("Ignoring server waypoints past the limit of {}", MAX_WAYPOINTS);
@@ -87,9 +88,14 @@ public final class ServerWaypointRuntime {
 		Entry before = wanted.get(waypoint.key());
 		long revision = nextRevision++;
 		long hiddenRevision = before != null && before.waypoint().hidden() == waypoint.hidden() ? before.hiddenRevision() : revision;
-		wanted.put(waypoint.key(), new Entry(idFor(waypoint.key()), waypoint, revision, hiddenRevision, connections.get()));
+		wanted.put(waypoint.key(), new Entry(idFor(waypoint.key()), waypoint, revision, hiddenRevision, connection));
 		wantedVersion++;
 		return true;
+	}
+
+	private boolean isFull(Object connection) {
+		return wanted.size() >= MAX_WAYPOINTS
+			&& wanted.values().stream().filter(entry -> Objects.equals(entry.connection(), connection)).count() >= MAX_WAYPOINTS;
 	}
 
 	public synchronized void remove(String key) {
@@ -216,7 +222,7 @@ public final class ServerWaypointRuntime {
 		Object joined = activeConnection;
 		if (joined == null) return;
 		synchronized (this) {
-			wanted.values().removeIf(entry -> entry.connection() != null && !entry.connection().equals(joined));
+			if (wanted.values().removeIf(entry -> entry.connection() != null && !entry.connection().equals(joined))) forgetApplied();
 			wantedVersion++;
 		}
 	}

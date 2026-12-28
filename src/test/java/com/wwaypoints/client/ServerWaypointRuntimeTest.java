@@ -134,6 +134,34 @@ class ServerWaypointRuntimeTest {
 	}
 
 	@Test
+	void aFullServerLeavesRoomForTheNextOnesEarlyWaypoints() {
+		Object[] connection = {"old"};
+		ServerWaypointRuntime runtime = new ServerWaypointRuntime(() -> connection[0]);
+		for (int i = 0; i < ServerWaypointRuntime.MAX_WAYPOINTS; i++) {
+			assertTrue(runtime.display(ServerWaypoint.of("old" + i, "Old", i, 64, 0, 0)));
+		}
+		assertFalse(runtime.display(ServerWaypoint.of("old-extra", "Old", 0, 64, 0, 0)));
+		connection[0] = "new";
+		assertTrue(runtime.display(ServerWaypoint.of("new", "New", 0, 64, 0, 0)));
+	}
+
+	@Test
+	void aJoinWithoutADisconnectForgetsTheHiddenFolder() {
+		Object[] connection = {"old"};
+		ServerWaypointRuntime runtime = new ServerWaypointRuntime(() -> connection[0]);
+		runtime.display(ServerWaypoint.of("old", "Old", 0, 64, 0, 0));
+		runtime.reconcile(manager, true);
+		manager.getById(ServerWaypointRuntime.FOLDER_ID).setHidden(true);
+
+		connection[0] = "new";
+		runtime.display(ServerWaypoint.of("new", "New", 0, 64, 0, 0));
+		runtime.onJoin();
+		manager.replaceAll(List.of(), Map.of(), Map.of(), Map.of());
+		runtime.reconcile(manager, true);
+		assertFalse(manager.getById(ServerWaypointRuntime.FOLDER_ID).isHidden());
+	}
+
+	@Test
 	void joinClearsMarkersFromAConnectionThatNeverTicked() {
 		Object[] connection = {"old"};
 		ServerWaypointRuntime runtime = new ServerWaypointRuntime(() -> connection[0]);

@@ -62,6 +62,17 @@ class DeathWaypointRuntimeLimitTest {
 	}
 
 	@Test
+	void aServerCreatedDeathKeepsSavedOnesWhenThePlayersSettingIsOff() {
+		saveDeaths(7);
+		config.deathWaypoints = false;
+		config.deathWaypointLimit = 3;
+		ServerFeaturePolicy.setDeathWaypointsOverride(true);
+		for (int x = 100; x < 105; x++) die(x);
+		for (int i = 0; i < 7; i++) assertNotNull(manager.getById("saved" + i));
+		assertEquals(10, manager.getInternal().size());
+	}
+
+	@Test
 	void arrivingRemovesOnlyThisVisitsDeathsWhenThePlayersSettingIsOff() {
 		saveDeaths(1);
 		config.deathWaypoints = false;

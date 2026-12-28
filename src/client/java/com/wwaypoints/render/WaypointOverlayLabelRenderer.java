@@ -25,13 +25,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 import it.unimi.dsi.fastutil.objects.Object2DoubleOpenHashMap;
-import java.lang.ref.WeakReference;
-import java.net.URI;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 public final class WaypointOverlayLabelRenderer {
 	private static final int SOFT_CAP = 200;
@@ -51,8 +47,9 @@ public final class WaypointOverlayLabelRenderer {
 	private static boolean[] tmpShowDistance = new boolean[SOFT_CAP];
 	private static float[] tmpFacingDot = new float[SOFT_CAP];
 	private static int visibleCount;
-	/** The level {@link #visibleCount} was gathered in; the HUD is not drawn while the next one loads. */
-	private static WeakReference<Object> visibleLevel = new WeakReference<>(null);
+	/** The level at the last client tick; the HUD is not drawn while the next one loads. */
+	private static Object visibleLevel;
+	private static List<VisibleWaypoint> visibleList;
 	private static final WaypointOverlayFocusState FOCUS = new WaypointOverlayFocusState(
 		tmpWaypoints, tmpDistSq, tmpWorldX, tmpWorldY, tmpWorldZ,
 		tmpAlpha, tmpIconScale, tmpShowDistance, tmpFacingDot
@@ -171,8 +168,6 @@ public final class WaypointOverlayLabelRenderer {
 		FOCUS.updateAimTopAlphas(selected);
 		FOCUS.sortByDistance(selected);
 		visibleCount = selected;
-		Object level = Minecraft.getInstance().level;
-		if (visibleLevel.get() != level) visibleLevel = new WeakReference<>(level);
 
 		drawBaseLabelPass(guiGraphics, waypointManager, cfg, frame, selected);
 		drawAimOverlayLabelPass(guiGraphics, waypointManager, cfg, frame, selected);
@@ -180,8 +175,16 @@ public final class WaypointOverlayLabelRenderer {
 
 	/** Labels gathered by the last {@link #render}, nearest first, including those off screen. */
 	public static List<VisibleWaypoint> visibleWaypoints() {
-		if (!isCurrent(visibleLevel.get(), Minecraft.getInstance().level)) return List.of();
-		return snapshot(tmpWaypoints, tmpWorldX, tmpWorldY, tmpWorldZ, tmpAlpha, visibleCount, WaypointsClient.getConfig());
+		if (visibleList == null) {
+			visibleList = snapshot(tmpWaypoints, tmpWorldX, tmpWorldY, tmpWorldZ, tmpAlpha, visibleCount, WaypointsClient.getConfig());
+		}
+		return visibleList;
+	}
+
+	public static void onClientTick(Object level) {
+		if (!isCurrent(visibleLevel, level)) visibleCount = 0;
+		visibleLevel = level;
+		visibleList = null;
 	}
 
 	/** Whether labels gathered in {@code gatheredIn} still apply to {@code level}. */
@@ -193,10 +196,9 @@ public final class WaypointOverlayLabelRenderer {
 		Waypoint[] waypoints, double[] x, double[] y, double[] z, float[] alpha, int count, ModConfig config
 	) {
 		List<VisibleWaypoint> visible = new ArrayList<>(count);
-		Map<String, Optional<URI>> images = new HashMap<>();
 		for (int i = 0; i < count; i++) {
 			Waypoint waypoint = waypoints[i];
-			WaypointLabelIcon icon = WaypointLabelIcon.of(waypoint, config, images);
+			WaypointLabelIcon icon = WaypointLabelIcon.of(waypoint, config);
 			if (icon == null) continue;
 			String name = waypoint.getName();
 			visible.add(new VisibleWaypoint(waypoint.getId(), name == null ? "" : name,

@@ -15,9 +15,9 @@ public final class VisibleWaypoints {
 	}
 
 	/**
-	 * Returns the waypoints from the last drawn HUD frame, nearest first. The list is empty outside a world, until
-	 * the first frame in a new world or dimension, and while a server switches wWaypoints off. It is an immutable copy.
-	 * Call this from the render thread.
+	 * Returns the waypoints from the last drawn HUD frame, nearest first, refreshed once per client tick. The list is
+	 * empty outside a world, until the first frame in a new world or dimension, and while a server switches wWaypoints
+	 * off. It is immutable. Call this from the render thread.
 	 */
 	public static List<VisibleWaypoint> get() {
 		return WaypointOverlayLabelRenderer.visibleWaypoints();

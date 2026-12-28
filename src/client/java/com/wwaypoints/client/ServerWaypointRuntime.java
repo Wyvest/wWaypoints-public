@@ -84,7 +84,10 @@ public final class ServerWaypointRuntime {
 			}
 			return false;
 		}
-		wanted.put(waypoint.key(), new Entry(idFor(waypoint.key()), waypoint, nextRevision++, connections.get()));
+		Entry before = wanted.get(waypoint.key());
+		long revision = nextRevision++;
+		long hiddenRevision = before != null && before.waypoint().hidden() == waypoint.hidden() ? before.hiddenRevision() : revision;
+		wanted.put(waypoint.key(), new Entry(idFor(waypoint.key()), waypoint, revision, hiddenRevision, connections.get()));
 		wantedVersion++;
 		return true;
 	}
@@ -96,7 +99,8 @@ public final class ServerWaypointRuntime {
 	public synchronized void setHidden(String key, boolean hidden) {
 		Entry entry = key == null ? null : wanted.get(key);
 		if (entry == null) return;
-		wanted.put(key, new Entry(entry.id(), entry.waypoint().withHidden(hidden), nextRevision++, entry.connection()));
+		long revision = nextRevision++;
+		wanted.put(key, new Entry(entry.id(), entry.waypoint().withHidden(hidden), revision, revision, entry.connection()));
 		wantedVersion++;
 	}
 
@@ -260,7 +264,9 @@ public final class ServerWaypointRuntime {
 		}
 		Waypoint folder = manager.getById(FOLDER_ID);
 		if (folder == null || folder.getType() != Waypoint.Type.FOLDER) {
+			boolean hidden = appliedFolder != null && appliedFolder.isHidden();
 			folder = createFolder(manager);
+			folder.setHidden(hidden);
 			appliedRevisions.clear();
 		}
 		removeUnwanted(manager, entries);
@@ -319,8 +325,9 @@ public final class ServerWaypointRuntime {
 			return waypoint;
 		}
 		if (!current) {
-			apply(waypoint, entry, entry.waypoint().hidden());
-			hiddenOverrides.remove(key);
+			Applied before = applied.get(key);
+			if (before != null && before.waypoint == waypoint) rememberHidden(before.entry, waypoint);
+			apply(waypoint, entry, hiddenFor(key, entry));
 			if (!FOLDER_ID.equals(manager.getFolderIdForWaypoint(id))) manager.addMemberToFolder(folder, waypoint);
 			appliedRevisions.put(key, entry.revision());
 			return waypoint;
@@ -332,13 +339,13 @@ public final class ServerWaypointRuntime {
 	/** Remembers a hide or unhide the player made, so it survives the folder being rebuilt. */
 	private void rememberHidden(Entry entry, Waypoint waypoint) {
 		HiddenOverride override = hiddenOverrides.get(entry.key());
-		if (override != null && override.revision() == entry.revision() && override.hidden() == waypoint.isHidden()) return;
-		hiddenOverrides.put(entry.key(), new HiddenOverride(entry.revision(), waypoint.isHidden()));
+		if (override != null && override.revision() == entry.hiddenRevision() && override.hidden() == waypoint.isHidden()) return;
+		hiddenOverrides.put(entry.key(), new HiddenOverride(entry.hiddenRevision(), waypoint.isHidden()));
 	}
 
 	private boolean hiddenFor(String key, Entry entry) {
 		HiddenOverride override = hiddenOverrides.get(key);
-		return override != null && override.revision() == entry.revision() ? override.hidden() : entry.waypoint().hidden();
+		return override != null && override.revision() == entry.hiddenRevision() ? override.hidden() : entry.waypoint().hidden();
 	}
 
 	private synchronized void forgetIfUnchanged(String key, Entry entry) {
@@ -465,7 +472,8 @@ public final class ServerWaypointRuntime {
 		return ID_PREFIX + UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
 	}
 
-	private record Entry(String id, ServerWaypoint waypoint, long revision, Object connection) {
+	/** {@code hiddenRevision} is the revision at which the server last decided {@code hidden}; a player's toggle since then wins. */
+	private record Entry(String id, ServerWaypoint waypoint, long revision, long hiddenRevision, Object connection) {
 		String key() {
 			return waypoint.key();
 		}

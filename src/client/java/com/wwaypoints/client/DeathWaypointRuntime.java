@@ -70,7 +70,8 @@ public final class DeathWaypointRuntime {
 			return;
 		}
 		ModConfig config = context.config();
-		if (config == null || !config.deathWaypoints) {
+		if (config == null || !config.deathWaypoints
+			&& (visitDeathIds.isEmpty() || !ServerFeaturePolicy.createsDeathWaypoints(config))) {
 			return;
 		}
 		WaypointManager manager = context.activeManager();
@@ -78,7 +79,7 @@ public final class DeathWaypointRuntime {
 			return;
 		}
 		boolean changed = false;
-		changed |= DeathWaypointService.trimToLimit(manager, DeathWaypointService.limit(config));
+		if (config.deathWaypoints) changed |= DeathWaypointService.trimToLimit(manager, DeathWaypointService.limit(config));
 		if (allowsArrivalDeletion(isDead(client.player), isDeathScreenOpen(client),
 			context.activeDimensionId(), context.resolveDimensionId(client))) {
 			changed |= removeReachedDeaths(manager, config, client.player.getX(), client.player.getY(), client.player.getZ());
@@ -106,12 +107,14 @@ public final class DeathWaypointRuntime {
 		return com.wwaypoints.client.compat.ClientScreenCompat.screen(client) instanceof net.minecraft.client.gui.screens.DeathScreen;
 	}
 
-	private boolean removeReachedDeaths(WaypointManager manager, ModConfig config, double px, double py, double pz) {
+	/** With the player's own setting off, only the deaths this server had created are removed. */
+	boolean removeReachedDeaths(WaypointManager manager, ModConfig config, double px, double py, double pz) {
 		boolean changed = false;
 		List<Waypoint> internal = manager.getInternal();
 		for (int i = internal.size() - 1; i >= 0; i--) {
 			Waypoint waypoint = internal.get(i);
-			if (!DeathWaypointService.isDeathWaypointLike(waypoint)) {
+			if (!DeathWaypointService.isDeathWaypointLike(waypoint)
+				|| !config.deathWaypoints && !visitDeathIds.contains(waypoint.getId())) {
 				continue;
 			}
 			boolean deleteOnArrival = waypoint.hasDeleteOnArrivalOverride()

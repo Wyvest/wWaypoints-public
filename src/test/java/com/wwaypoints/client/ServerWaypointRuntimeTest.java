@@ -190,6 +190,38 @@ class ServerWaypointRuntimeTest {
 	}
 
 	@Test
+	void aServerUpdateKeepsThePlayersHideUntilTheServerChangesIt() {
+		runtime.display(ServerWaypoint.of("a", "A", 0, 64, 0, 0));
+		runtime.reconcile(manager, true);
+		serverWaypoint("a").setHidden(true);
+		for (int x = 1; x <= 3; x++) {
+			runtime.display(ServerWaypoint.of("a", "A", x, 64, 0, 0));
+			runtime.reconcile(manager, true);
+			assertEquals(new BlockPos(x, 64, 0), serverWaypoint("a").getPosition());
+			assertTrue(serverWaypoint("a").isHidden());
+		}
+		runtime.setHidden("a", false);
+		runtime.reconcile(manager, true);
+		assertFalse(serverWaypoint("a").isHidden());
+	}
+
+	@Test
+	void aRebuiltFolderStaysHidden() {
+		runtime.display(ServerWaypoint.of("a", "A", 0, 64, 0, 0));
+		runtime.reconcile(manager, true);
+		manager.getById(ServerWaypointRuntime.FOLDER_ID).setHidden(true);
+
+		manager.replaceAll(List.of(), Map.of(), Map.of(), Map.of());
+		runtime.reconcile(manager, true);
+		assertTrue(manager.getById(ServerWaypointRuntime.FOLDER_ID).isHidden());
+
+		runtime.onDisconnect(manager);
+		runtime.display(ServerWaypoint.of("a", "A", 0, 64, 0, 0));
+		runtime.reconcile(manager, true);
+		assertFalse(manager.getById(ServerWaypointRuntime.FOLDER_ID).isHidden());
+	}
+
+	@Test
 	void rebuildsAfterTheManagerIsReplacedAndKeepsThePlayersHide() {
 		runtime.display(ServerWaypoint.of("a", "A", 0, 64, 0, 0));
 		runtime.reconcile(manager, true);

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -58,6 +59,19 @@ class DeathWaypointRuntimeLimitTest {
 		die(100);
 		assertEquals(3, manager.getInternal().size());
 		assertNotNull(manager.getWaypointAt(new BlockPos(100, 64, 0)));
+	}
+
+	@Test
+	void arrivingRemovesOnlyThisVisitsDeathsWhenThePlayersSettingIsOff() {
+		saveDeaths(1);
+		config.deathWaypoints = false;
+		ServerFeaturePolicy.setDeathWaypointsOverride(true);
+		die(100);
+
+		assertFalse(runtime.removeReachedDeaths(manager, config, 0.5, 64.5, 50.5));
+		assertTrue(runtime.removeReachedDeaths(manager, config, 100.5, 64.5, 0.5));
+		assertNotNull(manager.getById("saved0"));
+		assertNull(manager.getWaypointAt(new BlockPos(100, 64, 0)));
 	}
 
 	private void die(int x) {

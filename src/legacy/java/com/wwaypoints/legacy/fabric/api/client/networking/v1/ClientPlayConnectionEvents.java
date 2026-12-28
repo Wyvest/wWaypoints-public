@@ -3,6 +3,7 @@ package com.wwaypoints.legacy.fabric.api.client.networking.v1;
 import com.wwaypoints.legacy.client.ClientPacketListener;
 import com.wwaypoints.legacy.client.Minecraft;
 import com.wwaypoints.legacy.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import com.wwaypoints.legacy.gui.ItemOpacity;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -29,6 +30,7 @@ public final class ClientPlayConnectionEvents {
 		if (handler == current) return;
 		if (current != null) {
 			for (Disconnect listener : DISCONNECTS) listener.onPlayDisconnect(null, client);
+			ItemOpacity.close();
 		}
 		current = handler;
 		if (handler != null) {

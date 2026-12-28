@@ -26,6 +26,8 @@ public final class LegacyClientEvents {
 	public static void startTick() {
 		Minecraft minecraft = Minecraft.getInstance();
 		minecraft.sync();
+		if (minecraft.options != null) minecraft.options.refreshKeyMappings();
+		com.wwaypoints.legacy.world.level.block.state.BlockState.startTick();
 		LegacyDeathTracker.tick(net.minecraft.client.Minecraft.getInstance(), minecraft.level);
 		com.wwaypoints.legacy.fabric.api.client.keybinding.v1.KeyBindingHelper.flush();
 		com.wwaypoints.legacy.fabric.api.client.networking.v1.ClientPlayConnectionEvents.check(minecraft);

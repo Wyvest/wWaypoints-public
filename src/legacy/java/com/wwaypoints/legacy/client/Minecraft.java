@@ -61,7 +61,6 @@ public final class Minecraft {
 		if (font == null && minecraft.textRenderer != null) font = new Font(minecraft.textRenderer);
 		if (gameRenderer == null && minecraft.gameRenderer != null) gameRenderer = new GameRenderer(minecraft.gameRenderer);
 		if (options == null || options.unwrap() != minecraft.options) options = minecraft.options == null ? null : new Options(minecraft.options);
-		else options.refreshKeyMappings();
 		if (gui == null && minecraft.gui != null) gui = new Gui(minecraft.gui);
 		if (minecraft.player == null) {
 			player = null;

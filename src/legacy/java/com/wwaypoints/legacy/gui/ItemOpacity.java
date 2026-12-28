@@ -3,7 +3,6 @@ package com.wwaypoints.legacy.gui;
 import com.wwaypoints.legacy.vertex.PoseStack;
 import com.wwaypoints.legacy.world.item.ItemStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.render.Window;
 import net.minecraft.client.render.pipeline.RenderTarget;
 import net.minecraft.client.render.platform.GLX;
 import net.minecraft.client.render.platform.GlStateManager;
@@ -56,7 +55,7 @@ public final class ItemOpacity {
 			return;
 		}
 		PoseStack.Matrix pose = graphics.pose().last().pose();
-		double scale = Math.hypot(pose.m00(), pose.m01()) * new Window(minecraft).getScale();
+		double scale = Math.hypot(pose.m00(), pose.m01()) * graphics.guiScale();
 		Key key = new Key(stack, itemPixels(scale));
 		Picture picture = PICTURES.get(key);
 		long now = System.nanoTime();

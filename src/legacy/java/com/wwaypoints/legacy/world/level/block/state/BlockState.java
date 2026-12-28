@@ -1,7 +1,9 @@
 package com.wwaypoints.legacy.world.level.block.state;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.wwaypoints.legacy.core.BlockPos;
 import com.wwaypoints.legacy.tags.TagKey;
@@ -22,6 +24,25 @@ import java.util.Objects;
  * collision boxes, which are in world coordinates there and block-local here.
  */
 public final class BlockState {
+	// What 1.8.9 works out from the world for a block. Labels and highlights ask every frame, so an answer is kept until
+	// the next client tick or until the block there changes. Client thread only.
+	private static final Map<net.minecraft.util.math.BlockPos, Derived> DERIVED = new HashMap<>();
+	// one instance per distinct shape: the shared renderer tells shapes apart by identity
+	private static final Map<List<AABB>, VoxelShape> SHAPES = new HashMap<>();
+
+	private static final class Derived {
+		private final net.minecraft.block.state.BlockState state;
+		private final net.minecraft.world.World world;
+		private VoxelShape shape;
+		private VoxelShape collisionShape;
+		private com.wwaypoints.legacy.world.item.Item item;
+
+		private Derived(net.minecraft.block.state.BlockState state, net.minecraft.world.World world) {
+			this.state = state;
+			this.world = world;
+		}
+	}
+
 	private final net.minecraft.block.state.BlockState state;
 	// where the state was read, when known: a double plant's upper half names its plant only through the half below,
 	// and a skull its kind and a banner its colour only through the block entity
@@ -51,12 +72,39 @@ public final class BlockState {
 		return state;
 	}
 
+	/** Forgets the kept shapes and items, so neighbour and block entity changes show. Called once per client tick. */
+	public static void startTick() {
+		DERIVED.clear();
+		SHAPES.clear();
+	}
+
+	private Derived derived(net.minecraft.world.World in, net.minecraft.util.math.BlockPos at) {
+		Derived derived = DERIVED.get(at);
+		if (derived == null || derived.state != state || derived.world != in) {
+			derived = new Derived(state, in);
+			DERIVED.put(at, derived);
+		}
+		return derived;
+	}
+
+	private static VoxelShape shared(VoxelShape shape) {
+		VoxelShape known = SHAPES.putIfAbsent(shape.toAabbs(), shape);
+		return known != null ? known : shape;
+	}
+
 	public Block getBlock() {
 		return Block.of(state.getBlock());
 	}
 
 	/** The item for this exact state, variant included: 1.8.9 keeps colours and wood types in the dropped metadata. */
 	public com.wwaypoints.legacy.world.item.Item legacyItem() {
+		if (world == null || pos == null) return findItem();
+		Derived derived = derived(world, pos);
+		if (derived.item == null) derived.item = findItem();
+		return derived.item;
+	}
+
+	private com.wwaypoints.legacy.world.item.Item findItem() {
 		com.wwaypoints.legacy.world.item.Item base = getBlock().asItem();
 		if (base.unwrap() == null) return base;
 		int meta = variantMeta(state.getBlock(), state);
@@ -134,6 +182,12 @@ public final class BlockState {
 	public VoxelShape getShape(Level level, BlockPos pos, CollisionContext context) {
 		if (level == null || isAir()) return Shapes.empty();
 		net.minecraft.util.math.BlockPos legacy = toLegacy(pos);
+		Derived derived = derived(level.unwrap(), legacy);
+		if (derived.shape == null) derived.shape = shared(findShape(level, pos, legacy));
+		return derived.shape;
+	}
+
+	private VoxelShape findShape(Level level, BlockPos pos, net.minecraft.util.math.BlockPos legacy) {
 		net.minecraft.block.Block block = state.getBlock();
 		block.updateShape(level.unwrap(), legacy);
 		Box outline = block.getOutlineShape(level.unwrap(), legacy);
@@ -155,9 +209,14 @@ public final class BlockState {
 	/** Every collision box of the block (stairs have two, fences reach 1.5 blocks up). */
 	public VoxelShape getCollisionShape(Level level, BlockPos pos, CollisionContext context) {
 		if (level == null || isAir()) return Shapes.empty();
-		VoxelShape shape = Shapes.empty();
-		for (Box box : collisionBoxes(level, toLegacy(pos))) shape = Shapes.or(shape, local(box, pos));
-		return shape;
+		net.minecraft.util.math.BlockPos legacy = toLegacy(pos);
+		Derived derived = derived(level.unwrap(), legacy);
+		if (derived.collisionShape == null) {
+			VoxelShape shape = Shapes.empty();
+			for (Box box : collisionBoxes(level, legacy)) shape = Shapes.or(shape, local(box, pos));
+			derived.collisionShape = shared(shape);
+		}
+		return derived.collisionShape;
 	}
 
 	private List<Box> collisionBoxes(Level level, net.minecraft.util.math.BlockPos pos) {

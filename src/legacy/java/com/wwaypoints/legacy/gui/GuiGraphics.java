@@ -26,6 +26,7 @@ public final class GuiGraphics {
 	private final Minecraft minecraft;
 	// 1.8.9 draws through shared fixed-function state; finish() hands it back as found, like Mojang's GuiGraphics
 	private final boolean blendOnStart;
+	private final Window window;
 	private final PoseStack pose = new PoseStack(true);
 	private final Deque<int[]> scissors = new ArrayDeque<>();
 	private List<FormattedCharSequence> pendingTooltip;
@@ -47,6 +48,7 @@ public final class GuiGraphics {
 
 	public GuiGraphics(Minecraft minecraft) {
 		this.minecraft = minecraft;
+		this.window = new Window(minecraft);
 		this.blendOnStart = GL11.glIsEnabled(GL11.GL_BLEND);
 	}
 
@@ -54,12 +56,17 @@ public final class GuiGraphics {
 		return pose;
 	}
 
+	/** Screen pixels per GUI unit. */
+	int guiScale() {
+		return window.getScale();
+	}
+
 	public int guiWidth() {
-		return (int) new Window(minecraft).getScaledWidth();
+		return (int) window.getScaledWidth();
 	}
 
 	public int guiHeight() {
-		return (int) new Window(minecraft).getScaledHeight();
+		return (int) window.getScaledHeight();
 	}
 
 	// ---- rectangles ----
@@ -153,7 +160,6 @@ public final class GuiGraphics {
 	}
 
 	private void applyScissor(int[] area) {
-		Window window = new Window(minecraft);
 		int scale = window.getScale();
 		int width = Math.max(0, area[2] - area[0]);
 		int height = Math.max(0, area[3] - area[1]);

@@ -64,8 +64,13 @@ public final class BuiltInRegistries {
 		 */
 		public ResourceLocation getKey(Item item) {
 			if (item == null || item.unwrap() == null) return ResourceLocation.withDefaultNamespace("air");
+			if (item.key != null) return item.key;
 			Identifier id = net.minecraft.item.Item.REGISTRY.getKey(item.unwrap());
 			if (id == null) return ResourceLocation.withDefaultNamespace("air");
+			return item.key = key(item, id);
+		}
+
+		private static ResourceLocation key(Item item, Identifier id) {
 			if ("minecraft".equals(id.getNamespace())) {
 				String modern = LegacyItemVariants.modernName(id.getPath(), item.legacyMeta());
 				if (modern == null) modern = LegacyItemVariants.renamedModern(id.getPath());

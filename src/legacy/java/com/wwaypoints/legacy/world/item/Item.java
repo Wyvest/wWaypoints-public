@@ -19,6 +19,8 @@ public class Item {
 
 	private final net.minecraft.item.Item item;
 	private final int meta;
+	// BuiltInRegistries' answer, which never changes once the item is registered
+	com.wwaypoints.legacy.resources.ResourceLocation key;
 
 	Item(net.minecraft.item.Item item, int meta) {
 		this.item = item;

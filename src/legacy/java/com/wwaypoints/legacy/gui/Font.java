@@ -115,17 +115,17 @@ public final class Font {
 	/** Draws and returns the x after the text, like Mojang's. */
 	int draw(String text, float x, float y, int argb, boolean shadow) {
 		if (text == null || text.isEmpty()) return (int) x;
-		int[] saved = beginTranslucent(argb);
+		boolean translucent = beginTranslucent(argb);
 		try {
 			return renderer.draw(text, x, y, opaque(argb), shadow);
 		} finally {
-			endTranslucent(saved);
+			if (translucent) GlStateManager.disableBlend();
 		}
 	}
 
 	int draw(FormattedCharSequence text, float x, float y, int argb, boolean shadow) {
 		float[] cursor = {x};
-		int[] saved = beginTranslucent(argb);
+		boolean translucent = beginTranslucent(argb);
 		try {
 			forEachRun(text, (style, run) -> {
 				int color = style.getColor() != null ? (argb & 0xFF000000) | style.getColor().getValue() : argb;
@@ -134,28 +134,19 @@ public final class Font {
 				cursor[0] += renderer.getWidth(drawn);
 			});
 		} finally {
-			endTranslucent(saved);
+			if (translucent) GlStateManager.disableBlend();
 		}
 		return (int) cursor[0];
 	}
 
 	// 1.8.9's renderer passes the colour's alpha to GL but leaves blending to the caller, so translucent text drew
-	// opaque wherever blending happened to be off; newer versions always blend text. Answers the state to put back
-	// (blend on or off, then the four blend factors), or null when the text is opaque and nothing changes.
-	private static int[] beginTranslucent(int argb) {
-		if ((opaque(argb) >>> 24) >= 0xFF) return null;
-		int[] saved = {GL11.glIsEnabled(GL11.GL_BLEND) ? 1 : 0,
-			GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_SRC_RGB), GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_DST_RGB),
-			GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_SRC_ALPHA), GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_DST_ALPHA)};
+	// opaque wherever blending happened to be off; newer versions always blend text. It leaves the same state as a GUI
+	// fill, since asking GL for the old state on every string stalls the driver.
+	private static boolean beginTranslucent(int argb) {
+		if ((opaque(argb) >>> 24) >= 0xFF) return false;
 		GlStateManager.enableBlend();
 		GlStateManager.blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
-		return saved;
-	}
-
-	private static void endTranslucent(int[] saved) {
-		if (saved == null) return;
-		GlStateManager.blendFuncSeparate(saved[1], saved[2], saved[3], saved[4]);
-		if (saved[0] == 0) GlStateManager.disableBlend();
+		return true;
 	}
 
 	/** Like the older Mojang font, alpha 0-3 means "no alpha given" and draws opaque; callers skip invisible text. */

@@ -3,6 +3,7 @@ package com.wwaypoints.legacy.client;
 import com.wwaypoints.legacy.gui.Font;
 import com.wwaypoints.legacy.gui.screens.LegacyScreenHost;
 import com.wwaypoints.legacy.gui.screens.Screen;
+import com.wwaypoints.legacy.gui.screens.VanillaScreen;
 import net.minecraft.client.entity.living.player.LocalClientPlayerEntity;
 
 import java.io.File;
@@ -72,7 +73,7 @@ public final class Minecraft {
 		} else if (level == null || level.unwrap() != minecraft.world) {
 			level = new ClientLevel(minecraft.world);
 		}
-		screen = com.wwaypoints.legacy.gui.screens.VanillaScreen.of(minecraft.screen);
+		if (!(screen instanceof VanillaScreen shown) || shown.unwrap() != minecraft.screen) screen = VanillaScreen.of(minecraft.screen);
 		hitResult = com.wwaypoints.legacy.world.phys.HitResult.of(minecraft.crosshairTarget);
 	}
 

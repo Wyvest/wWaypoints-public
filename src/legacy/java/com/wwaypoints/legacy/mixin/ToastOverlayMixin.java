@@ -1,5 +1,6 @@
 package com.wwaypoints.legacy.mixin;
 
+import com.wwaypoints.client.screen.UiToast;
 import com.wwaypoints.client.screen.UiToastRenderer;
 import com.wwaypoints.legacy.gui.GuiGraphics;
 import net.minecraft.client.gui.ToastGui;
@@ -24,6 +25,7 @@ public abstract class ToastOverlayMixin {
 
 	@Inject(method = "render", at = @At("RETURN"))
 	private void wwaypoints$renderNotices(CallbackInfo ci) {
+		if (!UiToast.any()) return;
 		boolean popupShown = achievement != null && startTime != 0L && net.minecraft.client.Minecraft.getInstance().player != null;
 		GuiGraphics graphics = new GuiGraphics(net.minecraft.client.Minecraft.getInstance());
 		try {

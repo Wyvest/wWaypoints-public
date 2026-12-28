@@ -1,6 +1,7 @@
 package com.wwaypoints.legacy.fabric.api.client.networking.v1;
 
 import com.wwaypoints.legacy.client.ClientPacketListener;
+import com.wwaypoints.legacy.client.LegacyDeathTracker;
 import com.wwaypoints.legacy.client.Minecraft;
 import com.wwaypoints.legacy.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import com.wwaypoints.legacy.gui.ItemOpacity;
@@ -31,6 +32,7 @@ public final class ClientPlayConnectionEvents {
 		if (current != null) {
 			for (Disconnect listener : DISCONNECTS) listener.onPlayDisconnect(null, client);
 			ItemOpacity.close();
+			LegacyDeathTracker.reset();
 		}
 		current = handler;
 		if (handler != null) {

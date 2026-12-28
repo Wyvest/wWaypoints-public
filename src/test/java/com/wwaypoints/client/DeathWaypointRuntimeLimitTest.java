@@ -55,6 +55,7 @@ class DeathWaypointRuntimeLimitTest {
 	@Test
 	void thePlayersOwnLimitStillTrimsSavedDeaths() {
 		saveDeaths(7);
+		config.deathWaypoints = true;
 		config.deathWaypointLimit = 3;
 		die(100);
 		assertEquals(3, manager.getInternal().size());

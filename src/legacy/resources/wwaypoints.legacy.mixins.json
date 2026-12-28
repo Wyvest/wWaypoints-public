@@ -21,6 +21,7 @@
     "NickHiderNameMixin",
     "NickHiderPlayerInfoMixin",
     "NickHiderTabMixin",
+    "PlayerHealthMixin",
     "SignEditorMixin",
     "SignEditScreenPrivacyMixin",
     "ToastOverlayMixin",

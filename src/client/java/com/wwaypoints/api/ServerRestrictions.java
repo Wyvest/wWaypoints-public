@@ -36,9 +36,12 @@ public final class ServerRestrictions {
 		ServerFeaturePolicy.setDeathWaypointsOverride(enabled);
 	}
 
-	/** Whether a death creates a waypoint right now: the server's choice when there is one, else the player's setting. */
+	/**
+	 * Whether a death creates a waypoint right now: the server's choice when there is one, else the player's setting.
+	 * False while wWaypoints is off.
+	 */
 	public static boolean deathWaypointsEnabled() {
-		return ServerFeaturePolicy.createsDeathWaypoints(WaypointsClient.getConfig());
+		return isModEnabled() && ServerFeaturePolicy.createsDeathWaypoints(WaypointsClient.getConfig());
 	}
 
 	/** Whether coordinates in chat become links that create a waypoint on this server. {@code null} leaves them on. */

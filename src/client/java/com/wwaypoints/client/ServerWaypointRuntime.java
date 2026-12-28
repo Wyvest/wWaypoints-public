@@ -11,7 +11,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -43,12 +42,17 @@ public final class ServerWaypointRuntime {
 
 	private final LinkedHashMap<String, Entry> wanted = new LinkedHashMap<>();
 	private long nextRevision = 1L;
+	private volatile long wantedVersion;
 	private boolean limitLogged;
 
-	// client thread only
+	// changed on the client thread only
 	private final Map<String, Long> appliedRevisions = new HashMap<>();
 	private final Map<String, HiddenOverride> hiddenOverrides = new HashMap<>();
 	private volatile Set<String> liveIds = Set.of();
+	private volatile Map<String, Applied> applied = Map.of();
+	private long appliedVersion = -1L;
+	private Waypoint appliedFolder;
+	private int appliedFolderSize;
 	private Object activeConnection;
 
 	/** The play connection a call comes from, so a disconnect takes only that server's waypoints. */
@@ -80,21 +84,25 @@ public final class ServerWaypointRuntime {
 			}
 			return false;
 		}
-		wanted.put(waypoint.key(), new Entry(waypoint, nextRevision++, connections.get()));
+		wanted.put(waypoint.key(), new Entry(idFor(waypoint.key()), waypoint, nextRevision++, connections.get()));
+		wantedVersion++;
 		return true;
 	}
 
 	public synchronized void remove(String key) {
-		if (key != null) wanted.remove(key);
+		if (key != null && wanted.remove(key) != null) wantedVersion++;
 	}
 
 	public synchronized void setHidden(String key, boolean hidden) {
 		Entry entry = key == null ? null : wanted.get(key);
-		if (entry != null) wanted.put(key, new Entry(entry.waypoint().withHidden(hidden), nextRevision++, entry.connection()));
+		if (entry == null) return;
+		wanted.put(key, new Entry(entry.id(), entry.waypoint().withHidden(hidden), nextRevision++, entry.connection()));
+		wantedVersion++;
 	}
 
 	public synchronized void clear() {
 		wanted.clear();
+		wantedVersion++;
 		limitLogged = false;
 	}
 
@@ -117,13 +125,20 @@ public final class ServerWaypointRuntime {
 	}
 
 	/**
-	 * Whether the world shows this waypoint: it is in {@code manager}, neither the server nor the player hid it, and it
-	 * is within the player's hide distance. {@code hideThreshold} is a {@link HideWaypointCycle} value.
+	 * Works out which waypoints the world shows: those in {@code manager} that neither the server nor the player hid,
+	 * within the player's hide distance. {@code hideThreshold} is a {@link HideWaypointCycle} value.
 	 */
-	boolean isShown(String key, WaypointManager manager, WaypointMenuNavigation.State navigation, int hideThreshold,
+	void refreshShown(WaypointManager manager, WaypointMenuNavigation.State navigation, int hideThreshold,
 		double playerX, double playerY, double playerZ) {
-		Waypoint waypoint = key == null || manager == null ? null : manager.getById(idFor(key));
-		if (waypoint == null || !navigation.allowsWaypoint(manager, waypoint.getId())
+		for (Applied item : applied.values()) {
+			item.shown = isShown(item, manager, navigation, hideThreshold, playerX, playerY, playerZ);
+		}
+	}
+
+	private static boolean isShown(Applied item, WaypointManager manager, WaypointMenuNavigation.State navigation,
+		int hideThreshold, double playerX, double playerY, double playerZ) {
+		Waypoint waypoint = item.waypoint;
+		if (manager.getById(item.entry.id()) != waypoint || !navigation.allowsWaypoint(manager, waypoint.getId())
 			|| manager.isHiddenIncludingGroup(waypoint, navigation)) return false;
 		if (hideThreshold < HideWaypointCycle.HIDE_ALL) return true;
 		double dx = waypoint.getX() + 0.5 - playerX;
@@ -132,12 +147,10 @@ public final class ServerWaypointRuntime {
 		return hideThreshold > 0 && dx * dx + dy * dy + dz * dz <= (double) hideThreshold * hideThreshold;
 	}
 
-	/** {@link #isShown(String, WaypointManager, WaypointMenuNavigation.State, int, double, double, double)} for the live world. */
+	/** Whether the world showed this waypoint at the last client tick. */
 	public boolean isShown(String key) {
-		Minecraft client = Minecraft.getInstance();
-		if (client == null || client.level == null || client.player == null || !ServerFeaturePolicy.allowsMod()) return false;
-		return isShown(key, WaypointsClient.waypointManager, WaypointsClient.getRenderWaypointMenuNavigation(),
-			WaypointsClient.currentHideWaypointThreshold(), client.player.getX(), client.player.getY(), client.player.getZ());
+		Applied item = key == null ? null : applied.get(key);
+		return item != null && item.shown && ServerFeaturePolicy.allowsMod();
 	}
 
 	public boolean isManaged(Waypoint waypoint) {
@@ -159,6 +172,10 @@ public final class ServerWaypointRuntime {
 			return;
 		}
 		reconcile(manager, !menuShowsOtherDimension);
+		if (manager != null && client.player != null && !applied.isEmpty()) {
+			refreshShown(manager, WaypointsClient.getRenderWaypointMenuNavigation(), WaypointsClient.currentHideWaypointThreshold(),
+				client.player.getX(), client.player.getY(), client.player.getZ());
+		}
 	}
 
 	/**
@@ -168,9 +185,16 @@ public final class ServerWaypointRuntime {
 	public void onNoWorld(WaypointManager manager) {
 		clear();
 		removeFolder(manager);
+		forgetApplied();
+	}
+
+	private void forgetApplied() {
 		appliedRevisions.clear();
 		hiddenOverrides.clear();
 		liveIds = Set.of();
+		applied = Map.of();
+		appliedFolder = null;
+		appliedVersion = -1L;
 	}
 
 	/**
@@ -189,6 +213,7 @@ public final class ServerWaypointRuntime {
 		if (joined == null) return;
 		synchronized (this) {
 			wanted.values().removeIf(entry -> entry.connection() != null && !entry.connection().equals(joined));
+			wantedVersion++;
 		}
 	}
 
@@ -205,12 +230,11 @@ public final class ServerWaypointRuntime {
 		activeConnection = null;
 		synchronized (this) {
 			wanted.values().removeIf(entry -> entry.connection() == null || entry.connection().equals(departing));
+			wantedVersion++;
 			if (wanted.isEmpty()) limitLogged = false;
 		}
 		removeFolder(manager);
-		appliedRevisions.clear();
-		hiddenOverrides.clear();
-		liveIds = Set.of();
+		forgetApplied();
 		return departing;
 	}
 
@@ -221,46 +245,70 @@ public final class ServerWaypointRuntime {
 	public void reconcile(WaypointManager manager, boolean active) {
 		observeConnection();
 		if (manager == null || !active) return;
-		List<Map.Entry<String, Entry>> entries;
+		if (wantedVersion == appliedVersion && stillApplied(manager)) return;
+		List<Entry> entries;
+		long version;
 		synchronized (this) {
-			entries = new ArrayList<>(wanted.entrySet());
+			version = wantedVersion;
+			entries = List.copyOf(wanted.values());
 		}
-		Waypoint folder = manager.getById(FOLDER_ID);
 		if (entries.isEmpty()) {
 			removeFolder(manager);
-			appliedRevisions.clear();
-			hiddenOverrides.clear();
-			liveIds = Set.of();
+			forgetApplied();
+			appliedVersion = version;
 			return;
 		}
+		Waypoint folder = manager.getById(FOLDER_ID);
 		if (folder == null || folder.getType() != Waypoint.Type.FOLDER) {
 			folder = createFolder(manager);
 			appliedRevisions.clear();
 		}
-		Set<String> wantedIds = new HashSet<>();
-		for (Map.Entry<String, Entry> item : entries) wantedIds.add(idFor(item.getKey()));
-		removeUnwanted(manager, wantedIds);
-		for (Map.Entry<String, Entry> item : entries) {
-			reconcileOne(manager, folder, item.getKey(), item.getValue());
-		}
+		removeUnwanted(manager, entries);
+		Map<String, Applied> now = new HashMap<>();
 		Set<String> live = new HashSet<>();
 		live.add(FOLDER_ID);
-		for (String id : wantedIds) {
-			if (manager.getById(id) != null) live.add(id);
+		for (Entry entry : entries) {
+			Waypoint waypoint = reconcileOne(manager, folder, entry);
+			if (waypoint == null) continue;
+			now.put(entry.key(), new Applied(entry, waypoint));
+			live.add(entry.id());
 		}
 		liveIds = Set.copyOf(live);
+		applied = now;
+		appliedFolder = folder;
+		appliedFolderSize = folderSize(manager);
+		appliedVersion = version;
 	}
 
-	private void reconcileOne(WaypointManager manager, Waypoint folder, String key, Entry entry) {
-		String id = idFor(key);
+	/** Whether {@code manager} still holds what the last full pass put there. Runs every tick, so it allocates nothing. */
+	private boolean stillApplied(WaypointManager manager) {
+		if (manager.getById(FOLDER_ID) != appliedFolder) return false;
+		if (appliedFolder == null) return true;
+		if (folderSize(manager) != appliedFolderSize) return false;
+		for (Applied item : applied.values()) {
+			if (manager.getById(item.entry.id()) != item.waypoint) return false;
+			rememberHidden(item.entry, item.waypoint);
+		}
+		return true;
+	}
+
+	private static int folderSize(WaypointManager manager) {
+		FolderData data = manager.getFolderData(FOLDER_ID);
+		return data == null ? 0 : data.getMemberIds().size();
+	}
+
+	/** Returns the entry's waypoint in {@code manager}, or null when the player deleted it. */
+	private Waypoint reconcileOne(WaypointManager manager, Waypoint folder, Entry entry) {
+		String key = entry.key();
+		String id = entry.id();
 		Waypoint waypoint = manager.getById(id);
-		Long applied = appliedRevisions.get(key);
-		boolean current = applied != null && applied == entry.revision();
+		Long revision = appliedRevisions.get(key);
+		boolean current = revision != null && revision == entry.revision();
 		if (waypoint == null) {
 			if (current && !entry.waypoint().preventRemoval()) {
 				// The player deleted it; keep it gone until the server sends it again.
 				forgetIfUnchanged(key, entry);
-				return;
+				return null;
 			}
 			ServerWaypoint spec = entry.waypoint();
 			waypoint = manager.createWaypointWithId(id, new BlockPos(spec.x(), spec.y(), spec.z()), spec.name(),
@@ -268,17 +316,24 @@ public final class ServerWaypointRuntime {
 			apply(waypoint, entry, hiddenFor(key, entry));
 			manager.addMemberToFolder(folder, waypoint);
 			appliedRevisions.put(key, entry.revision());
-			return;
+			return waypoint;
 		}
 		if (!current) {
 			apply(waypoint, entry, entry.waypoint().hidden());
 			hiddenOverrides.remove(key);
 			if (!FOLDER_ID.equals(manager.getFolderIdForWaypoint(id))) manager.addMemberToFolder(folder, waypoint);
 			appliedRevisions.put(key, entry.revision());
-			return;
+			return waypoint;
 		}
-		// Remember a hide or unhide the player made, so it survives the folder being rebuilt.
-		hiddenOverrides.put(key, new HiddenOverride(entry.revision(), waypoint.isHidden()));
+		rememberHidden(entry, waypoint);
+		return waypoint;
+	}
+
+	/** Remembers a hide or unhide the player made, so it survives the folder being rebuilt. */
+	private void rememberHidden(Entry entry, Waypoint waypoint) {
+		HiddenOverride override = hiddenOverrides.get(entry.key());
+		if (override != null && override.revision() == entry.revision() && override.hidden() == waypoint.isHidden()) return;
+		hiddenOverrides.put(entry.key(), new HiddenOverride(entry.revision(), waypoint.isHidden()));
 	}
 
 	private boolean hiddenFor(String key, Entry entry) {
@@ -288,18 +343,25 @@ public final class ServerWaypointRuntime {
 
 	private synchronized void forgetIfUnchanged(String key, Entry entry) {
 		if (wanted.get(key) == entry) wanted.remove(key);
+		wantedVersion++;
 		appliedRevisions.remove(key);
 		hiddenOverrides.remove(key);
 	}
 
 	private synchronized Entry entryForId(String id) {
-		for (Map.Entry<String, Entry> item : wanted.entrySet()) {
-			if (idFor(item.getKey()).equals(id)) return item.getValue();
+		for (Entry entry : wanted.values()) {
+			if (entry.id().equals(id)) return entry;
 		}
 		return null;
 	}
 
-	private void removeUnwanted(WaypointManager manager, Set<String> wantedIds) {
+	private void removeUnwanted(WaypointManager manager, List<Entry> entries) {
+		Set<String> wantedIds = new HashSet<>();
+		Set<String> wantedKeys = new HashSet<>();
+		for (Entry entry : entries) {
+			wantedIds.add(entry.id());
+			wantedKeys.add(entry.key());
+		}
 		Set<String> candidates = new HashSet<>(liveIds);
 		FolderData data = manager.getFolderData(FOLDER_ID);
 		if (data != null) candidates.addAll(data.getMemberIds());
@@ -309,8 +371,8 @@ public final class ServerWaypointRuntime {
 			Waypoint stale = manager.getById(id);
 			if (stale != null) manager.removeWaypoint(stale);
 		}
-		appliedRevisions.keySet().removeIf(key -> !wantedIds.contains(idFor(key)));
-		hiddenOverrides.keySet().removeIf(key -> !wantedIds.contains(idFor(key)));
+		appliedRevisions.keySet().retainAll(wantedKeys);
+		hiddenOverrides.keySet().retainAll(wantedKeys);
 	}
 
 	private static void removeFolder(WaypointManager manager) {
@@ -403,7 +465,21 @@ public final class ServerWaypointRuntime {
 		return ID_PREFIX + UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
 	}
 
-	private record Entry(ServerWaypoint waypoint, long revision, Object connection) {
+	private record Entry(String id, ServerWaypoint waypoint, long revision, Object connection) {
+		String key() {
+			return waypoint.key();
+		}
+	}
+
+	private static final class Applied {
+		final Entry entry;
+		final Waypoint waypoint;
+		volatile boolean shown;
+
+		Applied(Entry entry, Waypoint waypoint) {
+			this.entry = entry;
+			this.waypoint = waypoint;
+		}
 	}
 
 	private record HiddenOverride(long revision, boolean hidden) {

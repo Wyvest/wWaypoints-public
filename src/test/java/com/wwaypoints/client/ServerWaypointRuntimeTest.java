@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -291,7 +292,31 @@ class ServerWaypointRuntimeTest {
 	}
 
 	private boolean shown(String key, int hideThreshold) {
-		return runtime.isShown(key, manager, new WaypointMenuNavigation.State(), hideThreshold, 0.5, 64, 0.5);
+		runtime.refreshShown(manager, new WaypointMenuNavigation.State(), hideThreshold, 0.5, 64, 0.5);
+		return runtime.isShown(key);
+	}
+
+	@Test
+	void anUnchangedTickStillNoticesWhatThePlayerDid() {
+		runtime.display(ServerWaypoint.of("a", "A", 0, 64, 0, 0));
+		runtime.display(ServerWaypoint.of("b", "B", 1, 64, 1, 0));
+		for (int i = 0; i < 3; i++) runtime.reconcile(manager, true);
+		Waypoint a = serverWaypoint("a");
+		runtime.reconcile(manager, true);
+		assertSame(a, serverWaypoint("a"));
+
+		a.setHidden(true);
+		manager.removeWaypoint(serverWaypoint("b"));
+		runtime.reconcile(manager, true);
+		runtime.reconcile(manager, true);
+		assertNull(manager.getById(ServerWaypointRuntime.idFor("b")));
+		assertEquals(Set.of(ServerWaypointRuntime.FOLDER_ID, a.getId()), runtime.transientIds());
+
+		manager.replaceAll(List.of(), Map.of(), Map.of(), Map.of());
+		assertFalse(shown("a", HideWaypointCycle.SHOW_ALL));
+		runtime.reconcile(manager, true);
+		assertTrue(serverWaypoint("a").isHidden());
+		assertNull(manager.getById(ServerWaypointRuntime.idFor("b")));
 	}
 
 	@Test

@@ -26,9 +26,9 @@ public final class ServerWaypoints {
 	}
 
 	/**
-	 * Whether the world shows this waypoint right now: false while the server or the player hides it, after the player
-	 * deletes it, and until the tick after {@link #display} adds it. Lets a caller that draws something extra for a
-	 * waypoint, such as a beam, follow it. Call this from the render thread.
+	 * Whether the world shows this waypoint, as of the last client tick: false while the server or the player hides it,
+	 * after the player deletes it, and until the tick after {@link #display} adds it. Lets a caller that draws something
+	 * extra for a waypoint, such as a beam, follow it. Cheap enough to call every frame.
 	 */
 	public static boolean isShown(String key) {
 		return ServerWaypointRuntime.get().isShown(key);

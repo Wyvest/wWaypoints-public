@@ -1,12 +1,12 @@
 package com.wwaypoints.legacy.gui;
 
+import com.wwaypoints.legacy.client.Window;
 import com.wwaypoints.legacy.network.chat.Component;
 import com.wwaypoints.legacy.resources.ResourceLocation;
 import com.wwaypoints.legacy.util.FormattedCharSequence;
 import com.wwaypoints.legacy.vertex.PoseStack;
 import com.wwaypoints.legacy.world.item.ItemStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.render.Window;
 import net.minecraft.client.render.platform.GlStateManager;
 import net.minecraft.client.render.vertex.BufferBuilder;
 import net.minecraft.client.render.vertex.DefaultVertexFormat;
@@ -48,7 +48,7 @@ public final class GuiGraphics {
 
 	public GuiGraphics(Minecraft minecraft) {
 		this.minecraft = minecraft;
-		this.window = new Window(minecraft);
+		this.window = com.wwaypoints.legacy.client.Minecraft.getInstance().getWindow();
 		this.blendOnStart = GL11.glIsEnabled(GL11.GL_BLEND);
 	}
 
@@ -58,15 +58,15 @@ public final class GuiGraphics {
 
 	/** Screen pixels per GUI unit. */
 	int guiScale() {
-		return window.getScale();
+		return (int) window.getGuiScale();
 	}
 
 	public int guiWidth() {
-		return (int) window.getScaledWidth();
+		return window.getGuiScaledWidth();
 	}
 
 	public int guiHeight() {
-		return (int) window.getScaledHeight();
+		return window.getGuiScaledHeight();
 	}
 
 	// ---- rectangles ----
@@ -160,7 +160,7 @@ public final class GuiGraphics {
 	}
 
 	private void applyScissor(int[] area) {
-		int scale = window.getScale();
+		int scale = guiScale();
 		int width = Math.max(0, area[2] - area[0]);
 		int height = Math.max(0, area[3] - area[1]);
 		GL11.glEnable(GL11.GL_SCISSOR_TEST);

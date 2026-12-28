@@ -36,7 +36,8 @@ public abstract class GameRendererWorldMixin {
 
 	@Inject(method = "shouldRenderBlockOutline", at = @At("HEAD"), cancellable = true)
 	private void wwaypoints$blockOutline(CallbackInfoReturnable<Boolean> cir) {
-		if (!WorldRenderEvents.fireBeforeBlockOutline(context(1.0F), net.minecraft.client.Minecraft.getInstance().crosshairTarget)) {
+		// no context: the shared listener only answers yes or no, and this runs every frame
+		if (!WorldRenderEvents.fireBeforeBlockOutline(null, net.minecraft.client.Minecraft.getInstance().crosshairTarget)) {
 			cir.setReturnValue(false);
 		}
 	}

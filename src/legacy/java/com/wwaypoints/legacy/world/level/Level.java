@@ -12,11 +12,15 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** 1.8.9 stand-in for Mojang's {@code Level}, over a 1.8.9 world. */
 public class Level {
 	protected final World world;
+	// labels and highlights ask for the same blocks every frame; cleared each client tick. Client thread only.
+	private final Map<BlockPos, BlockState> states = new HashMap<>();
 
 	protected Level(World world) {
 		this.world = world;
@@ -42,8 +46,17 @@ public class Level {
 	}
 
 	public BlockState getBlockState(BlockPos pos) {
-		net.minecraft.util.math.BlockPos legacy = toLegacy(pos);
-		return BlockState.at(world.getBlockState(legacy), world, legacy);
+		BlockState state = states.get(pos);
+		if (state == null) {
+			net.minecraft.util.math.BlockPos legacy = toLegacy(pos);
+			state = BlockState.at(world.getBlockState(legacy), world, legacy);
+			states.put(pos.immutable(), state);
+		}
+		return state;
+	}
+
+	public void startTick() {
+		states.clear();
 	}
 
 	/** Whether the chunk is really there. 1.8.9's client cache answers yes everywhere and hands out an empty chunk instead. */

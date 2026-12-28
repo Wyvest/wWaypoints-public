@@ -102,7 +102,6 @@ dependencies {
     })
     modImplementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
     modImplementation("net.ornithemc.osl-gen2:core:${property("deps.osl_core")}")
-    modImplementation("net.ornithemc.osl-gen2:keybinds:${property("deps.osl_keybinds")}")
     // registers mod assets (textures, lang) as a resource pack, which 1.8.9 itself doesn't do; shipped inside the jar
     // like Fabric mods ship Fabric API modules, so wWaypoints runs on its own
     for (module in listOf("resource-loader", "entrypoints", "lifecycle-events", "executors", "text-components"))

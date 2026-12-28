@@ -13,7 +13,6 @@
     "KeyBindingStateAccessor",
     "LegacyGameRendererInvoker",
     "LocalPlayerChatMixin",
-    "MinecraftStopMixin",
     "MinecraftSyncMixin",
     "MinecraftUseMixin",
     "PlayerHealthMixin",

@@ -5,7 +5,7 @@ import com.wwaypoints.legacy.client.Minecraft;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/** Stand-in for Fabric API's client lifecycle events on Ornithe; the 1.8.9 shutdown mixin fires CLIENT_STOPPING. */
+/** Stand-in for Fabric API's client lifecycle events on Ornithe; OSL's stop event fires CLIENT_STOPPING. */
 public final class ClientLifecycleEvents {
 	private static final List<ClientStopping> STOPPING = new CopyOnWriteArrayList<>();
 

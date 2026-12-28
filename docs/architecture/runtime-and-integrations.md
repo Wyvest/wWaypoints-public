@@ -229,8 +229,8 @@ The caller matches server worlds; the folder stays out of other dimensions viewe
 mod off sets `ServerFeaturePolicy`'s separate integration mask, which adds to (never lifts)
 `wwaypoints:policy`, and a death-waypoint override decides only whether a death creates a
 waypoint (existing ones and the saved setting stay). A server can also switch chat coordinate
-links off and lower the limit a death on it trims this visit's deaths to (never raise it, never
-remove deaths saved earlier; the player's limit still trims). All clear with the policy on leave;
+links off and lower the per-dimension limit a death on it trims this visit's deaths to (never
+raise it, never remove deaths saved earlier; the player's limit still trims while their own setting is on). All clear with the policy on leave;
 none is saved. Markers and restrictions remember the connection that sent them, because on 1.8.9
 the next server's packets can arrive before the tick that sees the disconnect and join.
 

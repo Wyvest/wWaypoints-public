@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Notes where the player died before an instant respawn replaces them. */
 @Mixin(ClientPlayNetworkHandler.class)
 public abstract class PlayerHealthMixin {
 	@Inject(method = "handlePlayerHealth", at = @At("TAIL"))

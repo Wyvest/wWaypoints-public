@@ -20,7 +20,6 @@ public final class LegacyDeathTracker {
 	private LegacyDeathTracker() {
 	}
 
-	/** Also called when the server sends the player's health, since an instant respawn can follow before the next tick. */
 	public static void tick(net.minecraft.client.Minecraft minecraft, ClientLevel level) {
 		PlayerEntity player = minecraft.player;
 		if (minecraft.world == null || level == null) {

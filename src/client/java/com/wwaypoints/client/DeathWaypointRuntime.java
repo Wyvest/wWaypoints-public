@@ -107,7 +107,6 @@ public final class DeathWaypointRuntime {
 		return com.wwaypoints.client.compat.ClientScreenCompat.screen(client) instanceof net.minecraft.client.gui.screens.DeathScreen;
 	}
 
-	/** With the player's own setting off, only the deaths this server had created are removed. */
 	boolean removeReachedDeaths(WaypointManager manager, ModConfig config, double px, double py, double pz) {
 		boolean changed = false;
 		List<Waypoint> internal = manager.getInternal();

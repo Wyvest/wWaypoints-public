@@ -36,10 +36,7 @@ public final class ServerRestrictions {
 		ServerFeaturePolicy.setDeathWaypointsOverride(enabled);
 	}
 
-	/**
-	 * Whether a death creates a waypoint right now: the server's choice when there is one, else the player's setting.
-	 * False while wWaypoints is off.
-	 */
+	/** Whether a death creates a waypoint right now: never while the mod is off, else the server's choice or the player's setting. */
 	public static boolean deathWaypointsEnabled() {
 		return isModEnabled() && ServerFeaturePolicy.createsDeathWaypoints(WaypointsClient.getConfig());
 	}
@@ -54,8 +51,8 @@ public final class ServerRestrictions {
 	}
 
 	/**
-	 * The most death waypoints from this visit to keep when a death on this server creates one; {@code null} goes back
-	 * to the player's limit. It can only lower the player's limit, never raise it, and never removes deaths the player
+	 * The most death waypoints from this visit to keep per dimension when a death on this server creates one;
+	 * {@code null} goes back to the player's limit. It can only lower the player's limit, never raise it, and never removes deaths the player
 	 * saved before joining.
 	 */
 	public static void setDeathWaypointLimit(Integer limit) {

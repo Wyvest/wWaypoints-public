@@ -478,7 +478,6 @@ public final class ServerWaypointRuntime {
 		return ID_PREFIX + UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
 	}
 
-	/** {@code hiddenRevision} is the revision at which the server last decided {@code hidden}; a player's toggle since then wins. */
 	private record Entry(String id, ServerWaypoint waypoint, long revision, long hiddenRevision, Object connection) {
 		String key() {
 			return waypoint.key();

@@ -24,9 +24,11 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -54,6 +56,7 @@ public final class CustomIcons {
 	};
 
 	private static final FailedIcons FAILED = new FailedIcons();
+	private static final Map<String, Optional<URI>> URIS = new HashMap<>();
 
 	private CustomIcons() {
 	}
@@ -91,21 +94,30 @@ public final class CustomIcons {
 		return new int[]{f.width, f.height};
 	}
 
-	/** Location of the image file, for code that cannot use the registered texture; null if missing/unsupported. */
+	/** Location of the image file, for code that cannot use the registered texture; null if missing/unsupported. Cached until invalidated. */
 	public static URI uri(String filename) {
 		if (!CustomIconFiles.isLocalImageFilename(filename)) return null;
+		Optional<URI> uri = URIS.get(filename);
+		if (uri == null) {
+			uri = Optional.ofNullable(findUri(filename));
+			URIS.put(filename, uri);
+		}
+		return uri.orElse(null);
+	}
+
+	private static URI findUri(String filename) {
 		String bundledPath = CustomIconFiles.bundledPath(filename);
 		if (bundledPath != null) {
 			URL resource = CustomIcons.class.getClassLoader().getResource(bundledPath);
 			return resource == null ? null : URI.create(resource.toString());
 		}
-		Path file = ModPaths.customIconsDir().resolve(filename);
-		return Files.isRegularFile(file) ? file.toUri() : null;
+		return entryFor(filename) != null ? ModPaths.customIconsDir().resolve(filename).toUri() : null;
 	}
 
 	public static void invalidate(String filename) {
 		if (filename == null) return;
 		FAILED.remove(filename);
+		URIS.remove(filename);
 		Entry e = CACHE.remove(filename);
 		if (e != null) {
 			closeEntry(e);
@@ -118,6 +130,7 @@ public final class CustomIcons {
 		}
 		CACHE.clear();
 		FAILED.clear();
+		URIS.clear();
 	}
 
 	private static Entry entryFor(String filename) {

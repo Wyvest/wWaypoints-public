@@ -16,7 +16,7 @@ import net.minecraft.world.item.ItemStack;
  * @param rgb waypoint colour as 0xRRGGBB
  * @param alpha label opacity from 0 to 1 after distance and group fades
  * @param initial letter the label uses, or "?" if its custom image is missing. For when there is no item or image
- * @param item item the label uses as its icon, or null. A copy, so it is safe to modify
+ * @param item item the label uses as its icon, or null. Shared between calls, so do not modify it
  * @param image custom PNG, JPEG, BMP, GIF or TGA file the label uses as its icon, or null. Can be opened with {@link URI#toURL()}
  */
 public record VisibleWaypoint(

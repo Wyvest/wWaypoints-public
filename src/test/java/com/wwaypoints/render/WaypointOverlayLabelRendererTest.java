@@ -10,7 +10,6 @@ import com.wwaypoints.protocol.WaypointsPolicyPayload;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
-import java.util.HashMap;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -124,7 +123,7 @@ class WaypointOverlayLabelRendererTest {
 			assertEquals(0x89, stream.read());
 		}
 		composition.icon.customIconFile = "../outside.png";
-		assertEquals(new WaypointLabelIcon("?", null, null), WaypointLabelIcon.of(drop, null, new HashMap<>()));
+		assertEquals(new WaypointLabelIcon("?", null, null), WaypointLabelIcon.of(drop, null));
 	}
 
 	@Test
@@ -133,9 +132,9 @@ class WaypointOverlayLabelRendererTest {
 		composition.icon = new IconElement();
 		Waypoint base = new Waypoint("base", BlockPos.ZERO, "base", 0, "", false, Waypoint.Type.NORMAL);
 		base.setLabelComposition(composition);
-		assertEquals("B", WaypointLabelIcon.of(base, null, new HashMap<>()).letter());
+		assertEquals("B", WaypointLabelIcon.of(base, null).letter());
 		composition.icon.capitalizeInitial = false;
-		assertEquals("b", WaypointLabelIcon.of(base, null, new HashMap<>()).letter());
+		assertEquals("b", WaypointLabelIcon.of(base, null).letter());
 	}
 
 	@Test

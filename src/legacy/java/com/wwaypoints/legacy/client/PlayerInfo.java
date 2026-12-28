@@ -21,10 +21,6 @@ public final class PlayerInfo {
 		this(new net.minecraft.client.network.PlayerInfo(profile));
 	}
 
-	public net.minecraft.client.network.PlayerInfo unwrap() {
-		return info;
-	}
-
 	public GameProfile getProfile() {
 		return info.getProfile();
 	}

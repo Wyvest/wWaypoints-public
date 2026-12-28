@@ -1,6 +1,6 @@
 # Test methods left out of the 1.8.9 run: they read the newer versions' Minecraft classes, generated mixin config or
-# loader descriptors to check native hooks, which 1.8.9 replaces with its own hooks in src/legacy.
-com.wwaypoints.client.ExtraKeybindVisibilityTest.nativeConstructorHasTheReadBeforeBuildingRowsAndHookIsRegistered
+# loader descriptors to check native hooks, which 1.8.9 replaces with its own hooks in src/legacy, or
+# they switch Extras on, which 1.8.9 doesn't have.
 com.wwaypoints.client.GuiGraphicsScissorMixinCompatibilityTest.*
 com.wwaypoints.client.HiddenEffectsCompatibilityTest.nativeHudStillExposesTheEffectVisibilityHook
 com.wwaypoints.client.NickHiderTest.nativePresentationHooksExistAndAreRegistered
@@ -13,3 +13,6 @@ com.wwaypoints.client.ToggleSneakUseItemMixinCompatibilityTest.*
 com.wwaypoints.client.VanillaSneakCompatibilityTest.*
 com.wwaypoints.client.WaypointOutlineThicknessCompatibilityTest.legacyLineRenderStateReceivesConfiguredWidth
 com.wwaypoints.render.WaypointLabelAlphaCompatibilityTest.nativeTextShaderRejectsTheseFaintColorsBeforeBlending
+com.wwaypoints.client.ServerFeaturePolicyTest.signSuppressionHonorsPolicyWithoutChangingSavedPreference
+com.wwaypoints.client.WUtilityCommandRegistrarTest.extrasMasterSwitchRestoresVanillaAndClearsActiveSneak
+com.wwaypoints.client.WUtilityCommandRegistrarTest.restrictionKeepsBasicSneakAndSuppressesExtrasWithoutChangingPreferences

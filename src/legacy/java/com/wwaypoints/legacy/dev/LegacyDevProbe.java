@@ -233,12 +233,6 @@ public final class LegacyDevProbe {
 				new net.minecraft.client.gui.screen.game.SignEditScreen(sign);
 				return "ok before=" + before + " after=" + sign.lines[0].getString() + " / " + sign.lines[1].getString() + " / " + sign.lines[2].getString();
 			}
-			case "nicktest" -> {
-				var info = minecraft.getNetworkHandler().getOnlinePlayer(minecraft.player.getUuid());
-				info.setDisplayName(new net.minecraft.text.LiteralText("NickedName"));
-				return "ok tab=" + minecraft.gui.getPlayerTabOverlay().getDisplayName(info) + " display=" + minecraft.player.getDisplayName().getString()
-					+ " skin=" + info.getSkinTexture();
-			}
 			case "keyorder" -> {
 				var sorted = minecraft.options.keyBindings.clone();
 				java.util.Arrays.sort(sorted);
@@ -258,10 +252,6 @@ public final class LegacyDevProbe {
 				var list = (net.minecraft.client.gui.widget.ListWidget) field.get(minecraft.screen);
 				list.scroll(100000);
 				return "ok " + list.getScrollAmount();
-			}
-			case "togglesneak" -> {
-				com.wwaypoints.client.ToggleSneakService.toggle(com.wwaypoints.legacy.client.Minecraft.getInstance());
-				return "ok enabled=" + com.wwaypoints.client.ToggleSneakService.isEnabled();
 			}
 			case "sneaking" -> {
 				return "ok " + minecraft.player.isSneaking() + " input=" + minecraft.player.input.sneaking;

@@ -6,26 +6,19 @@
   "client": [
     "ClientChatMixin",
     "ClientPayloadMixin",
-    "ControlsExtrasMixin",
     "GameRendererWorldMixin",
     "InGameHudMixin",
     "KeyBindingModifierMixin",
     "KeyBindingOrderMixin",
     "KeyBindingStateAccessor",
-    "KeyboardInputToggleSneakMixin",
     "LegacyGameRendererInvoker",
     "LocalPlayerChatMixin",
     "MinecraftStopMixin",
     "MinecraftSyncMixin",
     "MinecraftUseMixin",
-    "NickHiderNameMixin",
-    "NickHiderPlayerInfoMixin",
-    "NickHiderTabMixin",
     "PlayerHealthMixin",
-    "SignEditorMixin",
     "SignEditScreenPrivacyMixin",
-    "ToastOverlayMixin",
-    "ToggleSneakUseBlockMixin"
+    "ToastOverlayMixin"
   ],
   "injectors": {
     "defaultRequire": 1

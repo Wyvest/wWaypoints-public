@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * 1.8.9 counterpart of KeyMappingCompareToMixin: in Controls, wWaypoints' categories come after the game's, in the
- * order wWaypoints, Create wWaypoint, Extras, and quick-create keys keep their preset order. 1.8.9 otherwise sorts
+ * order wWaypoints, Create wWaypoint, and quick-create keys keep their preset order. 1.8.9 otherwise sorts
  * categories by their translated names, so this keeps one consistent order rather than only swapping our own.
  */
 @Mixin(KeyBinding.class)
@@ -35,7 +35,6 @@ public abstract class KeyBindingOrderMixin {
 		return switch (category) {
 			case "key.categories.wwaypoints" -> 0;
 			case "key.categories.wwaypoints.create_waypoint" -> 1;
-			case "key.categories.wwaypoints.extras" -> 2;
 			default -> -1;
 		};
 	}

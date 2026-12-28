@@ -14,7 +14,7 @@ Stonecutter conditions alone, so the node adds a **Mojang-shaped stand-in layer*
 | Stand-ins | `src/legacy/java/com/wwaypoints/legacy` | Classes named and shaped like Mojang's (`GuiGraphics`, `Screen`, `Minecraft`, `Component`, `PoseStack`, `KeyMapping`, ...) over 1.8.9's own |
 | Import mapping | the `1.8.9-ornithe` block in [stonecutter.gradle.kts](../../stonecutter.gradle.kts) | Rewrites Mojang and Fabric API imports to the stand-ins |
 | Source lists | [legacy/included-sources.txt](../../legacy/included-sources.txt), [legacy/excluded-sources.txt](../../legacy/excluded-sources.txt), [legacy/shimmed-imports.txt](../../legacy/shimmed-imports.txt) | What the node compiles; everything except Mod Menu and the newer versions' mixins |
-| 1.8.9 hooks | `src/legacy/java/com/wwaypoints/legacy/mixin`, [wwaypoints.legacy.mixins.json](../../src/legacy/resources/wwaypoints.legacy.mixins.json) | Ticks, world and HUD render events, chat, payloads, keys, plus 1.8.9 counterparts of the newer mixins (nick hider, toggle sneak, sign popup and privacy, Controls order, notices) |
+| 1.8.9 hooks | `src/legacy/java/com/wwaypoints/legacy/mixin`, [wwaypoints.legacy.mixins.json](../../src/legacy/resources/wwaypoints.legacy.mixins.json) | Ticks, world and HUD render events, chat, payloads, keys, plus 1.8.9 counterparts of the newer mixins (sign privacy, Controls order, notices) |
 | Metadata | [src/legacy/resources/fabric.mod.json](../../src/legacy/resources/fabric.mod.json) | Entrypoints `WaypointsMod`, `LegacyBootstrap`, `WaypointsClient` |
 
 Where a file needs genuinely different 1.8.9 code, it uses an `ornithe` Stonecutter
@@ -68,8 +68,7 @@ through [build.mixin-resources.gradle.kts](../../build.mixin-resources.gradle.kt
 
 ## Not applicable on 1.8.9
 
-Hidden potion effects on the HUD (1.8.9 draws none; the setting is hidden), the vanilla
-toggle-sneak option, Realms, Hoplite (1.21 servers), anvil text privacy (item names are
+Extras (`ExtraFeatures.enabled` is always false; the page and its keys are not added), Realms, Hoplite (1.21 servers), anvil text privacy (item names are
 plain strings) and Mod Menu.
 
 ## Verification

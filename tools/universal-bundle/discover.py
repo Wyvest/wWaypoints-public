@@ -100,6 +100,9 @@ def discover(cohort_dir, dedicated, settings, version):
     if not paths:
         raise ValueError("No cohort JARs found")
     rows = [read_payload(path, targets, version) for path in paths]
+    # Settings also declares Quilt targets that only compile; their JARs cannot start on Quilt.
+    fabric_only = {game + "-quilt" for row in rows if row["loaders"] == ["fabric"] for game in row["gameVersions"]}
+    targets = [target for target in targets if target not in fabric_only]
     if dedicated is None:
         candidates = [row for row in rows if row["loaders"] == ["neoforge"] and row["gameVersions"] == ["1.20.4"]]
         if len(candidates) != 1:

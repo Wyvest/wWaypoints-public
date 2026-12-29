@@ -7,6 +7,8 @@ import zipfile
 
 LOADERS = ("fabric", "quilt", "forge", "neoforge")
 MOD_ID = "wwaypoints"
+# Fabric Loader version that Quilt Loader 0.30.2 provides. Raise it once Quilt catches up.
+QUILT_FABRIC_LOADER = (0, 19, 5)
 
 
 def version_key(value):
@@ -146,8 +148,20 @@ def loader_marker(files):
     return values[0] if values else None
 
 
+def quilt_can_start(quilt):
+    """Whether Quilt provides the Fabric Loader version that the Quilt descriptor asks for."""
+    ranges = [dep["versions"] for dep in quilt["depends"] if dep["id"] == "fabricloader"]
+    for minimum in ranges:
+        match = re.fullmatch(r">=(\d+)\.(\d+)\.(\d+)", minimum) if isinstance(minimum, str) else None
+        if not match:
+            raise ValueError(f"Unsupported Fabric Loader predicate: {minimum!r}")
+        if tuple(map(int, match.groups())) > QUILT_FABRIC_LOADER:
+            return False
+    return True
+
+
 def payload_metadata(files, targets):
-    """Return loader, mod version, and coverage from the actual expanded descriptors."""
+    """Return loaders, mod version, and coverage from the actual expanded descriptors."""
     by_loader = {loader: [target.rsplit("-", 1)[0] for target in targets
                           if target.endswith("-" + loader)] for loader in LOADERS}
     marker = loader_marker(files)
@@ -164,6 +178,8 @@ def payload_metadata(files, targets):
         if len(quilt_mc) != 1:
             raise ValueError("Quilt must have exactly one Minecraft dependency")
         fabric_games = [v for v in by_loader["fabric"] if fabric_matches(fabric["depends"]["minecraft"], v)]
+        if not quilt_can_start(quilt):
+            return ["fabric"], str(fabric["version"]), fabric_games
         quilt_games = [v for v in by_loader["quilt"] if fabric_matches(quilt_mc[0], v)]
         if fabric_games != quilt_games:
             raise ValueError("Fabric/Quilt target coverage disagrees")

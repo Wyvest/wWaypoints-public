@@ -111,6 +111,8 @@ from unreadable ones. `WaypointFileEdit` compares the destination's original con
 under the writer lock before a copy or import can replace it. Selection, history and
 navigation change only after a confirmed write.
 `AtomicJsonFile` provides shared atomic replacement for other owned JSON stores.
+A missing settings, preset or template file loads as new, because players delete it to reset the mod.
+Its leftover `.bak` is first renamed to `<file>.<time>.bak`, which nothing overwrites.
 `SaveMigration` preserves a safety copy in `wwaypoints_old` before large legacy migrations.
 
 The current dimension schema is `wwaypoints.dimension`:

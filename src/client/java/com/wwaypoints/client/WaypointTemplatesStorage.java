@@ -51,8 +51,9 @@ public final class WaypointTemplatesStorage {
 	}
 
 	public static List<WaypointTemplates.Template> load() {
-		migrateLegacyIfNeeded();
 		Path path = getPath();
+		AtomicJsonFile.keepBackupOfMissingFile(path);
+		migrateLegacyIfNeeded();
 		if (!Files.exists(path)) {
 			return List.of();
 		}

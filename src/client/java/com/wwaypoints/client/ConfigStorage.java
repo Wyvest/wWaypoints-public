@@ -63,8 +63,9 @@ public class ConfigStorage {
 	public static ModConfig load() {
         FullBackupRestore.beforeLoad();
 		SaveMigration.ensureOldDataBackupIfNeeded();
-		migrateLegacyConfigIfNeeded();
 		Path path = getPath();
+		AtomicJsonFile.keepBackupOfMissingFile(path);
+		migrateLegacyConfigIfNeeded();
 		if (!Files.exists(path)) {
 			return createDefaultConfig();
 		}

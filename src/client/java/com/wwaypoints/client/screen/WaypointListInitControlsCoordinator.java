@@ -40,6 +40,7 @@ final class WaypointListInitControlsCoordinator {
 		String prevX = prevInitialized && screen.xField != null ? screen.xField.getValue() : null;
 		String prevY = prevInitialized && screen.yField != null ? screen.yField.getValue() : null;
 		String prevZ = prevInitialized && screen.zField != null ? screen.zField.getValue() : null;
+		WaypointListCoordinateDraft.Draft coordinateDraft = prevInitialized ? WaypointListCoordinateDraft.capture(screen) : null;
 		float prevHue = screen.currentHueDeg;
 		float prevSat = screen.currentSaturation;
 		float prevVal = screen.currentValue;
@@ -138,6 +139,7 @@ final class WaypointListInitControlsCoordinator {
 		initLabelBehaviorControls(screen, btnH);
 		initBlockAndFullWidthControls(screen, btnH);
 		screen.finishInitLayoutAndRestoreSelection(panelPadding, btnH, contentLayout.closeY(), prevInitialized, prevSelectedId, prevName, prevX, prevY, prevZ, prevHue, prevSat, prevVal);
+		WaypointListCoordinateDraft.restore(screen, coordinateDraft);
 		boolean scaleChanged = sameWindowDimensions && Math.abs(previousScreenScale - screen.screenScale) > 0.0001F;
 		WaypointListScaleAnimation.startFromFrame(screen, previousFrame, scaleChanged);
 	}

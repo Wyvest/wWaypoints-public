@@ -138,6 +138,7 @@ LabelGlobals createDraftGlobals;
 	EditBox xField;
 	EditBox yField;
 	EditBox zField;
+	WaypointListCoordinateDraft.Filled filledCoordinates;
 	EditBox colorHexField;
 	EditBox fillOpacityPercentField;
 	EditBox outlineOpacityPercentField;

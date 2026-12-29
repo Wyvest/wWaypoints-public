@@ -66,6 +66,7 @@ final class WaypointListTickController {
 		if (!stale && !screen.refreshRequested && !due) return;
 
 		screen.nextLiveRefreshCheckAtMs = WaypointListLiveHash.nextCheckAt(now);
+		WaypointListCoordinateDraft.Draft coordinateDraft = WaypointListCoordinateDraft.capture(screen);
 		if (!stale) refreshEditAccess(screen);
 		boolean navigationReloaded = screen.navState != null
 			&& screen.navState != WaypointsClient.getWaypointMenuNavigationForCurrentContext();
@@ -87,6 +88,7 @@ final class WaypointListTickController {
 		screen.applySearchFilter();
 		screen.rebuildList();
 		if (stale || navigationReloaded) WaypointListSelectionController.reconcileVisibleSelection(screen);
+		WaypointListCoordinateDraft.restore(screen, coordinateDraft);
 		screen.updateActionButtons();
 	}
 

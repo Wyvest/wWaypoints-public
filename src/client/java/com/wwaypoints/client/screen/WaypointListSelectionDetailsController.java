@@ -52,6 +52,7 @@ final class WaypointListSelectionDetailsController {
 			screen.zField.setValue(Integer.toString(waypoint.getZ()));
 		}
 		screen.suppressFieldUpdates = false;
+		WaypointListCoordinateDraft.noteFilled(screen);
 
 		WaypointListColorPickerController.setCurrentHsv(screen, waypoint.getHueDeg(), waypoint.getSaturation(), waypoint.getValue(), false);
 

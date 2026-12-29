@@ -377,6 +377,23 @@ public final class LabelCompositions {
          && equalsAngle(a.angleVisibility, b.angleVisibility);
    }
 
+   /**
+    * Takes over what someone else changed in {@code live} since {@code base}, except in the parts this
+    * draft changed itself. Layers are updated in place because open controls keep editing them.
+    */
+   public static void takeOthersChanges(LabelComposition draft, LabelComposition base, LabelComposition live) {
+      if (draft == null || base == null || live == null || equals(base, live)) return;
+      if (draft.groupOffsetX == base.groupOffsetX) draft.groupOffsetX = live.groupOffsetX;
+      if (draft.groupOffsetY == base.groupOffsetY) draft.groupOffsetY = live.groupOffsetY;
+      if (java.util.Objects.equals(draft.layerOrder, base.layerOrder) && live.layerOrder != null) {
+         draft.layerOrder = new ArrayList<>(live.layerOrder);
+      }
+      if (equalsIcon(draft.icon, base.icon)) draft.icon = copyIcon(draft.icon, live.icon);
+      if (equalsText(draft.text, base.text)) draft.text = copyText(draft.text, live.text);
+      if (equalsDist(draft.distance, base.distance)) draft.distance = copyDist(draft.distance, live.distance);
+      if (equalsShape(draft.shape, base.shape)) draft.shape = copyShape(draft.shape, live.shape);
+   }
+
    public static LabelComposition deepCopy(LabelComposition src) {
       if (src == null) {
          return null;
@@ -386,19 +403,19 @@ public final class LabelCompositions {
          c.groupOffsetX = src.groupOffsetX;
          c.groupOffsetY = src.groupOffsetY;
          c.layerOrder = new ArrayList<>(src.layerOrder);
-         c.icon = copyIcon(src.icon);
-         c.text = copyText(src.text);
-         c.distance = copyDist(src.distance);
-         c.shape = copyShape(src.shape);
+         c.icon = copyIcon(null, src.icon);
+         c.text = copyText(null, src.text);
+         c.distance = copyDist(null, src.distance);
+         c.shape = copyShape(null, src.shape);
          return c;
       }
    }
 
-   private static ElementStyle copyStyle(ElementStyle s) {
+   private static ElementStyle copyStyle(ElementStyle into, ElementStyle s) {
       if (s == null) {
          return new ElementStyle();
       } else {
-         ElementStyle n = new ElementStyle();
+         ElementStyle n = into != null ? into : new ElementStyle();
          n.opacityPercent = s.opacityPercent;
          n.paddingPercent = s.paddingPercent;
          n.backgroundEnabled = s.backgroundEnabled;
@@ -415,11 +432,11 @@ public final class LabelCompositions {
       }
    }
 
-   private static AngleVisibility copyAngle(AngleVisibility a) {
+   private static AngleVisibility copyAngle(AngleVisibility into, AngleVisibility a) {
       if (a == null) {
          return new AngleVisibility();
       } else {
-         AngleVisibility n = new AngleVisibility();
+         AngleVisibility n = into != null ? into : new AngleVisibility();
          n.enabled = a.enabled;
          n.hideAngleDeg = a.hideAngleDeg;
          n.fadeAngleDeg = a.fadeAngleDeg;
@@ -427,11 +444,11 @@ public final class LabelCompositions {
       }
    }
 
-   private static IconElement copyIcon(IconElement e) {
+   private static IconElement copyIcon(IconElement into, IconElement e) {
       if (e == null) {
          return null;
       } else {
-         IconElement n = new IconElement();
+         IconElement n = into != null ? into : new IconElement();
          n.visible = e.visible;
          n.hideWhenNear = e.hideWhenNear;
          n.showOnlyWhenFacing = e.showOnlyWhenFacing;
@@ -443,17 +460,17 @@ public final class LabelCompositions {
          n.offsetX = e.offsetX;
          n.offsetY = e.offsetY;
          n.scale = e.scale;
-         n.style = copyStyle(e.style);
-         n.angleVisibility = copyAngle(e.angleVisibility);
+         n.style = copyStyle(n.style, e.style);
+         n.angleVisibility = copyAngle(n.angleVisibility, e.angleVisibility);
          return n;
       }
    }
 
-   private static TextElement copyText(TextElement e) {
+   private static TextElement copyText(TextElement into, TextElement e) {
       if (e == null) {
          return null;
       } else {
-         TextElement n = new TextElement();
+         TextElement n = into != null ? into : new TextElement();
          n.visible = e.visible;
          n.hideWhenNear = e.hideWhenNear;
          n.showOnlyWhenFacing = e.showOnlyWhenFacing;
@@ -462,17 +479,17 @@ public final class LabelCompositions {
          n.offsetX = e.offsetX;
          n.offsetY = e.offsetY;
          n.scale = e.scale;
-         n.style = copyStyle(e.style);
-         n.angleVisibility = copyAngle(e.angleVisibility);
+         n.style = copyStyle(n.style, e.style);
+         n.angleVisibility = copyAngle(n.angleVisibility, e.angleVisibility);
          return n;
       }
    }
 
-   private static DistanceElement copyDist(DistanceElement e) {
+   private static DistanceElement copyDist(DistanceElement into, DistanceElement e) {
       if (e == null) {
          return null;
       } else {
-         DistanceElement n = new DistanceElement();
+         DistanceElement n = into != null ? into : new DistanceElement();
          n.visible = e.visible;
          n.hideWhenNear = e.hideWhenNear;
          n.showOnlyWhenFacing = e.showOnlyWhenFacing;
@@ -482,17 +499,17 @@ public final class LabelCompositions {
          n.offsetX = e.offsetX;
          n.offsetY = e.offsetY;
          n.scale = e.scale;
-         n.style = copyStyle(e.style);
-         n.angleVisibility = copyAngle(e.angleVisibility);
+         n.style = copyStyle(n.style, e.style);
+         n.angleVisibility = copyAngle(n.angleVisibility, e.angleVisibility);
          return n;
       }
    }
 
-   private static ShapeElement copyShape(ShapeElement e) {
+   private static ShapeElement copyShape(ShapeElement into, ShapeElement e) {
       if (e == null) {
          return null;
       } else {
-         ShapeElement n = new ShapeElement();
+         ShapeElement n = into != null ? into : new ShapeElement();
          n.visible = e.visible;
          n.hideWhenNear = e.hideWhenNear;
          n.showOnlyWhenFacing = e.showOnlyWhenFacing;
@@ -510,8 +527,8 @@ public final class LabelCompositions {
          n.coloredOutline = e.coloredOutline;
          n.outlineOpacityPercent = e.outlineOpacityPercent;
          n.outlineThicknessPercent = e.outlineThicknessPercent;
-         n.style = copyStyle(e.style);
-         n.angleVisibility = copyAngle(e.angleVisibility);
+         n.style = copyStyle(n.style, e.style);
+         n.angleVisibility = copyAngle(n.angleVisibility, e.angleVisibility);
          return n;
       }
    }

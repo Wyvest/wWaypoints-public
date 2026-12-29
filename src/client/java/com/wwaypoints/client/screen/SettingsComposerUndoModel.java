@@ -7,6 +7,8 @@ import com.wwaypoints.client.label.compose.LabelCompositions;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
+import java.util.function.UnaryOperator;
 
 final class SettingsComposerUndoModel {
 	/** Everything one Stylist edit can change: the layers plus the label height and fade range beside them. */
@@ -41,6 +43,26 @@ final class SettingsComposerUndoModel {
 
 	SettingsComposerUndoModel(int limit) {
 		this.limit = Math.max(1, limit);
+	}
+
+	/** Brings a change made elsewhere into every step, so going back undoes only this player's edits. */
+	void rebase(UnaryOperator<State> change) {
+		rebase(undoStack, change);
+		rebase(redoStack, change);
+		if (baseline != null) {
+			baseline = change.apply(baseline);
+			baselineKey = snapshotKey(baseline);
+		}
+		if (transactionBefore != null) {
+			transactionBefore = change.apply(transactionBefore);
+			transactionBeforeKey = snapshotKey(transactionBefore);
+		}
+	}
+
+	private static void rebase(Deque<State> steps, UnaryOperator<State> change) {
+		List<State> changed = steps.stream().map(change).toList();
+		steps.clear();
+		steps.addAll(changed);
 	}
 
 	/** History belongs to one edited style. Editing another one starts over instead of inheriting its snapshots. */

@@ -50,6 +50,7 @@ final class SettingsScreenLifecycle {
 	static void close(SettingsScreen screen) {
 		SettingsSearchInteractionCoordinator.resetPointerCursor(screen);
 		ModConfig config = WaypointsClient.getConfig();
+		SettingsDetachedStylistState.takeOthersChanges(screen, config);
 		if (screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
 			&& !SettingsPageRouter.showingEmbeddedPresetLibrary(screen)
 			&& config != null && config.defaultLabelComposition != null && config.labelStylistCenterWhenDone) {

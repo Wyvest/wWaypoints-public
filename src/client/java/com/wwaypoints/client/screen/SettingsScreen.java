@@ -258,6 +258,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    boolean detachedStylistConfigPrepared;
    LabelComposition detachedOriginalDefaultComposition;
    LabelGlobals detachedOriginalGlobals;
+   final SettingsDetachedStylistBase detachedStylistBase = new SettingsDetachedStylistBase();
    static final long COMPOSER_CTX_MENU_ANIM_MS = 150L;
    int composerRowH = 20;
    int composerLayersPanelX;

@@ -52,6 +52,7 @@ final class SettingsComposerChangeCoordinator {
 	}
 
 	static void save(SettingsScreen screen, ModConfig cfg, LabelComposition comp) {
+		SettingsDetachedStylistState.takeOthersChanges(screen, cfg);
 		history(screen, cfg).recordIfChanged(SettingsComposerUndoModel.State.of(cfg, comp));
 		if (screen.detachedStylistActive()) {
 			screen.persistDetachedWaypointStyle(cfg, comp);
@@ -90,6 +91,7 @@ final class SettingsComposerChangeCoordinator {
 		if (cfg == null || cfg.defaultLabelComposition == null) {
 			return false;
 		}
+		SettingsDetachedStylistState.takeOthersChanges(screen, cfg);
 		var previous = history(screen, cfg).undo(SettingsComposerUndoModel.State.of(cfg, cfg.defaultLabelComposition));
 		if (previous == null) {
 			return false;
@@ -109,6 +111,7 @@ final class SettingsComposerChangeCoordinator {
 		if (cfg == null || cfg.defaultLabelComposition == null) {
 			return false;
 		}
+		SettingsDetachedStylistState.takeOthersChanges(screen, cfg);
 		var next = history(screen, cfg).redo(SettingsComposerUndoModel.State.of(cfg, cfg.defaultLabelComposition));
 		if (next == null) {
 			return false;

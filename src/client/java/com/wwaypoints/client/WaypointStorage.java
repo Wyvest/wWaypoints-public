@@ -146,6 +146,7 @@ public class WaypointStorage {
 			return load(worldId, vanilla);
 		}
 		WaypointSaveQueue.flush();
+		WaypointStoragePaths.separateDimension(raw, com.wwaypoints.client.util.ClientDimensionUtils.worldDimensions());
 		Path path = getPathForDimensionId(worldId, raw);
 		LoadResult loaded = tryLoadWithBackups(path);
 		return loaded != null ? loaded : emptyLoadResult();

@@ -1,6 +1,8 @@
 package com.wwaypoints.client.util;
 
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
@@ -38,6 +40,23 @@ public final class ClientDimensionUtils {
 			return resolveId(key != null ? key.identifier() : null);
 		} catch (Throwable ignored) {
 			return OVERWORLD;
+		}
+	}
+
+	/** Every dimension the current world or server has announced, also those never visited. */
+	public static Set<String> worldDimensions() {
+		try {
+			Minecraft client = Minecraft.getInstance();
+			if (client == null || client.getConnection() == null) {
+				return Set.of();
+			}
+			Set<String> ids = new HashSet<>();
+			for (var key : client.getConnection().levels()) {
+				ids.add(canonicalize(key.identifier().toString()));
+			}
+			return ids;
+		} catch (Throwable ignored) {
+			return Set.of();
 		}
 	}
 

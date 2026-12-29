@@ -85,6 +85,9 @@ Ambiguous copies of the same host/seed require explicit profile selection.
 Capitalized `Worlds` is current; lowercase `worlds`, flat files, and older world folders
 remain migration/read locations. Stable paths, IDs, JSON keys, and mod identity are contracts.
 `WaypointStoragePaths` handles dimension names and migration candidates, including custom dimensions.
+Custom IDs that differ only in `:`, `/` and `_` give the same file name. If the server announces two such
+dimensions, `WaypointDimensionSeparation` gives the one being loaded `<shared name>-<hash>.json` with a
+copy of the shared file. Vanilla dimensions and the last remaining custom one keep the shared name.
 
 ## Storage boundary and recovery
 

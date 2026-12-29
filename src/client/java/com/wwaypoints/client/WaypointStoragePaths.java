@@ -42,8 +42,17 @@ final class WaypointStoragePaths {
 		if (loc == null) {
 			DimensionKey dim = DimensionKey.fromId(dimensionId);
 			if (dim.id.equals(dimensionId)) return dim.fileName;
+		} else {
+			String own = WaypointDimensionSeparation.ownFileName(ModPaths.worldDir(loc.kind(), loc.safeName()), dimensionId);
+			if (own != null) return own;
 		}
 		return ModPaths.dimensionFileName(dimensionId);
+	}
+
+	/** Before loading a dimension: stops it sharing a file with another dimension of this world. */
+	static void separateDimension(String dimensionId, java.util.Collection<String> worldDimensions) {
+		WaypointStorage.WorldLocation loc = WaypointStorage.getActiveLocation();
+		if (loc != null) WaypointDimensionSeparation.separate(ModPaths.worldDir(loc.kind(), loc.safeName()), dimensionId, worldDimensions);
 	}
 
 	static List<String> listDimensionIdsForActiveLocation() {

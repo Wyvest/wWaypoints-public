@@ -611,7 +611,7 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 	}
 
 	private int indexAt(double mouseX, double mouseY) {
-		return IconGridLayout.indexAt(mouseX, mouseY, gridX, gridY, cell, cols, visibleRows, scrollRow);
+		return IconGridLayout.indexAt(mouseX, mouseY, gridX, gridY, cell, cols, gridH, scrollRow);
 	}
 
 	@Override

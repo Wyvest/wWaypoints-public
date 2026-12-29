@@ -12,6 +12,13 @@ class OneClientEditorInputContractTest {
 	private static final Path WINDOWS = Path.of("src/oneclient/kotlin/com/wwaypoints/client/screen");
 
 	@Test
+	void pastedCoordinatesAreRecognisedBeforeTheLengthOfTheChangeIsConsidered() throws IOException {
+		String editor = Files.readString(WINDOWS.resolve("OneClientWaypointEditor.kt"));
+		int triple = editor.indexOf("isCoordinateTriple(next)");
+		assertTrue(triple >= 0 && triple < editor.indexOf("added == 1 &&"));
+	}
+
+	@Test
 	void theIconPickerChecksAnItemBeforeBuildingIt() throws IOException {
 		String picker = Files.readString(WINDOWS.resolve("OneClientPickersIcons.kt"));
 		int ready = picker.indexOf("WaypointIcons.isUsableIconItem(it)");

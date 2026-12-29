@@ -18,6 +18,20 @@ class WaypointListCoordinateFieldsTest {
 	}
 
 	@Test
+	void threePastedCoordinatesAreRecognisedWhateverTheyReplace() {
+		for (String text : new String[]{"1 2 30", "123456 64 -200", " -1  ~2.5  3 ", "1 ~ 3"}) {
+			assertTrue(WaypointListCoordinateFields.isCoordinateTriple(text), text);
+		}
+	}
+
+	@Test
+	void typingOrPastingOneNumberIsNotATriple() {
+		for (String text : new String[]{null, "", "-", "~", "123456", "-45", "~2.5", "12 ", "1 2", "1 2 3 4", "1 - 3", "~ 2 3", "Base 1 2 3"}) {
+			assertFalse(WaypointListCoordinateFields.isCoordinateTriple(text), text);
+		}
+	}
+
+	@Test
 	void dynamicHeightAlwaysHasAStoredHeight() {
 		Waypoint selected = new Waypoint("id", new BlockPos(1, 70, 1), "", 0xFFFFFF, "", false, Waypoint.Type.NORMAL);
 		BlockPos standing = new BlockPos(5, 90, 5);

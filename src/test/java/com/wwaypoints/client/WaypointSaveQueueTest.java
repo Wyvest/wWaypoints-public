@@ -158,7 +158,9 @@ class WaypointSaveQueueTest {
 		String repaired = "{\"waypoints\":[{\"id\":\"repaired\",\"x\":1,\"y\":2,\"z\":3}]}";
 		Files.writeString(file, repaired);
 
-		assertTrue(WaypointStorage.finishPendingSaves());
+		UiToast.clear("waypoint-save");
+		assertFalse(WaypointStorage.finishPendingSaves(), "the waypoints from the failed save are not on the disk");
+		assertTrue(notSavedNotice());
 
 		assertEquals(repaired, Files.readString(file));
 	}

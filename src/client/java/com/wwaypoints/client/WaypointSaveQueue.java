@@ -58,7 +58,11 @@ final class WaypointSaveQueue {
 			for (FailedSave failed : retries) {
 				Path path = failed.save().path();
 				// Someone else replaced the file since. Never put older waypoints over it.
-				if (failed.diskId() != null && !failed.diskId().equals(diskId(path))) continue;
+				if (failed.diskId() != null && !failed.diskId().equals(diskId(path))) {
+					saved = false;
+					WaypointsMod.LOGGER.warn("Waypoint changes in {} were not saved because the file changed", path.getFileName());
+					continue;
+				}
 				if (tryWrite(failed.save())) continue;
 				saved = false;
 				WaypointsMod.LOGGER.error("Waypoint changes in {} were not saved", path.getFileName());

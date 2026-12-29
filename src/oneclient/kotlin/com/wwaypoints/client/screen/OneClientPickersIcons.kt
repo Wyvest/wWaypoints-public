@@ -101,16 +101,19 @@ private fun rememberPickerScale(): PickerScale {
 
 internal class IconTile(val id: String, val label: String, val searchLower: String)
 
-private var itemCatalog: List<IconTile>? = null
+private val itemCatalog = IconCatalog<IconTile>()
 
-private fun catalog(): List<IconTile> = itemCatalog ?: buildList {
-    for (item in BuiltInRegistries.ITEM) {
-        if (item == null || item == Items.AIR) continue
-        val id = BuiltInRegistries.ITEM.getKey(item) ?: continue
-        val name = ItemStack(item).hoverName.string
-        add(IconTile(id.toString(), name, "$name $id".lowercase(Locale.ROOT)))
-    }
-}.also { itemCatalog = it }
+/** Empty until a world is joined on versions that load item data then, as in the classic picker. */
+private fun catalog(): List<IconTile> = itemCatalog.get(
+    BuiltInRegistries.ITEM.filter { it != Items.AIR },
+    { WaypointIcons.isUsableIconItem(it) },
+    { item ->
+        BuiltInRegistries.ITEM.getKey(item)?.let { id ->
+            val name = ItemStack(item).hoverName.string
+            IconTile(id.toString(), name, "$name $id".lowercase(Locale.ROOT))
+        }
+    },
+)
 
 private val DEFAULT_TILE = IconTile(
     WaypointIcons.DEFAULT_BLOCK_ICON_ID,
@@ -128,13 +131,14 @@ internal fun OneClientIconPicker(currentIconId: String?, onPick: (String) -> Uni
         allHeader = "All Items",
         pinLabels = "Pin" to "Unpin",
         pinnedLabel = "Pinned",
-        emptyText = "No matching items. Try another name or item ID.",
+        emptyText = if (all.isEmpty()) "Join a world or server to choose a Minecraft item icon."
+        else "No matching items. Try another name or item ID.",
         baseCell = 25,
         tiles = all,
         current = currentIconId,
         pinnedIds = { config().pinnedBlockIcons.orEmpty().map { it.trim() }.filter { it.isNotEmpty() && it != WaypointIcons.DEFAULT_BLOCK_ICON_ID } },
         canPin = { it != WaypointIcons.DEFAULT_BLOCK_ICON_ID },
-        alwaysFirst = DEFAULT_TILE,
+        alwaysFirst = DEFAULT_TILE.takeIf { all.isNotEmpty() },
         togglePin = { id ->
             val cfg = config()
             if (cfg.pinnedBlockIcons == null) cfg.pinnedBlockIcons = ArrayList()

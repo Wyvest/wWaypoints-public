@@ -181,9 +181,56 @@ class HoplitePartyRosterSyncTest {
 
 		assertEquals(Set.of("wsmoothie", "memberone"), roster);
 		assertTrue(HoplitePartyRosterSync.invitationOwnerMatches(
-			"wSmoothie", "nickone", 1, true));
+			"wSmoothie", "nickone", 1, roster));
 		assertFalse(HoplitePartyRosterSync.invitationOwnerMatches(
-			"OtherOwner", "nickone", 2, true));
+			"OtherOwner", "nickone", 2, roster));
+	}
+
+	@Test
+	void theOnlyInvitationWaitingIsRefusedWhenItsSenderIsNotInThisParty() {
+		Set<String> names = HoplitePartyRosterSync.partyNames(Set.of("newleader", "me"), name -> name);
+		assertFalse(HoplitePartyRosterSync.invitationOwnerMatches("EarlierFriend", "NewLeader", 1, names));
+		assertTrue(HoplitePartyRosterSync.invitationOwnerMatches("NewLeader", "newleader", 1, names));
+		assertTrue(HoplitePartyRosterSync.invitationOwnerMatches("NewLeader", "newleader", 2, names));
+		assertFalse(HoplitePartyRosterSync.invitationOwnerMatches("NewLeader", "me", 1, Set.of()),
+			"Nothing but the leader counts while this player's own membership is unconfirmed");
+		assertFalse(HoplitePartyRosterSync.invitationOwnerMatches(null, "NewLeader", 1, names));
+	}
+
+	@Test
+	void aNickedLeaderIsAcceptedOnceTheirAccountIsProven() {
+		Set<String> roster = Set.of("nickthree", "me");
+		assertFalse(HoplitePartyRosterSync.invitationOwnerMatches("RealLeader", "nickthree", 1,
+			HoplitePartyRosterSync.partyNames(roster, name -> name)));
+		java.util.function.UnaryOperator<String> proven = name -> name.equals("nickthree") ? "RealLeader" : name;
+		assertTrue(HoplitePartyRosterSync.invitationOwnerMatches("RealLeader", proven.apply("nickthree"), 1,
+			HoplitePartyRosterSync.partyNames(roster, proven)));
+		// A folder a paid member started for a nicked leader is hosted under the nickname itself.
+		assertTrue(HoplitePartyRosterSync.invitationOwnerMatches("NickThree", proven.apply("nickthree"), 1,
+			HoplitePartyRosterSync.partyNames(roster, proven)));
+	}
+
+	@Test
+	void aMemberStillHostingTheFolderAfterPassingLeadershipIsAccepted() {
+		Set<String> names = HoplitePartyRosterSync.partyNames(Set.of("leaderwithoutmod", "host", "me"), name -> name);
+		assertTrue(HoplitePartyRosterSync.invitationOwnerMatches("Host", "leaderwithoutmod", 1, names));
+		assertFalse(HoplitePartyRosterSync.invitationOwnerMatches("Host", "leaderwithoutmod", 2, names));
+	}
+
+	@Test
+	void anUnidentifiedInvitationDelaysASecondFolderOnlyForItsLifetime() {
+		var held = new HopliteHeldInvitation();
+		assertFalse(held.holding(0));
+		held.observe("invite", 1_000);
+		held.observe("invite", 50_000);
+		assertTrue(held.holding(60_999));
+		assertFalse(held.holding(61_000));
+		held.observe("invite", 61_000);
+		assertFalse(held.holding(61_000), "Seeing the same invitation again does not start over");
+		held.observe("next", 62_000);
+		assertTrue(held.holding(62_000));
+		held.clear();
+		assertFalse(held.holding(62_000));
 	}
 	@Test
 	void authoritativeRosterFindsBothSidesOfDesync() {

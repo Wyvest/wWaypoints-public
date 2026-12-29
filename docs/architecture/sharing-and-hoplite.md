@@ -219,7 +219,8 @@ verified participants afterward; logical ownership does not establish accepted m
 Missing capabilities fail closed. Paid accepted participants can sponsor editing;
 native invite/remove/transfer/leave/disband controls still follow confirmed Hoplite
 roles when cloud editing is unavailable. Managed Party invitations are reconciled
-by integration rather than shown in the ordinary Sharing Requests inbox.
+by integration rather than shown in the ordinary Sharing Requests inbox. They are accepted from the
+confirmed leader, or as the only one waiting from a confirmed member (nicknames need a proven account).
 
 `HopliteBackendActions` bounds automatic writes per meaningful context and rejects
 old action tickets. Leadership transfer promotes natively, then reconciles the

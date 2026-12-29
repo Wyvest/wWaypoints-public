@@ -108,10 +108,25 @@ final class HoplitePartyRosterSync {
 		return localOnly && acceptedLeader != null && !acceptedLeader.isBlank() && scheduledLookups < 3;
 	}
 
+	/**
+	 * Whether an invitation is for the folder of the native party this player is in. A folder can
+	 * still be hosted by a member after the leadership moved to somebody without the mod, so the
+	 * only invitation waiting may come from any confirmed member, but never from outside the party.
+	 */
 	static boolean invitationOwnerMatches(String sender, String confirmedOwner,
-		int candidateCount, boolean localMemberConfirmed) {
+		int candidateCount, Set<String> partyNames) {
 		return sender != null && (sender.equalsIgnoreCase(confirmedOwner)
-			|| candidateCount == 1 && localMemberConfirmed);
+			|| candidateCount == 1 && partyNames.contains(sender.toLowerCase(Locale.ROOT)));
+	}
+
+	/** Every native member under the name Hoplite shows and, once proven, the account behind a nickname. */
+	static Set<String> partyNames(Set<String> nativeRoster, java.util.function.UnaryOperator<String> accountName) {
+		Set<String> result = new java.util.HashSet<>();
+		for (String name : nativeRoster) {
+			result.add(name.toLowerCase(Locale.ROOT));
+			result.add(accountName.apply(name).toLowerCase(Locale.ROOT));
+		}
+		return result;
 	}
 
 	static Optional<String> staleFolderMember(Set<String> partyMembers, String owner,

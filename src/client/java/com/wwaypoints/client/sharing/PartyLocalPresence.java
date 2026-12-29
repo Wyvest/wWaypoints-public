@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.HashSet;
+import java.util.function.BiConsumer;
 
 /** Native roster identity hints; cloud permissions always remain backend-owned. */
 final class PartyLocalPresence {
@@ -21,8 +22,16 @@ final class PartyLocalPresence {
 	private Map<String, Member> members = Map.of();
 	private Map<String, String> displayNames = Map.of();
 
+	private final BiConsumer<String, List<String>> watcher;
+
+	PartyLocalPresence() { this((token, names) -> WaypointSharingService.get().watchParty(token, names)); }
+
+	PartyLocalPresence(BiConsumer<String, List<String>> watcher) { this.watcher = watcher; }
+
 	void reset() {
 		generation++;
+		// The connection may have dropped the names with the account, so the next tick says them again.
+		watchKey = "";
 		contextKey = "";
 		refreshes.reset();
 		refreshes.request(1);
@@ -33,6 +42,7 @@ final class PartyLocalPresence {
 	}
 
 	private String watchKey = "";
+	private String watchToken = "";
 
 	void request() { refreshes.request(1); }
 
@@ -76,7 +86,13 @@ final class PartyLocalPresence {
 		String key = token + "\0" + String.join(",", names);
 		if (key.equals(watchKey)) return;
 		watchKey = key;
-		WaypointSharingService.get().watchParty(token, names);
+		watchToken = token;
+		watcher.accept(token, names);
+	}
+
+	/** The party is over for this player: its members are no longer worth a hint, on this connection or the next. */
+	void partyLeft() {
+		if (!watchToken.isEmpty()) watch(watchToken, List.of());
 	}
 
 	/** The party members worth a hint: everyone in the party except this player's own names. */

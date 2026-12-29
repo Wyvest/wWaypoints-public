@@ -477,7 +477,7 @@ final class SharingLiveConnection {
 		baseline = false;
 		failPresence(new java.io.IOException("Stream reset."));
 		roster.reset();
-		watch.reset();
+		watch.forget();
 		presenceHints.reset();
 		revAll = revParty = revFolders = revClient = revPresence = 0L;
 		if (previous != null) previous.abort();

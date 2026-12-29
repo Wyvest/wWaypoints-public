@@ -863,7 +863,7 @@ public final class PartySyncService {
 	}
 
 	private void clearLocalFolder() {
-		edits.clear();
+		edits.clear(); localPresence.partyLeft();
 		if (localFolderId != null) WaypointSharingCodec.removeFolderTree(WaypointsClient.waypointManager, localFolderId);
 		localFolderId = null;
 		localContextEpoch = 0L;

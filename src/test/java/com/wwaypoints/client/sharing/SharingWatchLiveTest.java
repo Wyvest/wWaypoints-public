@@ -126,6 +126,21 @@ class SharingWatchLiveTest {
 		assertEquals("[\"bob\",\"carol\"]", names(sent.get(1)));
 	}
 
+	@Test void anotherAccountDoesNotInheritTheWatchedNames() {
+		SharingRosterTest.Fixture f = new SharingRosterTest.Fixture();
+		f.socket.text(READY);
+		f.connection.watch("account", List.of("bob"));
+
+		f.connection.tick("other-account");
+		assertEquals(2, f.listeners.size(), "the other account opened its own connection");
+		SharingRosterTest.Socket second = new SharingRosterTest.Socket(f.listeners.get(1));
+		f.listeners.get(1).onOpen(second);
+		second.text(READY);
+		assertTrue(watchFrames(second).isEmpty(), "bob was the first account's party member");
+		f.connection.watch("other-account", List.of("carol"));
+		assertEquals("[\"carol\"]", names(watchFrames(second).get(0)));
+	}
+
 	@Test void aReconnectSendsTheWatchAgain() {
 		SharingRosterTest.Fixture f = new SharingRosterTest.Fixture();
 		f.socket.text(READY);

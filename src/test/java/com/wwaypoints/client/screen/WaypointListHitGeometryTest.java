@@ -88,21 +88,32 @@ class WaypointListHitGeometryTest {
 	}
 
 	@Test
-	void releaseOutsideTheListIsRefusedEvenWhenALastRootRowCouldTakeIt() {
+	void releaseBesideOrAboveTheListIsRefusedEvenWhenALastRootRowCouldTakeIt() {
 		List<ListEntry> entries = List.of(folder("folder", 0), entry("child", 1), entry("last", 0));
 		assertSame(entries.get(2), WaypointListHitGeometry.emptySpaceDropTarget(entries, java.util.Set.of("child")).entry);
 
 		// List: x 100 to 300, y 0 to 100.
 		assertFalse(accepts(400.0, 50.0, true), "details pane");
-		assertFalse(accepts(200.0, 150.0, true), "below the list");
+		assertFalse(accepts(400.0, 150.0, true), "below the details pane");
+		assertFalse(accepts(90.0, 150.0, true), "below and left of the list");
 		assertFalse(accepts(90.0, -20.0, true), "above and left of the list");
 		assertFalse(accepts(90.0, 50.0, false), "a root row pulled left");
 		assertTrue(accepts(90.0, 50.0, true), "a child pulled left out of its folder");
 		assertTrue(accepts(200.0, 90.0, false), "blank list space");
 	}
 
+	@Test
+	void releaseStraightBelowTheListGoesLast() {
+		assertTrue(accepts(200.0, 150.0, false), "a root row");
+		assertTrue(accepts(200.0, 150.0, true), "a row from a folder");
+		assertTrue(accepts(100.0, 101.0, false), "left edge");
+		assertTrue(accepts(300.0, 101.0, false), "right edge");
+		assertFalse(WaypointListDropController.isBelowList(200.0, 100.0, 100, 0, 200, 100), "the last pixel is still the list");
+		assertFalse(WaypointListDropController.isBelowList(200.0, -1.0, 100, 0, 200, 100), "above the list");
+	}
+
 	private static boolean accepts(double x, double y, boolean inFolder) {
-		return WaypointListDropController.acceptsUntargetedDrop(
+		return WaypointListDropController.isBelowList(x, y, 100, 0, 200, 100) || WaypointListDropController.acceptsUntargetedDrop(
 			WaypointListHitGeometry.listContains(x, y, 100, 0, 200, 100),
 			WaypointListRules.isDragOutOfContainer(x, 100, 6, 1, inFolder), x, y, 100, 0, 100);
 	}

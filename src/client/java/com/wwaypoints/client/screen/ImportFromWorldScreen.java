@@ -311,12 +311,8 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 	}
 
 	private void onImportOverride(JsonObject world) {
-		int imported = ImportExportDataService.applyImportSingleWorldOverrideCurrent(world);
-		if (imported < 0) {
-			setStatus("Import failed.");
-		} else {
-			setStatus("Import complete (" + formatWaypointCount(imported) + ").");
-		}
+		WorldCopyReport report = new WorldCopyReport(world);
+		setStatus(report.status(ImportExportDataService.applyImportSingleWorldOverrideCurrent(world, report)));
 		if (this.minecraft != null) {
 			ScreenPopupHost.closeTo(this);
 		}
@@ -352,13 +348,9 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 	}
 
 	private void finishAdd(JsonObject world, MergeConflictPolicy policy) {
-		int imported = ImportExportDataService.applyImportSingleWorldAddToCurrent(world, policy);
-		setStatus(imported >= 0 ? ("Import complete (" + formatWaypointCount(imported) + ").") : "Import failed.");
+		WorldCopyReport report = new WorldCopyReport(world);
+		setStatus(report.status(ImportExportDataService.applyImportSingleWorldAddToCurrent(world, policy, report)));
 		ScreenPopupHost.closeTo(this);
-	}
-
-	private static String formatWaypointCount(int count) {
-		return count + (count == 1 ? " waypoint" : " waypoints");
 	}
 
 	private void setStatus(String msg) {

@@ -163,6 +163,19 @@ class SharedFolderReconcileTest {
 		assertFalse(uploading());
 	}
 
+	@Test void joiningAgainKeepsTheCopyThatWasEditedAfterLeaving() throws Exception {
+		read(1, true);
+		state().remove("remote");
+		manager.getById("home").setName("My home");
+
+		read(1, false);
+
+		assertEquals("Home", manager.getById("home").getName());
+		assertEquals(1, manager.getWaypoints().stream().filter(waypoint -> "My home".equals(waypoint.getName())).count());
+		assertEquals("Your own copy was kept", UiToast.current(System.currentTimeMillis()).title());
+		assertFalse(uploading());
+	}
+
 	private JsonObject wire() { return WaypointSharingCodec.snapshotFolder(friend, "root"); }
 
 	private void read(long revision, boolean canEdit) throws Exception { read(cloud(revision, canEdit, wire())); }

@@ -685,6 +685,11 @@ public final class WaypointSharingService {
 				continue;
 			}
 			if (local != null && remote.revision() < local.revision()) continue;
+			if (local == null) {
+				String kept = SharedFolderKeptCopies.setAside(WaypointsClient.waypointManager, state,
+					PartySyncService.get().transientWaypointIds(), remote.folder());
+				if (kept != null) SharingToastService.folderCopyKept(kept);
+			}
 			if (!remote.canEdit() || permissionChanged && !remote.owned()
 				&& !(rejoined && folderEdits.resumes(WaypointsClient.waypointManager, local, remote))) {
 				folderEdits.remove(remote.folderId());

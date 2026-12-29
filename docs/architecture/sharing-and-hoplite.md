@@ -144,7 +144,8 @@ never grant guest editing. Roots remain unlocked: Viewer access is permission
 state, not a persisted lock. `WaypointListMutationPolicy` gates list/map mutations
 and destinations, while the backend must enforce permission with revision writes.
 Owners manage access and invitations; accepted Editors can edit while the owner
-is offline. Leaving or stopping sharing retains the local tree.
+is offline. Leaving or stopping sharing retains the local tree. `SharedFolderKeptCopies` gives edited
+retained waypoints new IDs before a join would write over them; an untouched copy becomes the shared folder again.
 `SharedFolderItemLimits` caps uploads at 100 records including containers; clumps
 count once. Oversized existing trees may strictly shrink without truncation.
 Party/one-time limits are separate. `CloudFoldersScreen` reads owned metadata and the backend ownership quota on demand.

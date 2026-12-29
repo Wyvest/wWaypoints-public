@@ -10,13 +10,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 final class SharingStateStore {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private final Path path;
 	private final Map<String, FolderState> folders = new HashMap<>();
+	private final Set<String> released = new HashSet<>();
 	private String accountUsername = "";
 
 	SharingStateStore() {
@@ -54,14 +57,28 @@ final class SharingStateStore {
 	}
 
 	synchronized void remove(String remoteId) {
-		if (remoteId != null && folders.remove(key(accountUsername, remoteId)) != null) save();
+		if (remoteId != null && release(remoteId)) save();
 	}
 
 	synchronized void removeAll(List<String> remoteIds) {
 		boolean changed = false;
-		for (String remoteId : remoteIds) changed |= folders.remove(key(accountUsername, remoteId)) != null;
+		for (String remoteId : remoteIds) changed |= release(remoteId);
 		if (changed) save();
 	}
+
+	private boolean release(String remoteId) {
+		FolderState state = folders.remove(key(accountUsername, remoteId));
+		if (state != null) released.add(syncedKey(state.localFolderId(), state.payloadHash()));
+		return state != null;
+	}
+
+	/** Whether this is exactly what the cloud last had, for a folder left this session or linked by any account. */
+	synchronized boolean unchangedSinceSync(String localFolderId, String hash) {
+		return released.contains(syncedKey(localFolderId, hash)) || folders.values().stream()
+			.anyMatch(state -> syncedKey(state.localFolderId(), state.payloadHash()).equals(syncedKey(localFolderId, hash)));
+	}
+
+	private static String syncedKey(String localFolderId, String hash) { return localFolderId + "\u0000" + hash; }
 
 	synchronized void selectAccount(String username) {
 		accountUsername = normalize(username);

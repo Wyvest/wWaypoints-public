@@ -2,6 +2,10 @@ package com.wwaypoints.client.screen;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.wwaypoints.client.label.compose.IconElement;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.google.gson.Gson;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.ModPaths;
@@ -121,6 +125,55 @@ class PresetDeletionServiceTest {
 
 		assertEquals(before, Files.readString(save));
 		assertFalse(Files.exists(save.resolveSibling(save.getFileName() + ".bak")));
+	}
+
+	@Test
+	void aLayoutThePlayerChangedSurvivesRemappingInOtherSaves() {
+		LabelPreset deleted = LabelPresetStore.createFromBuiltIn("builtin.text", "Old");
+		LabelPreset replacement = LabelPresetStore.createFromBuiltIn("builtin.text", "New");
+		deleted.composition = layout(1.0F, IconElement.Source.FIRST_LETTER);
+		replacement.composition = layout(2.0F, IconElement.Source.FIRST_LETTER);
+		String own = new Gson().toJson(layout(30.0F, IconElement.Source.BLOCK));
+		JsonObject item = JsonParser.parseString("{\"label\":{\"preset\":\"" + deleted.id
+			+ "\",\"customized\":true,\"customizations\":{\"composition\":" + own + "}}}").getAsJsonObject();
+		JsonObject legacy = JsonParser.parseString("{\"sourcePresetId\":\"" + deleted.id
+			+ "\",\"labelType\":\"STYLIST\",\"labelComposition\":" + own + "}").getAsJsonObject();
+		JsonObject expectedItem = item.deepCopy();
+		expectedItem.getAsJsonObject("label").addProperty("preset", replacement.id);
+		JsonObject expectedLegacy = legacy.deepCopy();
+		expectedLegacy.addProperty("sourcePresetId", replacement.id);
+
+		assertTrue(PresetDeletionService.replaceV10ItemReference(item, deleted, replacement));
+		assertTrue(PresetDeletionService.replaceLegacyWaypointReference(legacy, deleted, replacement));
+
+		assertEquals(expectedItem, item);
+		assertEquals(expectedLegacy, legacy);
+	}
+
+	@Test
+	void anIconOnlyChangeStillFollowsTheReplacementLayout() {
+		LabelPreset deleted = LabelPresetStore.createFromBuiltIn("builtin.text", "Old");
+		LabelPreset replacement = LabelPresetStore.createFromBuiltIn("builtin.text", "New");
+		deleted.composition = layout(1.0F, IconElement.Source.FIRST_LETTER);
+		replacement.composition = layout(2.0F, IconElement.Source.FIRST_LETTER);
+		JsonObject item = JsonParser.parseString("{\"label\":{\"preset\":\"" + deleted.id
+			+ "\",\"customized\":true,\"customizations\":{\"composition\":"
+			+ new Gson().toJson(layout(1.0F, IconElement.Source.BLOCK)) + "}}}").getAsJsonObject();
+
+		assertTrue(PresetDeletionService.replaceV10ItemReference(item, deleted, replacement));
+
+		LabelComposition result = new Gson().fromJson(item.getAsJsonObject("label").getAsJsonObject("customizations")
+			.get("composition"), LabelComposition.class);
+		assertEquals(2.0F, result.groupOffsetX);
+		assertEquals(IconElement.Source.BLOCK, result.icon.source);
+	}
+
+	private static LabelComposition layout(float offset, IconElement.Source source) {
+		LabelComposition composition = LabelCompositions.defaultComposition();
+		composition.groupOffsetX = offset;
+		composition.icon = new IconElement();
+		composition.icon.source = source;
+		return composition;
 	}
 
 	private static LabelPreset keepOneRegularPreset() {

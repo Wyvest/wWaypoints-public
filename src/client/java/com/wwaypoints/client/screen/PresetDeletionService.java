@@ -589,6 +589,9 @@ final class PresetDeletionService {
 	}
 
 	static void preserveV10RemappedIconSource(JsonObject label, LabelPreset replacementPreset, IconElement sourceIcon) {
+		// A layout the player made survives the stale check and already holds their icon.
+		if (label != null && label.has("customizations") && label.get("customizations").isJsonObject()
+			&& hasReadableComposition(label.getAsJsonObject("customizations"), "composition")) return;
 		LabelComposition custom = remappedCompositionWithPreservedIcon(replacementPreset, sourceIcon);
 		if (label == null || custom == null) return;
 		JsonObject customizations = label.has("customizations") && label.get("customizations").isJsonObject()
@@ -599,7 +602,12 @@ final class PresetDeletionService {
 		label.addProperty("customized", true);
 	}
 
+	private static boolean hasReadableComposition(JsonObject owner, String key) {
+		return owner.has(key) && owner.get(key).isJsonObject() && fromJsonElement(owner.get(key), LabelComposition.class) != null;
+	}
+
 	static void preserveLegacyRemappedIconSource(JsonObject obj, LabelPreset replacementPreset, IconElement sourceIcon) {
+		if (obj != null && hasReadableComposition(obj, "labelComposition")) return;
 		LabelComposition custom = remappedCompositionWithPreservedIcon(replacementPreset, sourceIcon);
 		if (obj == null || custom == null) return;
 		obj.add("labelComposition", GSON.toJsonTree(custom));

@@ -214,16 +214,14 @@ final class PartySyncScreen extends ScaledModalScreen {
 		}
 	}
 
-	private void confirmMemberAction(String action, String username, String message, Runnable run) {
+	private void confirmMemberAction(PartyMemberAction action, String username, Runnable run) {
 		PartySyncService.Info target = displayedParty;
 		ScreenPopupHost.open(this, new StyledConfirmPopupScreen(this,
-			Component.literal(action + ": " + username), Component.literal(message), confirmed -> {
-				PartySyncService.Info current = party.snapshot();
+			Component.literal(action.title(username)), Component.literal(action.message), confirmed -> {
 				if (!confirmed || loading || com.wwaypoints.client.sharing.SharingAvailability.blocked()
-					|| !current.owned() || !java.util.Objects.equals(target.partyId(), current.partyId())
-					|| !java.util.Objects.equals(target.localFolderId(), current.localFolderId())) return;
+					|| !PartyMemberAction.stillApplies(target, party.snapshot())) return;
 				run.run();
-			}, Component.literal(action), Component.literal("Back")));
+			}, Component.literal(action.label), Component.literal("Back")));
 	}
 
 	private void buildMemberControls(int x, int width, boolean compact) {
@@ -237,8 +235,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 			int controlsY = rowY + (compact ? 34 : (peopleLayout.rowHeight() - 24) / 2);
 			UiButton action = new UiButton(actionX, controlsY, actionWidth, 24,
 				Component.literal(person.pending() ? "Cancel Invite" : "Remove"),
-				() -> confirmMemberAction(person.pending() ? "Cancel Invite" : "Remove", username,
-					person.pending() ? "This invitation will no longer be usable." : "This player will lose access to the Party Folder.",
+				() -> confirmMemberAction(person.pending() ? PartyMemberAction.CANCEL_INVITE : PartyMemberAction.REMOVE, username,
 					person.pending() ? () -> cancelInvite(person) : () -> remove(username)),
 				false, UiButton.Style.DANGER).withLeadingIcon(icon("trash16.png"));
 			action.active = !loading;
@@ -247,8 +244,8 @@ final class PartySyncScreen extends ScaledModalScreen {
 				HoplitePartyIntegration.managesLinkedParty())) {
 				int transferWidth = 82;
 				UiButton transfer = new UiButton(actionX - transferWidth - 8, controlsY, transferWidth, 24,
-					Component.literal("Transfer"), () -> confirmMemberAction("Transfer", username,
-						"This player will become the Party Folder owner.", () -> transfer(username)));
+					Component.literal("Transfer"), () -> confirmMemberAction(PartyMemberAction.TRANSFER, username,
+						() -> transfer(username)));
 				transfer.active = !loading;
 				addModalWidget(transfer);
 			}

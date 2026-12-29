@@ -199,6 +199,15 @@ public final class WaypointSharingCodec {
 		return incomingFolderId;
 	}
 
+	/** The received folder as this client would show it, without touching the player's waypoints. Null when refused. */
+	public static JsonObject importedSnapshot(JsonObject payload) {
+		WaypointManager scratch = new WaypointManager();
+		String folderId = replaceSharedFolder(scratch, null, payload);
+		if (folderId == null) return null;
+		scratch.getById(folderId).setLocked(false);
+		return snapshotFolder(scratch, folderId, appearancePolicy(payload));
+	}
+
 	public static Set<String> containerTreeIds(WaypointManager manager, String folderId) {
 		return Set.copyOf(collectContainerTree(manager, folderId));
 	}

@@ -338,6 +338,8 @@ public class WaypointsClient
 	}
 
 	private static void tickWorldContext(Minecraft client) {
+		// Leaving already saved the last dimension. Switching here would save it again without its world.
+		if (client == null || client.level == null) return;
 		String dimNow = resolveDimensionId(client);
 		if (dimNow != null && !dimNow.equals(currentDimensionId)) {
 			BlockModelHighlightGeometry.releaseWorldShapes();

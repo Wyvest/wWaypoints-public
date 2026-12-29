@@ -166,9 +166,10 @@ Party edits have priority over scope-only hints. `PartyRefreshCoordinator` may
 overlap overdue reads with uploads but defers applying them until upload completion;
 stale reads cannot roll back acknowledged edits. Conflicts and uncertain writes
 require fresh reconciliation. Durable reads wait for upload completion.
-`SharedFolderThrottledEdits` preserves safe delayed edits using an acknowledged
-tree; a hash alone cannot reconstruct a missing base after reconnect, so unresolved
-changes remain local with export/rejoin feedback.
+`SharedFolderThrottledEdits` merges unsent edits with newer cloud revisions using the acknowledged
+tree, which survives leaving a world but not a restart. A rejoining Editor resumes edits at an unchanged
+revision without it. A hash cannot reconstruct a missing base, so throttled changes then remain
+local with export/rejoin feedback, and otherwise the newer cloud tree wins.
 `SharingHttpTransport` provides bounded decoding, opportunistic gzip, account-scoped
 ETag caching and `SharingRetryBackoff` cooldowns. Only validated 304 responses reuse
 cached data. Deliberate POST actions bypass existing background cooldowns at both

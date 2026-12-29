@@ -736,7 +736,10 @@ public final class WaypointSharingService {
 			if (remote.revision() > local.revision()) {
 				if (localChanged && folderEdits.unresolved(remote.folderId(), local.revision(), SharingToastService::folderSyncPaused)) continue;
 				JsonObject rebased = localChanged ? folderEdits.rebase(remote.folderId(), local.revision(), snapshot, remote.folder()) : null;
-				if (rebased != null && !WaypointSharingSafety.acceptsIncoming(rebased)) continue;
+				if (rebased != null && !WaypointSharingSafety.acceptsIncoming(rebased)) {
+					folderEdits.paused(remote.folderId(), SharingToastService::folderSyncPaused);
+					continue;
+				}
 				String localFolderId = WaypointSharingCodec.replaceSharedFolder(
 					WaypointsClient.waypointManager,
 					local.localFolderId(),

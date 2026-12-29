@@ -127,6 +127,31 @@ class SharedFolderReconcileTest {
 		assertFalse(uploading());
 	}
 
+	@Test void aNewerFriendEditAndAnUnsentEditAreBothThereAfterRejoining() throws Exception {
+		read(1, true);
+		SharedFolderFixture.add(manager, "mine", "Mine");
+		service.onWorldDisconnect();
+		SharedFolderFixture.add(friend, "theirs", "Theirs");
+
+		read(2, true);
+
+		assertNotNull(manager.getById("mine"));
+		assertNotNull(manager.getById("theirs"));
+	}
+
+	@Test void twoEditorsAddingWaypointsAtTheSameTimeKeepBoth() throws Exception {
+		read(1, true);
+		SharedFolderFixture.add(manager, "mine", "Mine");
+		SharedFolderFixture.add(friend, "theirs", "Theirs");
+
+		read(2, true);
+
+		assertNotNull(manager.getById("mine"));
+		assertNotNull(manager.getById("theirs"));
+		read(2, true);
+		assertTrue(uploading(), "The merged folder still has to reach the friend");
+	}
+
 	@Test void aFriendsUpdateWithoutLocalEditsIsTakenOverAndNotSentBack() throws Exception {
 		read(1, true);
 		SharedFolderFixture.add(friend, "theirs", "Theirs");

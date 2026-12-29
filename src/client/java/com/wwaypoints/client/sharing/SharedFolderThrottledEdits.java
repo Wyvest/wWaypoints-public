@@ -3,12 +3,13 @@ package com.wwaypoints.client.sharing;
 import com.google.gson.JsonObject;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WaypointSharingCodec;
+import com.wwaypoints.client.WaypointSharingSafety;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-/** Keeps the acknowledged tree behind edits delayed by server backpressure. */
+/** Keeps the acknowledged tree behind edits the cloud has not taken yet, so they can be merged with newer ones. */
 final class SharedFolderThrottledEdits {
 	private final Map<String, Baseline> baselines = new HashMap<>();
 	private final Set<String> throttled = new HashSet<>();
@@ -59,7 +60,7 @@ final class SharedFolderThrottledEdits {
 
 	JsonObject rebase(String id, long revision, JsonObject local, JsonObject remote) {
 		Baseline baseline = baselines.get(id);
-		if (!throttled.contains(id) || baseline == null || baseline.revision() != revision) return null;
+		if (baseline == null || baseline.revision() != revision || !WaypointSharingSafety.acceptsIncoming(remote)) return null;
 		// Read the current tree, not the failed request: edits made in flight also survive.
 		return PartyEditRebase.merge(baseline.snapshot(), local, remote);
 	}
@@ -68,9 +69,11 @@ final class SharedFolderThrottledEdits {
 		Baseline baseline = baselines.get(id);
 		if (!throttled.contains(id) || baseline != null && baseline.revision() == revision) return false;
 		// A saved hash cannot reconstruct an old snapshot after reconnect. Never guess a merge or erase edits.
-		if (notified.add(id)) notify.run();
+		paused(id, notify);
 		return true;
 	}
+
+	void paused(String id, Runnable notify) { if (notified.add(id)) notify.run(); }
 
 	private record Baseline(long revision, JsonObject snapshot) { }
 }

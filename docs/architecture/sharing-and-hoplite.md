@@ -113,6 +113,8 @@ Quotes share bounded admission and recheck account/location/cooldown at start.
 Waiting does not spend attempts or replace consent. Transport never replays writes;
 explicit retries reuse unresolved sends, completed plans cannot redispatch, and
 accepted deliveries become independent local copies after acknowledgement.
+`AcceptedWaypoints` holds an acceptance whose answer never arrived, for this session only,
+and finishes it when the same account is back in the same dimension.
 
 `PresetSharingService` sends immutable snapshots to exact accounts independently of worlds.
 Sending requires sender OR recipient membership, or the backend trial; free recipients can accept.

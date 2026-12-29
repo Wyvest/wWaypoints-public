@@ -68,8 +68,9 @@ final class WaypointSaveSeparation {
 		var own = new WaypointStorage.WorldLocation(kind, ownName(sharedName, identity));
 		Path directory = directory(own);
 		if (Files.isDirectory(directory)) return;
-		// Once every other world has moved out, the shared folder belongs to this one.
-		if (others.stream().allMatch(other -> Files.isDirectory(directory(
+		if (others.isEmpty()) return;
+		// Once every other world has moved out, the shared folder belongs to this one, unless it is brand new.
+		if (!startEmpty && others.stream().allMatch(other -> Files.isDirectory(directory(
 			new WaypointStorage.WorldLocation(kind, ownName(sharedName, other)))))) return;
 		if (!startEmpty && Files.exists(directory(shared))) {
 			// Stay in the shared folder unless the whole copy is in place, so nothing goes missing.

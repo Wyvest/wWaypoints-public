@@ -107,6 +107,30 @@ class WaypointSaveSeparationTest {
 		assertEquals(List.of("own"), ids(OVERWORLD));
 	}
 
+	@Test void aWorldCreatedAgainDoesNotShowTheWaypointsOfTheDeletedOne() throws Exception {
+		Path first = world("North Base", true);
+		Path second = world("North_Base", true);
+		join(first);
+		save(OVERWORLD, "first");
+		join(second);
+		save(OVERWORLD, "second");
+		assertEquals("North_Base", WaypointStorage.getActiveLocation().safeName());
+		// Deleted and created again: the same name, but nobody has played it yet.
+		Files.delete(second.resolve("playerdata/player.dat"));
+
+		join(second);
+
+		assertEquals(List.of(), ids(OVERWORLD));
+		join(first);
+		assertEquals(List.of("first"), ids(OVERWORLD));
+	}
+
+	@Test void aBrandNewWorldWithItsOwnNameUsesTheOrdinaryFolder() throws Exception {
+		world("Somewhere Else", true);
+		join(world("North Base", false));
+		assertEquals("North_Base", WaypointStorage.getActiveLocation().safeName());
+	}
+
 	@Test void worldNamesWithoutLatinLettersAreSeparated() throws Exception {
 		Path first = world("\u041c\u0438\u0440", true);
 		Path second = world("\u0414\u043e\u043c", true);

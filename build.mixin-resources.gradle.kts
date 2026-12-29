@@ -169,6 +169,9 @@ tasks.named<ProcessResources>("processResources") {
 		if (generatedMixinLoader == "forge" && compareVersion(generatedMixinMinecraftVersion, "26.2") >= 0) {
 			mixins += "ForgeLevelRendererSubmitMixin"
 		}
+		if (compareVersion(generatedMixinMinecraftVersion, "26.2") >= 0) {
+			mixins += listOf("RealmsServerListMixin", "RealmsServerMixin")
+		}
 		if (generatedMixinMinecraftVersion == "26.2") {
 			mixins += "LevelRendererLateWaypointMixin"
 		}

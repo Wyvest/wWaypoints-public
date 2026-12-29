@@ -53,6 +53,7 @@ public final class WorldContextResolver {
 	public static WaypointStorage.WorldLocation joinWorldLocation(Minecraft client, String resolvedWorldId) {
 		Path folder = singleplayerSaveFolder(client);
 		if (folder != null) WaypointSaveSeparation.separateWorld(folder);
+		else if (client != null && isRealmServer(client.getCurrentServer())) separateRealm(client.getCurrentServer());
 		WaypointStorage.WorldLocation location = worldLocation(client, resolvedWorldId);
 		return location.kind() == ModPaths.WorldKind.REALM
 			? WaypointWorldLocationMigration.migrate(legacyRealmAddressLocation(client), location)
@@ -163,14 +164,23 @@ public final class WorldContextResolver {
 	}
 
 	static WaypointStorage.WorldLocation realmWorldLocation(ServerData server) {
-		return new WaypointStorage.WorldLocation(ModPaths.WorldKind.REALM, realmStorageName(server));
+		String name = realmStorageName(server);
+		String id = RealmConnectionContext.idFor(server);
+		return id != null
+			? WaypointSaveSeparation.current(ModPaths.WorldKind.REALM, name, id)
+			: new WaypointStorage.WorldLocation(ModPaths.WorldKind.REALM, name);
+	}
+
+	/** Without an ID, or without a second Realm of that name, the folder by name stays in use. */
+	static void separateRealm(ServerData server) {
+		String id = RealmConnectionContext.idFor(server);
+		if (id == null) return;
+		String name = realmStorageName(server);
+		WaypointSaveSeparation.separate(ModPaths.WorldKind.REALM, name, id, server.name,
+			RealmConnectionContext.othersSharing(name, id), false);
 	}
 
 	private static String realmStorageName(ServerData server) {
-		RealmConnectionContext.RealmInfo info = RealmConnectionContext.currentFor(server);
-		if (info != null) {
-			return info.storageName();
-		}
 		String name = server.name != null && !server.name.isBlank() ? server.name : server.ip;
 		return ModPaths.sanitizeForFilename(name);
 	}

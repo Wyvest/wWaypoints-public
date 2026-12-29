@@ -55,10 +55,11 @@ and acts only if another existing world needs the same folder. The joining world
 folder stays untouched and belongs to the last world without a folder of its own.
 The lookup finds an existing separate folder first; the world ID and older read locations do not change.
 
-`RealmConnectionContext` supports selected Realm identity across address changes.
-The generated mixin descriptor currently omits `RealmsMainScreenMixin`, despite the source
-descriptor listing it; do not assume selected-name capture is active in packaged clients.
-Without captured context, resolution falls back to the available server name/address.
+Realm folders and world IDs use the Realm name, so they survive address changes. From 26.2,
+`RealmConnectionContext` also knows the Realm ID behind a connection (`RealmsServerMixin`) and the
+player's Realm list (`RealmsServerListMixin`). A Realm gets a separate copy the same way only when
+that list has another Realm with the same folder name. The world ID used for sharing stays the same.
+Older versions do not recognize Realms and store them by address like servers.
 `LanWorldSession` pins a profile for the connection; `LanWorldIdentity` combines advertised
 host information with a biome-seed fingerprint through 26.3. From 26.4 the login
 packet omits that seed. The advertised host and world name identify the profile,

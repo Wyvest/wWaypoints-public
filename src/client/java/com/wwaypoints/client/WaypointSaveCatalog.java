@@ -1,5 +1,6 @@
 package com.wwaypoints.client;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -20,6 +21,8 @@ import java.util.regex.Pattern;
 
 /** Read-only inventory of waypoint saves, independent of Minecraft's world and server lists. */
 public final class WaypointSaveCatalog {
+	/** Set on an export when the save also has dimensions that no copy could be read from. */
+	public static final String UNREADABLE_DIMENSIONS = "unreadableDimensions";
 	private static final Pattern DIMENSION = Pattern.compile("[a-z0-9_.-]+_[a-z0-9_.-]+");
 	private static final Pattern TIMESTAMP = Pattern.compile("\\.\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}(?:-\\d+)?$");
 	private static final Set<String> RESERVED = Set.of("worlds", "config", "backups", "custom icons", "templates", "presets", "deleted saves");
@@ -65,7 +68,7 @@ public final class WaypointSaveCatalog {
 		for (Source source : sources) unique.putIfAbsent(source.path(), source);
 		for (Source source : unique.values()) {
 			try {
-				Map<String, WaypointStorage.LoadResult> dimensions = loadDimensions(source);
+				Map<String, WaypointStorage.LoadResult> dimensions = loadDimensions(source, new ArrayList<>());
 				if (dimensions.isEmpty()) continue;
 				int count = dimensions.values().stream().mapToInt(value -> value.waypoints().size()).sum();
 				String title = source.worldId();
@@ -85,7 +88,8 @@ public final class WaypointSaveCatalog {
 	public static JsonObject export(Save save) throws IOException {
 		if (save == null || save.directory() == null) throw new IOException("Missing waypoint save");
 		Source source = validateSource(save);
-		Map<String, WaypointStorage.LoadResult> loaded = loadDimensions(source);
+		List<String> unreadable = new ArrayList<>();
+		Map<String, WaypointStorage.LoadResult> loaded = loadDimensions(source, unreadable);
 		if (loaded.isEmpty()) throw new IOException("The selected save has no readable dimension data");
 		JsonObject dimensions = new JsonObject();
 		for (var entry : loaded.entrySet()) {
@@ -96,12 +100,17 @@ public final class WaypointSaveCatalog {
 		JsonObject envelope = new JsonObject();
 		envelope.addProperty("worldId", source.worldId());
 		envelope.add("dimensions", dimensions);
+		if (!unreadable.isEmpty()) {
+			JsonArray names = new JsonArray();
+			unreadable.forEach(names::add);
+			envelope.add(UNREADABLE_DIMENSIONS, names);
+		}
 		return envelope;
 	}
 
 	public static void validate(Save save) throws IOException {
 		if (save == null || save.directory() == null) throw new IOException("Missing waypoint save");
-		if (loadDimensions(validateSource(save)).isEmpty()) throw new IOException("The selected save has no readable dimension data");
+		if (loadDimensions(validateSource(save), new ArrayList<>()).isEmpty()) throw new IOException("The selected save has no readable dimension data");
 	}
 
 	private static Source validateSource(Save save) throws IOException {
@@ -125,7 +134,7 @@ public final class WaypointSaveCatalog {
 		return source;
 	}
 
-	private static Map<String, WaypointStorage.LoadResult> loadDimensions(Source source) throws IOException {
+	private static Map<String, WaypointStorage.LoadResult> loadDimensions(Source source, List<String> unreadable) throws IOException {
 		checkNoLinks(source.path());
 		Map<String, Path> paths = new TreeMap<>();
 		if (source.flat()) {
@@ -152,9 +161,10 @@ public final class WaypointSaveCatalog {
 				checkNoLinks(candidate);
 				if (recognizedJson(candidate)) recognized = true;
 			}
-			if (!recognized) continue;
-			WaypointStorage.LoadResult result = WaypointStorage.tryLoadWithBackups(primary);
+			// Old folders can hold other JSON files, so only a recognized one counts as a damaged save there.
+			WaypointStorage.LoadResult result = recognized ? WaypointStorage.tryLoadWithBackups(primary) : null;
 			if (result != null) loaded.put(entry.getKey(), result);
+			else if (recognized || !source.legacy()) unreadable.add(entry.getKey());
 		}
 		return loaded;
 	}

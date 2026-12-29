@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.google.gson.JsonObject;
+import com.wwaypoints.client.WaypointSaveCatalog;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -11,10 +12,14 @@ import java.util.Set;
 final class WorldCopyReport {
 	private final List<String> imported = new ArrayList<>();
 	private final Set<String> missing = new LinkedHashSet<>();
+	private final List<String> unreadable = new ArrayList<>();
 
 	WorldCopyReport(JsonObject world) {
 		if (world != null && world.has("dimensions") && world.get("dimensions").isJsonObject()) {
 			missing.addAll(ImportExportDataService.dimensionIds(world.getAsJsonObject("dimensions")));
+		}
+		if (world != null && world.has(WaypointSaveCatalog.UNREADABLE_DIMENSIONS)) {
+			world.getAsJsonArray(WaypointSaveCatalog.UNREADABLE_DIMENSIONS).forEach(id -> unreadable.add(id.getAsString()));
 		}
 	}
 
@@ -30,9 +35,10 @@ final class WorldCopyReport {
 
 	/** @param waypoints the number imported, or negative when the import stopped */
 	String status(int waypoints) {
-		if (waypoints >= 0) return "Import complete (" + waypoints + (waypoints == 1 ? " waypoint" : " waypoints") + ").";
-		if (imported.isEmpty()) return "Import failed.";
-		return "Not imported: " + names(missing) + ". Imported: " + names(imported) + ".";
+		String damaged = unreadable.isEmpty() ? "" : " Could not read: " + names(unreadable) + ".";
+		if (waypoints >= 0) return "Import complete (" + waypoints + (waypoints == 1 ? " waypoint" : " waypoints") + ")." + damaged;
+		if (imported.isEmpty()) return "Import failed." + damaged;
+		return "Not imported: " + names(missing) + ". Imported: " + names(imported) + "." + damaged;
 	}
 
 	private static String names(Iterable<String> dimensionIds) {

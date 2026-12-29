@@ -221,6 +221,19 @@ class WaypointWorldCopySafetyTest {
 	}
 
 	@Test
+	void unreadableDimensionsAreNamedWhileTheReadableOnesAreImported() throws Exception {
+		dimension.set(null, "mod:moon");
+		JsonObject world = source("{\"waypoints\":[{\"id\":\"a\",\"x\":4,\"y\":64,\"z\":2}]}");
+		world.add(com.wwaypoints.client.WaypointSaveCatalog.UNREADABLE_DIMENSIONS, JsonParser.parseString("[\"minecraft:the_end\",\"mod:moon\"]"));
+		var report = new WorldCopyReport(world);
+
+		int added = ImportExportDataService.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT, report);
+
+		assertEquals("Import complete (1 waypoint). Could not read: End, mod:moon.", report.status(added));
+		assertEquals(1, WaypointStorage.loadByDimensionId(WaypointsClient.getCurrentWorldId(), TARGET).waypoints().size());
+	}
+
+	@Test
 	void completeAndFailedImportsKeepTheirMessages() {
 		var report = new WorldCopyReport(source("{\"waypoints\":[]}"));
 		assertEquals("Import failed.", report.status(-1));

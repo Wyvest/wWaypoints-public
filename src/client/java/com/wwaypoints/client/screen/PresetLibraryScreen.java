@@ -519,6 +519,18 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		this.init();
 	}
 
+	PresetRename openRename() {
+		return PresetRename.open(editingPresetId, renameDraft, renameBox, myPresetsScroll);
+	}
+
+	/** Call before the first init. */
+	void resumeRename(PresetRename rename) {
+		if (rename == null) return;
+		editingPresetId = rename.presetId();
+		renameDraft = rename.draft();
+		myPresetsScroll = rename.scroll();
+	}
+
 	private void cancelInlineRename() {
 		editingPresetId = null;
 		renameBox = null;

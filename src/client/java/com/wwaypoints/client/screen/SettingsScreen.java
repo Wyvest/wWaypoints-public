@@ -291,6 +291,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    AbstractWidget composerPresetResetButton;
    AbstractWidget composerApplyPresetButton;
    PresetLibraryScreen embeddedPresetLibrary;
+   PresetRename unfinishedPresetRename;
    boolean embeddedPresetMouseActive;
    boolean forceComposerStylist;
    long stylistOpenAnimStartMs;

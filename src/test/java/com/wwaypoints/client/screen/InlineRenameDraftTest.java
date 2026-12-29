@@ -32,6 +32,40 @@ class InlineRenameDraftTest {
 		assertEquals("My base", draft.textOr(""), "Still available while the row is scrolled out of view");
 	}
 
+	@Test
+	void aPresetRenameIsHandedToTheRebuiltList() {
+		var draft = new InlineRenameDraft();
+		EditBox first = field();
+		first.setValue("My base");
+		first.setCursorPosition(2);
+
+		PresetRename rename = PresetRename.open("preset", draft, first, 48);
+		EditBox rebuilt = field();
+		rename.draft().restore(rebuilt, "Saved");
+
+		assertEquals("preset", rename.presetId());
+		assertEquals(48, rename.scroll());
+		assertEquals("My base", rebuilt.getValue());
+		assertEquals(2, rebuilt.getCursorPosition());
+		assertEquals("My base", PresetRename.open("preset", draft, null, 0).draft().textOr("Saved"), "Row out of view");
+	}
+
+	@Test
+	void nothingIsHandedOverWithoutAnOpenRename() {
+		assertNull(PresetRename.open(null, new InlineRenameDraft(), null, 48));
+	}
+
+	@Test
+	void settingsHandsTheRenameOverBeforeTheNewListIsBuilt() throws java.io.IOException {
+		var dir = java.nio.file.Path.of("src/client/java/com/wwaypoints/client/screen");
+		String reset = java.nio.file.Files.readString(dir.resolve("SettingsInitCoordinator.java"));
+		int saved = reset.indexOf("embeddedPresetLibrary.openRename()");
+		assertTrue(saved > 0 && saved < reset.indexOf("embeddedPresetLibrary = null"));
+		String build = java.nio.file.Files.readString(dir.resolve("SettingsPageRouter.java"));
+		int resumed = build.indexOf("embeddedPresetLibrary.resumeRename(");
+		assertTrue(resumed > 0 && resumed < build.indexOf("embeddedPresetLibrary.initEmbedded("));
+	}
+
 	private static EditBox typed(InlineRenameDraft draft, String text) {
 		EditBox field = field();
 		field.setValue("Old");

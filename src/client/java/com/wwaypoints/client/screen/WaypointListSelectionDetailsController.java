@@ -51,6 +51,7 @@ final class WaypointListSelectionDetailsController {
 			screen.yField.setValue(waypoint.isDynamicY() ? waypoint.getDynamicYLabel() : Integer.toString(waypoint.getY()));
 			screen.zField.setValue(Integer.toString(waypoint.getZ()));
 		}
+		screen.coordinateEdits.filled(WaypointCoordinateEdits.Text.of(waypoint));
 		screen.suppressFieldUpdates = false;
 		WaypointListCoordinateDraft.noteFilled(screen);
 

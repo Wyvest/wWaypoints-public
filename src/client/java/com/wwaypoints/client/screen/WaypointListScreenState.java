@@ -256,6 +256,7 @@ LabelGlobals createDraftGlobals;
 	int pendingListBlankX;
 	int pendingListBlankY;
 	boolean suppressFieldUpdates;
+	final WaypointCoordinateEdits coordinateEdits = new WaypointCoordinateEdits();
 	ListEntry draggingEntry;
 	boolean draggingActive;
 	int draggingStartX;

@@ -120,11 +120,13 @@ final class WaypointListFieldChangeController {
 			if (screen.xField != null) screen.xField.setValue(Integer.toString(screen.selected.getX()));
 			if (screen.yField != null) screen.yField.setValue(screen.selected.isDynamicY() ? screen.selected.getDynamicYLabel() : Integer.toString(screen.selected.getY()));
 			if (screen.zField != null) screen.zField.setValue(Integer.toString(screen.selected.getZ()));
+			screen.coordinateEdits.filled(WaypointCoordinateEdits.Text.of(screen.selected));
 			screen.suppressFieldUpdates = false;
 			screen.updateActionButtons();
 			return;
 		}
 
+		followUntypedCoordinates(screen);
 		boolean dynamicY = WaypointListCoordinateFields.isDynamicYValue(screen.yField);
 		double dynamicYOffset = dynamicY ? WaypointListCoordinateFields.dynamicYOffset(screen.yField) : 0.0;
 		BlockPos newPos = screen.readPosFromFields();
@@ -148,6 +150,18 @@ final class WaypointListFieldChangeController {
 			if (screen.isSearchActive()) WaypointListSearchListModel.refreshEditedRows(screen);
 		}
 		screen.updateActionButtons();
+	}
+
+	private static void followUntypedCoordinates(WaypointListScreen screen) {
+		if (screen.xField == null || screen.yField == null || screen.zField == null) return;
+		var shown = new WaypointCoordinateEdits.Text(screen.xField.getValue(), screen.yField.getValue(), screen.zField.getValue());
+		var next = screen.coordinateEdits.resolve(shown, screen.selected);
+		if (next.equals(shown)) return;
+		screen.suppressFieldUpdates = true;
+		if (!next.x().equals(shown.x())) screen.xField.setValue(next.x());
+		if (!next.y().equals(shown.y())) screen.yField.setValue(next.y());
+		if (!next.z().equals(shown.z())) screen.zField.setValue(next.z());
+		screen.suppressFieldUpdates = false;
 	}
 }
 

@@ -434,8 +434,8 @@ public class WaypointsClient
 		WaypointStorage.WorldLocation resolvedLocation = WorldContextResolver.worldLocation(client, resolvedWorldId);
 		WaypointStorage.setActiveLocation(resolvedLocation);
 		if (resolvedLocation.kind() == ModPaths.WorldKind.REALM) {
-			WaypointWorldLocationMigration.copyIfTargetEmpty(
-				WorldContextResolver.legacyRealmAddressLocation(client), resolvedLocation);
+			WaypointStorage.setActiveLocation(WaypointWorldLocationMigration.migrate(
+				WorldContextResolver.legacyRealmAddressLocation(client), resolvedLocation));
 		}
 		LabelPresetStore.ensureLoaded();
 		menuDimensionOverrideActive = false;

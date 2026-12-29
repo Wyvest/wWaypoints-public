@@ -72,7 +72,7 @@ final class TemplateImportExportService {
 		if (!WaypointTemplates.normalizeLoadedTemplate(template)) {
 			return null;
 		}
-		return WaypointTemplates.addTemplate(template);
+		return WaypointTemplates.importTemplate(template);
 	}
 
 	static String defaultTemplateExportFileName(WaypointTemplates.Template template) {

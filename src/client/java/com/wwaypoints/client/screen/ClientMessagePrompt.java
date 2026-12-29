@@ -72,7 +72,7 @@ public final class ClientMessagePrompt {
 		// somebody part-way through something, and the message keeps until they
 		// return to a menu that is genuinely between sessions.
 		if (!betweenSessions(parent)) return;
-		ClientMessage message = service.next();
+		ClientMessage message = service.nextForPlayer();
 		if (message == null) return;
 		com.wwaypoints.WaypointsMod.LOGGER.info("wWaypoints showing message {} over {}", message.id(), parent.getClass().getSimpleName());
 		ScreenPopupHost.open(parent, new ClientMessageScreen(parent, message, () -> openedHost = null));

@@ -28,7 +28,9 @@ policy gate. Screens present service snapshots, not authoritative permissions.
 Minecraft ownership is proven through Mojang; `PatreonAuthStore` stores only the backend's opaque session.
 Patreon linking validates ticketed links on the selected backend, rebasing legacy production links.
 Waiting screens can request fresh tickets; unlink confirms in-game and uses the verified bearer, without browser cookies.
-Validation is initial, explicit or event-driven; obsolete async generations fail.
+Validation is initial, explicit or event-driven; obsolete async generations fail. A saved session may be another player's:
+the socket opens with it, but preset invitations, operator messages and receive policies wait for
+`verifiedSessionToken`. Only a failed first check repeats by itself, three times at most.
 `SharingAccountStream` routes the `client` channel to account revalidation and
 offer invalidation. `SharingLiveConnection` connects to `/api/v3/stream` and
 consumes refresh signals, full operator messages and pace frames; every route is

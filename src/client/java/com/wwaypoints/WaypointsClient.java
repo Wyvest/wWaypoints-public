@@ -17,7 +17,6 @@ import com.wwaypoints.client.ClientCommandRegistrar;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.WaylandCursorRecoveryService;
 import com.wwaypoints.client.WorldContextResolver;
-import com.wwaypoints.client.WaypointWorldLocationMigration;
 import com.wwaypoints.client.RealmConnectionContext;
 import com.wwaypoints.client.KeyInputService;
 import com.wwaypoints.client.ToggleSneakService;
@@ -431,12 +430,7 @@ public class WaypointsClient
 		currentWorldId = resolvedWorldId;
 		currentDimensionId = resolveDimensionId(client);
 		activeDimensionId = currentDimensionId;
-		WaypointStorage.WorldLocation resolvedLocation = WorldContextResolver.worldLocation(client, resolvedWorldId);
-		WaypointStorage.setActiveLocation(resolvedLocation);
-		if (resolvedLocation.kind() == ModPaths.WorldKind.REALM) {
-			WaypointStorage.setActiveLocation(WaypointWorldLocationMigration.migrate(
-				WorldContextResolver.legacyRealmAddressLocation(client), resolvedLocation));
-		}
+		WaypointStorage.setActiveLocation(WorldContextResolver.joinWorldLocation(client, resolvedWorldId));
 		LabelPresetStore.ensureLoaded();
 		menuDimensionOverrideActive = false;
 		clearProjectedRenderWaypoints();

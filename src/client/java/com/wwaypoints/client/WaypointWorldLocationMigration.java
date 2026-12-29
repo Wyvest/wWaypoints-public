@@ -38,7 +38,7 @@ public final class WaypointWorldLocationMigration {
 			published = true;
 			return true;
 		} catch (IOException | UncheckedIOException error) {
-			WaypointsMod.LOGGER.warn("Could not copy the old Realm waypoints; using them from their old folder", error);
+			WaypointsMod.LOGGER.warn("Could not copy the waypoints to their new folder; using them from the old one", error);
 			return false;
 		} finally {
 			// Keep the folder if the Realm's own files could not be moved back out of it.

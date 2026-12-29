@@ -49,17 +49,26 @@ public final class WorldContextResolver {
 		return value.isEmpty() ? null : value;
 	}
 
+	/** For joining: first moves a world out of a waypoint folder that another world also uses. */
+	public static WaypointStorage.WorldLocation joinWorldLocation(Minecraft client, String resolvedWorldId) {
+		Path folder = singleplayerSaveFolder(client);
+		if (folder != null) WaypointSaveSeparation.separateWorld(folder);
+		WaypointStorage.WorldLocation location = worldLocation(client, resolvedWorldId);
+		return location.kind() == ModPaths.WorldKind.REALM
+			? WaypointWorldLocationMigration.migrate(legacyRealmAddressLocation(client), location)
+			: location;
+	}
+
 	public static WaypointStorage.WorldLocation worldLocation(Minecraft client, String resolvedWorldId) {
 		String safe = ModPaths.sanitizeForFilename(resolvedWorldId);
 		if (client == null) {
 			return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, safe);
 		}
 		if (client.getSingleplayerServer() != null) {
-			String folder = singleplayerSaveFolderName(client);
-			return new WaypointStorage.WorldLocation(
-				ModPaths.WorldKind.SINGLEPLAYER,
-				ModPaths.sanitizeForFilename(folder != null ? folder : safe)
-			);
+			Path folder = singleplayerSaveFolder(client);
+			return folder != null
+				? WaypointSaveSeparation.currentWorld(folder)
+				: new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, safe);
 		}
 		if (client.getCurrentServer() != null) {
 			if (isRealmServer(client.getCurrentServer())) {
@@ -92,6 +101,11 @@ public final class WorldContextResolver {
 	}
 
 	static String singleplayerSaveFolderName(Minecraft client) {
+		Path folder = singleplayerSaveFolder(client);
+		return folder != null ? folder.getFileName().toString() : null;
+	}
+
+	private static Path singleplayerSaveFolder(Minecraft client) {
 		if (client == null || client.getSingleplayerServer() == null) {
 			return null;
 		}
@@ -104,12 +118,11 @@ public final class WorldContextResolver {
 				return null;
 			}
 			Path normalized = root.toAbsolutePath().normalize();
-			Path folder = normalized.getFileName();
-			if (folder == null || folder.toString().isBlank() || ".".equals(folder.toString())) {
-				Path parent = normalized.getParent();
-				folder = parent != null ? parent.getFileName() : null;
+			Path name = normalized.getFileName();
+			if (name == null || name.toString().isBlank() || ".".equals(name.toString())) {
+				normalized = normalized.getParent();
 			}
-			return folder != null ? folder.toString() : null;
+			return normalized != null && normalized.getFileName() != null ? normalized : null;
 		} catch (Throwable ignored) {
 			return null;
 		}

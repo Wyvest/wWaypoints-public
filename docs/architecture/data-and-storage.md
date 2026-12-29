@@ -49,6 +49,12 @@ and saves/flushes during location transitions, disconnect, and shutdown.
 Editor dimension selection and projected render dimensions are separate from the player's
 current dimension; inspect `WaypointDimensionProjectionService` when changing that behavior.
 
+Folder names lose spaces, punctuation and non-Latin letters. `WaypointSaveSeparation` runs on join
+and acts only if another existing world needs the same folder. The joining world then gets
+`<shared name>-<hash>` with a full copy, or an empty folder if nobody has played it yet. The shared
+folder stays untouched and belongs to the last world without a folder of its own.
+The lookup finds an existing separate folder first; the world ID and older read locations do not change.
+
 `RealmConnectionContext` supports selected Realm identity across address changes.
 The generated mixin descriptor currently omits `RealmsMainScreenMixin`, despite the source
 descriptor listing it; do not assume selected-name capture is active in packaged clients.

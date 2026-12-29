@@ -135,7 +135,7 @@ final class SettingsSharingPage {
 			cfg.receivedLabelAppearance != null ? cfg.receivedLabelAppearance : ReceivedLabelAppearance.EXACT,
 			value -> value == ReceivedLabelAppearance.BEST_FIT ? "Match my presets" : "As received",
 			value -> {
-				SettingsConfigUndoModel.push(screen, cfg);
+				SettingsConfigUndoModel.push(screen, cfg, SettingsConfigUndoModel.Setting.RECEIVED_LABEL_APPEARANCE);
 				cfg.receivedLabelAppearance = value != null ? value : ReceivedLabelAppearance.EXACT;
 				WaypointsClient.saveConfig();
 			}

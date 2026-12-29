@@ -3,6 +3,7 @@ package com.wwaypoints.client;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonIOException;
 import com.google.gson.JsonObject;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelGlobals;
@@ -687,7 +688,20 @@ public class ConfigStorage {
 	}
 
 	public static void save(ModConfig config) {
+		write(config);
+	}
+
+	/** For actions that report their result: false when the settings did not reach the disk. */
+	public static boolean trySave(ModConfig config) {
+		try {
+			return write(config);
+		} catch (JsonIOException diskFull) {
+			return false;
+		}
+	}
+
+	private static boolean write(ModConfig config) {
 		SaveMigration.ensureOldDataBackupIfNeeded();
-		AtomicJsonFile.write(getPath(), GSON, config != null ? config : new ModConfig());
+		return AtomicJsonFile.write(getPath(), GSON, config != null ? config : new ModConfig());
 	}
 }

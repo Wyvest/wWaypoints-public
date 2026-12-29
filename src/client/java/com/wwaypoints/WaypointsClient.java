@@ -822,14 +822,15 @@ public class WaypointsClient
 		ConfigStorage.save(config);
 	}
 
-	public static void resetConfigToDefaults() {
+	/** Returns false when the defaults apply now but could not be saved. */
+	public static boolean resetConfigToDefaults() {
 		config = com.wwaypoints.client.ExtraFeatures.prepareReplacement(config, ConfigStorage.createDefaultConfig(), keybindings.toggleSneak());
 		com.wwaypoints.client.NotificationPreferences.bind(config);
 		keybindHandler.resetHideCycle();
 		resetModKeyMappingsToDefaults();
 		syncDeathWaypointsHiddenStateAfterToggle(config.deathWaypoints);
 		com.wwaypoints.render.WaypointOverlayLabelRenderer.clearSpriteCache();
-		saveConfig();
+		return ConfigStorage.trySave(config);
 	}
 
 	private static void resetModKeyMappingsToDefaults() {

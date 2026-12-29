@@ -233,7 +233,8 @@ until pending acceptance/creation and remote cleanup settle.
 `PartyDimensionSnapshots` retains each viewed dimension's pending tree and merge
 base; switching invalidates old callbacks and requires a destination read before
 upload. Network-wide identity survives lobby/dimension changes; process-local trees
-are recovered from authoritative state after full lifecycle resets. Party data
+are recovered from authoritative state after full lifecycle resets. A disconnect first sends a waiting edit;
+`PartyUnsentEdits` keeps unconfirmed ones in memory, merged back only for the same verified account, Party, network and context with edit access. A departure or a different Party retires them. Party data
 must never enter waypoint files: `TransientWaypointFilter` removes the root,
 descendants, backing maps and external container references from save snapshots.
 

@@ -97,6 +97,7 @@ public final class WaypointSharingService {
 		ClientActivityReporter.get().pause();
 		SharingApiClient.invalidateRequests();
 		SharingWorldContext disconnectContext = lastContext;
+		if (ServerFeaturePolicy.allowsMod()) PartySyncService.get().beforeWorldDisconnect(disconnectContext);
 		lifecycleGeneration++;
 		folderRefreshAfterUpload = false;
 		folderPolicies.clear();

@@ -345,8 +345,8 @@ final class WaypointListInitControlsCoordinator {
 		screen.fillOpacityPercentField = new EditBox(screen.waypointListFont(), screen.hsvSquareX, screen.hsvSquareY, 44, btnH, Component.literal("Fill opacity percent"));
 		screen.fillOpacityPercentField.setMaxLength(3);
 		com.wwaypoints.client.compat.EditBoxCompat.setCentered(screen.fillOpacityPercentField, true);
-		com.wwaypoints.client.compat.EditBoxCompat.setFilter(screen.fillOpacityPercentField, WaypointListRenderUtil::isOpacityPercentText);
-		screen.fillOpacityPercentField.setResponder(value -> WaypointListBlockOpacityController.applyOpacityPercentField(screen, false, value));
+		com.wwaypoints.client.compat.EditBoxCompat.setFilteredResponder(screen.fillOpacityPercentField, WaypointListRenderUtil::isOpacityPercentText,
+			value -> WaypointListBlockOpacityController.applyOpacityPercentField(screen, false, value));
 		WidgetVisibility.set(screen.fillOpacityPercentField, false);
 		screen.fillOpacityPercentField.active = false;
 		screen.addWaypointWidget(screen.fillOpacityPercentField);
@@ -354,8 +354,8 @@ final class WaypointListInitControlsCoordinator {
 		screen.outlineOpacityPercentField = new EditBox(screen.waypointListFont(), screen.hsvSquareX, screen.hsvSquareY, 44, btnH, Component.literal("Outline opacity percent"));
 		screen.outlineOpacityPercentField.setMaxLength(3);
 		com.wwaypoints.client.compat.EditBoxCompat.setCentered(screen.outlineOpacityPercentField, true);
-		com.wwaypoints.client.compat.EditBoxCompat.setFilter(screen.outlineOpacityPercentField, WaypointListRenderUtil::isOpacityPercentText);
-		screen.outlineOpacityPercentField.setResponder(value -> WaypointListBlockOpacityController.applyOpacityPercentField(screen, true, value));
+		com.wwaypoints.client.compat.EditBoxCompat.setFilteredResponder(screen.outlineOpacityPercentField, WaypointListRenderUtil::isOpacityPercentText,
+			value -> WaypointListBlockOpacityController.applyOpacityPercentField(screen, true, value));
 		WidgetVisibility.set(screen.outlineOpacityPercentField, false);
 		screen.outlineOpacityPercentField.active = false;
 		screen.addWaypointWidget(screen.outlineOpacityPercentField);
@@ -387,15 +387,12 @@ final class WaypointListInitControlsCoordinator {
 		screen.xField.setSuggestion("");
 		screen.yField.setSuggestion("");
 		screen.zField.setSuggestion("");
-		com.wwaypoints.client.compat.EditBoxCompat.setFilter(screen.xField, WaypointListCoordinateFields::isCoordinateFieldValue);
-		com.wwaypoints.client.compat.EditBoxCompat.setFilter(screen.yField, WaypointListCoordinateFields::isYCoordinateFieldValue);
-		com.wwaypoints.client.compat.EditBoxCompat.setFilter(screen.zField, WaypointListCoordinateFields::isCoordinateFieldValue);
 		com.wwaypoints.client.compat.EditBoxCompat.setCentered(screen.xField, true);
 		com.wwaypoints.client.compat.EditBoxCompat.setCentered(screen.yField, true);
 		com.wwaypoints.client.compat.EditBoxCompat.setCentered(screen.zField, true);
-		screen.xField.setResponder(v -> screen.onCoordsChanged());
-		screen.yField.setResponder(v -> screen.onCoordsChanged());
-		screen.zField.setResponder(v -> screen.onCoordsChanged());
+		com.wwaypoints.client.compat.EditBoxCompat.setFilteredResponder(screen.xField, WaypointListCoordinateFields::isCoordinateFieldValue, v -> screen.onCoordsChanged());
+		com.wwaypoints.client.compat.EditBoxCompat.setFilteredResponder(screen.yField, WaypointListCoordinateFields::isYCoordinateFieldValue, v -> screen.onCoordsChanged());
+		com.wwaypoints.client.compat.EditBoxCompat.setFilteredResponder(screen.zField, WaypointListCoordinateFields::isCoordinateFieldValue, v -> screen.onCoordsChanged());
 		screen.addWaypointWidget(screen.xField);
 		screen.addWaypointWidget(screen.yField);
 		screen.addWaypointWidget(screen.zField);

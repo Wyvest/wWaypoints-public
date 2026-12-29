@@ -57,6 +57,18 @@ class TemplateRenameTest {
 	}
 
 	@Test
+	void closingTheClassicEditorSavesAnOpenRenameAndEscapeCancelsIt() throws Exception {
+		String editor = java.nio.file.Files.readString(
+			Path.of("src/client/java/com/wwaypoints/client/screen/TemplateEditorScreen.java"));
+		String close = editor.substring(editor.indexOf("private void closeScreen()"));
+		int saved = close.indexOf("saveInlineRename();");
+		assertTrue(saved > 0 && saved < close.indexOf("ScreenPopupHost.closeTo(parent)"));
+		String cancel = editor.substring(editor.indexOf("private void cancelInlineRename()"), editor.indexOf("private void exportSelected()"));
+		assertFalse(cancel.contains("saveInlineRename"));
+		assertFalse(cancel.contains("TemplateRename"));
+	}
+
+	@Test
 	void aBlankNameKeepsTheOldOne() {
 		assertNull(TemplateRename.save("Bridge", "  "));
 		assertTrue(names().contains("Bridge"));

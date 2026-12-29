@@ -29,6 +29,8 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 	private final Supplier<Float> defaultEndGetter;
 
 	private Handle draggingHandle;
+	/** The top of the track when the drag began. Following the moving value would shift it under a still pointer. */
+	private float dragMax;
 	private Handle editingHandle;
 	private String inlineText = "";
 	private int inlineCaret;
@@ -101,6 +103,7 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 	}
 
 	private float sliderMax() {
+		if (draggingHandle != null) return dragMax;
 		return Math.max(baseMax, Math.max(getStart(), getEnd()));
 	}
 
@@ -208,6 +211,8 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 			if (editingHandle != null) {
 				return commitInlineEdit();
 			}
+			draggingHandle = null;
+			dragMax = sliderMax();
 			draggingHandle = pickHandle(event.x());
 			applyDrag(event.x(), draggingHandle);
 			return true;

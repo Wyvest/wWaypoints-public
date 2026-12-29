@@ -419,12 +419,12 @@ public class WaypointsClient
 		if (WaypointStorage.getActiveLocation() != null) {
 			saveWaypoints();
 		}
-		WaypointStorage.flushPendingSaves();
+		WaypointStorage.finishPendingSaves();
 	}
 
 	public static void handleWorldJoin(Minecraft client) {
 		ServerFeaturePolicy.reset();
-		WaypointStorage.flushPendingSaves();
+		WaypointStorage.finishPendingSaves();
 		com.wwaypoints.client.LanWorldSession.begin(client);
 		String resolvedWorldId = WorldContextResolver.worldId(client);
 		serverTransferService.onWorldJoin(client);
@@ -460,7 +460,7 @@ public class WaypointsClient
 
 	public static void handleWorldDisconnect() {
 		saveWaypoints();
-		WaypointStorage.flushPendingSaves();
+		WaypointStorage.finishPendingSaves();
 		WaypointSharingService.get().onWorldDisconnect();
 		serverTransferService.onWorldDisconnect();
 		resetWorldState();
@@ -521,7 +521,7 @@ public class WaypointsClient
 		}
 		PartySyncService.get().beginDimensionChange();
 		saveWaypoints();
-		WaypointStorage.flushPendingSaves();
+		WaypointStorage.finishPendingSaves();
 		// A server transfer can reuse the same client level for a different save.
 		BlockModelHighlightGeometry.releaseWorldShapes();
 		currentWorldId = nextWorldId;

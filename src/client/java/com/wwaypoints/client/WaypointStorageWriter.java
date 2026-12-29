@@ -31,6 +31,12 @@ final class WaypointStorageWriter {
 	}
 
 	static synchronized boolean write(Path path, JsonObject root, BooleanSupplier current, Path replacementBackup) {
+		if (!replace(path, root, current, replacementBackup)) return false;
+		WaypointSaveQueue.written(path);
+		return true;
+	}
+
+	private static boolean replace(Path path, JsonObject root, BooleanSupplier current, Path replacementBackup) {
 		if (!current.getAsBoolean()) return false;
 		SaveMigration.ensureOldDataBackupIfNeeded();
 		Path tmp = path.resolveSibling(path.getFileName() + ".tmp");

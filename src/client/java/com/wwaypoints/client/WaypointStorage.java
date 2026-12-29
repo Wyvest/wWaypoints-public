@@ -790,6 +790,11 @@ public class WaypointStorage {
 		WaypointSaveQueue.flush();
 	}
 
+	/** For leaving a world: also retries saves that failed and tells the player if they fail again. */
+	public static boolean finishPendingSaves() {
+		return WaypointSaveQueue.finish();
+	}
+
 	/** Synchronous editor operations must confirm the replacement before navigating away. */
 	public static boolean trySaveDimension(String worldId, DimensionKey dimension, LoadResult data) {
 		return trySaveDimension(worldId, dimension, data, getActiveLocation());
@@ -821,11 +826,8 @@ public class WaypointStorage {
 			waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, waypointMenuNavStack));
 	}
 
-	static void writePrepared(PreparedSave save) {
-		if (save == null || save.path() == null || save.root() == null) {
-			return;
-		}
-		WaypointStorageWriter.write(save.path(), save.root());
+	static boolean writePrepared(PreparedSave save) {
+		return WaypointStorageWriter.write(save.path(), save.root());
 	}
 
 }

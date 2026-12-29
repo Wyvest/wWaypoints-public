@@ -13,6 +13,7 @@ public final class LiveBackupRestore {
     private static volatile long generation;
     private LiveBackupRestore() {}
     public static ModConfig reloadStores() {
+        WaypointSaveQueue.forgetFailedSaves();
         CustomIcons.invalidateAll();
         WaypointColors.reload();
         LabelPresetStore.clearCacheForFactoryReset();

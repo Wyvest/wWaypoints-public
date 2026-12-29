@@ -118,7 +118,8 @@ internal class ShareController(
         val folder = sharedFolder
         if (mode != ShareMode.MANAGE || loading || folder == null) return
         val latest = sharing.folderPeopleSnapshot(folder)
-        if (latest != null && (owner != latest.owner() || members != latest.members())) {
+        if (latest != null && (owner != latest.owner() || members != latest.members() ||
+                SharedFolderPeopleRoster.rolesChanged(members, memberPermissions, latest.memberPermissions()))) {
             owner = latest.owner()
             members = latest.members()
             memberPermissions = latest.memberPermissions()
@@ -396,8 +397,7 @@ internal class ShareController(
 
     fun memberCanEdit(username: String): Boolean {
         changes
-        pendingPermissionChanges[permissionKey(username)]?.let { return it }
-        return memberPermissions.entries.firstOrNull { it.key.equals(username, ignoreCase = true) }?.value ?: true
+        return SharedFolderPeopleRoster.canEdit(pendingPermissionChanges, memberPermissions, username)
     }
 
     fun setFolderPermission(username: String, edit: Boolean) {

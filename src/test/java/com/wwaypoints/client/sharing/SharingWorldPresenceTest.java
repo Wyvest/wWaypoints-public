@@ -162,9 +162,9 @@ class SharingWorldPresenceTest {
 	@Test void dimensionChangesAndInvalidContextsNeverCloseIt() {
 		Socket socket = connect(OLD);
 		for (int i = 0; i < 2_000; i++) {
-			// An invalid context only ticks; a dimension change only reports.
+			// An invalid context only ticks; a dimension change only reports, and is answered.
 			if (i % 2 == 0) assertTrue(presence.admitWorld(Assertions::unexpected));
-			else presence.report(token, place("home", "dim" + i, "i-" + i));
+			else acknowledge(socket, place("home", "dim" + i, "i-" + i));
 			now += 50;
 			socket.listener.onPing(socket, ByteBuffer.allocate(0));
 			live.tick(token);

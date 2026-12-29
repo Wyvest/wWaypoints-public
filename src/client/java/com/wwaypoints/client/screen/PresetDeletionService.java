@@ -315,6 +315,8 @@ final class PresetDeletionService {
 	}
 
 	static List<Path> waypointSaveFiles() {
+		// A save still waiting to be written would otherwise be read in its old state and then lost.
+		WaypointStorage.flushPendingSaves();
 		ArrayList<Path> out = new ArrayList<>();
 		Set<Path> seen = new HashSet<>();
 		for (Path root : List.of(ModPaths.worldsRootDir(), ModPaths.worldsDir(), ModPaths.baseDir())) {

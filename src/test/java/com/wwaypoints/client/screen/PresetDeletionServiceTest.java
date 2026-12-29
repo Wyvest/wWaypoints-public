@@ -176,6 +176,32 @@ class PresetDeletionServiceTest {
 		return composition;
 	}
 
+	@Test
+	void deletionWaitsForASaveThatIsStillBeingWritten() throws Exception {
+		LabelPreset deleted = LabelPresetStore.createFromBuiltIn("builtin.text", "Old");
+		LabelPreset replacement = LabelPresetStore.createFromBuiltIn("builtin.text", "New");
+		Path save = writeSave("Worlds/Singleplayer/Other/minecraft_overworld.json", deleted.id);
+		String newer = "{\"items\":[{\"name\":\"Just renamed\",\"label\":{\"preset\":\"" + deleted.id + "\"}}]}";
+		var enqueue = Class.forName("com.wwaypoints.client.WaypointSaveQueue").getDeclaredMethod("enqueueTask", Runnable.class);
+		enqueue.setAccessible(true);
+		enqueue.invoke(null, (Runnable)() -> {
+			try {
+				Thread.sleep(200);
+				Files.writeString(save, newer);
+			} catch (Exception failure) {
+				throw new IllegalStateException(failure);
+			}
+		});
+
+		PresetDeletionService.replacePresetReferencesInAllSaves(deleted, replacement);
+		com.wwaypoints.client.WaypointStorage.flushPendingSaves();
+
+		String saved = Files.readString(save);
+		assertTrue(saved.contains("Just renamed"));
+		assertTrue(saved.contains(replacement.id));
+		assertFalse(saved.contains(deleted.id));
+	}
+
 	private static LabelPreset keepOneRegularPreset() {
 		List<LabelPreset> regular = LabelPresetStore.myPresets().stream().filter(p -> !LabelPresetStore.isBlockOnlyPreset(p)).toList();
 		for (LabelPreset preset : regular.subList(1, regular.size())) {

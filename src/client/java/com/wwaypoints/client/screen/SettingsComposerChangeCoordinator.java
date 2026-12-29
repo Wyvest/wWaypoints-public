@@ -52,7 +52,7 @@ final class SettingsComposerChangeCoordinator {
 	}
 
 	static void save(SettingsScreen screen, ModConfig cfg, LabelComposition comp) {
-		history(screen, cfg).recordIfChanged(comp);
+		history(screen, cfg).recordIfChanged(SettingsComposerUndoModel.State.of(cfg, comp));
 		if (screen.detachedStylistActive()) {
 			screen.persistDetachedWaypointStyle(cfg, comp);
 		} else if (screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
@@ -78,23 +78,23 @@ final class SettingsComposerChangeCoordinator {
 
 	static void beginUndoTransaction(SettingsScreen screen, ModConfig cfg) {
 		LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
-		history(screen, cfg).beginTransaction(comp);
+		history(screen, cfg).beginTransaction(SettingsComposerUndoModel.State.of(cfg, comp));
 	}
 
 	static void endUndoTransaction(SettingsScreen screen, ModConfig cfg) {
 		LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
-		history(screen, cfg).endTransaction(comp);
+		history(screen, cfg).endTransaction(SettingsComposerUndoModel.State.of(cfg, comp));
 	}
 
 	static boolean undo(SettingsScreen screen, ModConfig cfg) {
 		if (cfg == null || cfg.defaultLabelComposition == null) {
 			return false;
 		}
-		LabelComposition previous = history(screen, cfg).undo(cfg.defaultLabelComposition);
+		var previous = history(screen, cfg).undo(SettingsComposerUndoModel.State.of(cfg, cfg.defaultLabelComposition));
 		if (previous == null) {
 			return false;
 		}
-		cfg.defaultLabelComposition = previous;
+		previous.applyTo(cfg);
 		if (screen.detachedStylistActive()) {
 			screen.persistDetachedWaypointStyle(cfg, cfg.defaultLabelComposition);
 		} else if (screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
@@ -109,11 +109,11 @@ final class SettingsComposerChangeCoordinator {
 		if (cfg == null || cfg.defaultLabelComposition == null) {
 			return false;
 		}
-		LabelComposition next = history(screen, cfg).redo(cfg.defaultLabelComposition);
+		var next = history(screen, cfg).redo(SettingsComposerUndoModel.State.of(cfg, cfg.defaultLabelComposition));
 		if (next == null) {
 			return false;
 		}
-		cfg.defaultLabelComposition = next;
+		next.applyTo(cfg);
 		if (screen.detachedStylistActive()) {
 			screen.persistDetachedWaypointStyle(cfg, cfg.defaultLabelComposition);
 		} else if (screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {

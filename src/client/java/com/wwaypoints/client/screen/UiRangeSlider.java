@@ -28,6 +28,8 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 	private final Supplier<Float> defaultStartGetter;
 	private final Supplier<Float> defaultEndGetter;
 
+	private Runnable onDragStart = () -> {};
+	private Runnable onDragEnd = () -> {};
 	private Handle draggingHandle;
 	/** The top of the track when the drag began. Following the moving value would shift it under a still pointer. */
 	private float dragMax;
@@ -83,6 +85,13 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 		this.messageSupplier = messageSupplier;
 		this.defaultStartGetter = defaultStartGetter;
 		this.defaultEndGetter = defaultEndGetter;
+	}
+
+	/** Lets the owner treat one drag as a single change. */
+	UiRangeSlider withLifecycle(Runnable onDragStart, Runnable onDragEnd) {
+		this.onDragStart = onDragStart;
+		this.onDragEnd = onDragEnd;
+		return this;
 	}
 
 	private float getStart() {
@@ -214,6 +223,7 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 			draggingHandle = null;
 			dragMax = sliderMax();
 			draggingHandle = pickHandle(event.x());
+			onDragStart.run();
 			applyDrag(event.x(), draggingHandle);
 			return true;
 		}
@@ -223,6 +233,7 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
 		if (event != null && event.button() == 0) {
+			if (draggingHandle != null) onDragEnd.run();
 			draggingHandle = null;
 		}
 		return super.mouseReleased(event);

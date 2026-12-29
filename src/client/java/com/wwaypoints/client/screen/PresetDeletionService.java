@@ -440,7 +440,17 @@ final class PresetDeletionService {
 			pristine += c.pristine();
 			customized += c.customized();
 		}
+		for (JsonElement el : compactClumps(obj)) {
+			ReferenceCounts c = countV10ItemReference(el, preset);
+			pristine += c.pristine();
+			customized += c.customized();
+		}
 		return new ReferenceCounts(pristine, customized);
+	}
+
+	/** Clumps saved in the compact form sit beside the items and carry the same label object. */
+	private static JsonArray compactClumps(JsonObject root) {
+		return root.has("v11Clumps") && root.get("v11Clumps").isJsonArray() ? root.getAsJsonArray("v11Clumps") : new JsonArray();
 	}
 
 	static ReferenceCounts countV10ItemReference(JsonElement el, LabelPreset preset) {
@@ -512,6 +522,9 @@ final class PresetDeletionService {
 			for (JsonElement el : obj.getAsJsonArray("items")) {
 				changed |= replaceV10ItemReference(el, deletedPreset, replacementPreset);
 			}
+		}
+		for (JsonElement el : compactClumps(obj)) {
+			changed |= replaceV10ItemReference(el, deletedPreset, replacementPreset);
 		}
 		if (obj.has("waypoints") && obj.get("waypoints").isJsonArray()) {
 			for (JsonElement el : obj.getAsJsonArray("waypoints")) {

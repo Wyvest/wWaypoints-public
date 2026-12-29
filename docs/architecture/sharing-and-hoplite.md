@@ -165,7 +165,8 @@ without a preflight GET.
 acknowledged base scoped to Party/context/dimension. Remote conflicts/deletions
 win; removed containers do not leak children. Revoked permission forbids rebase.
 `SharingWireJson` compares exact wire values so float widening cannot create edits.
-Acknowledgement records the sent payload, not subsequent local changes.
+Acknowledgement records the sent payload, not subsequent local changes. Until then the merge treats a remote
+value equal to an upload under way as this player's own, so an edit made after sending is newer, also when the reply is lost.
 
 Party edits have priority over scope-only hints. `PartyRefreshCoordinator` may
 overlap overdue reads with uploads but defers applying them until upload completion;

@@ -666,6 +666,15 @@ final class SharingApiClient {
 		PartyTimingDiagnostics.Stamp timing,
 		PartyWarpState warp
 	) {
+		/** The leader followed by everybody else, each once. */
+		List<String> roster() {
+			List<String> result = new ArrayList<>();
+			if (owner != null && !owner.isBlank()) result.add(owner);
+			for (String member : members) {
+				if (result.stream().noneMatch(value -> value.equalsIgnoreCase(member))) result.add(member);
+			}
+			return List.copyOf(result);
+		}
 	}
 
 	static final class SharingApiException extends RuntimeException {

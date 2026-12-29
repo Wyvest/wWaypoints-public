@@ -25,4 +25,17 @@ final class PartyFailureMessages {
 		return "Could not reach the Party Folder service.";
 	}
 
+	/** The backend's error code, or "" when the failure did not carry one. */
+	static String errorCode(Throwable error) {
+		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
+		return cause instanceof SharingApiClient.SharingApiException apiError && apiError.errorCode() != null
+			? apiError.errorCode() : "";
+	}
+
+	/** Whether the backend itself turned a write down. After a timeout (408) it may still have happened. */
+	static boolean refused(Throwable error) {
+		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
+		return cause instanceof SharingApiClient.SharingApiException apiError
+			&& apiError.statusCode() >= 400 && apiError.statusCode() < 500 && apiError.statusCode() != 408;
+	}
 }

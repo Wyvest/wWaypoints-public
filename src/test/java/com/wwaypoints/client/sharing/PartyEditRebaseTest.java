@@ -74,6 +74,61 @@ class PartyEditRebaseTest {
 	}
 
 	@Test
+	void anUploadWhoseAnswerNeverArrivedIsNotACompetingEdit() {
+		var edits = new PartyEditRebase();
+		JsonObject base = snapshot("waypoint", "friend"), sent = base.deepCopy();
+		item(sent, "waypoint").addProperty("name", "First");
+		add(sent, "added"); remove(sent, "friend");
+		JsonObject local = sent.deepCopy(), remote = sent.deepCopy();
+		item(local, "waypoint").addProperty("name", "Second");
+		item(local, "added").addProperty("name", "Renamed after sending");
+		add(remote, "from-friend");
+		edits.acknowledged("party", 1, base);
+		edits.sending(sent);
+		JsonObject merged = edits.rebase("party", 1, local, remote);
+		assertEquals("Second", item(merged, "waypoint").get("name").getAsString());
+		assertEquals("Renamed after sending", item(merged, "added").get("name").getAsString());
+		assertNotNull(item(merged, "from-friend"));
+		assertNull(item(merged, "friend"));
+		item(remote, "waypoint").addProperty("name", "Friend");
+		assertEquals("Friend", item(edits.rebase("party", 1, local, remote), "waypoint").get("name").getAsString(),
+			"A friend's later edit of the same field still wins");
+		assertEquals("Second", item(edits.rebase("party", 1, local, base), "waypoint").get("name").getAsString(),
+			"An upload that never arrived changes nothing");
+	}
+
+	@Test
+	void ownUploadIsRecognisedAfterMovesAndAcrossARetry() {
+		var edits = new PartyEditRebase();
+		JsonObject base = snapshot("left", "right", "waypoint");
+		folder(item(base, "left")); folder(item(base, "right"));
+		JsonObject first = base.deepCopy(), second = base.deepCopy();
+		move(first, "waypoint", "left"); move(second, "waypoint", "right");
+		edits.acknowledged("party", 1, base);
+		edits.sending(first);
+		edits.sending(second);
+		JsonObject merged = edits.rebase("party", 1, second, first);
+		assertEquals(Set.of("waypoint"), members(merged, "right"));
+		assertEquals(Set.of(), members(merged, "left"));
+	}
+
+	@Test
+	void refusedAndAcknowledgedUploadsStopCountingAsOwn() {
+		var edits = new PartyEditRebase();
+		JsonObject base = snapshot("waypoint"), sent = base.deepCopy(), local = base.deepCopy();
+		item(sent, "waypoint").addProperty("name", "First");
+		item(local, "waypoint").addProperty("name", "Second");
+		edits.acknowledged("party", 1, base);
+		edits.sending(sent);
+		edits.refused();
+		assertNull(edits.rebase("party", 1, local, sent), "The same name from a friend is a real conflict");
+		edits.sending(sent);
+		assertEquals(1, edits.checkpoint().sent().size());
+		edits.acknowledged("party", 1, sent);
+		assertTrue(edits.checkpoint().sent().isEmpty());
+	}
+
+	@Test
 	void remoteContainerDeletionDoesNotLeakLocallyAddedChildrenIntoRoot() {
 		JsonObject base = snapshot("folder");
 		folder(item(base, "folder"));

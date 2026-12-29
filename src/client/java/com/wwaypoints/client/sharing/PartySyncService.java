@@ -10,7 +10,6 @@ import net.minecraft.client.Minecraft;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 
 public final class PartySyncService {
@@ -467,7 +466,7 @@ public final class PartySyncService {
 					complete(client, callback, WaypointSharingService.Result.success("Party Folder started."));
 					return;
 				}
-				if (isApiError(error, "already_in_party")) {
+				if ("already_in_party".equals(PartyFailureMessages.errorCode(error))) {
 					recoverExistingParty(client, token, context, manager, folder, createdFolder, callback, error);
 					return;
 				}
@@ -549,7 +548,7 @@ public final class PartySyncService {
 			}
 			complete(client, callback, error == null
 				? WaypointSharingService.Result.success(username + " was invited to the party.")
-				: WaypointSharingService.Result.failure(message(error), errorCodeOf(error)));
+				: WaypointSharingService.Result.failure(message(error), PartyFailureMessages.errorCode(error)));
 		}));
 	}
 
@@ -601,7 +600,7 @@ public final class PartySyncService {
 			if (error == null) nextSyncAt = 0L;
 			complete(client, callback, error == null
 				? WaypointSharingService.Result.success(username + " now leads the Party Folder.")
-				: WaypointSharingService.Result.failure(message(error), errorCodeOf(error)));
+				: WaypointSharingService.Result.failure(message(error), PartyFailureMessages.errorCode(error)));
 		}));
 	}
 
@@ -678,7 +677,7 @@ public final class PartySyncService {
 		info = Info.fromApi(party, localFolderId);
 		com.wwaypoints.client.hoplite.HoplitePartyIntegration.backendPartyObserved(info, readRequest);
 		if (!"active".equals(party.status())) {
-			ensureLocalShell(party.owner(), combinedRoster(party), Info.logicalOwner(party));
+			ensureLocalShell(party.owner(), party.roster(), Info.logicalOwner(party));
 			info = Info.fromApi(party, localFolderId);
 			return;
 		}
@@ -759,6 +758,7 @@ public final class PartySyncService {
 		long uploadRequest = diagnostics.uploadId();
 		trace("upload_started", localRevision, uploadRequest, queuedMs, 0L);
 		uploads.consumed();
+		edits.sending(payload);
 		String expectedFolderId = localFolderId;
 		long expectedLifecycle = lifecycleGeneration;
 		PartyTimingDiagnostics.Upload upload = timing.begin(payload, queuedMs);
@@ -784,6 +784,7 @@ public final class PartySyncService {
 						refreshes.afterSuccessfulUpload();
 						publishQueued(client, token, context, System.currentTimeMillis());
 					}
+					if (PartyFailureMessages.refused(error)) edits.refused();
 					if (SharingRetryBackoff.rejectedBeforeCommit(error)) {
 						uploads.failed(error, System.currentTimeMillis());
 						refreshes.afterThrottledUpload();
@@ -839,15 +840,6 @@ public final class PartySyncService {
 		nextSyncAt = 0L;
 	}
 
-	private static List<String> combinedRoster(SharingApiClient.WaypointParty party) {
-		java.util.ArrayList<String> result = new java.util.ArrayList<>();
-		if (party.owner() != null && !party.owner().isBlank()) result.add(party.owner());
-		for (String member : party.members()) {
-			if (result.stream().noneMatch(value -> value.equalsIgnoreCase(member))) result.add(member);
-		}
-		return List.copyOf(result);
-	}
-
 	private void normalizeLocalPartyFolderName() {
 		Waypoint folder = localFolderId != null ? WaypointsClient.waypointManager.getById(localFolderId) : null;
 		if (folder != null && "Party Sync".equals(folder.getName())) folder.setName(DEFAULT_FOLDER_NAME);
@@ -885,18 +877,6 @@ public final class PartySyncService {
 	}
 
 	private static String message(Throwable error) { return PartyFailureMessages.message(error); }
-
-	/** The backend's error code, or "" when the failure did not carry one. */
-	static String errorCodeOf(Throwable error) {
-		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
-		return cause instanceof SharingApiClient.SharingApiException apiError && apiError.errorCode() != null
-			? apiError.errorCode() : "";
-	}
-
-	private static boolean isApiError(Throwable error, String code) {
-		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
-		return cause instanceof SharingApiClient.SharingApiException apiError && code.equals(apiError.errorCode());
-	}
 
 	private static <T> void complete(Minecraft client, Consumer<T> callback, T result) {
 		if (callback == null) return;

@@ -11,6 +11,17 @@ final class SharingWireJson {
 
 	static JsonObject copy(JsonObject value) { return JsonParser.parseString(value.toString()).getAsJsonObject(); }
 
+	/** Whether two folder snapshots hold the same waypoints, whoever edited them last. */
+	static boolean sameItems(JsonObject left, JsonObject right) {
+		return equivalent(withoutAttribution(left), withoutAttribution(right));
+	}
+
+	private static JsonObject withoutAttribution(JsonObject snapshot) {
+		JsonObject copy = snapshot.deepCopy();
+		for (JsonElement item : copy.getAsJsonArray("items")) item.getAsJsonObject().remove("sharingEdit");
+		return copy;
+	}
+
 	static boolean equivalent(JsonElement left, JsonElement right) {
 		if (left == right) return true;
 		if (left == null || right == null) return false;

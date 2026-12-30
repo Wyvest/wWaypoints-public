@@ -18,7 +18,7 @@ class HoplitePartyTransitionSequenceTest {
 		assertEquals("freeleader", HoplitePartyRosterSync.missingFolderMember(state.members(), "PaidAccount",
 			List.of("PaidAccount"), Map.of(), 100_000, 1_000).orElseThrow());
 		// The logical host is the backend invitation sender, even when a paid guest created it.
-		assertTrue(HoplitePartyRosterSync.invitationOwnerMatches("FreeLeader", state.leader(), 1, true));
+		assertTrue(HoplitePartyRosterSync.invitationOwnerMatches("FreeLeader", state.leader(), 1, state.members()));
 		assertTrue(HoplitePartyRosterSync.missingFolderMember(state.members(), "PaidAccount",
 			List.of("PaidAccount", "FreeLeader"), Map.of(), 100_000, 1_000).isEmpty());
 	}

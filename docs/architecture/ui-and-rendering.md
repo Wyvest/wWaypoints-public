@@ -153,7 +153,7 @@ Detached edits can create per-waypoint snapshots. Do not assume every preset pro
 
 Primary Label Stylist means `SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST` for global/default
 editing. Secondary Label Stylist means `SettingsScreen.waypointLabelStylist(...)` and
-`detachedStylistActive()` for a specific waypoint. Changes to preset application, colors, reset, block properties, preview, and undo must work in both modes.
+`detachedStylistActive()` for a specific waypoint. Changes to preset application, colors, reset, block properties, preview, and undo must work in both modes. `SettingsDetachedStylistBase` lets a synced change reach the open detached editor, except in layers the player changed.
 
 ## HUD label pipeline
 

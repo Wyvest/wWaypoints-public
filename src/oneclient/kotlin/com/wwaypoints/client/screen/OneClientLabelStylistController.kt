@@ -74,6 +74,7 @@ internal class LabelStylistController(parent: Screen?) : SettingsScreen(parent, 
      */
     fun finishWithoutNavigation() {
         val config = WaypointsClient.getConfig()
+        SettingsDetachedStylistState.takeOthersChanges(this, config)
         if (config != null && config.defaultLabelComposition != null && config.labelStylistCenterWhenDone) {
             val comp = config.defaultLabelComposition
             if (SettingsComposerTransformModel.centerCompositionBounds(

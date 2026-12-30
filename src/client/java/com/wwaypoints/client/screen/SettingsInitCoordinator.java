@@ -65,6 +65,7 @@ final class SettingsInitCoordinator {
 		screen.composerPropsDisclosureKeyByWidget.clear();
 		screen.composerPropsDisclosureKeyByRow.clear();
 		screen.composerPropsActiveDisclosureKey = null;
+		screen.unfinishedPresetRename = screen.embeddedPresetLibrary != null ? screen.embeddedPresetLibrary.openRename() : null;
 		screen.embeddedPresetLibrary = null;
 		screen.embeddedPresetMouseActive = false;
 		screen.settingsSearchBox = null;

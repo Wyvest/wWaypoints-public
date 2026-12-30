@@ -6,6 +6,29 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PartyLocalPresenceTest {
+	@Test void leavingThePartyStopsTheWatchOnce() {
+		var sent = new java.util.ArrayList<String>();
+		var presence = new PartyLocalPresence((token, names) -> sent.add(token + names));
+		presence.partyLeft();
+		assertEquals(List.of(), sent, "nobody was watched yet");
+		presence.watch("t", List.of("bob"));
+		presence.partyLeft();
+		presence.partyLeft();
+		assertEquals(List.of("t[bob]", "t[]"), sent);
+	}
+
+	@Test void aWorldChangeKeepsTheWatchAndSaysTheNamesAgain() {
+		var sent = new java.util.ArrayList<String>();
+		var presence = new PartyLocalPresence((token, names) -> sent.add(token + names));
+		presence.watch("t", List.of("bob"));
+		presence.watch("t", List.of("bob"));
+		assertEquals(List.of("t[bob]"), sent);
+		presence.reset();
+		assertEquals(List.of("t[bob]"), sent, "a reset is not a departure");
+		presence.watch("t", List.of("bob"));
+		assertEquals(List.of("t[bob]", "t[bob]"), sent);
+	}
+
 	@Test void transferGuardMatchesResolvedAccountAgainstNativeNickname() {
 		var presence = new PartyLocalPresence();
 		long generation = presence.select("cloud/party");

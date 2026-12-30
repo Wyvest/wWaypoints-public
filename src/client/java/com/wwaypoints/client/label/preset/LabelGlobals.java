@@ -1,5 +1,8 @@
 package com.wwaypoints.client.label.preset;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
 import com.wwaypoints.client.ModConfig;
 import java.util.Arrays;
 import net.fabricmc.api.EnvType;
@@ -7,6 +10,7 @@ import net.fabricmc.api.Environment;
 
 @Environment(EnvType.CLIENT)
 public final class LabelGlobals {
+	private static final Gson GSON = new GsonBuilder().serializeNulls().create();
 	public int formatVersion = 1;
 	public float totalScale = 1.0f;
 	public float labelContentScale = 1.0f;
@@ -124,6 +128,17 @@ public final class LabelGlobals {
 		g.scaleAnchorDistances = src.scaleAnchorDistances != null ? src.scaleAnchorDistances.clone() : DEFAULT_ANCHOR_DISTANCES.clone();
 		g.scaleAnchorSizes = src.scaleAnchorSizes != null ? src.scaleAnchorSizes.clone() : new int[]{26, 18, 11, 7, 5, 4, 4};
 		return g;
+	}
+
+	/** This draft with what someone else changed in {@code live} since {@code base}, except where the draft changed too. */
+	public static LabelGlobals withOthersChanges(LabelGlobals draft, LabelGlobals base, LabelGlobals live) {
+		JsonObject mine = GSON.toJsonTree(draft).getAsJsonObject();
+		JsonObject before = GSON.toJsonTree(base).getAsJsonObject();
+		JsonObject theirs = GSON.toJsonTree(live).getAsJsonObject();
+		for (String key : theirs.keySet()) {
+			if (mine.get(key).equals(before.get(key))) mine.add(key, theirs.get(key));
+		}
+		return GSON.fromJson(mine, LabelGlobals.class);
 	}
 
 	public static boolean equals(LabelGlobals a, LabelGlobals b) {

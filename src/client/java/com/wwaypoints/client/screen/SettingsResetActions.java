@@ -34,8 +34,14 @@ final class SettingsResetActions {
 	}
 
 	static Outcome resetSettings() {
-		WaypointsClient.resetConfigToDefaults();
-		return new Outcome(Component.literal("Settings reset to defaults. Saved data kept."), ChatFormatting.GREEN, true);
+		return settingsOutcome(WaypointsClient.resetConfigToDefaults());
+	}
+
+	static Outcome settingsOutcome(boolean saved) {
+		return saved
+			? new Outcome(Component.literal("Settings reset to defaults. Saved data kept."), ChatFormatting.GREEN, true)
+			: new Outcome(Component.literal("Settings reset until you close the game, but could not be saved. Check that the wwaypoints folder is writable."),
+				ChatFormatting.RED, false);
 	}
 
 	static Outcome factoryReset() {

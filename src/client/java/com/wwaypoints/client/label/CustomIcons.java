@@ -28,7 +28,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -56,7 +55,7 @@ public final class CustomIcons {
 	};
 
 	private static final FailedIcons FAILED = new FailedIcons();
-	private static final Map<String, Optional<URI>> URIS = new HashMap<>();
+	private static final Map<String, URI> URIS = new HashMap<>();
 
 	private CustomIcons() {
 	}
@@ -94,15 +93,15 @@ public final class CustomIcons {
 		return new int[]{f.width, f.height};
 	}
 
-	/** Location of the image file, for code that cannot use the registered texture; null if missing/unsupported. Cached until invalidated. */
+	/** Location of the image file, for code that cannot use the registered texture; null if missing/unsupported. Only found files are cached, so one added later shows up. */
 	public static URI uri(String filename) {
 		if (!CustomIconFiles.isLocalImageFilename(filename)) return null;
-		Optional<URI> uri = URIS.get(filename);
+		URI uri = URIS.get(filename);
 		if (uri == null) {
-			uri = Optional.ofNullable(findUri(filename));
-			URIS.put(filename, uri);
+			uri = findUri(filename);
+			if (uri != null) URIS.put(filename, uri);
 		}
-		return uri.orElse(null);
+		return uri;
 	}
 
 	private static URI findUri(String filename) {

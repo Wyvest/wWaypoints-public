@@ -161,10 +161,9 @@ replacement classes under `net.minecraft` can collide with other mods at load ti
 `GuiCompat` scopes logical mouse coordinates to each extractor call, and
 `TextureCompat` registers reloadable image providers.
 
-Current source-template/generator discrepancies: `RealmsMainScreenMixin`
-appears only in the client template, and Forge scissor
-gates differ between the two files. The generated descriptor wins; these are
-existing implementation gaps, not verified active hooks or corrections made by this audit.
+Current source-template/generator discrepancy: Forge scissor gates differ between the
+two files. The generated descriptor wins; this is an existing implementation gap, not a
+verified active hook or a correction made by this audit.
 
 ## Verification layers
 

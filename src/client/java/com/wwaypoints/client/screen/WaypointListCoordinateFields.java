@@ -298,6 +298,25 @@ final class WaypointListCoordinateFields {
 		return true;
 	}
 
+	/** Three complete coordinates in one field can only come from a paste, because the fields never hold a space. */
+	static boolean isCoordinateTriple(String value) {
+		if (!isCoordinatePasteText(value)) {
+			return false;
+		}
+		String[] parts = value.trim().split(" +");
+		if (parts.length != 3) {
+			return false;
+		}
+		try {
+			parseIntPart(parts[0]);
+			parseYPart(parts[1]);
+			parseIntPart(parts[2]);
+			return true;
+		} catch (NumberFormatException ignored) {
+			return false;
+		}
+	}
+
 	private static CoordinateFieldPaste parseCoordinateFieldPaste(WaypointListScreen screen, String text, EditBox focused) {
 		if (text == null || !isCoordinatePasteText(text)) {
 			return null;

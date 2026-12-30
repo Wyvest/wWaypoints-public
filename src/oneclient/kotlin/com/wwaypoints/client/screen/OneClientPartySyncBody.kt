@@ -230,11 +230,11 @@ private fun MemberRow(w: OneClientPartySyncWindow, person: PartyPeopleRoster.Per
     ) {
         if (!owned) return@PeopleRow
         if (FolderMemberControls.transferVisible(true, owned, false, person.pending(), HoplitePartyIntegration.managesLinkedParty())) {
-            TextButton("Transfer", { w.transfer(person.username()) }, size = ControlSize.Compact, enabled = !w.loading)
+            TextButton("Transfer", { w.confirmMember(PartyMemberAction.TRANSFER, person) }, size = ControlSize.Compact, enabled = !w.loading)
         }
         TextButton(
             if (person.pending()) "Cancel Invite" else "Remove", "trash",
-            { if (person.pending()) w.cancelInvite(person) else w.remove(person.username()) },
+            { w.confirmMember(if (person.pending()) PartyMemberAction.CANCEL_INVITE else PartyMemberAction.REMOVE, person) },
             size = ControlSize.Compact, style = ControlStyle.Danger, enabled = !w.loading,
         )
     }

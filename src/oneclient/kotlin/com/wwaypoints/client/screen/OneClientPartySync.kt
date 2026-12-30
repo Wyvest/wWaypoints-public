@@ -168,7 +168,19 @@ internal class OneClientPartySyncWindow(previousScreen: Screen?) :
         }
     }
 
-    fun cancelInvite(person: PartyPeopleRoster.Person) {
+    /** Asks before acting on a member, with the classic window's words and checks. */
+    fun confirmMember(action: PartyMemberAction, person: PartyPeopleRoster.Person) {
+        val asked = displayedParty
+        confirm = PartyConfirm(action.title(person.username()), action.message, action.label, "Back") {
+            if (!loading && !SharingAvailability.blocked() && PartyMemberAction.stillApplies(asked, party.snapshot())) when (action) {
+                PartyMemberAction.TRANSFER -> transfer(person.username())
+                PartyMemberAction.REMOVE -> remove(person.username())
+                PartyMemberAction.CANCEL_INVITE -> cancelInvite(person)
+            }
+        }
+    }
+
+    private fun cancelInvite(person: PartyPeopleRoster.Person) {
         val invitation = person.invitation()
         if (loading || invitation == null) return
         loading = true
@@ -183,9 +195,9 @@ internal class OneClientPartySyncWindow(previousScreen: Screen?) :
         }
     }
 
-    fun remove(username: String) = memberAction { party.removeMember(username, it) }
+    private fun remove(username: String) = memberAction { party.removeMember(username, it) }
 
-    fun transfer(username: String) = memberAction { party.transferOwnership(username, it) }
+    private fun transfer(username: String) = memberAction { party.transferOwnership(username, it) }
 
     private fun memberAction(call: (java.util.function.Consumer<WaypointSharingService.Result<String>>) -> Unit) {
         if (loading) return

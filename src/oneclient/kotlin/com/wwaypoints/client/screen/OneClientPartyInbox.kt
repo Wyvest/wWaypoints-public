@@ -46,12 +46,15 @@ private const val INBOX_BLOCKED = "Sharing requests cannot be accepted, declined
 internal class OneClientPartyInboxWindow(previousScreen: Screen?, private val dimensionKey: String) :
     OneClientPartyWindow("Sharing Requests", previousScreen, "bell") {
     private val sharing = WaypointSharingService.get()
+    private val inbox = SharingInboxItems()
     private var items by mutableStateOf(load())
     private var status by mutableStateOf("")
 
     /** Classic order: incoming first, then outgoing, otherwise as the service lists them. */
-    private fun load(): List<Invitation> =
-        sharing.invitations(dimensionKey).sortedByDescending { it.incoming() }
+    private fun load(): List<Invitation> {
+        inbox.update(sharing.invitations(dimensionKey))
+        return inbox.items()
+    }
 
     private fun reload() { items = load() }
 
@@ -72,8 +75,7 @@ internal class OneClientPartyInboxWindow(previousScreen: Screen?, private val di
 
     override fun onTick() {
         if (SharingAvailability.outdated()) return
-        val time = System.currentTimeMillis()
-        if (items.any { it.expired(time) }) reload()
+        if (inbox.update(sharing.invitations(dimensionKey))) items = inbox.items()
     }
 
     private fun respond(invitation: Invitation, accept: Boolean) {

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -52,6 +53,17 @@ class ScreenPopupHostLifecycleContractTest {
 		int detached = source.indexOf("popupAttached = false;", removed);
 		assertTrue(added >= 0 && added < attached);
 		assertTrue(removed >= 0 && removed < detached);
+	}
+
+	@Test
+	void droppedFilesReachTheHostedPopupOnceAndNeverItsParent() throws IOException {
+		String source = Files.readString(HOST);
+		int start = source.indexOf("public void onFilesDrop(List<Path> paths) {");
+		assertTrue(start >= 0, "A hosted icon picker never hears about dropped files");
+		String method = source.substring(start, source.indexOf("@Override", start));
+		assertTrue(method.contains("popup.onFilesDrop(paths);"));
+		assertEquals(source.indexOf(".onFilesDrop("), source.lastIndexOf(".onFilesDrop("));
+		assertFalse(method.contains("parent"));
 	}
 
 	@Test

@@ -28,6 +28,7 @@ import java.util.concurrent.Executor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -409,6 +410,103 @@ class SharingAuthServiceTest {
 		assertEquals("", service.sessionToken());
 		assertEquals(SharingAuthService.Status.ERROR, service.snapshot().status());
 		assertEquals("Sign in to Minecraft, then try sharing again.", service.snapshot().message());
+	}
+
+	private static final SharingAuthService.LocalAccount ALEX = new SharingAuthService.LocalAccount("Alex", "id-alex");
+	private static final SharingAuthService.LocalAccount STEVE = new SharingAuthService.LocalAccount("Steve", "id-steve");
+
+	private SharingAuthService savedSessionService(RecordingHttpClient http,
+		java.util.function.Supplier<SharingAuthService.LocalAccount> player) {
+		PatreonAuthStore store = new PatreonAuthStore(tempDir.resolve("saved.json"));
+		assertTrue(store.saveToken(TOKEN));
+		return new SharingAuthService(http, store, uri -> { }, player);
+	}
+
+	private static HttpResponse<String> sessionOf(String username) {
+		return response(200, session(false, "").replace("\"minecraft_username\":\"\"", "\"minecraft_username\":\"" + username + "\""));
+	}
+
+	@Test void messagesForThePreviousPlayerAreNeverShownToTheNextOne() {
+		RecordingHttpClient http = new RecordingHttpClient();
+		var check = new CompletableFuture<HttpResponse<String>>();
+		http.enqueue(check);
+		SharingAuthService service = savedSessionService(http, () -> STEVE);
+		ClientMessageService messages = ClientMessageService.get();
+		messages.reset();
+		try {
+			service.ensureValidated(null);
+			messages.selectAccount(service.sessionToken());
+			messages.deliver(new ClientMessage("b".repeat(32), ClientMessage.Kind.NORMAL, "For Alex", "Private"));
+			assertEquals(TOKEN, service.sessionToken(), "The saved session stays available to the check itself");
+			assertEquals("", service.verifiedSessionToken());
+			assertTrue(messages.hasWaiting());
+			assertNull(messages.next(service));
+			check.complete(sessionOf("Alex"));
+			assertEquals("", service.verifiedSessionToken());
+			assertNull(messages.next(service));
+			messages.selectAccount(service.sessionToken());
+			assertFalse(messages.hasWaiting(), "The next player starts with an empty queue");
+		} finally { messages.reset(); }
+	}
+
+	@Test void messagesPushedDuringTheCheckAppearOnceItSucceedsAndStayDuringRefreshes() {
+		RecordingHttpClient http = new RecordingHttpClient();
+		var check = new CompletableFuture<HttpResponse<String>>();
+		http.enqueue(check);
+		SharingAuthService service = savedSessionService(http, () -> ALEX);
+		ClientMessageService messages = ClientMessageService.get();
+		messages.reset();
+		try {
+			service.ensureValidated(null);
+			messages.selectAccount(service.sessionToken());
+			var message = new ClientMessage("c".repeat(32), ClientMessage.Kind.NORMAL, "Notice", "Text");
+			messages.deliver(message);
+			assertNull(messages.next(service));
+			check.complete(sessionOf("Alex"));
+			assertEquals(TOKEN, service.verifiedSessionToken());
+			assertEquals(message, messages.next(service));
+			http.enqueue(CompletableFuture.completedFuture(response(503, "{}")));
+			service.requestRevalidation();
+			service.ensureValidated(null);
+			assertEquals(TOKEN, service.verifiedSessionToken(), "A failed refresh does not unverify the player");
+			assertEquals(message, messages.next(service));
+		} finally { messages.reset(); }
+	}
+
+	@Test void changingTheMinecraftAccountWhileRunningWithdrawsTheOldSessionAtOnce() {
+		RecordingHttpClient http = new RecordingHttpClient();
+		http.enqueue(CompletableFuture.completedFuture(sessionOf("Alex")));
+		var player = new java.util.concurrent.atomic.AtomicReference<>(ALEX);
+		SharingAuthService service = savedSessionService(http, player::get);
+		service.ensureValidated(null);
+		assertEquals(TOKEN, service.verifiedSessionToken());
+		player.set(STEVE);
+		assertEquals("", service.verifiedSessionToken());
+	}
+
+	@Test void aFailedFirstCheckIsRepeatedAFewTimesWithoutPolling() throws Exception {
+		RecordingHttpClient http = new RecordingHttpClient();
+		SharingAuthService service = savedSessionService(http, () -> ALEX);
+		var retryAt = SharingAuthService.class.getDeclaredField("savedSessionRetryAt");
+		retryAt.setAccessible(true);
+		for (int attempt = 1; attempt <= 4; attempt++) {
+			http.enqueue(CompletableFuture.completedFuture(response(503, "{}")));
+			for (int tick = 0; tick < 100; tick++) service.ensureValidated(null);
+			assertEquals(attempt, http.requests().size());
+			assertEquals(SharingAuthService.Status.ERROR, service.snapshot().status());
+			assertEquals(TOKEN, service.sessionToken(), "A failed check never signs the player out");
+			if (attempt == 4) assertEquals(0L, retryAt.getLong(service), "Three repeats at most");
+			else {
+				assertTrue(retryAt.getLong(service) > System.currentTimeMillis() + 25_000L);
+				retryAt.setLong(service, 1L);
+			}
+		}
+		http.enqueue(CompletableFuture.completedFuture(sessionOf("Alex")));
+		service.requestRevalidation();
+		service.ensureValidated(null);
+		assertEquals(TOKEN, service.verifiedSessionToken(), "An account event still repairs it");
+		for (int tick = 0; tick < 100; tick++) service.ensureValidated(null);
+		assertEquals(5, http.requests().size());
 	}
 
 	private SharingAuthService signedInService(RecordingHttpClient http) {

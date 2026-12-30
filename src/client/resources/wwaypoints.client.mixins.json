@@ -63,8 +63,10 @@
     "VanillaSneakOptionMixin",
     "VanillaSneakHoldMixin",
     "PlayerToggleSneakSecondaryUseMixin",
-    //? if >=26.2
-    "RealmsMainScreenMixin",
+    //? if >=26.2 {
+    "RealmsServerListMixin",
+    "RealmsServerMixin",
+    //?}
     //? if >=1.21.11 {
     "RenderSetupAccessor",
     "RenderSetupTextureBindingAccessor",

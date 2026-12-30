@@ -84,7 +84,7 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	int listH;
 	float screenScale = 1.0f;
 	EditBox renameBox;
-	final InlineRenameDraft renameDraft = new InlineRenameDraft();
+	InlineRenameDraft renameDraft = new InlineRenameDraft();
 	EditBox createNameBox;
 	EditBox duplicateNameBox;
 	String editingPresetId;

@@ -9,6 +9,7 @@ import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointLabelPresetService;
 import com.wwaypoints.client.label.compose.IconElement;
+import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
@@ -32,9 +33,7 @@ final class WaypointListStylistPresetActions {
 		if (pos == null) {
 			pos = BlockPos.ZERO;
 		}
-		String name = screen.nameField != null && screen.nameField.getValue() != null && !screen.nameField.getValue().isBlank()
-			? screen.nameField.getValue().trim()
-			: "New Waypoint";
+		String name = draftWaypointName(screen.nameField != null ? screen.nameField.getValue() : null);
 		Waypoint waypoint = new Waypoint("create-draft", pos, name, screen.currentColorRgb, WaypointListIconDropdownState.currentBlockIconId(screen), false, Waypoint.Type.NORMAL);
 		waypoint.setColorHsv(screen.currentHueDeg, screen.currentSaturation, screen.currentValue);
 		waypoint.setDisplayMode(screen.getCurrentEditDisplayMode());
@@ -54,23 +53,42 @@ final class WaypointListStylistPresetActions {
 		return waypoint;
 	}
 
+	private static String draftWaypointName(String typedName) {
+		return typedName != null && !typedName.isBlank() ? typedName.trim() : "New Waypoint";
+	}
+
+	/** What the Stylist left on the temporary waypoint. A missing layout or globals means "follow the preset". */
+	record StylistDraft(String name, boolean recolored, LabelComposition composition, LabelGlobals globals, boolean labelTouched) {
+		static StylistDraft of(Waypoint waypoint, String typedName, int formRgb, LabelPreset sourcePreset) {
+			LabelComposition composition = LabelCompositions.deepCopy(waypoint.getLabelComposition());
+			LabelGlobals globals = LabelGlobals.copy(waypoint.getLabelGlobals());
+			boolean touched = sourcePreset == null
+				? composition != null || globals != null
+				: (composition != null && !LabelCompositions.equals(composition, sourcePreset.composition))
+					|| (globals != null && !LabelGlobals.equals(globals, sourcePreset.globals));
+			// An untouched name keeps the field as typed, so an empty field stays empty.
+			String name = draftWaypointName(typedName).equals(waypoint.getName()) ? typedName : waypoint.getName();
+			return new StylistDraft(name, waypoint.getColor() != (formRgb & 0xFFFFFF), composition, globals, touched);
+		}
+	}
+
 	static void copyDraftStylistWaypoint(WaypointListScreen screen, Waypoint waypoint) {
 		if (waypoint == null) {
 			return;
 		}
-		if (waypoint.getLabelComposition() != null) {
-			screen.createDraftComposition = LabelCompositions.deepCopy(waypoint.getLabelComposition());
-		}
-		if (waypoint.getLabelGlobals() != null) {
-			screen.createDraftGlobals = LabelGlobals.copy(waypoint.getLabelGlobals());
-		}
 		LabelPreset sourcePreset = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
-		if (sourcePreset == null) {
-			screen.createDraftLabelTouched = screen.createDraftComposition != null || screen.createDraftGlobals != null;
-		} else {
-			screen.createDraftLabelTouched = (screen.createDraftComposition != null && !LabelCompositions.equals(screen.createDraftComposition, sourcePreset.composition))
-				|| (screen.createDraftGlobals != null && !LabelGlobals.equals(screen.createDraftGlobals, sourcePreset.globals));
+		String typedName = screen.nameField != null ? screen.nameField.getValue() : null;
+		StylistDraft draft = StylistDraft.of(waypoint, typedName, screen.currentColorRgb, sourcePreset);
+		if (screen.nameField != null && !java.util.Objects.equals(draft.name(), typedName)) {
+			screen.nameField.setValue(draft.name() != null ? draft.name() : "");
 		}
+		if (draft.recolored()) {
+			WaypointListColorPickerController.setCurrentHsv(screen, waypoint.getHueDeg(), waypoint.getSaturation(), waypoint.getValue(), false);
+			WaypointListColorPickerController.syncHexFieldToCurrentColor(screen);
+		}
+		screen.createDraftComposition = draft.composition();
+		screen.createDraftGlobals = draft.globals();
+		screen.createDraftLabelTouched = draft.labelTouched();
 		WaypointCreationStyle d = screen.createDraftStyle();
 		if (d != null) {
 			d.labelType = Waypoint.LabelType.STYLIST;

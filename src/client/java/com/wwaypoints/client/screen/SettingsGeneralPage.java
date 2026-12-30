@@ -49,7 +49,7 @@ final class SettingsGeneralPage {
 			if (cfg.useBlockModel == v) {
 				return;
 			}
-			SettingsConfigUndoModel.push(screen, cfg);
+			SettingsConfigUndoModel.push(screen, cfg, SettingsConfigUndoModel.Setting.USE_BLOCK_MODEL);
 			SettingsGeneralChanges.useBlockModel(v);
 		}, true);
 	}

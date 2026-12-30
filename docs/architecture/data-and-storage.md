@@ -49,10 +49,17 @@ and saves/flushes during location transitions, disconnect, and shutdown.
 Editor dimension selection and projected render dimensions are separate from the player's
 current dimension; inspect `WaypointDimensionProjectionService` when changing that behavior.
 
-`RealmConnectionContext` supports selected Realm identity across address changes.
-The generated mixin descriptor currently omits `RealmsMainScreenMixin`, despite the source
-descriptor listing it; do not assume selected-name capture is active in packaged clients.
-Without captured context, resolution falls back to the available server name/address.
+Folder names lose spaces, punctuation and non-Latin letters. `WaypointSaveSeparation` runs on join
+and acts only if another existing world needs the same folder. The joining world then gets
+`<shared name>-<hash>` with a full copy, or an empty folder if nobody has played it yet. The shared
+folder stays untouched and belongs to the last world without a folder of its own.
+The lookup finds an existing separate folder first; the world ID and older read locations do not change.
+
+Realm folders and world IDs use the Realm name, so they survive address changes. From 26.2,
+`RealmConnectionContext` also knows the Realm ID behind a connection (`RealmsServerMixin`) and the
+player's Realm list (`RealmsServerListMixin`). A Realm gets a separate copy the same way only when
+that list has another Realm with the same folder name. The world ID used for sharing stays the same.
+Older versions do not recognize Realms and store them by address like servers.
 `LanWorldSession` pins a profile for the connection; `LanWorldIdentity` combines advertised
 host information with a biome-seed fingerprint through 26.3. From 26.4 the login
 packet omits that seed. The advertised host and world name identify the profile,
@@ -78,6 +85,9 @@ Ambiguous copies of the same host/seed require explicit profile selection.
 Capitalized `Worlds` is current; lowercase `worlds`, flat files, and older world folders
 remain migration/read locations. Stable paths, IDs, JSON keys, and mod identity are contracts.
 `WaypointStoragePaths` handles dimension names and migration candidates, including custom dimensions.
+Custom IDs that differ only in `:`, `/` and `_` give the same file name. If the server announces two such
+dimensions, `WaypointDimensionSeparation` gives the one being loaded `<shared name>-<hash>.json` with a
+copy of the shared file. Vanilla dimensions and the last remaining custom one keep the shared name.
 
 ## Storage boundary and recovery
 
@@ -101,6 +111,8 @@ from unreadable ones. `WaypointFileEdit` compares the destination's original con
 under the writer lock before a copy or import can replace it. Selection, history and
 navigation change only after a confirmed write.
 `AtomicJsonFile` provides shared atomic replacement for other owned JSON stores.
+A missing settings, preset or template file loads as new, because players delete it to reset the mod.
+Its leftover `.bak` is first renamed to `<file>.<time>.bak`, which nothing overwrites.
 `SaveMigration` preserves a safety copy in `wwaypoints_old` before large legacy migrations.
 
 The current dimension schema is `wwaypoints.dimension`:

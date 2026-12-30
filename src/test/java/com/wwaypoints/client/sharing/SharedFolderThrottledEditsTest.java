@@ -58,18 +58,34 @@ class SharedFolderThrottledEditsTest {
 	}
 
 	@Test
-	void normalConflictsKeepExistingBehaviorButPostThrottleConflictsRebase() {
+	void ordinaryConflictsKeepSeparateLocalChanges() {
 		var edits = new SharedFolderThrottledEdits();
 		edits.acknowledged("folder", 1, snapshot());
 		var conflict = new SharingApiClient.SharingApiException(409, "revision_conflict");
 		assertFalse(edits.failed("folder", conflict));
-		assertNull(edits.rebase("folder", 1, snapshot("local"), snapshot("remote")));
+		assertNotNull(item(edits.rebase("folder", 1, snapshot("local"), snapshot("remote")), "local"));
 		assertFalse(edits.failed("folder", new SharingApiClient.SharingApiException(503, "unavailable", 2_000)),
 			"An ambiguous failure must continue to authoritative refresh instead of directly retrying the write");
-		assertFalse(edits.failed("folder", conflict));
-		assertNotNull(item(edits.rebase("folder", 1, snapshot("local"), snapshot("remote")), "local"));
 		edits.settled("folder");
-		assertNull(edits.rebase("folder", 1, snapshot("local"), snapshot("remote")));
+		assertNotNull(item(edits.rebase("folder", 1, snapshot("local"), snapshot("remote")), "local"));
+		assertNull(edits.rebase("folder", 2, snapshot("local"), snapshot("remote")), "Never merge against another revision");
+	}
+
+	@Test
+	void unsafeCloudFolderIsNeverMerged() {
+		var edits = new SharedFolderThrottledEdits();
+		edits.acknowledged("folder", 1, snapshot());
+		assertNull(edits.rebase("folder", 1, snapshot("local"), new JsonObject()));
+	}
+
+	@Test
+	void leavingTheWorldKeepsAcknowledgedTreesButNotThrottling() {
+		var edits = new SharedFolderThrottledEdits();
+		edits.acknowledged("folder", 1, snapshot());
+		edits.throttled("gone");
+		edits.leftWorld();
+		assertFalse(edits.unresolved("gone", 1, () -> fail("No notice for another world")));
+		assertNotNull(edits.rebase("folder", 1, snapshot("local"), snapshot("remote")));
 	}
 
 	@Test

@@ -45,6 +45,10 @@ final class ImportExportDataService {
 	}
 
 	static int applyImportSingleWorldOverrideCurrent(JsonObject world) {
+		return applyImportSingleWorldOverrideCurrent(world, new WorldCopyReport(world));
+	}
+
+	static int applyImportSingleWorldOverrideCurrent(JsonObject world, WorldCopyReport report) {
 		String currentWorldId = WaypointsClient.getCurrentWorldId();
 		if (currentWorldId == null || currentWorldId.isBlank() || world == null) {
 			return -1;
@@ -71,6 +75,7 @@ final class ImportExportDataService {
 			}
 			var edit = WaypointFileEdit.begin(currentWorldId, dimId, WaypointStorage.getActiveLocation());
 			if (edit == null || !writeCopiedDimension(dimId, normalized, edit, WaypointFileEdit.CopyMode.REPLACE)) return -1;
+			report.imported(rawDimId);
 		}
 		return imported;
 	}
@@ -108,6 +113,10 @@ final class ImportExportDataService {
 	}
 
 	static int applyImportSingleWorldAddToCurrent(JsonObject world, MergeConflictPolicy policy) {
+		return applyImportSingleWorldAddToCurrent(world, policy, new WorldCopyReport(world));
+	}
+
+	static int applyImportSingleWorldAddToCurrent(JsonObject world, MergeConflictPolicy policy, WorldCopyReport report) {
 		String currentWorldId = WaypointsClient.getCurrentWorldId();
 		if (currentWorldId == null || currentWorldId.isBlank() || world == null) {
 			return -1;
@@ -172,7 +181,10 @@ final class ImportExportDataService {
 				importedKept.add(copy);
 			}
 
-			if (importedKept.isEmpty()) continue;
+			if (importedKept.isEmpty()) {
+				report.unchanged(rawDimId);
+				continue;
+			}
 			if (policy == MergeConflictPolicy.OVERRIDE_CONFLICTS && !conflictPositions.isEmpty()) {
 				JsonArray keptExisting = new JsonArray();
 				for (JsonElement el : existingArr) {
@@ -233,6 +245,7 @@ final class ImportExportDataService {
 			cleanupGroupMembers(existingRoot);
 
 			if (!writeCopiedDimension(dimId, existingRoot, edit, WaypointFileEdit.CopyMode.MERGE)) return -1;
+			report.imported(rawDimId);
 		}
 		return importedCount;
 	}

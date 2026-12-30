@@ -175,6 +175,8 @@ public final class WaypointOverlayLabelRenderer {
 
 	/** Labels gathered by the last {@link #render}, nearest first, including those off screen. */
 	public static List<VisibleWaypoint> visibleWaypoints() {
+		// The world or server policy can change between the tick that last checked them and this call.
+		if (!isCurrent(visibleLevel, Minecraft.getInstance().level)) return List.of();
 		if (visibleList == null) {
 			visibleList = snapshot(tmpWaypoints, tmpWorldX, tmpWorldY, tmpWorldZ, tmpAlpha, visibleCount, WaypointsClient.getConfig());
 		}

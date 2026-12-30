@@ -3,6 +3,7 @@ package com.wwaypoints.client.sharing;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.wwaypoints.client.WaypointSharingCodec;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -34,6 +35,18 @@ final class PartyDimensionSnapshots {
 		return remembered == null ? new View(folderShell(template), 0L, 0L, "", null)
 			: new View(remembered.payload().deepCopy(), remembered.contextEpoch(), remembered.revision(), remembered.hash(), remembered.edits());
 	}
+
+	/** The dimensions holding edits to {@code partyId} that the backend has not acknowledged. */
+	Map<String, View> unsent(String partyId) {
+		Map<String, View> result = new HashMap<>();
+		byDimension.forEach((dimension, view) -> {
+			if (view.edits() != null && view.edits().partyId().equals(partyId)
+				&& !WaypointSharingCodec.hash(view.payload()).equals(view.hash())) result.put(dimension, view);
+		});
+		return result;
+	}
+
+	void put(String dimension, View view) { byDimension.put(dimension, view); }
 
 	record View(JsonObject payload, long contextEpoch, long revision, String hash, PartyEditRebase.Checkpoint edits) { }
 

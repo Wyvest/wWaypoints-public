@@ -50,4 +50,13 @@ class SharingContextResolverTest {
 		assertFalse(SharingContextResolver.isLocalAddress("hoplite.gg"));
 		assertFalse(SharingContextResolver.isLocalAddress("8.8.8.8:25565"));
 	}
+
+	@Test
+	void neverReusesAnAnswerForAnotherDimensionOrWorld() {
+		String overworld = SharingContextResolver.place("server", "minecraft:overworld");
+		assertTrue(SharingContextResolver.reusable(overworld, SharingContextResolver.place("server", "minecraft:overworld"), 0L));
+		assertFalse(SharingContextResolver.reusable(overworld, SharingContextResolver.place("server", "minecraft:the_nether"), 0L));
+		assertFalse(SharingContextResolver.reusable(overworld, SharingContextResolver.place("other", "minecraft:overworld"), 0L));
+		assertFalse(SharingContextResolver.reusable(overworld, overworld, 50L));
+	}
 }

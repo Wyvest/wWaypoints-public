@@ -8,6 +8,11 @@ final class SharingToastService {
 	private SharingToastService() {
 	}
 
+	static void acceptedWaypointsArrived(String sender) {
+		show("accepted-waypoints", UiToast.Icon.INVITATION, UiToast.Level.GOOD, "Waypoints added",
+			"The waypoints you accepted from " + (sender == null || sender.isBlank() ? "a player" : sender) + " are here now.");
+	}
+
 	static void folderInvited(String owner) {
 		show("invitations", UiToast.Icon.INVITATION, UiToast.Level.GOOD, "Shared folder invitation", owner + " has invited you to a shared folder.");
 	}
@@ -18,6 +23,10 @@ final class SharingToastService {
 
 	static void folderSyncPaused() {
 		show("folder-sync", UiToast.Icon.FOLDER, UiToast.Level.WARN, "Shared folder sync paused", "Local edits were kept. Export a copy before rejoining this folder.");
+	}
+
+	static void folderCopyKept(String name) {
+		show("folder-sync", UiToast.Icon.FOLDER, UiToast.Level.GOOD, "Your own copy was kept", "It is now called \"" + name + "\".");
 	}
 
 	static void partyDisbanded(String owner) {

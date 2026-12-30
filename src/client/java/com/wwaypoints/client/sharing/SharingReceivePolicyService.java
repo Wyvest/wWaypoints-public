@@ -16,7 +16,7 @@ public final class SharingReceivePolicyService {
 
 	/** Share pending drafts across inline and popup editors without persisting account credentials. */
 	public static SharingReceivePolicyEditor editor() {
-		String token = SharingAuthService.get().sessionToken();
+		String token = SharingAuthService.get().verifiedSessionToken();
 		long restore = com.wwaypoints.client.LiveBackupRestore.generation();
 		if (editor == null || !editorToken.equals(token) || editorRestore != restore) {
 			editorToken = token;
@@ -38,7 +38,7 @@ public final class SharingReceivePolicyService {
 	private final SharingHttpTransport transport = SharingHttpTransport.production(
 		SharingBackend.endpoint("/api/v1/sharing/"));
 	private final Gson gson = new Gson();
-	private final String token = SharingAuthService.get().sessionToken();
+	private final String token = SharingAuthService.get().verifiedSessionToken();
 
 	public CompletableFuture<SharingReceivePolicy> load() {
 		return request("receive-policy", "GET", null).thenApply(this::policy);
@@ -79,7 +79,7 @@ public final class SharingReceivePolicyService {
 	}
 
 	private boolean currentAccount() {
-		return !token.isBlank() && token.equals(SharingAuthService.get().sessionToken());
+		return !token.isBlank() && token.equals(SharingAuthService.get().verifiedSessionToken());
 	}
 
 	public static String errorMessage(Throwable error) {

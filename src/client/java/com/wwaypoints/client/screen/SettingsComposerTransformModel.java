@@ -292,12 +292,10 @@ final class SettingsComposerTransformModel {
 				return;
 			}
 			if (affectsX && screen.composerResizeStartHalfW > 1.0E-3F) {
-				fX = (float)(signX * curOffX) / screen.composerResizeStartHalfW;
-				fX = Mth.clamp(fX, 0.05F, 16.0F);
+				fX = sideResizeFactor(screen.composerResizeStartHalfW, signX, screen.composerResizeOutX * startProj, curOffX);
 			}
 			if (affectsY && screen.composerResizeStartHalfH > 1.0E-3F) {
-				fY = (float)(signY * curOffY) / screen.composerResizeStartHalfH;
-				fY = Mth.clamp(fY, 0.05F, 16.0F);
+				fY = sideResizeFactor(screen.composerResizeStartHalfH, signY, screen.composerResizeOutY * startProj, curOffY);
 			}
 			// Map screen-axis factors to un-rotated scaleX/scaleY based on rotation.
 			// For 90Ã‚Â°/270Ã‚Â°, the rotated bbox swaps axes: screen-X stretches un-rotated Y and vice versa.
@@ -322,6 +320,11 @@ final class SettingsComposerTransformModel {
 			screen.composerClampElementOffsets(cfg, comp, kindx);
 		}
 		SettingsComposerCanvasViewport.computeElementRects(screen, cfg, comp);
+	}
+
+	/** The handle sits outside the shape, so only the pointer's movement since the press may resize it. */
+	static float sideResizeFactor(float startHalf, int sign, double pressOffset, double pointerOffset) {
+		return Mth.clamp((float)((startHalf + sign * (pointerOffset - pressOffset)) / startHalf), 0.05F, 16.0F);
 	}
 
 	static int[] marqueeRect(SettingsScreen screen) {

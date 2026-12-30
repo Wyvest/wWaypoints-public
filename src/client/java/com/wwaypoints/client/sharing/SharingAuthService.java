@@ -24,6 +24,8 @@ public final class SharingAuthService {
 	private static final URI UNLINK_URI = SharingBackend.endpoint("/api/v1/oauth/patreon/unlink");
 	private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(12);
 	private static final long BROWSER_WAIT_MS = TimeUnit.MINUTES.toMillis(2);
+	private static final int MAX_SAVED_SESSION_RETRIES = 3;
+	private static final long SAVED_SESSION_RETRY_MS = 30_000L;
 	private static final class InstanceHolder {
 		private static final SharingAuthService INSTANCE = new SharingAuthService(
 			HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).followRedirects(HttpClient.Redirect.NEVER).build(),
@@ -45,12 +47,25 @@ public final class SharingAuthService {
 	private String observedMinecraftUsername = "";
 	private volatile PatreonTransition patreonTransition = PatreonTransition.NONE;
 	private volatile long browserWaitUntil;
+	private final java.util.function.Supplier<LocalAccount> localAccount;
+	/** Checks of a saved session that failed before it was ever verified, and when to try the next. */
+	private int savedSessionFailures;
+	private long savedSessionRetryAt;
+
+	/** The player signed in to Minecraft now, who may differ from the one a saved session belongs to. */
+	record LocalAccount(String username, String profileId) { }
 
 	SharingAuthService(HttpClient httpClient, PatreonAuthStore authStore) {
 		this(httpClient, authStore, uri -> Util.getPlatform().openUri(uri));
 	}
 
 	SharingAuthService(HttpClient httpClient, PatreonAuthStore authStore, java.util.function.Consumer<URI> browserOpener) {
+		this(httpClient, authStore, browserOpener, SharingAuthService::minecraftAccount);
+	}
+
+	SharingAuthService(HttpClient httpClient, PatreonAuthStore authStore, java.util.function.Consumer<URI> browserOpener,
+		java.util.function.Supplier<LocalAccount> localAccount) {
+		this.localAccount = Objects.requireNonNull(localAccount);
 		this.httpClient = Objects.requireNonNull(httpClient);
 		this.authStore = Objects.requireNonNull(authStore);
 		this.browserOpener = Objects.requireNonNull(browserOpener);
@@ -84,6 +99,17 @@ public final class SharingAuthService {
 	String activityAccount() { return verifiedActivityAccount; }
 
 	/**
+	 * The session once the backend has confirmed that it belongs to the player signed in to
+	 * Minecraft now, otherwise empty. A saved session may be another player's, so nothing that
+	 * was sent to its owner may be shown before then. A refresh for the same player keeps it.
+	 */
+	public String verifiedSessionToken() {
+		String token = sessionToken;
+		String verified = verifiedActivityAccount;
+		return !verified.isEmpty() && verified.equals(localAccount.get().profileId()) ? token : "";
+	}
+
+	/**
 	 * Why a backend request cannot be made yet, or null when it can. Background
 	 * work just waits for the launch check; something a person asked for says so.
 	 */
@@ -100,6 +126,10 @@ public final class SharingAuthService {
 		String localUsername = currentMinecraftUsername();
 		if (!localUsername.isEmpty() && !localUsername.equalsIgnoreCase(observedMinecraftUsername)) {
 			observedMinecraftUsername = localUsername;
+			validationRequested = true;
+		}
+		if (savedSessionRetryAt != 0L && System.currentTimeMillis() >= savedSessionRetryAt) {
+			savedSessionRetryAt = 0L;
 			validationRequested = true;
 		}
 		if (validationStarted || !validationRequested) {
@@ -465,11 +495,11 @@ public final class SharingAuthService {
 		backgroundValidation = false;
 		patreonTransition = PatreonTransition.NONE;
 		clearBrowserWait();
-		var client = Minecraft.getInstance();
-		var user = client != null ? client.getUser() : null;
+		LocalAccount local = localAccount.get();
 		observedMinecraftUsername = currentMinecraftUsername();
-		verifiedActivityAccount = user != null && user.getProfileId() != null
-			&& snapshot.minecraftUsername().equalsIgnoreCase(user.getName()) ? user.getProfileId().toString() : "";
+		verifiedActivityAccount = snapshot.minecraftUsername().equalsIgnoreCase(local.username()) ? local.profileId() : "";
+		savedSessionFailures = 0;
+		savedSessionRetryAt = 0L;
 		if (!background || !previous.equals(snapshot)) notifyChanged(onChanged);
 	}
 
@@ -572,6 +602,10 @@ public final class SharingAuthService {
 				current.minecraftUsername(), "Membership could not be refreshed. Free sharing remains available; refresh access to retry.")
 			: accountSnapshot(Status.ERROR, message);
 		backgroundValidation = false;
+		// Messages and invitations wait for this check, so a failed one is repeated a few times
+		// instead of leaving them waiting for the next account event.
+		if (!sessionToken.isEmpty() && verifiedSessionToken().isEmpty() && savedSessionFailures < MAX_SAVED_SESSION_RETRIES)
+			savedSessionRetryAt = System.currentTimeMillis() + (SAVED_SESSION_RETRY_MS << savedSessionFailures++);
 		notifyChanged(onChanged);
 	}
 
@@ -583,9 +617,13 @@ public final class SharingAuthService {
 		authStore.clear();
 	}
 
-	private static String currentMinecraftUsername() {
+	private String currentMinecraftUsername() { return sanitizeUsername(localAccount.get().username()); }
+
+	private static LocalAccount minecraftAccount() {
 		Minecraft minecraft = Minecraft.getInstance();
-		return minecraft != null && minecraft.getUser() != null ? sanitizeUsername(minecraft.getUser().getName()) : "";
+		var user = minecraft != null ? minecraft.getUser() : null;
+		if (user == null) return new LocalAccount("", "");
+		return new LocalAccount(user.getName(), user.getProfileId() != null ? user.getProfileId().toString() : "");
 	}
 
 	private static String sanitizeUsername(String username) {

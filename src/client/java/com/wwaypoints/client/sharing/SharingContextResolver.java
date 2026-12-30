@@ -25,11 +25,13 @@ final class SharingContextResolver {
 	 * Resolving walks the tab list and the level's entities, builds a sorted name
 	 * list and hashes the world, and several services each resolve once per tick,
 	 * so the same answer was computed more than once for the same tick. One tick
-	 * is 50ms; nothing this describes, a world, a dimension or who is visible,
-	 * can change meaningfully inside that window.
+	 * is 50ms; who is visible cannot change meaningfully inside that window. The
+	 * waypoint menu can switch the dimension inside it, and an answer for the
+	 * previous one would put that dimension's Party Folder into this one.
 	 */
 	private static final long MEMO_MS = 50L;
 	private static SharingWorldContext memo;
+	private static String memoPlace;
 	private static long memoAt;
 
 	static synchronized SharingWorldContext resolve(Minecraft client) {
@@ -40,7 +42,8 @@ final class SharingContextResolver {
 			memo = null;
 		}
 		long now = System.currentTimeMillis();
-		if (memo != null && now - memoAt < MEMO_MS) return memo;
+		String place = place(WaypointsClient.getCurrentWorldId(), WaypointsClient.getActiveDimensionId());
+		if (memo != null && reusable(memoPlace, place, now - memoAt)) return memo;
 		EssentialSharingContextResolver.Identity essential = EssentialSharingContextResolver.resolve(client);
 		String serverKey;
 		String worldKey;
@@ -55,8 +58,15 @@ final class SharingContextResolver {
 		if (serverKey == null || worldKey == null) return null;
 		memo = new SharingWorldContext(serverKey, worldKey, WaypointsClient.getActiveDimensionId(), instanceKey,
 			visiblePlayers(client));
+		memoPlace = place;
 		memoAt = now;
 		return memo;
+	}
+
+	static String place(String worldId, String dimensionId) { return worldId + "\u0000" + dimensionId; }
+
+	static boolean reusable(String resolvedPlace, String place, long ageMs) {
+		return ageMs < MEMO_MS && place.equals(resolvedPlace);
 	}
 
 	static synchronized void reset() {

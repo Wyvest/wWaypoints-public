@@ -258,7 +258,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		return iconFor(v) != null || textureIconFor(v) != null;
 	}
 
-	private boolean isMenuOpen() {
+	boolean isMenuOpen() {
 		return openMenu != null && openMenu.owner == this;
 	}
 
@@ -287,7 +287,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		setOpenMenu(new OpenMenu<>(this, getX(), placement.top(), getWidth(), placement.rowHeight(), placement.rows(), scroll), true);
 	}
 
-	private void closeMenu() {
+	void closeMenu() {
 		if (isMenuOpen()) {
 			closeOpenMenuWithAnimationSetting();
 		}

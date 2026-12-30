@@ -25,6 +25,7 @@ public final class WaypointSharingService {
 	private final SharingApiClient api = new SharingApiClient();
 	private final SharingAccountStream stream = new SharingAccountStream(auth);
 	private final SharingStateStore state = new SharingStateStore();
+	private final AcceptedWaypoints acceptedWaypoints = new AcceptedWaypoints();
 	private final SharingUploadSchedule uploads = new SharingUploadSchedule();
 	private final SharedFolderUploadWork folderWork = new SharedFolderUploadWork();
 	private final SharedFolderThrottledEdits folderEdits = new SharedFolderThrottledEdits();
@@ -74,7 +75,7 @@ public final class WaypointSharingService {
 		SharingApiClient.invalidateRequests();
 		folderRefreshAfterUpload = false;
 		folderPolicies.clear();
-		folderEdits.clear(); folderWork.dirty.clear();
+		folderEdits.leftWorld(); folderWork.dirty.clear();
 		itemLimits.clear();
 		permissions.clear();
 		uploads.consumed();
@@ -96,10 +97,11 @@ public final class WaypointSharingService {
 		ClientActivityReporter.get().pause();
 		SharingApiClient.invalidateRequests();
 		SharingWorldContext disconnectContext = lastContext;
+		if (ServerFeaturePolicy.allowsMod()) PartySyncService.get().beforeWorldDisconnect(disconnectContext);
 		lifecycleGeneration++;
 		folderRefreshAfterUpload = false;
 		folderPolicies.clear();
-		folderEdits.clear(); folderWork.dirty.clear();
+		folderEdits.leftWorld(); folderWork.dirty.clear();
 		itemLimits.clear();
 		permissions.clear();
 		uploads.consumed();
@@ -492,11 +494,26 @@ public final class WaypointSharingService {
 			complete(client, callback, Result.failure("Waiting for the previous Party Folder to close."));
 			return;
 		}
-		api.respondInvitation(token, invitation.id(), invitation.type().apiName(), accept).whenComplete((ignored, error) -> {
+		boolean waypoints = invitation.type() == InvitationType.WAYPOINTS;
+		if (waypoints && accept && !WaypointSharingSafety.acceptsIncoming(invitation.payload())) {
+			complete(client, callback, Result.failure("Those waypoints could not be imported."));
+			return;
+		}
+		SharingWorldContext place = waypoints && accept ? context(client) : null;
+		if (waypoints && accept && place == null) {
+			complete(client, callback, Result.failure("Sharing is unavailable right now."));
+			return;
+		}
+		if (waypoints && accept) acceptedWaypoints.sending(auth.snapshot().minecraftUsername(), place, invitation);
+		else if (waypoints) acceptedWaypoints.forget(invitation.id());
+		api.respondInvitation(token, invitation.id(), invitation.type().apiName(), accept).whenComplete((ignored, answer) -> {
 			Runnable finish = () -> {
+				Throwable error = waypoints && accept ? acceptedWaypoints.answered(invitation.id(), answer) : answer;
 				boolean partyCurrent = attempt == null || party.finishInvitationAcceptance(attempt);
-				if (!partyCurrent || generation != lifecycleGeneration || !token.equals(auth.sessionToken())) {
-					if (callback != null) callback.accept(Result.failure("The party, world or Minecraft account changed while the request was pending."));
+				if (!partyCurrent || generation != lifecycleGeneration || !token.equals(auth.sessionToken())
+					|| waypoints && accept && !acceptedWaypoints.belongsTo(invitation.id(), context(client))) {
+					if (callback != null) callback.accept(Result.failure(acceptedWaypoints.waiting(invitation.id()) ? AcceptedWaypoints.WAITING
+						: "The party, world or Minecraft account changed while the request was pending."));
 					return;
 				}
 				finishInvitationResponse(invitation, accept, callback, error);
@@ -508,9 +525,10 @@ public final class WaypointSharingService {
 
 	private void finishInvitationResponse(Invitation invitation, boolean accept, Consumer<Result<String>> callback, Throwable error) {
 		if (error != null) {
-			if (callback != null) callback.accept(Result.failure(message(error)));
+			if (callback != null) callback.accept(Result.failure(acceptedWaypoints.waiting(invitation.id()) ? AcceptedWaypoints.WAITING : message(error)));
 			return;
 		}
+		acceptedWaypoints.forget(invitation.id());
 		if (accept && invitation.type() == InvitationType.WAYPOINTS) {
 			Waypoint imported = WaypointSharingCodec.importOneTime(
 				WaypointsClient.waypointManager, invitation.payload(), invitation.id());
@@ -603,7 +621,7 @@ public final class WaypointSharingService {
 			SharingApiClient.invalidateRequests();
 			folderRefreshAfterUpload = false;
 			folderPolicies.clear();
-			folderEdits.clear(); folderWork.dirty.clear();
+			folderEdits.leftWorld(); folderWork.dirty.clear();
 			itemLimits.clear();
 			permissions.clear();
 			folderPeople.clear();
@@ -648,6 +666,11 @@ public final class WaypointSharingService {
 		List<Invitation> freshIncoming = SharingInvitationNotifications.markNewIncoming(
 			invitations, notifiedIncomingInvitations, System.currentTimeMillis());
 		SharingToastService.invitationsReceived(freshIncoming);
+		for (Invitation accepted : acceptedWaypoints.waitingAt(auth.snapshot().minecraftUsername(), lastContext)) {
+			respondToInvitation(accepted, true, result -> {
+				if (result.successful()) SharingToastService.acceptedWaypointsArrived(accepted.sender());
+			});
+		}
 	}
 
 	private static String invitationContextKey(SharingWorldContext context) {
@@ -667,6 +690,7 @@ public final class WaypointSharingService {
 			SharingStateStore.FolderState local = state.get(remote.folderId());
 			if (!sameContext(context, remote)) continue;
 			if (local == null || remote.revision() >= local.revision()) itemLimits.observe(remote.folderId(), remote.folder());
+			boolean rejoined = !permissions.known(remote.folderId());
 			boolean permissionChanged = permissions.update(remote.folderId(), remote.canEdit());
 			if (local != null) permissions.lock(WaypointsClient.waypointManager, local.localFolderId(), remote.canEdit());
 			if (local != null && !context.dimensionKey().equals(local.dimensionKey())) {
@@ -684,7 +708,13 @@ public final class WaypointSharingService {
 				continue;
 			}
 			if (local != null && remote.revision() < local.revision()) continue;
-			if (!remote.canEdit() || permissionChanged && !remote.owned()) {
+			if (local == null) {
+				String kept = SharedFolderKeptCopies.setAside(WaypointsClient.waypointManager, state,
+					PartySyncService.get().transientWaypointIds(), remote.folder());
+				if (kept != null) SharingToastService.folderCopyKept(kept);
+			}
+			if (!remote.canEdit() || permissionChanged && !remote.owned()
+				&& !(rejoined && folderEdits.resumes(WaypointsClient.waypointManager, local, remote))) {
 				folderEdits.remove(remote.folderId());
 				SharedFolderPermissions.reconcile(WaypointsClient.waypointManager, state, remote, local, context.dimensionKey());
 				SharingStateStore.FolderState reconciled = state.get(remote.folderId());
@@ -734,7 +764,10 @@ public final class WaypointSharingService {
 			if (remote.revision() > local.revision()) {
 				if (localChanged && folderEdits.unresolved(remote.folderId(), local.revision(), SharingToastService::folderSyncPaused)) continue;
 				JsonObject rebased = localChanged ? folderEdits.rebase(remote.folderId(), local.revision(), snapshot, remote.folder()) : null;
-				if (rebased != null && !WaypointSharingSafety.acceptsIncoming(rebased)) continue;
+				if (rebased != null && !WaypointSharingSafety.acceptsIncoming(rebased)) {
+					folderEdits.paused(remote.folderId(), SharingToastService::folderSyncPaused);
+					continue;
+				}
 				String localFolderId = WaypointSharingCodec.replaceSharedFolder(
 					WaypointsClient.waypointManager,
 					local.localFolderId(),

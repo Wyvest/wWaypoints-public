@@ -101,6 +101,7 @@ final class SettingsComposerCanvasViewport {
 
 	static boolean hitLabelHeightGuide(SettingsScreen screen, ModConfig cfg, double mouseX, double mouseY) {
 		return SettingsComposerCanvasModel.hitLabelHeightGuide(
+			screen.composerCenterGuides,
 			innerContains(screen, mouseX, mouseY),
 			labelHeightGuideY(screen, cfg),
 			mouseY,

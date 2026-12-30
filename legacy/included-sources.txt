@@ -191,6 +191,7 @@ com/wwaypoints/client/hoplite/HopliteBackendActions.java
 com/wwaypoints/client/hoplite/HopliteChatCommandErrors.java
 com/wwaypoints/client/hoplite/HopliteChatListParser.java
 com/wwaypoints/client/hoplite/HopliteChatListScan.java
+com/wwaypoints/client/hoplite/HopliteHeldInvitation.java
 com/wwaypoints/client/hoplite/HopliteMenuScan.java
 com/wwaypoints/client/hoplite/HopliteMenuTitles.java
 com/wwaypoints/client/hoplite/HopliteNetwork.java
@@ -689,6 +690,7 @@ com/wwaypoints/client/screen/WaypointUndoHistoryStore.java
 com/wwaypoints/client/screen/WaypointUndoSnapshotService.java
 com/wwaypoints/client/screen/WaypointUndoStackModel.java
 com/wwaypoints/client/screen/WaypointWorldBlockIconLookup.java
+com/wwaypoints/client/sharing/AcceptedWaypoints.java
 com/wwaypoints/client/sharing/ClientActivityCadence.java
 com/wwaypoints/client/sharing/ClientActivityReporter.java
 com/wwaypoints/client/sharing/ClientMessage.java
@@ -713,6 +715,7 @@ com/wwaypoints/client/sharing/PartySharingAvailability.java
 com/wwaypoints/client/sharing/PartySyncDiagnostics.java
 com/wwaypoints/client/sharing/PartySyncService.java
 com/wwaypoints/client/sharing/PartyTimingDiagnostics.java
+com/wwaypoints/client/sharing/PartyUnsentEdits.java
 com/wwaypoints/client/sharing/PartyWarpClock.java
 com/wwaypoints/client/sharing/PartyWarpService.java
 com/wwaypoints/client/sharing/PartyWarpState.java
@@ -858,3 +861,15 @@ com/wwaypoints/client/sharing/SharingPresenceWithdrawal.java
 com/wwaypoints/client/sharing/SharingWorldPresence.java
 com/wwaypoints/importers/xaero/XaeroImportPositions.java
 com/wwaypoints/importers/xaero/XaeroImportTarget.java
+com/wwaypoints/client/screen/IconCatalog.java
+com/wwaypoints/client/screen/PartyMemberAction.java
+com/wwaypoints/client/screen/PresetRename.java
+com/wwaypoints/client/screen/SharingInboxItems.java
+com/wwaypoints/client/screen/TemplateRename.java
+com/wwaypoints/client/screen/WaypointCoordinateEdits.java
+com/wwaypoints/client/screen/WaypointListCoordinateDraft.java
+com/wwaypoints/client/screen/WorldCopyReport.java
+com/wwaypoints/client/WaypointDimensionSeparation.java
+com/wwaypoints/client/WaypointSaveSeparation.java
+com/wwaypoints/client/screen/SettingsDetachedStylistBase.java
+com/wwaypoints/client/sharing/SharedFolderKeptCopies.java

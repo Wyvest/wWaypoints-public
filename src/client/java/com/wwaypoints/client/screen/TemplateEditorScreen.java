@@ -746,24 +746,22 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	}
 
 	private void commitInlineRename() {
-		if (editingTemplateName == null || renameBox == null) {
-			editingTemplateName = null;
-			renameBox = null;
-			return;
-		}
+		if (saveInlineRename()) this.init();
+	}
+
+	private boolean saveInlineRename() {
 		String oldName = editingTemplateName;
-		String value = renameBox.getValue() != null ? renameBox.getValue().trim() : "";
+		EditBox box = renameBox;
 		editingTemplateName = null;
 		renameBox = null;
-		if (!value.isEmpty()) {
-			String savedName = WaypointTemplates.renameTemplate(oldName, value);
+		if (oldName == null || box == null) return false;
+		TemplateRename rename = TemplateRename.save(oldName, box.getValue());
+		if (rename != null) {
 			templates = new ArrayList<>(WaypointTemplates.all());
-			if (savedName != null) {
-				selectTemplateByName(savedName);
-				if (!savedName.equals(value)) showStatusToast("Renamed to " + savedName);
-			}
+			selectTemplateByName(rename.savedName());
+			showStatusToast(rename.notice());
 		}
-		this.init();
+		return true;
 	}
 
 	private void cancelInlineRename() {
@@ -919,6 +917,8 @@ public final class TemplateEditorScreen extends com.wwaypoints.client.compat.Com
 	}
 
 	private void closeScreen() {
+		// A name typed in a row that was scrolled out of view is still open here.
+		saveInlineRename();
 		Minecraft mc = Minecraft.getInstance();
 		if (mc != null) {
 			ScreenPopupHost.closeTo(parent);

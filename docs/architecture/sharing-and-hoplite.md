@@ -28,7 +28,9 @@ policy gate. Screens present service snapshots, not authoritative permissions.
 Minecraft ownership is proven through Mojang; `PatreonAuthStore` stores only the backend's opaque session.
 Patreon linking validates ticketed links on the selected backend, rebasing legacy production links.
 Waiting screens can request fresh tickets; unlink confirms in-game and uses the verified bearer, without browser cookies.
-Validation is initial, explicit or event-driven; obsolete async generations fail.
+Validation is initial, explicit or event-driven; obsolete async generations fail. A saved session may be another player's:
+the socket opens with it, but preset invitations, operator messages and receive policies wait for
+`verifiedSessionToken`. Only a failed first check repeats by itself, three times at most.
 `SharingAccountStream` routes the `client` channel to account revalidation and
 offer invalidation. `SharingLiveConnection` connects to `/api/v3/stream` and
 consumes refresh signals, full operator messages and pace frames; every route is
@@ -111,6 +113,8 @@ Quotes share bounded admission and recheck account/location/cooldown at start.
 Waiting does not spend attempts or replace consent. Transport never replays writes;
 explicit retries reuse unresolved sends, completed plans cannot redispatch, and
 accepted deliveries become independent local copies after acknowledgement.
+`AcceptedWaypoints` holds an acceptance whose answer never arrived, for this session only,
+and finishes it when the same account is back in the same dimension.
 
 `PresetSharingService` sends immutable snapshots to exact accounts independently of worlds.
 Sending requires sender OR recipient membership, or the backend trial; free recipients can accept.
@@ -144,7 +148,8 @@ never grant guest editing. Roots remain unlocked: Viewer access is permission
 state, not a persisted lock. `WaypointListMutationPolicy` gates list/map mutations
 and destinations, while the backend must enforce permission with revision writes.
 Owners manage access and invitations; accepted Editors can edit while the owner
-is offline. Leaving or stopping sharing retains the local tree.
+is offline. Leaving or stopping sharing retains the local tree. `SharedFolderKeptCopies` gives edited
+retained waypoints new IDs before a join would write over them; an untouched copy becomes the shared folder again.
 `SharedFolderItemLimits` caps uploads at 100 records including containers; clumps
 count once. Oversized existing trees may strictly shrink without truncation.
 Party/one-time limits are separate. `CloudFoldersScreen` reads owned metadata and the backend ownership quota on demand.
@@ -160,15 +165,17 @@ without a preflight GET.
 acknowledged base scoped to Party/context/dimension. Remote conflicts/deletions
 win; removed containers do not leak children. Revoked permission forbids rebase.
 `SharingWireJson` compares exact wire values so float widening cannot create edits.
-Acknowledgement records the sent payload, not subsequent local changes.
+Acknowledgement records the sent payload, not subsequent local changes. Until then the merge treats a remote
+value equal to an upload under way as this player's own, so an edit made after sending is newer, also when the reply is lost.
 
 Party edits have priority over scope-only hints. `PartyRefreshCoordinator` may
 overlap overdue reads with uploads but defers applying them until upload completion;
 stale reads cannot roll back acknowledged edits. Conflicts and uncertain writes
 require fresh reconciliation. Durable reads wait for upload completion.
-`SharedFolderThrottledEdits` preserves safe delayed edits using an acknowledged
-tree; a hash alone cannot reconstruct a missing base after reconnect, so unresolved
-changes remain local with export/rejoin feedback.
+`SharedFolderThrottledEdits` merges unsent edits with newer cloud revisions using the acknowledged
+tree, which survives leaving a world but not a restart. A rejoining Editor resumes edits at an unchanged
+revision without it. A hash cannot reconstruct a missing base, so throttled changes then remain
+local with export/rejoin feedback, and otherwise the newer cloud tree wins.
 `SharingHttpTransport` provides bounded decoding, opportunistic gzip, account-scoped
 ETag caching and `SharingRetryBackoff` cooldowns. Only validated 304 responses reuse
 cached data. Deliberate POST actions bypass existing background cooldowns at both
@@ -213,7 +220,8 @@ verified participants afterward; logical ownership does not establish accepted m
 Missing capabilities fail closed. Paid accepted participants can sponsor editing;
 native invite/remove/transfer/leave/disband controls still follow confirmed Hoplite
 roles when cloud editing is unavailable. Managed Party invitations are reconciled
-by integration rather than shown in the ordinary Sharing Requests inbox.
+by integration rather than shown in the ordinary Sharing Requests inbox. They are accepted from the
+confirmed leader, or as the only one waiting from a confirmed member (nicknames need a proven account).
 
 `HopliteBackendActions` bounds automatic writes per meaningful context and rejects
 old action tickets. Leadership transfer promotes natively, then reconciles the
@@ -225,7 +233,8 @@ until pending acceptance/creation and remote cleanup settle.
 `PartyDimensionSnapshots` retains each viewed dimension's pending tree and merge
 base; switching invalidates old callbacks and requires a destination read before
 upload. Network-wide identity survives lobby/dimension changes; process-local trees
-are recovered from authoritative state after full lifecycle resets. Party data
+are recovered from authoritative state after full lifecycle resets. A disconnect first sends a waiting edit;
+`PartyUnsentEdits` keeps unconfirmed ones in memory, merged back only for the same verified account, Party, network and context with edit access. A departure or a different Party retires them. Party data
 must never enter waypoint files: `TransientWaypointFilter` removes the root,
 descendants, backing maps and external container references from save snapshots.
 

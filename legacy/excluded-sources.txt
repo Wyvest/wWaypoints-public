@@ -37,7 +37,8 @@ com/wwaypoints/client/mixin/NickHiderPlayerInfoMixin.java
 com/wwaypoints/client/mixin/NickHiderPlayerNameMixin.java
 com/wwaypoints/client/mixin/NickHiderTabNameMixin.java
 com/wwaypoints/client/mixin/PlayerToggleSneakSecondaryUseMixin.java
-com/wwaypoints/client/mixin/RealmsMainScreenMixin.java
+com/wwaypoints/client/mixin/RealmsServerListMixin.java
+com/wwaypoints/client/mixin/RealmsServerMixin.java
 com/wwaypoints/client/mixin/RenderSetupAccessor.java
 com/wwaypoints/client/mixin/RenderSetupTextureBindingAccessor.java
 com/wwaypoints/client/mixin/RenderTypeAccessor.java

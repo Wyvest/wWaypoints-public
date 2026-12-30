@@ -10,7 +10,6 @@ import net.minecraft.client.Minecraft;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 
 public final class PartySyncService {
@@ -30,6 +29,7 @@ public final class PartySyncService {
 	private final NativePartyCleanup nativeCleanup = new NativePartyCleanup();
 	private final PartyDimensionSnapshots dimensionSnapshots = new PartyDimensionSnapshots();
 	private final PartyEditRebase edits = new PartyEditRebase();
+	private final PartyUnsentEdits unsentEdits = new PartyUnsentEdits();
 	private SharingApiClient.WaypointParty latestParty;
 	private String knownPartyServerKey = "";
 	private long lifecycleGeneration;
@@ -110,7 +110,7 @@ public final class PartySyncService {
 		SharingWorldContext context = SharingContextResolver.resolve(client);
 		Info departed = info.localOnly() || context != null && com.wwaypoints.client.hoplite.HopliteNetwork.sameNetwork(knownPartyServerKey, context.serverKey()) ? info : Info.none();
 		nativeCleanup.confirmed(nativeAccount(), context, departed, disband);
-		clearLocalFolder();
+		clearLocalFolder(); unsentEdits.clear();
 		onWorldJoin();
 		complete(client, callback, WaypointSharingService.Result.success(disband ? "Party disbanded." : "You left the party."));
 	}
@@ -180,8 +180,26 @@ public final class PartySyncService {
 		updatePending = false;
 	}
 
+	/** Sends edits still waiting for their batch while the backend has this player on the network. */
+	void beforeWorldDisconnect(SharingWorldContext place) {
+		String token = auth.verifiedSessionToken();
+		if (place == null || token.isEmpty() || updatePending || refreshBeforeUpload || !uploads.pending() || !localPartyEditable()) return;
+		JsonObject payload = WaypointSharingCodec.snapshotFolder(WaypointsClient.waypointManager, localFolderId);
+		if (!WaypointSharingCodec.hash(payload).equals(localPayloadHash)) publish(Minecraft.getInstance(), token, place, latestParty, payload);
+	}
+
 	void onWorldDisconnect() {
+		// Whatever the backend has not confirmed waits in memory for the same Party to return.
+		if (latestParty != null && info.canEdit() && localFolderId != null && WaypointsClient.waypointManager.getById(localFolderId) != null) {
+			rememberDimension(WaypointSharingCodec.snapshotFolder(WaypointsClient.waypointManager, localFolderId));
+			unsentEdits.keep(auth.activityAccount(), latestParty, dimensionSnapshots);
+		}
 		onWorldJoin();
+	}
+
+	private void rememberDimension(JsonObject snapshot) {
+		dimensionSnapshots.remember(WaypointsClient.getActiveDimensionId(), snapshot,
+			localContextEpoch, localRevision, localPayloadHash, edits.checkpoint());
 	}
 
 	void onAuthUnavailable() {
@@ -213,10 +231,7 @@ public final class PartySyncService {
 		Waypoint folder = localFolderId == null ? null : WaypointsClient.waypointManager.getById(localFolderId);
 		dimensionSwitchSnapshot = info.present() && folder != null
 			? WaypointSharingCodec.snapshotFolder(WaypointsClient.waypointManager, localFolderId) : null;
-		if (dimensionSwitchSnapshot != null) {
-			dimensionSnapshots.remember(WaypointsClient.getActiveDimensionId(), dimensionSwitchSnapshot,
-				localContextEpoch, localRevision, localPayloadHash, edits.checkpoint());
-		}
+		if (dimensionSwitchSnapshot != null) rememberDimension(dimensionSwitchSnapshot);
 		// A menu-only dimension change has no world-disconnect event. Old requests
 		// must not acknowledge or import a different dimension into this manager.
 		lifecycleGeneration++;
@@ -235,11 +250,20 @@ public final class PartySyncService {
 		JsonObject template = dimensionSwitchSnapshot != null ? dimensionSwitchSnapshot
 			: latestParty != null ? latestParty.folder() : null;
 		PartyDimensionSnapshots.View view = dimensionSnapshots.restoreView(WaypointsClient.getActiveDimensionId(), template);
-		JsonObject snapshot = view.payload();
 		dimensionSwitchSnapshot = null;
-		if (snapshot == null) { localFolderId = null; refreshTransientIds(); nextSyncAt = 0L; return; }
-		String imported = WaypointSharingCodec.replaceSharedFolder(WaypointsClient.waypointManager, null, snapshot);
-		if (imported == null) { nextSyncAt = 0L; return; }
+		if (view.payload() == null) { localFolderId = null; refreshTransientIds(); nextSyncAt = 0L; return; }
+		if (!showView(view, null)) { nextSyncAt = 0L; return; }
+		if (view.edits() == null && latestParty != null) {
+			edits.acknowledged(info.partyId(), latestParty.contextEpoch(),
+				WaypointSharingCodec.snapshotFolder(WaypointsClient.waypointManager, localFolderId));
+		}
+		refreshTransientIds();
+		info = info.withLocalFolderId(localFolderId);
+	}
+
+	private boolean showView(PartyDimensionSnapshots.View view, String replacedFolderId) {
+		String imported = WaypointSharingCodec.replaceSharedFolder(WaypointsClient.waypointManager, replacedFolderId, view.payload());
+		if (imported == null) return false;
 		localFolderId = imported;
 		localRevision = view.revision();
 		localContextEpoch = view.contextEpoch();
@@ -247,12 +271,7 @@ public final class PartySyncService {
 		normalizeLocalPartyFolderName();
 		setGuestLock(info.canEdit());
 		localPayloadHash = view.hash().isBlank() ? localSnapshotHash() : view.hash();
-		if (view.edits() == null && latestParty != null) {
-			edits.acknowledged(info.partyId(), latestParty.contextEpoch(),
-				WaypointSharingCodec.snapshotFolder(WaypointsClient.waypointManager, localFolderId));
-		}
-		refreshTransientIds();
-		info = info.withLocalFolderId(imported);
+		return true;
 	}
 
 	void requestSync(boolean includeNotifications) {
@@ -467,7 +486,7 @@ public final class PartySyncService {
 					complete(client, callback, WaypointSharingService.Result.success("Party Folder started."));
 					return;
 				}
-				if (isApiError(error, "already_in_party")) {
+				if ("already_in_party".equals(PartyFailureMessages.errorCode(error))) {
 					recoverExistingParty(client, token, context, manager, folder, createdFolder, callback, error);
 					return;
 				}
@@ -549,7 +568,7 @@ public final class PartySyncService {
 			}
 			complete(client, callback, error == null
 				? WaypointSharingService.Result.success(username + " was invited to the party.")
-				: WaypointSharingService.Result.failure(message(error), errorCodeOf(error)));
+				: WaypointSharingService.Result.failure(message(error), PartyFailureMessages.errorCode(error)));
 		}));
 	}
 
@@ -601,7 +620,7 @@ public final class PartySyncService {
 			if (error == null) nextSyncAt = 0L;
 			complete(client, callback, error == null
 				? WaypointSharingService.Result.success(username + " now leads the Party Folder.")
-				: WaypointSharingService.Result.failure(message(error), errorCodeOf(error)));
+				: WaypointSharingService.Result.failure(message(error), PartyFailureMessages.errorCode(error)));
 		}));
 	}
 
@@ -641,7 +660,7 @@ public final class PartySyncService {
 		request.whenComplete((ignored, error) -> client.execute(() -> {
 			if (expectedLifecycle != lifecycleGeneration) return;
 			if (error == null) {
-				clearLocalFolder();
+				clearLocalFolder(); unsentEdits.clear();
 				// Invalidate old callbacks and release their pending flags together.
 				// Otherwise leaving during a GET can stall the next party forever.
 				onWorldJoin();
@@ -663,7 +682,7 @@ public final class PartySyncService {
 		mismatchedDimensionResponses = 0;
 		latestParty = party;
 		if (party == null) {
-			if (info.localOnly()) return;
+			unsentEdits.clear(); if (info.localOnly()) return;
 			com.wwaypoints.client.hoplite.HoplitePartyIntegration.folderUnavailable(info.partyId(), info.owner());
 			clearLocalFolder();
 			info = Info.none();
@@ -678,7 +697,7 @@ public final class PartySyncService {
 		info = Info.fromApi(party, localFolderId);
 		com.wwaypoints.client.hoplite.HoplitePartyIntegration.backendPartyObserved(info, readRequest);
 		if (!"active".equals(party.status())) {
-			ensureLocalShell(party.owner(), combinedRoster(party), Info.logicalOwner(party));
+			ensureLocalShell(party.owner(), party.roster(), Info.logicalOwner(party));
 			info = Info.fromApi(party, localFolderId);
 			return;
 		}
@@ -701,6 +720,9 @@ public final class PartySyncService {
 			return;
 		}
 		String remoteHash = WaypointSharingCodec.hash(party.folder());
+		// The first read after a reconnect: bring back what the disconnect cut off, then merge as usual.
+		var unsent = unsentEdits.restore(auth.activityAccount(), party, WaypointsClient.getActiveDimensionId(), dimensionSnapshots);
+		if (unsent != null) showView(unsent, localFolderId);
 		Waypoint localFolder = localFolderId != null ? WaypointsClient.waypointManager.getById(localFolderId) : null;
 		if (localFolder == null) {
 			String imported = WaypointSharingCodec.replaceSharedFolder(WaypointsClient.waypointManager, null, party.folder());
@@ -759,6 +781,7 @@ public final class PartySyncService {
 		long uploadRequest = diagnostics.uploadId();
 		trace("upload_started", localRevision, uploadRequest, queuedMs, 0L);
 		uploads.consumed();
+		edits.sending(payload);
 		String expectedFolderId = localFolderId;
 		long expectedLifecycle = lifecycleGeneration;
 		PartyTimingDiagnostics.Upload upload = timing.begin(payload, queuedMs);
@@ -784,6 +807,7 @@ public final class PartySyncService {
 						refreshes.afterSuccessfulUpload();
 						publishQueued(client, token, context, System.currentTimeMillis());
 					}
+					if (PartyFailureMessages.refused(error)) edits.refused();
 					if (SharingRetryBackoff.rejectedBeforeCommit(error)) {
 						uploads.failed(error, System.currentTimeMillis());
 						refreshes.afterThrottledUpload();
@@ -839,15 +863,6 @@ public final class PartySyncService {
 		nextSyncAt = 0L;
 	}
 
-	private static List<String> combinedRoster(SharingApiClient.WaypointParty party) {
-		java.util.ArrayList<String> result = new java.util.ArrayList<>();
-		if (party.owner() != null && !party.owner().isBlank()) result.add(party.owner());
-		for (String member : party.members()) {
-			if (result.stream().noneMatch(value -> value.equalsIgnoreCase(member))) result.add(member);
-		}
-		return List.copyOf(result);
-	}
-
 	private void normalizeLocalPartyFolderName() {
 		Waypoint folder = localFolderId != null ? WaypointsClient.waypointManager.getById(localFolderId) : null;
 		if (folder != null && "Party Sync".equals(folder.getName())) folder.setName(DEFAULT_FOLDER_NAME);
@@ -863,7 +878,7 @@ public final class PartySyncService {
 	}
 
 	private void clearLocalFolder() {
-		edits.clear();
+		edits.clear(); localPresence.partyLeft();
 		if (localFolderId != null) WaypointSharingCodec.removeFolderTree(WaypointsClient.waypointManager, localFolderId);
 		localFolderId = null;
 		localContextEpoch = 0L;
@@ -885,18 +900,6 @@ public final class PartySyncService {
 	}
 
 	private static String message(Throwable error) { return PartyFailureMessages.message(error); }
-
-	/** The backend's error code, or "" when the failure did not carry one. */
-	static String errorCodeOf(Throwable error) {
-		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
-		return cause instanceof SharingApiClient.SharingApiException apiError && apiError.errorCode() != null
-			? apiError.errorCode() : "";
-	}
-
-	private static boolean isApiError(Throwable error, String code) {
-		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
-		return cause instanceof SharingApiClient.SharingApiException apiError && code.equals(apiError.errorCode());
-	}
 
 	private static <T> void complete(Minecraft client, Consumer<T> callback, T result) {
 		if (callback == null) return;
@@ -983,16 +986,13 @@ public final class PartySyncService {
 				ownerConnected, canEdit, memberPaid, memberConnected, canCoordinate, localOnly);
 		}
 
-		public Boolean memberPaidStatus(String username) {
-			if (username == null) return null;
-			return memberPaid.entrySet().stream()
-				.filter(entry -> entry.getKey().equalsIgnoreCase(username))
-				.map(java.util.Map.Entry::getValue).findFirst().orElse(null);
-		}
+		public Boolean memberPaidStatus(String username) { return status(memberPaid, username); }
 
-		public Boolean memberConnectedStatus(String username) {
+		public Boolean memberConnectedStatus(String username) { return status(memberConnected, username); }
+
+		private static Boolean status(java.util.Map<String, Boolean> members, String username) {
 			if (username == null) return null;
-			return memberConnected.entrySet().stream()
+			return members.entrySet().stream()
 				.filter(entry -> entry.getKey().equalsIgnoreCase(username))
 				.map(java.util.Map.Entry::getValue).findFirst().orElse(null);
 		}

@@ -85,6 +85,7 @@ final class SettingsPageRouter {
 		int w = Math.max(320, screen.panelWidth - 16);
 		int h = Math.max(260, screen.contentBottom - y);
 		screen.embeddedPresetLibrary = new PresetLibraryScreen(screen, true);
+		screen.embeddedPresetLibrary.resumeRename(screen.unfinishedPresetRename);
 		screen.embeddedPresetLibrary.initEmbedded(
 			x,
 			y,

@@ -50,15 +50,16 @@ final class IconGridLayout {
 		int gridY,
 		int cellSize,
 		int columns,
-		int visibleRows,
+		int gridHeight,
 		int scrollRow
 	) {
-		if (cellSize <= 0 || columns <= 0) {
+		// The grid also draws the visible top of the next row, so its height is the limit, not the count of full rows.
+		if (cellSize <= 0 || columns <= 0 || mouseY >= gridY + gridHeight) {
 			return -1;
 		}
 		int column = (int)((mouseX - gridX) / cellSize);
 		int row = (int)((mouseY - gridY) / cellSize);
-		if (column < 0 || column >= columns || row < 0 || row >= visibleRows) {
+		if (column < 0 || column >= columns || row < 0) {
 			return -1;
 		}
 		return (scrollRow + row) * columns + column;

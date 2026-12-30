@@ -11,6 +11,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SettingsComposerTransformModelTest {
 	@Test
+	void pressingASideHandleOutsideASmallShapeDoesNotResizeIt() {
+		// The handle is drawn 9 pixels outside a shape that is 5 pixels wide from its center.
+		assertEquals(1.0F, SettingsComposerTransformModel.sideResizeFactor(5.0F, 1, 14.0, 14.0));
+		assertEquals(1.0F, SettingsComposerTransformModel.sideResizeFactor(5.0F, -1, -14.0, -14.0));
+	}
+
+	@Test
+	void theDraggedSideFollowsThePointerAtEveryZoom() {
+		for (float half : new float[]{5.0F, 40.0F}) {
+			for (int moved = -3; moved <= 3; moved++) {
+				float expected = (half + moved) / half;
+				assertEquals(expected, SettingsComposerTransformModel.sideResizeFactor(half, 1, half + 9, half + 9 + moved), 1.0E-5F);
+				assertEquals(expected, SettingsComposerTransformModel.sideResizeFactor(half, -1, -half - 9, -half - 9 - moved), 1.0E-5F);
+			}
+		}
+		assertEquals(0.05F, SettingsComposerTransformModel.sideResizeFactor(5.0F, 1, 14.0, -200.0));
+		assertEquals(16.0F, SettingsComposerTransformModel.sideResizeFactor(5.0F, 1, 14.0, 900.0));
+	}
+
+	@Test
 	void compositionCenteringPreservesRelativeElementOffsets() {
 		LabelComposition composition = new LabelComposition();
 		composition.icon = new IconElement();

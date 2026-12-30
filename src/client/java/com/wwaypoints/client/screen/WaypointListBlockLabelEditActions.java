@@ -192,19 +192,24 @@ final class WaypointListBlockLabelEditActions {
 		return defaultLabelFadeEndForSelected(screen);
 	}
 
-	static void setCurrentEditLabelFadeRange(WaypointListScreen screen, Float startBlocks, Float endBlocks) {
-		float start = startBlocks != null ? startBlocks : 0.0f;
-		float end = endBlocks != null ? endBlocks : 0.0f;
-		start = Math.max(0.0f, start);
-		end = Math.max(0.0f, end);
-		if (start < end) {
-			float tmp = start;
-			start = end;
-			end = tmp;
-		}
+	/** A missing value means the default for this waypoint, which is not zero for death and supply drop labels. */
+	static float[] fadeRange(Float startBlocks, Float endBlocks, float defaultStart, float defaultEnd) {
+		float start = Math.max(0.0f, startBlocks != null ? startBlocks : defaultStart);
+		float end = Math.max(0.0f, endBlocks != null ? endBlocks : defaultEnd);
+		return new float[]{Math.max(start, end), Math.min(start, end)};
+	}
 
+	/** The slider covers 0 to 10 blocks and stretches only to show a larger value that is already set. */
+	static float fadeSliderMax(float start, float end) {
+		return Math.max(10.0f, Math.max(start, end));
+	}
+
+	static void setCurrentEditLabelFadeRange(WaypointListScreen screen, Float startBlocks, Float endBlocks) {
 		float defStart = defaultLabelFadeStartForSelected(screen);
 		float defEnd = defaultLabelFadeEndForSelected(screen);
+		float[] range = fadeRange(startBlocks, endBlocks, defStart, defEnd);
+		float start = range[0];
+		float end = range[1];
 		boolean matchesDefault = Math.abs(start - defStart) < 0.05f && Math.abs(end - defEnd) < 0.05f;
 		List<Waypoint> bulkSelection = screen.currentBulkEditSelection();
 		EditCollection bulkCollection = screen.currentBulkEditCollection();

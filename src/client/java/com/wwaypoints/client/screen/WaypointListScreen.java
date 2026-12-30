@@ -654,6 +654,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 
 	void onCoordsChanged() {
 		WaypointListFieldChangeController.onCoordsChanged(this);
+		WaypointListCoordinateDraft.noteEdited(this);
 	}
 
 	void markDirty() {

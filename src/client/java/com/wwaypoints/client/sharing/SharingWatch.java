@@ -50,6 +50,12 @@ final class SharingWatch {
 		retryAt = 0L;
 	}
 
+	/** As reset(), but the next connection has nobody to ask for: another account must not get these names. */
+	void forget() {
+		reset();
+		wanted = List.of();
+	}
+
 	/** Replaces the wanted names. Names the backend would refuse the whole list for are dropped here. */
 	void want(List<String> names) {
 		TreeSet<String> clean = new TreeSet<>();

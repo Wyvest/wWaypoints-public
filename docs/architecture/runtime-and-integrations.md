@@ -209,6 +209,12 @@ common public controls and the world-render surface. Keep
 wWaypoints must run without wWorld Map; inspect the sibling's integration adapter
 when changing this boundary instead of assuming old internal APIs are externally used.
 
+`api/VisibleWaypoints` is the public read-only surface for other mods' HUDs, such as
+EvergreenHUD's compass. It copies the labels `WaypointOverlayLabelRenderer` gathered for
+the last HUD frame in the current level, off-screen ones included, so visibility, fade and
+policy rules stay in the renderer. `WaypointLabelIcon` picks the same letter, item or custom
+image the label shows. Keep the `com.wwaypoints.api` names and signatures stable.
+
 `WaylandCursorRecoveryService` owns platform cursor recovery.
 `RealmConnectionContext`, `LanWorldSession`, `WorldContextResolver` and
 `ServerTransferService` own world identity; consult storage rules before changing it.

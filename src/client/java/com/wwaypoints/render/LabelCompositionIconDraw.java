@@ -83,7 +83,7 @@ final class LabelCompositionIconDraw {
 		pose.popMatrix();
 	}
 
-	private static String resolveIconId(IconElement icon, Waypoint waypoint, Minecraft minecraft, boolean composerPreview) {
+	static String resolveIconId(IconElement icon, Waypoint waypoint, Minecraft minecraft, boolean composerPreview) {
 		String iconId = icon != null ? icon.iconId : null;
 		if (!WaypointIcons.isDefaultBlockIcon(iconId)) {
 			return iconId != null && !iconId.isBlank() ? iconId : "minecraft:grass_block";

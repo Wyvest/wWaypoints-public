@@ -39,6 +39,7 @@ import com.wwaypoints.client.ModKeybindings;
 import com.wwaypoints.client.ServerTransferService;
 import com.wwaypoints.client.StartupStateService;
 import com.wwaypoints.client.ServerFeaturePolicy;
+import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import com.wwaypoints.protocol.WaypointsPolicyPayload;
 import com.wwaypoints.client.util.ClientDimensionUtils;
 import com.wwaypoints.client.util.KeyMappingUtils;
@@ -288,6 +289,7 @@ public class WaypointsClient
 	}
 
 	public static void tickClient(Minecraft client) {
+		WaypointOverlayLabelRenderer.onClientTick(client.level);
 		com.wwaypoints.client.screen.OneConfigSettingsEntry.tick();
 		if (com.wwaypoints.client.BackupKeybindings.needsRestore())
 			com.wwaypoints.client.BackupKeybindings.restorePending(client, keybindings.allMappings());
@@ -823,7 +825,7 @@ public class WaypointsClient
 		keybindHandler.resetHideCycle();
 		resetModKeyMappingsToDefaults();
 		syncDeathWaypointsHiddenStateAfterToggle(config.deathWaypoints);
-		com.wwaypoints.render.WaypointOverlayLabelRenderer.clearSpriteCache();
+		WaypointOverlayLabelRenderer.clearSpriteCache();
 		return ConfigStorage.trySave(config);
 	}
 

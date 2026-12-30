@@ -55,6 +55,10 @@ branch (`//? if !ornithe` / `elif ornithe`) instead of a stand-in; keep those na
   server must use 1.8.9 syntax (no `execute in ... run`).
 - **Identity.** `User.getProfileId()` is never null; a session without a UUID gets the
   offline UUID, as 1.8.9's own server does.
+- **Current server.** Joining by address (the `--server` launch option) leaves 1.8.9 without a
+  server list entry, so `ConnectScreenMixin` notes the address and `getCurrentServer()` returns it.
+  A left server's queued packets still run on the client thread; `ServerWaypointRuntime.isLate`
+  spots those API calls by their missing connection.
 - **Death location.** 1.8.9 servers don't send it; the client notes the death and
   publishes it on respawn, the order newer servers use.
 

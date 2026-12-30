@@ -19,6 +19,15 @@ class SettingsResetActionsTest {
 		assertEquals("Hold 3s to Factory Reset", SettingsResetActions.holdLabel(false, hold, 4_000L));
 	}
 
+	@Test void settingsResetReportsSettingsThatCouldNotBeSaved() {
+		var saved = SettingsResetActions.settingsOutcome(true);
+		assertTrue(saved.success());
+		assertEquals("Settings reset to defaults. Saved data kept.", saved.message().getString());
+		var failed = SettingsResetActions.settingsOutcome(false);
+		assertFalse(failed.success());
+		assertTrue(failed.message().getString().contains("could not be saved"));
+	}
+
 	@Test void settingsResetSaysWhatItKeeps() {
 		assertTrue(SettingsResetActions.body(true).endsWith(SettingsResetDescription.PRESERVED));
 		assertEquals("Reset All Settings", SettingsResetActions.title(true));

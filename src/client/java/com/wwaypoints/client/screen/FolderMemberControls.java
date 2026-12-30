@@ -19,6 +19,8 @@ import java.util.Map;
 final class FolderMemberControls {
 	private final WaypointListScreen screen;
 	private final List<Controls> controls = new ArrayList<>();
+	/** The folder member each row showed at the last update. */
+	private final List<String> shownMembers = new ArrayList<>();
 	private final Map<String, String> pendingRoles = new HashMap<>();
 	private List<FolderPeoplePreview.Row> people = List.of();
 	private Waypoint folder;
@@ -32,6 +34,16 @@ final class FolderMemberControls {
 
 	static boolean selectionUnchanged(String capturedId, String selectedId) {
 		return capturedId != null && capturedId.equals(selectedId);
+	}
+
+	/** Identifies the member a row shows, or null when the row is gone. */
+	static String rowMember(String folderId, List<String> usernames, int index) {
+		return folderId == null || index >= usernames.size() ? null : folderId + "\0" + usernames.get(index).toLowerCase(Locale.ROOT);
+	}
+
+	/** An open role menu belongs to the member it was opened for, not to whoever moves into the row. */
+	static boolean roleMenuOutdated(boolean menuOpen, String before, String now) {
+		return menuOpen && !selectionUnchanged(before, now);
 	}
 
 	/** Removes an accepted member: Party Folders go through the party service, other folders through sharing. */
@@ -64,12 +76,16 @@ final class FolderMemberControls {
 				WaypointListDetailsStateController.registerDetailsScrollWidget(screen, widget, DetailsColumn.FULL);
 			}
 			controls.add(new Controls(role, transfer, remove));
+			shownMembers.add(null);
 		}
 		boolean party = SharedFolderModeService.mode(selected) == SharedFolderModeService.Mode.PARTY;
 		var shared = WaypointSharingService.get().sharedFolderFor(selected);
 		boolean owned = party ? PartySyncService.get().snapshot().owned() : shared != null && shared.owned();
+		List<String> usernames = rows.stream().map(FolderPeoplePreview.Row::username).toList();
 		for (int index = 0; index < controls.size(); index++) {
 			var c = controls.get(index);
+			String member = rowMember(selected == null ? null : selected.getId(), usernames, index);
+			if (roleMenuOutdated(c.role.isMenuOpen(), shownMembers.set(index, member), member)) c.role.closeMenu();
 			boolean show = visible && index < rows.size();
 			boolean editableRole = show && roleEditable(party, owned, rows.get(index).owner(), rows.get(index).pending());
 			WidgetVisibility.set(c.role, editableRole);

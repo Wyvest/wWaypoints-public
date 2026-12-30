@@ -99,7 +99,7 @@ final class SharingAccountStream {
 		if (blocked) return 0;
 		live.tick(token);
 		int refresh = route(live.takeRefresh());
-		PresetInvitations.get().tick(token);
+		PresetInvitations.get().tick(auth.verifiedSessionToken());
 		return refresh;
 	}
 

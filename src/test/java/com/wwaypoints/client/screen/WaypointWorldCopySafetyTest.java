@@ -185,6 +185,64 @@ class WaypointWorldCopySafetyTest {
 		assertEquals(0, ImportExportDataService.readExistingDimensionJson(world, "mod:moon").getAsJsonArray("waypoints").size());
 	}
 
+	@Test
+	void aStoppedImportNamesWhatWasAndWasNotImported() throws Exception {
+		dimension.set(null, "mod:moon");
+		String row = "{\"waypoints\":[{\"id\":\"a\",\"x\":4,\"y\":64,\"z\":2}]}";
+		JsonObject world = JsonParser.parseString("{\"dimensions\":{\"minecraft:overworld\":" + row + ",\"" + TARGET + "\":" + row
+			+ ",\"minecraft:the_end\":" + row + "}}").getAsJsonObject();
+		Files.writeString(destination, "{invalid");
+		var report = new WorldCopyReport(world);
+
+		int added = ImportExportDataService.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT, report);
+
+		assertEquals(-1, added);
+		assertEquals("Not imported: Nether, End. Imported: Overworld.", report.status(added));
+		assertEquals(1, WaypointStorage.loadByDimensionId(WaypointsClient.getCurrentWorldId(), "minecraft:overworld").waypoints().size());
+
+		// Nothing new to write before the same failure: nothing was imported this time.
+		report = new WorldCopyReport(world);
+		assertEquals("Import failed.", report.status(
+			ImportExportDataService.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT, report)));
+	}
+
+	@Test
+	void aStoppedReplacementNamesWhatWasAndWasNotImported() throws Exception {
+		dimension.set(null, "mod:moon");
+		JsonObject world = JsonParser.parseString("{\"dimensions\":{\"minecraft:overworld\":{\"waypoints\":[]},\"" + TARGET
+			+ "\":{\"waypoints\":[]}}}").getAsJsonObject();
+		// A folder in place of the save cannot be replaced on any system.
+		Files.createDirectories(destination.resolve("in-the-way"));
+		var report = new WorldCopyReport(world);
+
+		int replaced = ImportExportDataService.applyImportSingleWorldOverrideCurrent(world, report);
+
+		assertEquals("Not imported: Nether. Imported: Overworld.", report.status(replaced));
+	}
+
+	@Test
+	void unreadableDimensionsAreNamedWhileTheReadableOnesAreImported() throws Exception {
+		dimension.set(null, "mod:moon");
+		JsonObject world = source("{\"waypoints\":[{\"id\":\"a\",\"x\":4,\"y\":64,\"z\":2}]}");
+		world.add(com.wwaypoints.client.WaypointSaveCatalog.UNREADABLE_DIMENSIONS, JsonParser.parseString("[\"minecraft:the_end\",\"mod:moon\"]"));
+		var report = new WorldCopyReport(world);
+
+		int added = ImportExportDataService.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT, report);
+
+		assertEquals("Import complete (1 waypoint). Could not read: End, mod:moon.", report.status(added));
+		assertEquals(1, WaypointStorage.loadByDimensionId(WaypointsClient.getCurrentWorldId(), TARGET).waypoints().size());
+	}
+
+	@Test
+	void completeAndFailedImportsKeepTheirMessages() {
+		var report = new WorldCopyReport(source("{\"waypoints\":[]}"));
+		assertEquals("Import failed.", report.status(-1));
+		report.imported(TARGET);
+		assertEquals("Import complete (0 waypoints).", report.status(0));
+		assertEquals("Import complete (1 waypoint).", report.status(1));
+		assertEquals("Import complete (2 waypoints).", report.status(2));
+	}
+
 	private int mergeAt(int x) {
 		JsonObject source = source("{\"waypoints\":[{\"id\":\"source\",\"x\":" + x + ",\"y\":64,\"z\":2}]}");
 		return ImportExportDataService.applyImportSingleWorldAddToCurrent(source, MergeConflictPolicy.KEEP_CURRENT);

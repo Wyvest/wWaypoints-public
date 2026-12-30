@@ -419,6 +419,10 @@ final class SharingLiveConnection {
 			AwaitedPresence awaited = iterator.next();
 			if (now - awaited.sentAt() < PRESENCE_ANSWER_MS) continue;
 			iterator.remove();
+			// This socket stays silent about presence: REST carries it until the next connection, and
+			// the pushed list, which only an answered report can confirm, no longer stands in for a read.
+			presenceFrames = false;
+			roster.awaitReport();
 			settle(awaited.future(), new java.io.IOException("No answer to a presence report."));
 		}
 	}
@@ -477,7 +481,7 @@ final class SharingLiveConnection {
 		baseline = false;
 		failPresence(new java.io.IOException("Stream reset."));
 		roster.reset();
-		watch.reset();
+		watch.forget();
 		presenceHints.reset();
 		revAll = revParty = revFolders = revClient = revPresence = 0L;
 		if (previous != null) previous.abort();

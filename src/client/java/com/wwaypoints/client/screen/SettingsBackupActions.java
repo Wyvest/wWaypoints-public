@@ -45,11 +45,9 @@ final class SettingsBackupActions {
         boolean restore = restored != null;
         Minecraft mc = Minecraft.getInstance();
         mc.options.save();
-        WaypointsClient.saveConfig();
-        WaypointsClient.saveWaypoints();
-        WaypointStorage.flushPendingSaves();
-        LabelPresetStore.save();
-        WaypointTemplates.save();
+        // A backup checks this again below, after the file is chosen.
+        ConfigStorage.trySave(WaypointsClient.getConfig());
+        saveOpenData();
         status.show(Component.literal("Opening backup dialog…"), ChatFormatting.GRAY);
         new Thread(() -> {
             try {
@@ -64,12 +62,10 @@ final class SettingsBackupActions {
                     // Take a coherent explicit snapshot while client-thread mutations are paused.
                     mc.execute(() -> {
                         try {
-                            WaypointsClient.saveConfig();
-                            WaypointsClient.saveWaypoints();
-                            WaypointStorage.flushPendingSaves();
-                            LabelPresetStore.save();
-                            WaypointTemplates.save();
-                            FullBackupArchive.create(ModPaths.baseDir(), output.path(), output.mayReplace());
+                            if (!createBackup(output.path(), output.mayReplace(), SettingsBackupActions::saveOpenData)) {
+                                status.show(Component.literal("Backup not made because your current settings could not be saved. Check that the wwaypoints folder is writable."), ChatFormatting.RED);
+                                return;
+                            }
                             status.show(Component.literal("Complete backup saved: " + output.path().getFileName()), ChatFormatting.GREEN);
                         } catch (FileAlreadyExistsException error) {
                             status.show(Component.literal(ExportFileUtil.alreadyExistsMessage(output.path())), ChatFormatting.RED);
@@ -84,6 +80,21 @@ final class SettingsBackupActions {
                 mc.execute(() -> status.show(Component.literal("Could not open the backup dialog."), ChatFormatting.RED));
             }
         }, "wwaypoints-full-backup").start();
+    }
+
+    /** Returns false without making a backup when it would contain older settings than the ones in use. */
+    static boolean createBackup(Path output, boolean mayReplace, Runnable saveOtherData) throws java.io.IOException {
+        if (!ConfigStorage.trySave(WaypointsClient.getConfig())) return false;
+        saveOtherData.run();
+        FullBackupArchive.create(ModPaths.baseDir(), output, mayReplace);
+        return true;
+    }
+
+    private static void saveOpenData() {
+        WaypointsClient.saveWaypoints();
+        WaypointStorage.flushPendingSaves();
+        LabelPresetStore.save();
+        WaypointTemplates.save();
     }
 
     private static void restoreSelectedBackup(Status restored, Path chosen) {

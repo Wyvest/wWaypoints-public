@@ -11,6 +11,8 @@ final class SharedFolderPermissions {
 	private final Map<String, Boolean> access = new HashMap<>();
 	void clear() { access.clear(); }
 	void remove(String id) { access.remove(id); }
+	/** Whether the backend has answered for this folder since the player joined. */
+	boolean known(String id) { return access.containsKey(id); }
 	boolean canEdit(String id, boolean owned) { return owned || Boolean.TRUE.equals(access.get(id)); }
 	boolean update(String id, boolean canEdit) { return !Boolean.valueOf(canEdit).equals(access.put(id, canEdit)); }
 	void lock(WaypointManager manager, String id, boolean canEdit) {

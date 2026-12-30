@@ -1,5 +1,6 @@
 package com.wwaypoints.client.label.preset;
 
+import com.wwaypoints.client.AtomicJsonFile;
 import com.wwaypoints.client.WaypointCreationStyle;
 
 import com.google.gson.Gson;
@@ -90,6 +91,7 @@ public final class LabelPresetStore {
 		MY_PRESETS.clear();
 
 		Path path = getPath();
+		AtomicJsonFile.keepBackupOfMissingFile(path);
 		Path readPath = path;
 		boolean loadedFromLegacyPath = false;
 		boolean presetFileExists = Files.exists(readPath);

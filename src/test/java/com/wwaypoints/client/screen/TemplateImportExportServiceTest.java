@@ -52,6 +52,26 @@ class TemplateImportExportServiceTest {
 	}
 
 	@Test
+	void anImportThatCannotBeSavedFailsAndLeavesTheLibraryAlone() throws Exception {
+		Path file = gameDir.resolve("Tower.wtemplate");
+		Files.writeString(file, TemplateImportExportService.buildTemplateExportJson(sampleTemplate("Tower")));
+		assertEquals("Tower", TemplateImportExportService.importTemplateFile(file));
+		// A folder with a file in it cannot be replaced by the library on any system.
+		Path library = ModPaths.configDir().resolve("wwaypoints_templates.json");
+		Files.delete(library);
+		Path obstacle = Files.createDirectories(library.resolve("in-the-way"));
+
+		assertNull(TemplateImportExportService.importTemplateFile(file));
+		assertEquals(List.of("Tower"), WaypointTemplates.all().stream().map(template -> template.name).toList());
+
+		Files.delete(obstacle);
+		Files.delete(library);
+		assertEquals("Tower (2)", TemplateImportExportService.importTemplateFile(file));
+		WaypointTemplates.load();
+		assertEquals(List.of("Tower", "Tower (2)"), WaypointTemplates.all().stream().map(template -> template.name).toList());
+	}
+
+	@Test
 	void rejectsNonTemplateExportFiles() throws Exception {
 		Path file = gameDir.resolve("bad.wtemplate");
 		Files.writeString(file, """

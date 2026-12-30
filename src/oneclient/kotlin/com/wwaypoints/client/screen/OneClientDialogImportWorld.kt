@@ -299,16 +299,15 @@ internal class OneClientImportWorldWindow(
         pending = Pending.ImportChoice(world, ImportExportDataService.currentWorldOrServerLabel(Minecraft.getInstance()))
     }
 
-    private fun count(value: Int) = value.toString() + if (value == 1) " waypoint" else " waypoints"
-
-    private fun finishImport(imported: Int) {
-        flash(if (imported >= 0) "Import complete (${count(imported)})." else "Import failed.")
+    private fun finishAdd(world: JsonObject, policy: MergeConflictPolicy) {
+        val report = WorldCopyReport(world)
+        flash(report.status(ImportExportDataService.applyImportSingleWorldAddToCurrent(world, policy, report)))
         pending = null
     }
 
     private fun importOverride(world: JsonObject) {
-        val imported = ImportExportDataService.applyImportSingleWorldOverrideCurrent(world)
-        flash(if (imported < 0) "Import failed." else "Import complete (${count(imported)}).")
+        val report = WorldCopyReport(world)
+        flash(report.status(ImportExportDataService.applyImportSingleWorldOverrideCurrent(world, report)))
         pending = null
     }
 
@@ -321,7 +320,7 @@ internal class OneClientImportWorldWindow(
         }
         val dims = if (world.has("dimensions") && world.get("dimensions").isJsonObject) world.getAsJsonObject("dimensions") else JsonObject()
         if (!ImportExportDataService.hasAnyOverlapsWithCurrentWorld(dims, currentWorldId)) {
-            finishImport(ImportExportDataService.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT))
+            finishAdd(world, MergeConflictPolicy.KEEP_CURRENT)
             return
         }
         pending = Pending.Overlap(world, ImportExportDataService.currentWorldOrServerLabel(Minecraft.getInstance()))
@@ -398,10 +397,10 @@ internal class OneClientImportWorldWindow(
                 "Some waypoints will overlap in ${dialog.target}. What would you like to do?",
                 listOf(
                     DecisionChoice("Keep Existing", true) {
-                        finishImport(ImportExportDataService.applyImportSingleWorldAddToCurrent(dialog.world, MergeConflictPolicy.KEEP_CURRENT))
+                        finishAdd(dialog.world, MergeConflictPolicy.KEEP_CURRENT)
                     },
                     DecisionChoice("Override Existing", false) {
-                        finishImport(ImportExportDataService.applyImportSingleWorldAddToCurrent(dialog.world, MergeConflictPolicy.OVERRIDE_CONFLICTS))
+                        finishAdd(dialog.world, MergeConflictPolicy.OVERRIDE_CONFLICTS)
                     },
                 ),
                 DecisionChoice("Cancel", false) { pending = null },

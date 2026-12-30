@@ -158,7 +158,7 @@ final class SettingsSharingInvitePolicy {
 
     private boolean syncAccount() {
         boolean nextPreview = DeveloperPreviewState.membershipPreviewActive();
-        if (!scope.update(SharingAuthService.get().sessionToken(), LiveBackupRestore.generation()) && preview == nextPreview) return false;
+        if (!scope.update(SharingAuthService.get().verifiedSessionToken(), LiveBackupRestore.generation()) && preview == nextPreview) return false;
         scope.invalidate();
         service = new SharingReceivePolicyService();
         editor = SharingReceivePolicyService.editor();
@@ -223,7 +223,7 @@ final class SettingsSharingInvitePolicy {
     }
 
     private boolean current(long operation) {
-        return scope.current(operation, SharingAuthService.get().sessionToken(), LiveBackupRestore.generation())
+        return scope.current(operation, SharingAuthService.get().verifiedSessionToken(), LiveBackupRestore.generation())
             && preview == DeveloperPreviewState.membershipPreviewActive();
     }
 

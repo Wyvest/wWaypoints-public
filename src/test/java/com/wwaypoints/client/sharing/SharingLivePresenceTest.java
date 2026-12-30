@@ -147,6 +147,41 @@ class SharingLivePresenceTest {
 		assertThrows(ExecutionException.class, () -> answer.get(2, TimeUnit.SECONDS));
 	}
 
+	@Test void aSilentSocketHandsTheRetryToRestUntilTheNextConnection() {
+		Fixture f = new Fixture();
+		String ready = "{\"type\":\"ready\",\"features\":[\"presence\",\"roster\"],\"roster\":{\"rev\":0,\"players\":[]}}";
+		f.socket.text(ready);
+		assertNotNull(f.connection.sendPresence("account", CONTEXT));
+		f.now.addAndGet(9_999L);
+		f.connection.tick("account");
+		assertTrue(f.connection.carriesPresence(), "still within the time an answer may take");
+		f.now.addAndGet(1L);
+		f.connection.tick("account");
+		assertNull(f.connection.sendPresence("account", CONTEXT), "null sends the retry over REST");
+		assertFalse(f.connection.carriesPresence());
+		assertTrue(f.connection.rosterPlayers("account").isEmpty(), "an unconfirmed list does not answer");
+		assertTrue(f.connection.connected(), "the socket still brings everything else");
+
+		f.connection.reset();
+		f.connection.tick("account");
+		f.listeners.get(1).onOpen(f.socket);
+		f.listeners.get(1).onText(f.socket, ready, true);
+		assertNotNull(f.connection.sendPresence("account", CONTEXT), "a new connection gets a new chance");
+	}
+
+	@Test void anAnsweredOrRefusedReportStaysOnTheSocket() {
+		for (String answer : List.of("presence_ack\"", "presence_nack\",\"status\":429,\"retry_ms\":2500")) {
+			Fixture f = new Fixture();
+			f.socket.text("{\"type\":\"ready\",\"features\":[\"presence\"]}");
+			f.connection.sendPresence("account", CONTEXT);
+			long seq = JsonParser.parseString(f.socket.sent.get(0)).getAsJsonObject().get("seq").getAsLong();
+			f.socket.text("{\"seq\":" + seq + ",\"type\":\"" + answer + "}");
+			f.now.addAndGet(11_000L);
+			f.connection.tick("account");
+			assertNotNull(f.connection.sendPresence("account", CONTEXT), answer);
+		}
+	}
+
 	@Test void anAnswerForAReportNobodyIsWaitingForIsIgnored() {
 		Fixture f = new Fixture();
 		f.socket.text("{\"type\":\"ready\",\"features\":[\"presence\"]}");

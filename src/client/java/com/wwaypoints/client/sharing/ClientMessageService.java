@@ -103,6 +103,15 @@ public final class ClientMessageService {
 		return waiting.peekFirst();
 	}
 
+	/**
+	 * The same for the menu prompt, which also waits until the session is known to belong to
+	 * the player signed in now. Messages pushed before that stay queued; if the session turns
+	 * out to be another player's, selectAccount discards them.
+	 */
+	public ClientMessage nextForPlayer() { return next(SharingAuthService.get()); }
+
+	ClientMessage next(SharingAuthService auth) { return auth.verifiedSessionToken().isEmpty() ? null : next(); }
+
 	public synchronized boolean hasWaiting() { return next() != null; }
 
 	/**

@@ -126,6 +126,28 @@ class WaypointSaveCatalogTest {
 		assertThrows(IOException.class, () -> WaypointSaveCatalog.export(save));
 	}
 
+	@Test void exportNamesDimensionsThatCouldNotBeReadAndKeepsTheRest() throws Exception {
+		Path folder = modern(ModPaths.WorldKind.SERVER, "damaged");
+		write(folder.resolve("minecraft_overworld.json"), compact());
+		write(folder.resolve("minecraft_the_nether.json"), "{\"format\":10,\"items\":[");
+		write(folder.resolve("custom_moon.json"), "{\"format\":10,\"items\":[false]}");
+		write(folder.resolve("minecraft_the_end.json"), "broken");
+		write(folder.resolve("minecraft_the_end.json.bak"), empty());
+		JsonObject envelope = WaypointSaveCatalog.export(WaypointSaveCatalog.list().get(0));
+		assertEquals(Set.of("minecraft:overworld", "minecraft:the_end"), envelope.getAsJsonObject("dimensions").keySet());
+		assertEquals("[\"custom:moon\",\"minecraft:the_nether\"]", envelope.get(WaypointSaveCatalog.UNREADABLE_DIMENSIONS).toString());
+	}
+
+	@Test void readableSavesAndForeignFilesInOldFoldersAreNotReportedAsDamaged() throws Exception {
+		write(modern(ModPaths.WorldKind.SERVER, "fine").resolve("minecraft_overworld.json"), empty());
+		Path old = ModPaths.baseDir().resolve("old-server");
+		write(old.resolve("overworld.json"), empty());
+		write(old.resolve("other_mod.json"), "{\"setting\":true}");
+		var saves = WaypointSaveCatalog.list();
+		assertEquals(2, saves.size());
+		for (var save : saves) assertFalse(WaypointSaveCatalog.export(save).has(WaypointSaveCatalog.UNREADABLE_DIMENSIONS));
+	}
+
 	private Path modern(ModPaths.WorldKind kind, String name) { return ModPaths.worldDir(kind, name); }
 	private void write(Path path, JsonObject value) throws IOException { write(path, value.toString()); }
 	private void write(Path path, String value) throws IOException {

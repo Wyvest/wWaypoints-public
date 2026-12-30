@@ -129,7 +129,8 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			});
 		if (mode != Mode.MANAGE || loading || sharedFolder == null) return;
 		WaypointSharingService.FolderPeople latest = sharing.folderPeopleSnapshot(sharedFolder);
-		if (latest != null && (!owner.equals(latest.owner()) || !members.equals(latest.members()))) {
+		if (latest != null && (!owner.equals(latest.owner()) || !members.equals(latest.members())
+			|| SharedFolderPeopleRoster.rolesChanged(members, memberPermissions, latest.memberPermissions()))) {
 			owner = latest.owner();
 			members = latest.members();
 			memberPermissions = latest.memberPermissions();
@@ -758,10 +759,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	}
 
 	private boolean memberCanEdit(String username) {
-		Boolean pending = pendingPermissionChanges.get(permissionKey(username));
-		if (pending != null) return pending;
-		return memberPermissions.entrySet().stream().filter(entry -> entry.getKey().equalsIgnoreCase(username))
-			.map(Map.Entry::getValue).findFirst().orElse(true);
+		return SharedFolderPeopleRoster.canEdit(pendingPermissionChanges, memberPermissions, username);
 	}
 
 	private void setFolderPermission(String username, boolean edit) {

@@ -217,6 +217,9 @@ private fun CoordinateFields(e: OneClientEditorEngine) {
 private fun editCoordinate(e: OneClientEditorEngine, field: EditBox, old: String, next: String, y: Boolean, nextField: FocusRequester?) {
     val added = next.length - old.length
     when {
+        // Pasting over a selected number may not make the text longer.
+        WaypointListCoordinateFields.isCoordinateTriple(next) ->
+            OneClientEditor.act { WaypointListCoordinateFields.tryPasteIntoFocusedCoordinateField(it) }
         added == 1 && next.count { it == ' ' } > old.count { it == ' ' } -> nextField?.requestFocus()
         added == 1 && y && next.count { it == '~' } > old.count { it == '~' } ->
             OneClientEditor.act { WaypointListCoordinateFields.setFocusedYFieldDynamic(it) }

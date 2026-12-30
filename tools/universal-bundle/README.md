@@ -90,12 +90,14 @@ it does not switch the existing public release pipeline.
 
 Each bundle exposes only its group's standard root descriptors and exact versions.
 `META-INF/wwaypoints-supported-targets.json` records that same coverage. Use three
-Modrinth listings: Fabric/Quilt together, Forge, and NeoForge. Fabric and Quilt
-cover the same versions, so their shared listing preserves the pairing. Fabric
+Modrinth listings: Fabric/Quilt together, Forge, and NeoForge. The shared listing
+would also offer Quilt 26.4 and 26.4.1, which cannot start there; see below. Fabric
 API is required only for that listing; the native bundles have no Fabric API dependency.
 
-The current matrix covers 26 Minecraft versions for Fabric/Quilt, 24 for Forge,
+The current matrix covers 26 Minecraft versions for Fabric, 24 for Quilt, 24 for Forge,
 and 25 for NeoForge. Forge excludes 1.20.5 and 1.21.2; NeoForge excludes 1.20.
 No official matching loader builds exist for those combinations. Both native
-loaders include 26.4 and 26.4.1. Their Quilt nodes are compile-only until Quilt supports Fabric Loader 0.20.0. NeoForge 1.20.1 uses Forge packages and manifest routing;
+loaders include 26.4 and 26.4.1. Their Quilt nodes are compile-only until Quilt supports Fabric Loader 0.20.0.
+A payload asking for a newer Fabric Loader than Quilt provides (`QUILT_FABRIC_LOADER` in
+`metadata.py`) is therefore bundled for Fabric only. NeoForge 1.20.1 uses Forge packages and manifest routing;
 its root upload descriptor still identifies the bundle solely as NeoForge.

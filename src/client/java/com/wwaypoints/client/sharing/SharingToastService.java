@@ -20,6 +20,10 @@ final class SharingToastService {
 		show("folder-sync", UiToast.Icon.FOLDER, UiToast.Level.WARN, "Shared folder sync paused", "Local edits were kept. Export a copy before rejoining this folder.");
 	}
 
+	static void folderCopyKept(String name) {
+		show("folder-sync", UiToast.Icon.FOLDER, UiToast.Level.GOOD, "Your own copy was kept", "It is now called \"" + name + "\".");
+	}
+
 	static void partyDisbanded(String owner) {
 		show("party", UiToast.Icon.PARTY, UiToast.Level.WARN, "Party disbanded", owner + " has disbanded the party.");
 	}

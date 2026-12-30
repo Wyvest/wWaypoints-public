@@ -49,11 +49,12 @@ final class ClumpModelOutline {
 
 	static List<Edge> build(List<AABB> modelBoxes) {
 		List<AABB> boxes = modelBoxes.stream().map(box -> box.inflate(EXPAND)).toList();
+		BoxIndex index = new BoxIndex(boxes);
 		Map<Line, List<Interval>> lines = new HashMap<>();
 		for (AABB own : boxes) {
 			// Only touching boxes can affect this model piece's boundary. Avoid a whole-clump voxel grid.
 			VoxelShape union = Shapes.empty();
-			for (AABB box : boxes) {
+			for (AABB box : index.near(own)) {
 				if (touches(own, box)) union = Shapes.joinUnoptimized(union, Shapes.create(box), BooleanOp.OR);
 			}
 			union.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
@@ -97,6 +98,39 @@ final class ClumpModelOutline {
 	private static boolean touches(AABB a, AABB b) {
 		return a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY
 			&& a.minZ <= b.maxZ && a.maxZ >= b.minZ;
+	}
+
+	/** Finds the few boxes that can touch another one, so large clumps need not compare every pair. */
+	static final class BoxIndex {
+		private final List<AABB> boxes;
+		private final Map<Long, List<Integer>> cells = new HashMap<>();
+		private double sizeX, sizeY, sizeZ;
+
+		BoxIndex(List<AABB> boxes) {
+			this.boxes = boxes;
+			for (int i = 0; i < boxes.size(); i++) {
+				AABB box = boxes.get(i);
+				sizeX = Math.max(sizeX, box.maxX - box.minX);
+				sizeY = Math.max(sizeY, box.maxY - box.minY);
+				sizeZ = Math.max(sizeZ, box.maxZ - box.minZ);
+				cells.computeIfAbsent(BlockPos.asLong(cell(box.minX), cell(box.minY), cell(box.minZ)),
+					ignored -> new ArrayList<>()).add(i);
+			}
+		}
+
+		/** Every box touching {@code own}, plus some near misses, in the original order. */
+		List<AABB> near(AABB own) {
+			List<Integer> found = new ArrayList<>();
+			// Boxes are filed under their lowest corner. EXPAND also absorbs rounding far from the origin.
+			for (int x = cell(own.minX - sizeX - EXPAND); x <= cell(own.maxX); x++)
+				for (int y = cell(own.minY - sizeY - EXPAND); y <= cell(own.maxY); y++)
+					for (int z = cell(own.minZ - sizeZ - EXPAND); z <= cell(own.maxZ); z++)
+						found.addAll(cells.getOrDefault(BlockPos.asLong(x, y, z), List.of()));
+			found.sort(null);
+			return found.stream().map(boxes::get).toList();
+		}
+
+		private static int cell(double value) { return (int) Math.floor(value); }
 	}
 
 	private static long quantize(double value) { return Math.round(value * PRECISION); }

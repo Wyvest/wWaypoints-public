@@ -8,6 +8,9 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
+import java.nio.file.Path;
+import java.util.List;
+
 public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatScreen {
 	private static final long OPEN_ANIM_MS = 130L;
 	private static boolean renderingHostedPopup;
@@ -271,6 +274,12 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 		//?} else {
 		/*return popup != null && popup.mouseScrolled(mouseX, mouseY, deltaY);
 		*///?}
+	}
+
+	/** The window only tells the active screen about dropped files. The visible parent must not import them too. */
+	@Override
+	public void onFilesDrop(List<Path> paths) {
+		if (popup != null) popup.onFilesDrop(paths);
 	}
 
 	@Override

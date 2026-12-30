@@ -8,7 +8,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-import java.util.Comparator;
 import java.util.List;
 
 final class SharingInvitationInboxScreen extends ScaledModalScreen {
@@ -24,6 +23,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 
 	private final WaypointSharingService sharing = WaypointSharingService.get();
 	private final String dimensionKey;
+	private final SharingInboxItems inbox = new SharingInboxItems();
 	private List<WaypointSharingService.Invitation> items = List.of();
 	private int scrollRow;
 	private int visibleRows;
@@ -48,9 +48,8 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 	@Override
 	protected void initModal() {
         if (SharingUnavailableUi.buildIfBlocked(this, null, "Sharing requests cannot be accepted, declined or cancelled while sharing is disabled.")) return;
-		items = sharing.invitations(dimensionKey).stream()
-			.sorted(Comparator.comparing(WaypointSharingService.Invitation::incoming).reversed())
-			.toList();
+		inbox.update(sharing.invitations(dimensionKey));
+		items = inbox.items();
 
 		int footerY = panelY + panelHeight - padding - 20;
 		listX = panelX + padding;
@@ -110,8 +109,8 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 	public void tick() {
 		super.tick();
         if (com.wwaypoints.client.sharing.SharingAvailability.outdated()) return;
-		long now = System.currentTimeMillis();
-		if (items.stream().anyMatch(invitation -> invitation.expired(now))) init();
+		// Covers new, withdrawn and expired requests; an unchanged list keeps focus and scrolling.
+		if (inbox.update(sharing.invitations(dimensionKey))) init();
 	}
 
 	private void renderCountBadge(GuiGraphics graphics) {

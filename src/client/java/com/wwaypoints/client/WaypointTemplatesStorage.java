@@ -51,8 +51,9 @@ public final class WaypointTemplatesStorage {
 	}
 
 	public static List<WaypointTemplates.Template> load() {
-		migrateLegacyIfNeeded();
 		Path path = getPath();
+		AtomicJsonFile.keepBackupOfMissingFile(path);
+		migrateLegacyIfNeeded();
 		if (!Files.exists(path)) {
 			return List.of();
 		}
@@ -98,10 +99,10 @@ public final class WaypointTemplatesStorage {
 		}
 	}
 
-	public static void save(List<WaypointTemplates.Template> templates) {
+	public static boolean save(List<WaypointTemplates.Template> templates) {
 		JsonObject root = new JsonObject();
 		root.addProperty("formatVersion", FORMAT_VERSION);
 		root.add("templates", GSON.toJsonTree(templates != null ? templates : List.of()));
-		AtomicJsonFile.write(getPath(), GSON, root);
+		return AtomicJsonFile.write(getPath(), GSON, root);
 	}
 }

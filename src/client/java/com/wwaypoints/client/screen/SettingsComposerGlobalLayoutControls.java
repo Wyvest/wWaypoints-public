@@ -11,6 +11,8 @@ final class SettingsComposerGlobalLayoutControls {
 
 	static int add(SettingsScreen screen, int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp) {
 		var defaults = SettingsComposerDefaults.forScreen(screen).globals();
+		Runnable beginDrag = () -> SettingsComposerChangeCoordinator.beginUndoTransaction(screen, cfg);
+		Runnable endDrag = () -> SettingsComposerChangeCoordinator.endUndoTransaction(screen, cfg);
 		y += 8;
 		y = screen.composerAddSectionHeader(y, "Label");
 		y = screen.composerAddControlRow(
@@ -35,7 +37,7 @@ final class SettingsComposerGlobalLayoutControls {
 				v -> Component.literal(String.format(Locale.ROOT, "%.1f blocks", v)),
 				defaults.labelEyeOffset,
 				true
-			)
+			).withLifecycle(beginDrag, endDrag)
 		);
 		y += 8;
 		y = screen.composerAddControlRow(
@@ -70,7 +72,7 @@ final class SettingsComposerGlobalLayoutControls {
 				),
 				() -> defaults.labelFadeStartBlocks,
 				() -> defaults.labelFadeEndBlocks
-			)
+			).withLifecycle(beginDrag, endDrag)
 		);
 		y += 8;
 		y = screen.composerAddSectionHeader(y, "Centering");

@@ -45,8 +45,17 @@ final class SettingsDetachedStylistState {
 			screen.detachedOriginalDefaultComposition = LabelCompositions.deepCopy(cfg.defaultLabelComposition);
 			screen.detachedOriginalGlobals = LabelGlobals.fromConfig(cfg);
 			screen.detachedStylistConfigPrepared = true;
+		} else {
+			takeOthersChanges(screen, cfg);
 		}
 		loadComposerStateFromWaypoint(screen, cfg);
+	}
+
+	/** Call before an edit is saved or undone: a friend can change the waypoint while its editor is open. */
+	static void takeOthersChanges(SettingsScreen screen, ModConfig cfg) {
+		if (screen.detachedStylistConfigPrepared && !screen.specialStylistActive()) {
+			screen.detachedStylistBase.takeOthersChanges(screen.detachedStylistWaypoint, cfg, screen.composerUndoModel);
+		}
 	}
 
 	static void loadComposerStateFromWaypoint(SettingsScreen screen, ModConfig cfg) {
@@ -66,6 +75,7 @@ final class SettingsDetachedStylistState {
 			globals = screen.detachedOriginalGlobals != null ? screen.detachedOriginalGlobals : LabelGlobals.fromConfig(cfg);
 		}
 		LabelGlobals.copy(globals).applyToConfig(cfg);
+		screen.detachedStylistBase.remember(cfg, cfg.defaultLabelComposition);
 		screen.activeLabelPreset = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
 	}
 
@@ -109,6 +119,7 @@ final class SettingsDetachedStylistState {
 	static boolean applyChangesToPreset(SettingsScreen screen, ModConfig cfg, LabelComposition comp) {
 		Waypoint waypoint = screen.detachedStylistWaypoint;
 		if (waypoint == null || cfg == null || comp == null || !waypoint.hasSourcePresetId()) return false;
+		takeOthersChanges(screen, cfg);
 		LabelPreset preset = LabelPresetStore.findById(waypoint.getSourcePresetId());
 		if (preset == null) return false;
 		LabelComposition oldComp = LabelCompositions.deepCopy(preset.composition);
@@ -176,6 +187,7 @@ final class SettingsDetachedStylistState {
 		if (waypoint == null || comp == null) return;
 		waypoint.setLabelComposition(LabelCompositions.deepCopy(comp));
 		waypoint.setLabelGlobals(LabelGlobals.fromConfig(cfg));
+		screen.detachedStylistBase.remember(cfg, comp);
 		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
 		waypoint.setDisplayMode(waypoint.getDisplayMode() != null && waypoint.getDisplayMode().includesBlock() ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
 		if (screen.specialStylistActive()) {

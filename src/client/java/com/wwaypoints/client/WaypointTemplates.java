@@ -192,6 +192,29 @@ public final class WaypointTemplates {
 		if (template == null) {
 			return null;
 		}
+		String unique = append(template);
+		save();
+		return unique;
+	}
+
+	/** Adds a template from a file. Returns null and takes it out again when the library cannot be saved. */
+	public static String importTemplate(Template template) {
+		if (template == null) {
+			return null;
+		}
+		synchronized (TEMPLATES) {
+			String unique = append(template);
+			boolean saved = false;
+			try {
+				saved = WaypointTemplatesStorage.save(TEMPLATES);
+			} finally {
+				if (!saved) TEMPLATES.removeIf(added -> added == template);
+			}
+			return saved ? unique : null;
+		}
+	}
+
+	private static String append(Template template) {
 		String base = template.name != null ? template.name.trim() : "";
 		if (base.isEmpty()) {
 			base = "Template";
@@ -201,7 +224,6 @@ public final class WaypointTemplates {
 		synchronized (TEMPLATES) {
 			TEMPLATES.add(template);
 		}
-		save();
 		return unique;
 	}
 

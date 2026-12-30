@@ -136,23 +136,27 @@ public final class HsvColorPickerScreen extends com.wwaypoints.client.compat.Com
 		this.hueDeg = hsv[0];
 		this.saturation = hsv[1];
 		this.value = hsv[2];
-		if (hexBox != null && !hexBox.isFocused()) {
-			updatingHex = true;
-			hexBox.setValue(HexColorText.format(this.rgb));
-			updatingHex = false;
-		}
+		showRgbInHexField(false);
 	}
 
+	private void showRgbInHexField(boolean pickedWithMouse) {
+		updatingHex = true;
+		syncHexField(hexBox, rgb, pickedWithMouse);
+		updatingHex = false;
+	}
+
+	/** Typing keeps its own text. A color picked with the mouse replaces it, so the field shows what Done saves. */
+	static void syncHexField(EditBox field, int rgb, boolean pickedWithMouse) {
+		if (field != null && (pickedWithMouse || !field.isFocused())) field.setValue(HexColorText.format(rgb));
+	}
+
+	/** Only the color square and the hue bar call this. */
 	private void setHsv(float hueDeg, float saturation, float value) {
 		this.hueDeg = hueDeg;
 		this.saturation = saturation;
 		this.value = value;
 		this.rgb = ColorUtil.hsvToRgb(this.hueDeg, this.saturation, this.value) & 0xFFFFFF;
-		if (hexBox != null && !hexBox.isFocused()) {
-			updatingHex = true;
-			hexBox.setValue(HexColorText.format(this.rgb));
-			updatingHex = false;
-		}
+		showRgbInHexField(true);
 	}
 
 	@Override

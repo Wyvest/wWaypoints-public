@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import org.junit.jupiter.api.Test;
+import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FolderMemberControlsTest {
@@ -18,6 +19,20 @@ class FolderMemberControlsTest {
 		assertTrue(FolderMemberControls.selectionUnchanged("folder-id", "folder-id"));
 		assertFalse(FolderMemberControls.selectionUnchanged("folder-id", "different-id"));
 		assertFalse(FolderMemberControls.selectionUnchanged("folder-id", null));
+	}
+
+	@Test void anOpenRoleMenuClosesWhenSomebodyElseMovesIntoItsRow() {
+		String bob = FolderMemberControls.rowMember("folder", List.of("Owner", "Bob", "Carol"), 1);
+		String carol = FolderMemberControls.rowMember("folder", List.of("Owner", "Carol"), 1);
+		assertTrue(FolderMemberControls.roleMenuOutdated(true, bob, carol));
+		assertTrue(FolderMemberControls.roleMenuOutdated(true, bob, FolderMemberControls.rowMember("other", List.of("Owner", "Bob"), 1)));
+		assertTrue(FolderMemberControls.roleMenuOutdated(true, bob, FolderMemberControls.rowMember("folder", List.of("Owner"), 1)));
+		assertFalse(FolderMemberControls.roleMenuOutdated(false, bob, carol), "nothing is open");
+	}
+	@Test void aRefreshThatKeepsTheMemberKeepsTheRoleMenuOpen() {
+		String bob = FolderMemberControls.rowMember("folder", List.of("Owner", "Bob"), 1);
+		assertFalse(FolderMemberControls.roleMenuOutdated(true, bob,
+			FolderMemberControls.rowMember("folder", List.of("Owner", "bob", "Carol"), 1)));
 	}
 
 	@Test

@@ -1,26 +1,68 @@
 package com.wwaypoints.client.screen;
 
 import com.google.gson.Gson;
+import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
+import java.util.function.UnaryOperator;
 
 final class SettingsComposerUndoModel {
+	/** Everything one Stylist edit can change: the layers plus the label height and fade range beside them. */
+	record State(LabelComposition composition, float labelHeight, Float fadeStart, Float fadeEnd) {
+		static State of(ModConfig cfg, LabelComposition composition) {
+			return cfg == null || composition == null ? null
+				: new State(composition, cfg.labelEyeOffset, cfg.labelFadeStartBlocks, cfg.labelFadeEndBlocks);
+		}
+
+		void applyTo(ModConfig cfg) {
+			cfg.defaultLabelComposition = composition;
+			cfg.labelEyeOffset = labelHeight;
+			cfg.labelFadeStartBlocks = fadeStart;
+			cfg.labelFadeEndBlocks = fadeEnd;
+		}
+
+		private State copy() {
+			return new State(LabelCompositions.deepCopy(composition), labelHeight, fadeStart, fadeEnd);
+		}
+	}
+
 	private final Gson gson = new Gson();
 	private final int limit;
-	private final Deque<LabelComposition> undoStack = new ArrayDeque<>();
-	private final Deque<LabelComposition> redoStack = new ArrayDeque<>();
-	private LabelComposition baseline;
+	private final Deque<State> undoStack = new ArrayDeque<>();
+	private final Deque<State> redoStack = new ArrayDeque<>();
+	private State baseline;
 	private String baselineKey = "";
 	private boolean transactionActive;
-	private LabelComposition transactionBefore;
+	private State transactionBefore;
 	private String transactionBeforeKey = "";
 	private String target = "";
 
 	SettingsComposerUndoModel(int limit) {
 		this.limit = Math.max(1, limit);
+	}
+
+	/** Brings a change made elsewhere into every step, so going back undoes only this player's edits. */
+	void rebase(UnaryOperator<State> change) {
+		rebase(undoStack, change);
+		rebase(redoStack, change);
+		if (baseline != null) {
+			baseline = change.apply(baseline);
+			baselineKey = snapshotKey(baseline);
+		}
+		if (transactionBefore != null) {
+			transactionBefore = change.apply(transactionBefore);
+			transactionBeforeKey = snapshotKey(transactionBefore);
+		}
+	}
+
+	private static void rebase(Deque<State> steps, UnaryOperator<State> change) {
+		List<State> changed = steps.stream().map(change).toList();
+		steps.clear();
+		steps.addAll(changed);
 	}
 
 	/** History belongs to one edited style. Editing another one starts over instead of inheriting its snapshots. */
@@ -41,35 +83,35 @@ final class SettingsComposerUndoModel {
 		cancelTransaction();
 	}
 
-	void beginTransaction(LabelComposition comp) {
-		if (comp == null || transactionActive) {
+	void beginTransaction(State state) {
+		if (state == null || transactionActive) {
 			return;
 		}
-		ensureBaseline(comp);
+		ensureBaseline(state);
 		transactionActive = true;
-		transactionBefore = LabelCompositions.deepCopy(comp);
-		transactionBeforeKey = snapshotKey(comp);
+		transactionBefore = state.copy();
+		transactionBeforeKey = snapshotKey(state);
 	}
 
-	void endTransaction(LabelComposition comp) {
+	void endTransaction(State state) {
 		if (!transactionActive) {
 			return;
 		}
-		LabelComposition before = transactionBefore;
+		State before = transactionBefore;
 		String beforeKey = transactionBeforeKey;
 		cancelTransaction();
-		if (comp == null || before == null || beforeKey == null || beforeKey.isEmpty()) {
+		if (state == null || before == null || beforeKey == null || beforeKey.isEmpty()) {
 			return;
 		}
-		String currentKey = snapshotKey(comp);
+		String currentKey = snapshotKey(state);
 		if (currentKey.equals(beforeKey)) {
-			baseline = LabelCompositions.deepCopy(comp);
+			baseline = state.copy();
 			baselineKey = currentKey;
 			return;
 		}
 		pushUndo(before);
 		redoStack.clear();
-		baseline = LabelCompositions.deepCopy(comp);
+		baseline = state.copy();
 		baselineKey = currentKey;
 	}
 
@@ -79,79 +121,79 @@ final class SettingsComposerUndoModel {
 		transactionBeforeKey = "";
 	}
 
-	void ensureBaseline(LabelComposition comp) {
-		if (comp == null) {
+	void ensureBaseline(State state) {
+		if (state == null) {
 			baseline = null;
 			baselineKey = "";
 			return;
 		}
-		String key = snapshotKey(comp);
+		String key = snapshotKey(state);
 		if (baseline == null || baselineKey == null || baselineKey.isEmpty()) {
-			baseline = LabelCompositions.deepCopy(comp);
+			baseline = state.copy();
 			baselineKey = key;
 		}
 	}
 
-	void recordIfChanged(LabelComposition comp) {
-		if (comp == null || transactionActive) {
+	void recordIfChanged(State state) {
+		if (state == null || transactionActive) {
 			return;
 		}
-		ensureBaseline(comp);
-		String currentKey = snapshotKey(comp);
+		ensureBaseline(state);
+		String currentKey = snapshotKey(state);
 		if (currentKey.equals(baselineKey)) {
 			return;
 		}
 		pushUndo(baseline);
 		redoStack.clear();
-		baseline = LabelCompositions.deepCopy(comp);
+		baseline = state.copy();
 		baselineKey = currentKey;
 	}
 
-	LabelComposition undo(LabelComposition currentComposition) {
-		if (currentComposition == null) {
+	State undo(State currentState) {
+		if (currentState == null) {
 			return null;
 		}
 		cancelTransaction();
-		ensureBaseline(currentComposition);
+		ensureBaseline(currentState);
 		if (undoStack.isEmpty()) {
 			return null;
 		}
-		LabelComposition current = LabelCompositions.deepCopy(currentComposition);
-		LabelComposition previous = undoStack.pop();
+		State current = currentState.copy();
+		State previous = undoStack.pop();
 		redoStack.push(current);
-		LabelComposition next = LabelCompositions.deepCopy(previous);
-		baseline = LabelCompositions.deepCopy(next);
+		State next = previous.copy();
+		baseline = next.copy();
 		baselineKey = snapshotKey(next);
 		return next;
 	}
 
-	LabelComposition redo(LabelComposition currentComposition) {
-		if (currentComposition == null) {
+	State redo(State currentState) {
+		if (currentState == null) {
 			return null;
 		}
 		cancelTransaction();
-		ensureBaseline(currentComposition);
+		ensureBaseline(currentState);
 		if (redoStack.isEmpty()) {
 			return null;
 		}
-		LabelComposition current = LabelCompositions.deepCopy(currentComposition);
-		LabelComposition next = redoStack.pop();
+		State current = currentState.copy();
+		State next = redoStack.pop();
 		pushUndo(current);
-		LabelComposition applied = LabelCompositions.deepCopy(next);
-		baseline = LabelCompositions.deepCopy(applied);
+		State applied = next.copy();
+		baseline = applied.copy();
 		baselineKey = snapshotKey(applied);
 		return applied;
 	}
 
-	String snapshotKey(LabelComposition comp) {
-		return comp == null ? "" : gson.toJson(comp);
+	String snapshotKey(State state) {
+		return state == null ? "" : state.labelHeight + "|" + state.fadeStart + "|" + state.fadeEnd + "|" + gson.toJson(state.composition);
 	}
 
-	private void pushUndo(LabelComposition comp) {
-		if (comp == null) {
+	private void pushUndo(State state) {
+		if (state == null) {
 			return;
 		}
-		undoStack.push(LabelCompositions.deepCopy(comp));
+		undoStack.push(state.copy());
 		while (undoStack.size() > limit) {
 			undoStack.removeLast();
 		}

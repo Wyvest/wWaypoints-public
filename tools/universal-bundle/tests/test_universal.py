@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import build as packager
 from discover import discover, sha, validate_manifest
-from metadata import declared_targets, fabric_matches, native_matches, payload_metadata, read_jar
+from metadata import declared_targets, fabric_matches, native_matches, payload_metadata, read_jar, version_key
 from storage import PREFIX, canonical, index_bytes, make_model, metadata_stub, parse_index, restore_all, zip_write
 
 
@@ -49,6 +49,15 @@ def release_descriptors():
         template = (REPOSITORY / "src/main/resources" / name).read_text(encoding="utf-8")
         return string.Template(template).substitute(Values(version=version, minecraft_version=minecraft))
 
+    # The shared descriptor's Fabric Loader minimum, newest Minecraft first, as the Fabric build expands it.
+    build_script = (REPOSITORY / "build.fabric.gradle.kts").read_text(encoding="utf-8")
+    loader_block = re.search(r'"fabric_loader_version" to when \{(.*?)\n        \}', build_script, re.S)[1]
+    loader_minimums = re.findall(r'>= "([\d.]+)" -> "([\d.]+)"', loader_block)
+    default_loader = re.search(r'^deps\.fabric_loader\s*=\s*"([^"]+)"', properties, re.M)[1]
+
+    def fabric_loader(anchor):
+        return next((minimum for game, minimum in loader_minimums if version_key(anchor) >= version_key(game)), default_loader)
+
     def members(anchor):
         return next(cohort for cohort in cohorts if cohort[0] == anchor)
 
@@ -57,7 +66,9 @@ def release_descriptors():
         descriptor = expanded("fabric.mod.json", anchor if len(games) == 1 else f">={games[0]} <={games[-1]}")
         minecraft = json.loads(descriptor)["depends"]["minecraft"]
         yield version, {"fabric.mod.json": descriptor.encode(), "quilt.mod.json": json.dumps({"quilt_loader": {
-            "id": "wwaypoints", "version": version, "depends": [{"id": "minecraft", "versions": minecraft}]}}).encode()}
+            "id": "wwaypoints", "version": version, "depends": [
+                {"id": "fabricloader", "versions": ">=" + fabric_loader(anchor)},
+                {"id": "minecraft", "versions": minecraft}]}}).encode()}
     for anchor in neoforge:
         if anchor == "1.20.1":
             yield version, {"META-INF/mods.toml": expanded("META-INF/mods.toml", anchor).encode(),
@@ -306,7 +317,71 @@ class PackagerTest(unittest.TestCase):
         settings = REPOSITORY / "settings.gradle.kts"
         # discover() rejects missing, duplicate and undeclared targets.
         manifest = discover(cohort, None, settings, version)
-        self.assertEqual(manifest["targets"], declared_targets(settings))
+        self.assertEqual(set(declared_targets(settings)) - set(manifest["targets"]), {"26.4-quilt", "26.4.1-quilt"})
+        coverage = {game: row["loaders"] for row in manifest["payloads"] if "fabric" in row["loaders"]
+                    for game in row["gameVersions"]}
+        self.assertEqual(coverage["26.3"], ["fabric", "quilt"])
+        self.assertEqual(coverage["26.4"], ["fabric"])
+        self.assertEqual(coverage["26.4.1"], ["fabric"])
+
+    def loader_bound_files(self, game, fabric_loader):
+        contents = files("fabric", game, content=game.encode())
+        quilt = json.loads(contents["quilt.mod.json"])
+        quilt["quilt_loader"]["depends"].append({"id": "fabricloader", "versions": ">=" + fabric_loader})
+        contents["quilt.mod.json"] = json.dumps(quilt).encode()
+        return contents
+
+    def test_quilt_coverage_follows_the_fabric_loader_quilt_provides(self):
+        targets = ["26.3-fabric", "26.3-quilt"]
+        for minimum, loaders in (("0.18.2", ["fabric", "quilt"]), ("0.19.5", ["fabric", "quilt"]),
+                                 ("0.19.6", ["fabric"]), ("0.20.0", ["fabric"])):
+            with self.subTest(minimum=minimum):
+                self.assertEqual(payload_metadata(self.loader_bound_files("26.3", minimum), targets),
+                                 (loaders, "9.8.7", ["26.3"]))
+        with self.assertRaisesRegex(ValueError, "Fabric Loader predicate"):
+            payload_metadata(self.loader_bound_files("26.3", "0.20.x"), targets)
+        with self.assertRaisesRegex(ValueError, "coverage disagrees"):
+            payload_metadata(self.loader_bound_files("26.3", "0.19.5"), ["26.3-fabric"])
+
+    def test_bundle_does_not_offer_quilt_versions_that_cannot_start(self):
+        settings = self.root / "settings.gradle.kts"
+        settings.write_text('fabric("26.3")\nquilt("26.3")\nfabric("26.4")\nquilt("26.4")\nneoForge("1.20.4")\n', encoding="utf-8")
+        cohort = self.root / "cohort"
+        cohort.mkdir()
+        (cohort / "shared-263.jar").write_bytes(jar(self.loader_bound_files("26.3", "0.19.2")))
+        (cohort / "shared-264.jar").write_bytes(jar(self.loader_bound_files("26.4", "0.20.0")))
+        (cohort / "neo-1204.jar").write_bytes(jar(files("neoforge", "1.20.4")))
+        manifest = discover(cohort, None, settings, "9.8.7")
+        self.assertEqual(manifest["targets"], ["1.20.4-neoforge", "26.3-fabric", "26.3-quilt", "26.4-fabric"])
+        manifest_path = self.root / "manifest.json"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        output = self.root / "fabric-quilt.jar"
+        packager.build(manifest_path, self.fixture_classes(), output, self.root / "reports", "fabric-quilt")
+        old, new = ("META-INF/wwaypoints-bundle/fabric/shared-" + game + ".jar" for game in ("263", "264"))
+        with zipfile.ZipFile(output) as archive:
+            fabric = json.loads(archive.read("fabric.mod.json"))
+            quilt = json.loads(archive.read("quilt.mod.json"))["quilt_loader"]
+            self.assertEqual(fabric["depends"]["minecraft"], ["=26.3.0", "=26.4.0"])
+            self.assertEqual(quilt["depends"][0]["versions"], ["=26.3.0"])
+            self.assertEqual([row["file"] for row in fabric["jars"]], [old, new])
+            self.assertEqual(quilt["jars"], [old])
+            supported = json.loads(archive.read("META-INF/wwaypoints-supported-targets.json"))
+            self.assertEqual(supported["loaders"], {"fabric": ["26.3", "26.4"], "quilt": ["26.3"]})
+            self.assertNotIn(b"quilt.26.4", archive.read("META-INF/wwaypoints-bundle.properties"))
+            self.assertEqual(set(restore_all(archive)), {old, new})
+        manifest["targets"].append("26.4-quilt")
+        with self.assertRaisesRegex(ValueError, "Missing target mappings: 26.4-quilt"):
+            validate_manifest(manifest, self.root)
+
+    def test_a_missing_quilt_target_that_could_start_is_still_rejected(self):
+        settings = self.root / "settings.gradle.kts"
+        settings.write_text('fabric("26.2")\nquilt("26.2")\nquilt("26.3")\nneoForge("1.20.4")\n', encoding="utf-8")
+        cohort = self.root / "cohort"
+        cohort.mkdir()
+        (cohort / "shared-262.jar").write_bytes(jar(self.loader_bound_files("26.2", "0.19.2")))
+        (cohort / "neo-1204.jar").write_bytes(jar(files("neoforge", "1.20.4")))
+        with self.assertRaisesRegex(ValueError, "Missing target mappings: 26.3-quilt"):
+            discover(cohort, None, settings, "9.8.7")
 
     def test_dedicated_neoforge_already_in_cohort_directory_is_included_once(self):
         settings = self.root / "settings.gradle.kts"

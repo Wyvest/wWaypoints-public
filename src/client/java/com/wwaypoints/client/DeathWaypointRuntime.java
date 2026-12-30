@@ -153,7 +153,7 @@ public final class DeathWaypointRuntime {
 			config.deathWaypointsAutoHiddenIds = new java.util.ArrayList<>();
 		}
 
-		WaypointStorage.DimensionKey activeKey = WaypointStorage.DimensionKey.fromId(context.activeDimensionId());
+		String activeDimensionId = context.canonicalizeDimensionId(context.activeDimensionId());
 		java.util.LinkedHashSet<String> autoHidden = new java.util.LinkedHashSet<>(config.deathWaypointsAutoHiddenIds);
 		boolean configChanged = false;
 
@@ -165,7 +165,7 @@ public final class DeathWaypointRuntime {
 		}
 
 		for (WaypointStorage.DimensionKey key : WaypointStorage.DimensionKey.values()) {
-			if (key == null || key == activeKey) {
+			if (key.id.equals(activeDimensionId)) {
 				continue;
 			}
 			if (!WaypointStorage.hasData(currentWorldId, key)) {
@@ -192,6 +192,7 @@ public final class DeathWaypointRuntime {
 				loaded.waypointMenuNavStack()
 			);
 		}
+		syncOtherModdedDimensions(currentWorldId, activeDimensionId, enabled, autoHidden);
 
 		if (!config.deathWaypointsAutoHiddenIds.equals(new java.util.ArrayList<>(autoHidden))) {
 			config.deathWaypointsAutoHiddenIds.clear();
@@ -200,6 +201,28 @@ public final class DeathWaypointRuntime {
 		}
 		if (configChanged) {
 			context.saveConfig();
+		}
+	}
+
+	/** Modded and data pack dimensions are known only by their files. One that cannot be read is left alone. */
+	private void syncOtherModdedDimensions(String worldId, String activeDimensionId, boolean enabled, java.util.LinkedHashSet<String> autoHidden) {
+		WaypointStorage.flushPendingSaves();
+		for (String dimensionId : WaypointStorage.listDimensionIdsForActiveLocation()) {
+			if (WaypointStorage.DimensionKey.fromId(dimensionId).id.equals(dimensionId)
+				|| WaypointStorage.sameDimensionFile(WaypointStorage.getActiveLocation(), dimensionId, activeDimensionId)) {
+				continue;
+			}
+			WaypointStorage.LoadResult loaded = WaypointStorage.tryLoad(WaypointStorage.getPathForDimensionId(worldId, dimensionId));
+			if (loaded == null) {
+				continue;
+			}
+			WaypointManager manager = new WaypointManager();
+			manager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+			boolean changed = DeathWaypointService.updateVisibility(manager, enabled, autoHidden);
+			changed |= context.syncDeathsFolder(manager, enabled);
+			if (changed) {
+				saveLoadedDimension(worldId, dimensionId, manager, loaded);
+			}
 		}
 	}
 

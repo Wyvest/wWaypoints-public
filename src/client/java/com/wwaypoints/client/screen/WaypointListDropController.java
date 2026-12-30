@@ -401,9 +401,11 @@ final class WaypointListDropController {
 		boolean overList = screen.isMouseOverList(mouseX, mouseY);
 		boolean pulledOut = screen.isDragOutOfContainer(mouseX, screen.dragSelectionMinIndent,
 			screen.dragSelectionGroupId != null || screen.dragSelectionFolderId != null);
-		if (!acceptsUntargetedDrop(overList, pulledOut, mouseX, mouseY, screen.listLeft, screen.listTop, screen.listHeight)) return false;
+		boolean belowList = isBelowList(mouseX, mouseY, screen.listLeft, screen.listTop, screen.listWidth, screen.listHeight);
+		if (!belowList && !acceptsUntargetedDrop(overList, pulledOut, mouseX, mouseY, screen.listLeft, screen.listTop, screen.listHeight)) return false;
 		DropTarget target = screen.resolveEmptySpaceDropTargetForDrag();
-		if (target == null) {
+		// Going after a nested row would put the drop inside that row's folder.
+		if (target == null || belowList && target.entry.indent != 0) {
 			return false;
 		}
 		DragIntentState state = resolveDragIntent(screen, target, 0.0, screen.listTop + screen.listHeight, multiDragging);
@@ -414,8 +416,13 @@ final class WaypointListDropController {
 			&& screen.handleDropMulti(screen.draggingEntry, target.entry, target.dropAfter, 0.0, screen.listTop + screen.listHeight, state.intent == DragIntent.DROP_INTO);
 	}
 
+	/** Dragging a row straight down past the end of the list puts it last. */
+	static boolean isBelowList(double mouseX, double mouseY, int listLeft, int listTop, int listWidth, int listHeight) {
+		return mouseX >= listLeft && mouseX <= listLeft + listWidth && mouseY > listTop + listHeight;
+	}
+
 	/**
-	 * A drop without a target goes after the last root row, so it must start from a deliberate place:
+	 * Any other drop without a target goes after the last root row, so it must start from a deliberate place:
 	 * blank list space, or a row pulled out of its folder past the list's left edge.
 	 */
 	static boolean acceptsUntargetedDrop(boolean overList, boolean pulledOut, double mouseX, double mouseY,

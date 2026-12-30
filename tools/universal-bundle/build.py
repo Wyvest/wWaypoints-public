@@ -47,7 +47,7 @@ def exact_game(version):
     return version + ".0" if version.count(".") == 1 else version
 
 
-def root_metadata(version, targets, stub_paths, loader_group=None):
+def root_metadata(version, targets, stub_paths, loader_group=None, quilt_stub_paths=None):
     selected_loaders = LOADER_GROUPS[loader_group] if loader_group else LOADERS
     games = {loader: [target.rsplit("-", 1)[0] for target in targets
                       if target.endswith("-" + loader)] for loader in LOADERS}
@@ -64,7 +64,7 @@ def root_metadata(version, targets, stub_paths, loader_group=None):
                     {"id": "quilt_loader", "versions": ">=0.30.0"}, {"id": "java", "versions": ">=17"},
                     {"id": "wwaypoints", "versions": version}],
         "language_adapters": {"wwaypoints_compact": "com.wwaypoints.bundleprototype.CompactQuiltAdapter"},
-        "jars": stub_paths}, "minecraft": {"environment": "client"}}
+        "jars": stub_paths if quilt_stub_paths is None else quilt_stub_paths}, "minecraft": {"environment": "client"}}
     result = {}
     if "fabric" in selected_loaders:
         result["fabric.mod.json"] = json.dumps(fabric, indent=2).encode()
@@ -115,7 +115,8 @@ def build(manifest_path, bootstrap_dir, output, report_dir, loader_group=None):
     classes = compiled_classes(bootstrap_dir)
     base, pieces, index, identities = make_model(payloads, mapping)
     stubs = {payload["entry"]: metadata_stub(payload["files"], payload["gameVersions"]) for payload in payloads
-             if payload["loaders"] == ["fabric", "quilt"]}
+             if "fabric" in payload["loaders"]}
+    quilt_stubs = [payload["entry"] for payload in payloads if "quilt" in payload["loaders"]]
     selection = {target: {"entry": mapping[target]["entry"],
                           "sha256": identities[mapping[target]["entry"]]["canonicalSha256"],
                           "originalSha256": mapping[target]["originalSha256"]} for target in targets}
@@ -148,7 +149,7 @@ def build(manifest_path, bootstrap_dir, output, report_dir, loader_group=None):
             for name, data in stubs.items():
                 zip_write(archive, name, data)
             zip_write(archive, "META-INF/wwaypoints-bundle.properties", ("\n".join(properties) + "\n").encode("ascii"))
-            for name, data in root_metadata(version, targets, list(stubs), loader_group).items():
+            for name, data in root_metadata(version, targets, list(stubs), loader_group, quilt_stubs).items():
                 zip_write(archive, name, data)
         with zipfile.ZipFile(temporary_path) as archive:
             reconstructed = restore_all(archive)

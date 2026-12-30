@@ -17,7 +17,6 @@ import com.wwaypoints.client.ClientCommandRegistrar;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.WaylandCursorRecoveryService;
 import com.wwaypoints.client.WorldContextResolver;
-import com.wwaypoints.client.WaypointWorldLocationMigration;
 import com.wwaypoints.client.RealmConnectionContext;
 import com.wwaypoints.client.KeyInputService;
 import com.wwaypoints.client.ToggleSneakService;
@@ -340,6 +339,8 @@ public class WaypointsClient
 	}
 
 	private static void tickWorldContext(Minecraft client) {
+		// Leaving already saved the last dimension. Switching here would save it again without its world.
+		if (client == null || client.level == null) return;
 		String dimNow = resolveDimensionId(client);
 		if (dimNow != null && !dimNow.equals(currentDimensionId)) {
 			BlockModelHighlightGeometry.releaseWorldShapes();
@@ -419,24 +420,19 @@ public class WaypointsClient
 		if (WaypointStorage.getActiveLocation() != null) {
 			saveWaypoints();
 		}
-		WaypointStorage.flushPendingSaves();
+		WaypointStorage.finishPendingSaves();
 	}
 
 	public static void handleWorldJoin(Minecraft client) {
 		ServerFeaturePolicy.reset();
-		WaypointStorage.flushPendingSaves();
+		WaypointStorage.finishPendingSaves();
 		com.wwaypoints.client.LanWorldSession.begin(client);
 		String resolvedWorldId = WorldContextResolver.worldId(client);
 		serverTransferService.onWorldJoin(client);
 		currentWorldId = resolvedWorldId;
 		currentDimensionId = resolveDimensionId(client);
 		activeDimensionId = currentDimensionId;
-		WaypointStorage.WorldLocation resolvedLocation = WorldContextResolver.worldLocation(client, resolvedWorldId);
-		WaypointStorage.setActiveLocation(resolvedLocation);
-		if (resolvedLocation.kind() == ModPaths.WorldKind.REALM) {
-			WaypointWorldLocationMigration.copyIfTargetEmpty(
-				WorldContextResolver.legacyRealmAddressLocation(client), resolvedLocation);
-		}
+		WaypointStorage.setActiveLocation(WorldContextResolver.joinWorldLocation(client, resolvedWorldId));
 		LabelPresetStore.ensureLoaded();
 		menuDimensionOverrideActive = false;
 		clearProjectedRenderWaypoints();
@@ -460,7 +456,7 @@ public class WaypointsClient
 
 	public static void handleWorldDisconnect() {
 		saveWaypoints();
-		WaypointStorage.flushPendingSaves();
+		WaypointStorage.finishPendingSaves();
 		WaypointSharingService.get().onWorldDisconnect();
 		serverTransferService.onWorldDisconnect();
 		resetWorldState();
@@ -521,7 +517,7 @@ public class WaypointsClient
 		}
 		PartySyncService.get().beginDimensionChange();
 		saveWaypoints();
-		WaypointStorage.flushPendingSaves();
+		WaypointStorage.finishPendingSaves();
 		// A server transfer can reuse the same client level for a different save.
 		BlockModelHighlightGeometry.releaseWorldShapes();
 		currentWorldId = nextWorldId;
@@ -822,14 +818,15 @@ public class WaypointsClient
 		ConfigStorage.save(config);
 	}
 
-	public static void resetConfigToDefaults() {
+	/** Returns false when the defaults apply now but could not be saved. */
+	public static boolean resetConfigToDefaults() {
 		config = com.wwaypoints.client.ExtraFeatures.prepareReplacement(config, ConfigStorage.createDefaultConfig(), keybindings.toggleSneak());
 		com.wwaypoints.client.NotificationPreferences.bind(config);
 		keybindHandler.resetHideCycle();
 		resetModKeyMappingsToDefaults();
 		syncDeathWaypointsHiddenStateAfterToggle(config.deathWaypoints);
 		WaypointOverlayLabelRenderer.clearSpriteCache();
-		saveConfig();
+		return ConfigStorage.trySave(config);
 	}
 
 	private static void resetModKeyMappingsToDefaults() {

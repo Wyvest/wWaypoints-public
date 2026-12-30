@@ -145,10 +145,9 @@ internal class TemplateEditorUi(
     fun commitRename() {
         val oldName = editingName ?: return
         editingName = null
-        val trimmed = renameDraft.trim()
-        if (trimmed.isNotEmpty()) {
-            WaypointTemplates.renameTemplate(oldName, trimmed)
-            selectByName(trimmed)
+        TemplateRename.save(oldName, renameDraft)?.let {
+            selectByName(it.savedName())
+            say(it.notice())
         }
         changed()
     }

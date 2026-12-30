@@ -31,6 +31,7 @@ public final class FactoryResetService {
 
 	public static Result deleteAllPersistentData() {
 		List<Path> failed = new ArrayList<>();
+		WaypointSaveQueue.forgetFailedSaves();
 		deleteOwnedBaseDir(failed);
 		deleteLegacyClientFiles(failed);
 		return new Result(failed.isEmpty(), failed);

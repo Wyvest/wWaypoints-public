@@ -307,6 +307,9 @@ private fun FadeRange(e: OneClientEditorEngine, tip: String?) {
         ?: WaypointListBlockLabelEditActions.defaultLabelFadeStartForSelected(e)
     val end = WaypointListBlockLabelEditActions.getCurrentEditLabelFadeEndEffective(e)
         ?: WaypointListBlockLabelEditActions.defaultLabelFadeEndForSelected(e)
+    // Lowering a value above 10 must not shrink the track under the pointer halfway through a drag.
+    var dragMax by remember { mutableStateOf(0f) }
+    val max = maxOf(dragMax, WaypointListBlockLabelEditActions.fadeSliderMax(start, end))
     LockTip(tip) {
         Column(Modifier.contextMenu {
             listOf(MenuAction("Reset to default", {
@@ -315,11 +318,17 @@ private fun FadeRange(e: OneClientEditorEngine, tip: String?) {
         }) {
             EditorCaption(WaypointListBlockLabelEditActions.labelFadeRangeLabel(e).string)
             RangeSlider(
-                start, end, { s, t -> OneClientEditor.dragStep { WaypointListBlockLabelEditActions.setCurrentEditLabelFadeRange(it, s, t) } },
-                Modifier.fillMaxWidth(), range = 0f..10f, step = 0.1f, enabled = e.usable(slider),
+                start, end, { s, t ->
+                    dragMax = max
+                    OneClientEditor.dragStep { WaypointListBlockLabelEditActions.setCurrentEditLabelFadeRange(it, s, t) }
+                },
+                Modifier.fillMaxWidth(), range = 0f..max, step = 0.1f, enabled = e.usable(slider),
                 valueText = { "%.1f".format(it) },
                 // Stores the drag's single undo entry and refreshes the panel once the drag ends.
-                onValueChangeFinished = { OneClientEditor.act { } },
+                onValueChangeFinished = {
+                    dragMax = 0f
+                    OneClientEditor.act { }
+                },
             )
         }
     }

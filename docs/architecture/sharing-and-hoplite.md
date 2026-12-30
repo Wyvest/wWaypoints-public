@@ -28,7 +28,9 @@ policy gate. Screens present service snapshots, not authoritative permissions.
 Minecraft ownership is proven through Mojang; `PatreonAuthStore` stores only the backend's opaque session.
 Patreon linking validates ticketed links on the selected backend, rebasing legacy production links.
 Waiting screens can request fresh tickets; unlink confirms in-game and uses the verified bearer, without browser cookies.
-Validation is initial, explicit or event-driven; obsolete async generations fail.
+Validation is initial, explicit or event-driven; obsolete async generations fail. A saved session may be another player's:
+the socket opens with it, but preset invitations, operator messages and receive policies wait for
+`verifiedSessionToken`. Only a failed first check repeats by itself, three times at most.
 `SharingAccountStream` routes the `client` channel to account revalidation and
 offer invalidation. `SharingLiveConnection` connects to `/api/v3/stream` and
 consumes refresh signals, full operator messages and pace frames; every route is
@@ -144,7 +146,8 @@ never grant guest editing. Roots remain unlocked: Viewer access is permission
 state, not a persisted lock. `WaypointListMutationPolicy` gates list/map mutations
 and destinations, while the backend must enforce permission with revision writes.
 Owners manage access and invitations; accepted Editors can edit while the owner
-is offline. Leaving or stopping sharing retains the local tree.
+is offline. Leaving or stopping sharing retains the local tree. `SharedFolderKeptCopies` gives edited
+retained waypoints new IDs before a join would write over them; an untouched copy becomes the shared folder again.
 `SharedFolderItemLimits` caps uploads at 100 records including containers; clumps
 count once. Oversized existing trees may strictly shrink without truncation.
 Party/one-time limits are separate. `CloudFoldersScreen` reads owned metadata and the backend ownership quota on demand.
@@ -166,9 +169,10 @@ Party edits have priority over scope-only hints. `PartyRefreshCoordinator` may
 overlap overdue reads with uploads but defers applying them until upload completion;
 stale reads cannot roll back acknowledged edits. Conflicts and uncertain writes
 require fresh reconciliation. Durable reads wait for upload completion.
-`SharedFolderThrottledEdits` preserves safe delayed edits using an acknowledged
-tree; a hash alone cannot reconstruct a missing base after reconnect, so unresolved
-changes remain local with export/rejoin feedback.
+`SharedFolderThrottledEdits` merges unsent edits with newer cloud revisions using the acknowledged
+tree, which survives leaving a world but not a restart. A rejoining Editor resumes edits at an unchanged
+revision without it. A hash cannot reconstruct a missing base, so throttled changes then remain
+local with export/rejoin feedback, and otherwise the newer cloud tree wins.
 `SharingHttpTransport` provides bounded decoding, opportunistic gzip, account-scoped
 ETag caching and `SharingRetryBackoff` cooldowns. Only validated 304 responses reuse
 cached data. Deliberate POST actions bypass existing background cooldowns at both

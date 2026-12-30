@@ -74,7 +74,7 @@ public final class WaypointSharingService {
 		SharingApiClient.invalidateRequests();
 		folderRefreshAfterUpload = false;
 		folderPolicies.clear();
-		folderEdits.clear(); folderWork.dirty.clear();
+		folderEdits.leftWorld(); folderWork.dirty.clear();
 		itemLimits.clear();
 		permissions.clear();
 		uploads.consumed();
@@ -99,7 +99,7 @@ public final class WaypointSharingService {
 		lifecycleGeneration++;
 		folderRefreshAfterUpload = false;
 		folderPolicies.clear();
-		folderEdits.clear(); folderWork.dirty.clear();
+		folderEdits.leftWorld(); folderWork.dirty.clear();
 		itemLimits.clear();
 		permissions.clear();
 		uploads.consumed();
@@ -603,7 +603,7 @@ public final class WaypointSharingService {
 			SharingApiClient.invalidateRequests();
 			folderRefreshAfterUpload = false;
 			folderPolicies.clear();
-			folderEdits.clear(); folderWork.dirty.clear();
+			folderEdits.leftWorld(); folderWork.dirty.clear();
 			itemLimits.clear();
 			permissions.clear();
 			folderPeople.clear();
@@ -667,6 +667,7 @@ public final class WaypointSharingService {
 			SharingStateStore.FolderState local = state.get(remote.folderId());
 			if (!sameContext(context, remote)) continue;
 			if (local == null || remote.revision() >= local.revision()) itemLimits.observe(remote.folderId(), remote.folder());
+			boolean rejoined = !permissions.known(remote.folderId());
 			boolean permissionChanged = permissions.update(remote.folderId(), remote.canEdit());
 			if (local != null) permissions.lock(WaypointsClient.waypointManager, local.localFolderId(), remote.canEdit());
 			if (local != null && !context.dimensionKey().equals(local.dimensionKey())) {
@@ -684,7 +685,13 @@ public final class WaypointSharingService {
 				continue;
 			}
 			if (local != null && remote.revision() < local.revision()) continue;
-			if (!remote.canEdit() || permissionChanged && !remote.owned()) {
+			if (local == null) {
+				String kept = SharedFolderKeptCopies.setAside(WaypointsClient.waypointManager, state,
+					PartySyncService.get().transientWaypointIds(), remote.folder());
+				if (kept != null) SharingToastService.folderCopyKept(kept);
+			}
+			if (!remote.canEdit() || permissionChanged && !remote.owned()
+				&& !(rejoined && folderEdits.resumes(WaypointsClient.waypointManager, local, remote))) {
 				folderEdits.remove(remote.folderId());
 				SharedFolderPermissions.reconcile(WaypointsClient.waypointManager, state, remote, local, context.dimensionKey());
 				SharingStateStore.FolderState reconciled = state.get(remote.folderId());
@@ -734,7 +741,10 @@ public final class WaypointSharingService {
 			if (remote.revision() > local.revision()) {
 				if (localChanged && folderEdits.unresolved(remote.folderId(), local.revision(), SharingToastService::folderSyncPaused)) continue;
 				JsonObject rebased = localChanged ? folderEdits.rebase(remote.folderId(), local.revision(), snapshot, remote.folder()) : null;
-				if (rebased != null && !WaypointSharingSafety.acceptsIncoming(rebased)) continue;
+				if (rebased != null && !WaypointSharingSafety.acceptsIncoming(rebased)) {
+					folderEdits.paused(remote.folderId(), SharingToastService::folderSyncPaused);
+					continue;
+				}
 				String localFolderId = WaypointSharingCodec.replaceSharedFolder(
 					WaypointsClient.waypointManager,
 					local.localFolderId(),

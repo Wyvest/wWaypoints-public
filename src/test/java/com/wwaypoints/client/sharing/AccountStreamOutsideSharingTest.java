@@ -18,4 +18,17 @@ class AccountStreamOutsideSharingTest {
         assertTrue(branch.contains("stream.tickAccount()"));
         assertFalse(branch.contains("stream.reset()"));
     }
+
+    /** Source text only: both callers need a running game. */
+    @Test
+    void invitationsAndMessagesWaitForTheVerifiedPlayerWhileTheSocketDoesNot() throws Exception {
+        String stream = Files.readString(Path.of(
+            "src/client/java/com/wwaypoints/client/sharing/SharingAccountStream.java"));
+        assertTrue(stream.contains("PresetInvitations.get().tick(auth.verifiedSessionToken())"));
+        assertTrue(stream.contains("live.tick(token);"));
+        String prompt = Files.readString(Path.of(
+            "src/client/java/com/wwaypoints/client/screen/ClientMessagePrompt.java"));
+        assertTrue(prompt.contains("service.nextForPlayer()"));
+        assertFalse(prompt.contains("service.next()"));
+    }
 }

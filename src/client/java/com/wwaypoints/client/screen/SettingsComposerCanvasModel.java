@@ -21,12 +21,13 @@ final class SettingsComposerCanvasModel {
 	}
 
 	static boolean hitLabelHeightGuide(
+		boolean guidesVisible,
 		boolean innerContains,
 		float guideY,
 		double mouseY,
 		float screenScale
 	) {
-		return innerContains && Math.abs(mouseY - guideY) <= Math.max(5.0F, 4.0F * Math.max(1.0F, screenScale));
+		return guidesVisible && innerContains && Math.abs(mouseY - guideY) <= Math.max(5.0F, 4.0F * Math.max(1.0F, screenScale));
 	}
 
 	static boolean viewChanged(float zoom, float panX, float panY) {

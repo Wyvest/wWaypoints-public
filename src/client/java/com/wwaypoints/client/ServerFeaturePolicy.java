@@ -35,7 +35,7 @@ public final class ServerFeaturePolicy {
 				payload.protocolVersion(), WaypointsPolicyPayload.PROTOCOL_VERSION);
 			return false;
 		}
-		claim();
+		if (!claim()) return false;
 		int previous = disabledMask();
 		disabledMask = payload.disabledMask();
 		ServerPolicyFeedback.policyChanged(previous, disabledMask());
@@ -44,14 +44,16 @@ public final class ServerFeaturePolicy {
 		return true;
 	}
 
-	/** Ties the restrictions to the calling server, dropping what an earlier connection left. */
-	private static synchronized void claim() {
+	/** Ties the restrictions to the calling server, dropping what an earlier connection left. False if the player left that server. */
+	private static synchronized boolean claim() {
 		Object connection = connections.get();
+		if (ServerWaypointRuntime.isLate(connection)) return false;
 		if (connection != null) {
 			if (owner != null && !owner.equals(connection)) reset();
 			owner = connection;
 		}
 		received = true;
+		return true;
 	}
 
 	/**
@@ -120,7 +122,7 @@ public final class ServerFeaturePolicy {
 	 * server's own policy and can't lift it; {@link #onDisconnect} clears it when the player leaves.
 	 */
 	public static void setIntegrationModDisabled(boolean disabled) {
-		claim();
+		if (!claim()) return;
 		int previous = disabledMask();
 		int mask = WaypointsFeature.ENTIRE_MOD.mask();
 		integrationDisabledMask = disabled ? integrationDisabledMask | mask : integrationDisabledMask & ~mask;
@@ -135,7 +137,7 @@ public final class ServerFeaturePolicy {
 
 	/** Death waypoints for the current server: null follows the player's setting. Only creation of new ones follows it. */
 	public static void setDeathWaypointsOverride(Boolean enabled) {
-		claim();
+		if (!claim()) return;
 		deathWaypointsOverride = enabled;
 	}
 
@@ -152,7 +154,7 @@ public final class ServerFeaturePolicy {
 
 	/** Clickable chat coordinates for the current server: null (or true) leaves them on. */
 	public static void setChatCoordinatesOverride(Boolean enabled) {
-		claim();
+		if (!claim()) return;
 		chatCoordinatesOverride = enabled;
 	}
 
@@ -166,7 +168,7 @@ public final class ServerFeaturePolicy {
 	 * the player's limit. It only lowers the limit, and never removes deaths saved before the visit.
 	 */
 	public static void setDeathWaypointLimitOverride(Integer limit) {
-		claim();
+		if (!claim()) return;
 		deathWaypointLimitOverride = limit;
 	}
 

@@ -5,6 +5,7 @@ import com.wwaypoints.api.ServerWaypoint;
 import com.wwaypoints.client.label.compose.ElementStyle;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.TextElement;
+import com.wwaypoints.client.label.preset.BuiltInPresets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import org.slf4j.Logger;
@@ -71,6 +72,18 @@ public final class ServerWaypointRuntime {
 		return client == null ? null : client.getConnection();
 	}
 
+	/**
+	 * Whether a call comes from a server the player already left. 1.8.9 still runs a left server's queued packets on the
+	 * client thread, where the next server's can't run before its connection is known.
+	 */
+	static boolean isLate(Object connection) {
+		//? if ornithe {
+		/*Minecraft client = Minecraft.getInstance();
+		return connection == null && client != null && client.isSameThread();
+		*///?} else
+		return false;
+	}
+
 	public static ServerWaypointRuntime get() {
 		return INSTANCE;
 	}
@@ -78,6 +91,7 @@ public final class ServerWaypointRuntime {
 	public synchronized boolean display(ServerWaypoint waypoint) {
 		Objects.requireNonNull(waypoint, "waypoint");
 		Object connection = connections.get();
+		if (isLate(connection)) return false;
 		if (!wanted.containsKey(waypoint.key()) && isFull(connection)) {
 			if (!limitLogged) {
 				limitLogged = true;
@@ -332,7 +346,14 @@ public final class ServerWaypointRuntime {
 		}
 		if (!current) {
 			Applied before = applied.get(key);
-			if (before != null && before.waypoint == waypoint) rememberHidden(before.entry, waypoint);
+			if (before != null && before.waypoint == waypoint) {
+				rememberHidden(before.entry, waypoint);
+				if (before.entry.waypoint().name().isBlank() != entry.waypoint().name().isBlank()) {
+					// Showing a name replaces the icon, so start again from the player's layout.
+					manager.removeWaypoint(waypoint);
+					return reconcileOne(manager, folder, entry);
+				}
+			}
 			apply(waypoint, entry, hiddenFor(key, entry));
 			if (!FOLDER_ID.equals(manager.getFolderIdForWaypoint(id))) manager.addMemberToFolder(folder, waypoint);
 			appliedRevisions.put(key, entry.revision());
@@ -421,6 +442,11 @@ public final class ServerWaypointRuntime {
 		else waypoint.clearShowDistanceOverride();
 		if (spec.iconScale() != null) waypoint.setIconScaleOverride(spec.iconScale());
 		else waypoint.clearIconScaleOverride();
+		if (!waypoint.hasLabelComposition()) {
+			// A block-only preset has no label to colour.
+			waypoint.setLabelComposition(BuiltInPresets.compositionFor(spec.name().isBlank() ? "builtin.icon_colored" : "builtin.text_colored"));
+			waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+		}
 		if (!spec.name().isBlank()) showName(waypoint);
 		colorLabel(waypoint);
 	}

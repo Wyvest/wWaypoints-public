@@ -432,6 +432,23 @@ class ServerWaypointRuntimeTest {
 	}
 
 	@Test
+	void clearingTheNameBringsTheIconBackAndKeepsThePlayersHide() {
+		runtime.display(ServerWaypoint.of("a", "Spawn", 0, 64, 0, 0xFF0000));
+		runtime.display(ServerWaypoint.of("unnamed", "", 10, 64, 0, 0xFF0000));
+		runtime.reconcile(manager, true);
+		LabelComposition unnamed = serverWaypoint("unnamed").getLabelComposition();
+		assertTrue(unnamed.icon.visible);
+		assertFalse(serverWaypoint("a").getLabelComposition().icon.visible);
+
+		serverWaypoint("a").setHidden(true);
+		runtime.display(ServerWaypoint.of("a", "", 0, 64, 0, 0xFF0000));
+		runtime.reconcile(manager, true);
+		assertTrue(serverWaypoint("a").getLabelComposition().icon.visible);
+		assertTrue(serverWaypoint("a").isHidden());
+		assertEquals(ServerWaypointRuntime.FOLDER_ID, manager.getFolderIdForWaypoint(serverWaypoint("a").getId()));
+	}
+
+	@Test
 	void theNameReplacesTheInitialInAnIconOnlyLayout() {
 		Waypoint waypoint = new Waypoint("id", BlockPos.ZERO, "Spawn", 0xFF0000, null, true, Waypoint.Type.NORMAL);
 		LabelComposition composition = new LabelComposition();

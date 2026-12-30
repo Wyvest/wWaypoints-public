@@ -113,18 +113,22 @@ public final class ServerWaypointRuntime {
 	}
 
 	public synchronized void remove(String key) {
-		if (key != null && wanted.remove(key) != null) wantedVersion++;
+		if (key != null && !isLate(connections.get()) && wanted.remove(key) != null) wantedVersion++;
 	}
 
 	public synchronized void setHidden(String key, boolean hidden) {
 		Entry entry = key == null ? null : wanted.get(key);
-		if (entry == null) return;
+		if (entry == null || isLate(connections.get())) return;
 		long revision = nextRevision++;
 		wanted.put(key, new Entry(entry.id(), entry.waypoint().withHidden(hidden), revision, revision, entry.connection()));
 		wantedVersion++;
 	}
 
 	public synchronized void clear() {
+		if (!isLate(connections.get())) clearWanted();
+	}
+
+	private synchronized void clearWanted() {
 		wanted.clear();
 		wantedVersion++;
 		limitLogged = false;
@@ -207,7 +211,7 @@ public final class ServerWaypointRuntime {
 	 * tick runs before the disconnect that saves {@code manager}, so the folder has to leave it here.
 	 */
 	public void onNoWorld(WaypointManager manager) {
-		clear();
+		clearWanted();
 		removeFolder(manager);
 		forgetApplied();
 	}

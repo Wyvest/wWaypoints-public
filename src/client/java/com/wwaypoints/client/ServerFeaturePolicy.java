@@ -24,7 +24,7 @@ public final class ServerFeaturePolicy {
 
 	private ServerFeaturePolicy() {}
 
-	public static boolean apply(WaypointsPolicyPayload payload) {
+	public static synchronized boolean apply(WaypointsPolicyPayload payload) {
 		if (payload == null || !payload.valid()) {
 			WaypointsMod.LOGGER.warn("Ignoring malformed wwaypoints:policy payload");
 			return false;
@@ -44,8 +44,11 @@ public final class ServerFeaturePolicy {
 		return true;
 	}
 
-	/** Ties the restrictions to the calling server, dropping what an earlier connection left. False if the player left that server. */
-	private static synchronized boolean claim() {
+	/**
+	 * Ties the restrictions to the calling server, dropping what an earlier connection left. False if the player left
+	 * that server. Callers hold the lock until they have written the restriction, so a server switch can't come between.
+	 */
+	private static boolean claim() {
 		Object connection = connections.get();
 		if (ServerWaypointRuntime.isLate(connection)) return false;
 		if (connection != null) {
@@ -121,7 +124,7 @@ public final class ServerFeaturePolicy {
 	 * Switches the whole mod off (or back on) for the current server on another client mod's behalf. It adds to the
 	 * server's own policy and can't lift it; {@link #onDisconnect} clears it when the player leaves.
 	 */
-	public static void setIntegrationModDisabled(boolean disabled) {
+	public static synchronized void setIntegrationModDisabled(boolean disabled) {
 		if (!claim()) return;
 		int previous = disabledMask();
 		int mask = WaypointsFeature.ENTIRE_MOD.mask();
@@ -136,7 +139,7 @@ public final class ServerFeaturePolicy {
 	}
 
 	/** Death waypoints for the current server: null follows the player's setting. Only creation of new ones follows it. */
-	public static void setDeathWaypointsOverride(Boolean enabled) {
+	public static synchronized void setDeathWaypointsOverride(Boolean enabled) {
 		if (!claim()) return;
 		deathWaypointsOverride = enabled;
 	}
@@ -153,7 +156,7 @@ public final class ServerFeaturePolicy {
 	}
 
 	/** Clickable chat coordinates for the current server: null (or true) leaves them on. */
-	public static void setChatCoordinatesOverride(Boolean enabled) {
+	public static synchronized void setChatCoordinatesOverride(Boolean enabled) {
 		if (!claim()) return;
 		chatCoordinatesOverride = enabled;
 	}
@@ -167,7 +170,7 @@ public final class ServerFeaturePolicy {
 	 * The most death waypoints from this visit the current server wants kept when a death there creates one, or null for
 	 * the player's limit. It only lowers the limit, and never removes deaths saved before the visit.
 	 */
-	public static void setDeathWaypointLimitOverride(Integer limit) {
+	public static synchronized void setDeathWaypointLimitOverride(Integer limit) {
 		if (!claim()) return;
 		deathWaypointLimitOverride = limit;
 	}

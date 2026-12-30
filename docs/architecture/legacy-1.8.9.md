@@ -72,7 +72,7 @@ through [build.mixin-resources.gradle.kts](../../build.mixin-resources.gradle.kt
 
 ## Not applicable on 1.8.9
 
-Extras (`ExtraFeatures.enabled` is always false; the page and its keys are not added), Realms, Hoplite (1.21 servers), anvil text privacy (item names are
+Extras (`ExtraFeatures.enabled` is always false; the page and its keys are not added), Realms, Hoplite (1.21 servers; its settings page is hidden), anvil text privacy (item names are
 plain strings) and Mod Menu.
 
 ## Verification

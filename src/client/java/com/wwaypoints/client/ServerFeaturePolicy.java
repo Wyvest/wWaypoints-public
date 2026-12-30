@@ -5,6 +5,7 @@ import com.wwaypoints.protocol.WaypointsFeature;
 import com.wwaypoints.protocol.WaypointsPolicyPayload;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
 
 /** Connection-scoped policy received from the current multiplayer server. */
 public final class ServerFeaturePolicy {
@@ -93,8 +94,18 @@ public final class ServerFeaturePolicy {
 		deathWaypointsOverride = null;
 		chatCoordinatesOverride = null;
 		deathWaypointLimitOverride = null;
-		ServerPolicyFeedback.policyChanged(previous, 0);
-		if (changed) notifyListeners();
+		if (changed) announce(previous);
+	}
+
+	/** Shows the notice and tells listeners on the client thread, as {@link #disabledMask} stands by then. */
+	private static void announce(int previous) {
+		Minecraft client = Minecraft.getInstance();
+		if (client != null && !client.isSameThread()) {
+			client.execute(() -> announce(previous));
+			return;
+		}
+		ServerPolicyFeedback.policyChanged(previous, disabledMask());
+		notifyListeners();
 	}
 
 	public static boolean allows(WaypointsFeature feature) {
@@ -129,9 +140,7 @@ public final class ServerFeaturePolicy {
 		int previous = disabledMask();
 		int mask = WaypointsFeature.ENTIRE_MOD.mask();
 		integrationDisabledMask = disabled ? integrationDisabledMask | mask : integrationDisabledMask & ~mask;
-		if (previous == disabledMask()) return;
-		ServerPolicyFeedback.policyChanged(previous, disabledMask());
-		notifyListeners();
+		if (previous != disabledMask()) announce(previous);
 	}
 
 	public static boolean integrationDisablesMod() {

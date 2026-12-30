@@ -60,7 +60,8 @@ final class WaypointListContextMenuController {
 				screen.contextMenuActions.add(new ContextAction(allLocked ? "Unlock" : "Lock", false, () -> screen.toggleLockSelection(lockable)));
 			}
 
-			if (selection.size() == 1 || selection.stream().noneMatch(SharedFolderVisuals::isSharedFolder)) {
+			if (selection.stream().anyMatch(w -> !com.wwaypoints.client.ServerWaypointRuntime.isServerId(w.getId()))
+				&& (selection.size() == 1 || selection.stream().noneMatch(SharedFolderVisuals::isSharedFolder))) {
 				screen.contextMenuActions.add(new ContextAction("Send", false, screen::openSharing));
 			}
 

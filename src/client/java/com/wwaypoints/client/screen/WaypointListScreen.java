@@ -699,7 +699,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	void openSharing() {
-		List<Waypoint> shareSelection = WaypointMultiActionService.sharingSelection(
+		List<Waypoint> shareSelection = WaypointMultiActionService.sendSelection(
 			selected, multiSelectedIds, WaypointsClient.waypointManager, listEntries);
 		if (shareSelection.size() == 1 && WaypointSharedFolderEditor.openPeople(this, shareSelection.get(0))) return;
 		boolean managingSharedFolder = shareSelection.size() == 1

@@ -40,7 +40,7 @@ final class WaypointDetailsActionUpdater {
 		boolean showQuickLabelFadeRange = qc != null && Boolean.TRUE.equals(qc.quickLabelFadeRange);
 		boolean anyEnabled = labelEnabled || blockEnabled;
 		boolean validCoords = screen.hasValidCoordinates();
-		List<Waypoint> shareSelection = WaypointMultiActionService.sharingSelection(
+		List<Waypoint> shareSelection = WaypointMultiActionService.sendSelection(
 			screen.selected, screen.multiSelectedIds, WaypointsClient.waypointManager, screen.listEntries);
 		Waypoint shareTarget = shareSelection.size() == 1 ? shareSelection.get(0) : null;
 		WaypointSharingService.SharedFolderInfo sharedFolder = WaypointPartyFolderActions.sharedFolderToEnd(

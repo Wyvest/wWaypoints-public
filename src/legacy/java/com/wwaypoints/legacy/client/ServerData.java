@@ -23,6 +23,12 @@ public final class ServerData {
 		return data;
 	}
 
+	/** A server joined by address, written the way the server list writes it so both use the same waypoints. */
+	public static ServerData direct(String address, int port) {
+		String ip = port == 25565 ? address : address + ":" + port;
+		return new ServerData(ip, ip, false);
+	}
+
 	public boolean isLan() {
 		return lan;
 	}

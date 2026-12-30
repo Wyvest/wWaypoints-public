@@ -6,6 +6,7 @@
   "client": [
     "ClientChatMixin",
     "ClientPayloadMixin",
+    "ConnectScreenMixin",
     "GameRendererWorldMixin",
     "InGameHudMixin",
     "KeyBindingModifierMixin",

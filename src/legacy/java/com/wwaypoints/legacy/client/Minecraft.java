@@ -15,6 +15,8 @@ import java.io.File;
  */
 public final class Minecraft {
 	private static Minecraft instance;
+	/** The server joined without a server list entry, which 1.8.9 itself doesn't keep. */
+	private static ServerData directServer;
 
 	private final net.minecraft.client.Minecraft minecraft;
 	private final Window window;
@@ -113,8 +115,16 @@ public final class Minecraft {
 		return new User(minecraft.getSession());
 	}
 
+	/** Null in singleplayer, where 1.8.9 can still hold the entry of a server the player failed to join. */
 	public ServerData getCurrentServer() {
+		if (minecraft.isIntegratedServerRunning()) return null;
+		if (directServer != null) return minecraft.world == null ? null : directServer;
 		return ServerData.of(minecraft.getCurrentServerEntry());
+	}
+
+	/** Notes a connection made by address, as the {@code --server} launch option does; null for one from the server list. */
+	public static void setDirectServer(ServerData server) {
+		directServer = server;
 	}
 
 	public boolean hasSingleplayerServer() {
